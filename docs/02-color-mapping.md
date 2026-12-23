@@ -114,6 +114,7 @@ dither = de                ; de | driver | none (D40: driver = gamut fit only, 8
 [match]
 compatible =               ; device-tree string, optional
 output =                   ; KMS connector name, optional
+driver =                   ; DRM driver name, optional; also picks that card (D46)
 
 [color]                    ; linear sRGB relative to paper white
 black   = 0.08 0.08 0.08

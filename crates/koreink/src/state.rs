@@ -8,6 +8,8 @@ use std::time::Duration;
 use serde_json::{Map, Value, json};
 use smithay::backend::renderer::utils::on_commit_buffer_handler;
 use smithay::desktop::{PopupKind, PopupManager, Space, Window};
+use smithay::backend::input::KeyState;
+use smithay::input::keyboard::FilterResult;
 use smithay::input::pointer::CursorImageStatus;
 use smithay::input::{Seat, SeatHandler, SeatState};
 use smithay::output::{Mode as OutputMode, Output, PhysicalProperties, Subpixel};
@@ -19,7 +21,7 @@ use smithay::reexports::wayland_server::protocol::wl_output::WlOutput;
 use smithay::reexports::wayland_server::protocol::wl_seat::WlSeat;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{Client, DisplayHandle, Resource};
-use smithay::utils::{SERIAL_COUNTER, Serial, Transform};
+use smithay::utils::{Logical, Point, SERIAL_COUNTER, Serial, Transform};
 use smithay::wayland::buffer::BufferHandler;
 use smithay::wayland::compositor::{
     CompositorClientState, CompositorHandler, CompositorState, get_parent, is_sync_subsurface,
@@ -38,17 +40,38 @@ use smithay::wayland::shell::xdg::{
 };
 use smithay::wayland::shm::{ShmHandler, ShmState};
 use smithay::{
-    delegate_compositor, delegate_data_device, delegate_output, delegate_seat, delegate_shm,
-    delegate_xdg_decoration, delegate_xdg_shell,
+    delegate_compositor, delegate_data_device, delegate_input_method_manager, delegate_layer_shell,
+    delegate_output, delegate_seat, delegate_shm, delegate_tablet_manager,
+    delegate_text_input_manager, delegate_virtual_keyboard_manager, delegate_xdg_decoration,
+    delegate_xdg_shell,
 };
+use smithay::desktop::{LayerSurface, WindowSurfaceType, layer_map_for_output};
+use smithay::utils::Rectangle;
+use smithay::wayland::input_method::{
+    InputMethodHandler, InputMethodManagerState, PopupSurface as ImPopupSurface,
+};
+use smithay::wayland::shell::wlr_layer::{
+    Layer, LayerSurface as WlrLayerSurface, WlrLayerShellHandler, WlrLayerShellState,
+};
+use smithay::wayland::text_input::TextInputManagerState;
+use smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState;
 
 use inkmap::{ColorMode, Lut, Quality, Rect, Tone};
 
+use crate::buttons::{Buttons, Meaning, Presses, Send, Situation};
 use crate::draw::Draw;
+use crate::gesture::{Action, Geometry, Matcher, Out, Table, Touch};
 use crate::ipc::{ColorSetting, Mode};
-use crate::policy::{RefreshClass, Scheduler};
+use crate::policy::{Break, Change, Config, Input, Policy, Refresh, RefreshClass};
 use crate::present::Presenter;
+use crate::rotation::Rotation;
+use crate::run::Clock;
 use crate::screen::Screen;
+use smithay::backend::input::TabletToolDescriptor;
+use smithay::wayland::tablet_manager::{
+    TabletDescriptor, TabletHandle, TabletManagerState, TabletSeatHandler, TabletSeatTrait,
+    TabletToolHandle,
+};
 
 /// Most commits kept in [`CommitLog`].
 const COMMIT_LOG_LIMIT: usize = 100_000;
@@ -109,6 +132,25 @@ pub enum StateError {
     Draw(crate::draw::DrawError),
 }
 
+/// What a pen event carries besides its position. `None` means unchanged or not reported.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PenAxes {
+    /// 0 to 1.
+    pub pressure: Option<f64>,
+    /// Degrees, x and y.
+    pub tilt: Option<(f64, f64)>,
+    /// 0 to 1.
+    pub distance: Option<f64>,
+}
+
+/// Pixels per millimetre for gesture distances. Panels do not report their size to Kore Ink yet;
+/// e-paper tablets are close to 300 pixels per inch.
+const PX_PER_MM: f64 = 300.0 / 25.4;
+/// Linux `KEY_BACK`, which keyboard maps turn into `XF86Back` (docs/04 "Back").
+const KEY_BACK: u32 = 158;
+/// Shell actions kept until the shell takes them.
+const MAX_SHELL_ASKS: usize = 32;
+
 /// The whole compositor state, passed to every Smithay handler.
 #[derive(Debug)]
 pub struct Koreink {
@@ -120,6 +162,16 @@ pub struct Koreink {
     shm: ShmState,
     _output_manager: OutputManagerState,
     seat_state: SeatState<Koreink>,
+    _tablet_manager: TabletManagerState,
+    _text_input: TextInputManagerState,
+    _input_method: InputMethodManagerState,
+    _virtual_keyboard: VirtualKeyboardManagerState,
+    layer_shell: WlrLayerShellState,
+    /// The area windows get: the panel minus what layer surfaces such as the on-screen keyboard
+    /// keep for themselves.
+    window_zone: Rectangle<i32, Logical>,
+    /// The surface a pen tip is down on, with its origin: it keeps the pen until the tip lifts.
+    pen_grab: Option<(WlSurface, Point<f64, Logical>)>,
     data_device: DataDeviceState,
     /// The one seat.
     pub seat: Seat<Koreink>,
@@ -134,7 +186,32 @@ pub struct Koreink {
     presenter: Box<dyn Presenter>,
     /// Show `inkmap::simulate` of the frame instead of the frame.
     pub simulate: bool,
-    scheduler: Scheduler,
+    /// Where time comes from.
+    pub clock: Clock,
+    /// The refresh policy (docs/03).
+    pub policy: Policy,
+    /// Areas drawn `fast`, redrawn in full quality when the policy settles.
+    fast_rects: Vec<Rect>,
+    /// App id of the window with keyboard focus.
+    focused_app: Option<String>,
+    /// How far the picture is turned.
+    pub rotation: Rotation,
+    /// Touch points down now, by slot, and whether each goes to an app.
+    touches: HashMap<i32, bool>,
+    /// The gestures settings file (docs/04).
+    pub gestures: Table,
+    /// Gestures on touches that reach the app.
+    matcher: Matcher,
+    /// Touches were given to the app since the last touch frame.
+    frame_wanted: bool,
+    /// Gesture actions for the shell, oldest first. The shell takes them (M4).
+    pub shell_asks: Vec<Action>,
+    /// Page turn buttons (docs/04).
+    pub buttons: Buttons,
+    /// Page buttons held down.
+    presses: Presses,
+    /// A right-to-left book is open (told by the reader, M4R).
+    pub rtl_book: bool,
     /// Clients committed since the last redraw.
     pending: bool,
     /// Map the whole shadow again at the next redraw (after a table change).
@@ -164,6 +241,7 @@ impl Koreink {
         screen: Screen,
         presenter: Box<dyn Presenter>,
         simulate: bool,
+        clock: Clock,
     ) -> Result<Koreink, StateError> {
         let compositor = CompositorState::new::<Koreink>(dh);
         let xdg_shell = XdgShellState::new::<Koreink>(dh);
@@ -172,10 +250,18 @@ impl Koreink {
         let output_manager = OutputManagerState::new_with_xdg_output::<Koreink>(dh);
         let mut seat_state = SeatState::new();
         let data_device = DataDeviceState::new::<Koreink>(dh);
+        let tablet_manager = TabletManagerState::new::<Koreink>(dh);
+        // Typing (docs/15): apps ask for text, an input method (fcitx5) or an on-screen keyboard
+        // (squeekboard) gives it. Any client may be the input method; there is one seat.
+        let text_input = TextInputManagerState::new::<Koreink>(dh);
+        let input_method = InputMethodManagerState::new::<Koreink, _>(dh, |_| true);
+        let virtual_keyboard = VirtualKeyboardManagerState::new::<Koreink, _>(dh, |_| true);
+        let layer_shell = WlrLayerShellState::new::<Koreink>(dh);
         let mut seat = seat_state.new_wl_seat(dh, "seat0");
         seat.add_keyboard(Default::default(), 600, 25)
             .map_err(|e| StateError::Keyboard(e.to_string()))?;
         seat.add_pointer();
+        seat.add_touch();
 
         let (w, h) = screen.size();
         let size = (
@@ -207,7 +293,16 @@ impl Koreink {
         space.map_output(&output, (0, 0));
 
         let draw = Draw::new(&output, w, h).map_err(StateError::Draw)?;
-        let min_interval = Duration::from_millis(u64::from(screen.panel().refresh.min_interval_ms));
+        let policy = Policy::new(Config::from_profile(&screen.panel().refresh));
+        let gestures = Table::default();
+        let matcher = Matcher::new(
+            gestures.for_app(None),
+            Geometry {
+                size: (w as f64, h as f64),
+                px_per_mm: PX_PER_MM,
+            },
+            gestures.edge_size,
+        );
         Ok(Koreink {
             dh: dh.clone(),
             compositor,
@@ -216,6 +311,13 @@ impl Koreink {
             shm,
             _output_manager: output_manager,
             seat_state,
+            _tablet_manager: tablet_manager,
+            _text_input: text_input,
+            _input_method: input_method,
+            _virtual_keyboard: virtual_keyboard,
+            layer_shell,
+            window_zone: Rectangle::from_size((size.0, size.1).into()),
+            pen_grab: None,
             data_device,
             seat,
             space,
@@ -225,7 +327,19 @@ impl Koreink {
             draw,
             presenter,
             simulate,
-            scheduler: Scheduler::new(min_interval),
+            clock,
+            policy,
+            fast_rects: Vec::new(),
+            focused_app: None,
+            rotation: Rotation::R0,
+            touches: HashMap::new(),
+            gestures,
+            matcher,
+            frame_wanted: false,
+            shell_asks: Vec::new(),
+            buttons: Buttons::default(),
+            presses: Presses::default(),
+            rtl_book: false,
             pending: true,
             remap: true,
             settings: Settings::default(),
@@ -242,9 +356,17 @@ impl Koreink {
     /// How long the event loop may sleep before [`Koreink::tick`] has work, or `None` for "until
     /// something happens".
     pub fn next_wake(&self, now: Duration) -> Option<Duration> {
-        let draw = self
-            .pending
-            .then(|| self.scheduler.due(now).saturating_sub(now));
+        let due = self.pending.then(|| self.policy.due(now));
+        let draw = [
+            due,
+            self.policy.settle_due(now),
+            self.matcher.deadline(),
+            self.presses.deadline(),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
+        .map(|t| t.saturating_sub(now));
         // Replies waiting for a slow reader: try again soon.
         let write = self
             .control
@@ -258,15 +380,73 @@ impl Koreink {
 
     /// Redraw if changes are waiting and the scheduler says it is time.
     pub fn tick(&mut self, now: Duration) {
-        if self.pending && now >= self.scheduler.due(now) {
-            self.redraw(now);
+        let outs = self.matcher.tick(now);
+        if !outs.is_empty() {
+            self.gesture_outs(outs);
+            self.touch_frame();
         }
+        let sends = self.presses.tick(now);
+        self.send_keys(sends);
+        if self.pending && now >= self.policy.due(now) {
+            self.redraw(now);
+        } else if self.policy.settle_due(now).is_some_and(|t| now >= t) {
+            self.settle(now);
+        }
+    }
+
+    /// The time now.
+    pub fn now(&self) -> Duration {
+        match self.clock {
+            Clock::Real(start) => start.elapsed(),
+            Clock::Manual(t) => t,
+        }
+    }
+
+    /// Tell the policy about input.
+    pub fn note_input(&mut self, input: Input) {
+        let now = self.now();
+        self.policy.input(now, input);
+    }
+
+    /// A natural break: clean the screen if the policy wants it now.
+    pub fn natural_break(&mut self, b: Break) {
+        let now = self.now();
+        if self.policy.natural_break(now, b) {
+            self.full_refresh();
+        }
+        self.pending = true;
+    }
+
+    /// Redraw the areas drawn `fast` in full quality.
+    fn settle(&mut self, now: Duration) {
+        let refresh = self.policy.settled(now);
+        let rects = std::mem::take(&mut self.fast_rects);
+        let update = self.screen.update_measured(&rects, Quality::Full);
+        self.commit(now, &update.rects, refresh);
+    }
+
+    /// Hint the adapter, present, and log the commit.
+    fn commit(&mut self, now: Duration, rects: &[Rect], refresh: Refresh) {
+        if rects.is_empty() {
+            return;
+        }
+        if let Some(a) = self.adapter.as_mut()
+            && a.hint(refresh, rects).is_err()
+        {
+            // Adapter gone: keep drawing without hints (docs/01 "Failure behavior").
+            self.adapter = None;
+        }
+        self.presenter
+            .present(&self.screen, rects, refresh, self.simulate);
+        self.commits.push(now, rects.to_vec());
+        // A held page button turns one more page after each finished refresh.
+        let sends = self.presses.refreshed(now);
+        self.send_keys(sends);
     }
 
     /// Combine, map, compare, present, then send frame callbacks.
     fn redraw(&mut self, now: Duration) {
         self.pending = false;
-        self.scheduler.drew(now);
         let mut damage = self
             .draw
             .render(&self.output, &self.space, self.screen.shadow_mut())
@@ -274,23 +454,41 @@ impl Koreink {
         if std::mem::take(&mut self.remap) {
             damage = vec![self.screen.full()];
         }
-        let changed = self.screen.update(&damage, Quality::Full);
-        let class = if std::mem::take(&mut self.full) {
-            RefreshClass::Full
+        let full = std::mem::take(&mut self.full);
+        let quality = if full {
+            Quality::Full
         } else {
-            RefreshClass::Text
+            self.policy.quality(now)
         };
-        if !changed.is_empty() {
-            if let Some(a) = self.adapter.as_mut()
-                && a.hint(class, &changed).is_err()
-            {
-                // Adapter gone: keep drawing without hints (docs/01 "Failure behavior").
-                self.adapter = None;
+        let update = self.screen.update_measured(&damage, quality);
+        let mut refresh = self.policy.classify(
+            now,
+            Change {
+                area: update.area,
+                two_level: update.two_level,
+                color: update.color,
+            },
+        );
+        if full {
+            refresh.class = RefreshClass::Full;
+            self.policy.full_done();
+            self.fast_rects.clear();
+        } else if refresh.class == RefreshClass::Fast && self.policy.fast_pending() {
+            // Mapped at two levels: everything mapped, not only what changed, needs its settle
+            // pass, since a pixel whose two-level value matched the screen was not committed.
+            let mapped = if quality == Quality::Fast1Bit {
+                &damage
+            } else {
+                &update.rects
+            };
+            for &r in mapped {
+                crate::screen::add_rect(&mut self.fast_rects, r);
             }
-            self.presenter
-                .present(&self.screen, &changed, class, self.simulate);
-            self.commits.push(now, changed);
+            if self.fast_rects.len() > 64 {
+                self.fast_rects = vec![self.screen.full()];
+            }
         }
+        self.commit(now, &update.rects, refresh);
         let output = self.output.clone();
         for window in self.space.elements() {
             window.send_frame(&output, now, Some(Duration::ZERO), |_, _| {
@@ -299,6 +497,465 @@ impl Koreink {
         }
         self.space.refresh();
         self.popups.cleanup();
+    }
+
+    /// Size of the turned picture, in which windows are laid out.
+    pub fn logical_size(&self) -> (f64, f64) {
+        let (w, h) = self.screen.size();
+        self.rotation.logical_size((w as f64, h as f64))
+    }
+
+    /// The point of the turned picture shown at a panel point.
+    pub fn panel_to_logical(&self, p: (f64, f64)) -> Point<f64, Logical> {
+        let (w, h) = self.screen.size();
+        self.rotation.to_logical(p, (w as f64, h as f64)).into()
+    }
+
+    /// Turn the picture. Windows get the new size; everything is drawn again with a clean
+    /// refresh.
+    pub fn set_rotation(&mut self, r: Rotation) {
+        if r == self.rotation {
+            return;
+        }
+        self.rotation = r;
+        self.output
+            .change_current_state(None, Some(r.transform()), None, None);
+        // Force the windows to be told their turned size.
+        self.window_zone = Rectangle::default();
+        self.layout_changed();
+        if let Some(touch) = self.seat.get_touch() {
+            touch.cancel(self);
+        }
+        self.touches.clear();
+        self.matcher.set_geometry(self.gesture_geometry());
+        self.full_refresh();
+        self.state_changed = true;
+    }
+
+    fn gesture_geometry(&self) -> Geometry {
+        Geometry {
+            size: self.logical_size(),
+            px_per_mm: PX_PER_MM,
+        }
+    }
+
+    /// Use this gestures table from now on.
+    pub fn set_gestures(&mut self, table: Table) {
+        self.gestures = table;
+        self.gestures_changed();
+    }
+
+    /// The app in front or the gestures table changed.
+    fn gestures_changed(&mut self) {
+        let actions = self.gestures.for_app(self.focused_app.as_deref());
+        self.matcher.set_actions(actions, self.gestures.edge_size);
+    }
+
+    /// Carry out what the gesture matcher said.
+    fn gesture_outs(&mut self, outs: Vec<Out>) {
+        for out in outs {
+            match out {
+                Out::Deliver(Touch::Down { slot, at, time }) => self.deliver_down(slot, at, time),
+                Out::Deliver(Touch::Motion { slot, at, time }) => {
+                    self.deliver_motion(slot, at, time);
+                }
+                Out::Deliver(Touch::Up { slot, time }) => self.deliver_up(slot, time),
+                Out::Act(_, action) => self.gesture_action(action),
+            }
+        }
+    }
+
+    /// Do what a gesture is set to (docs/04 "Actions"). Actions that belong to the shell wait
+    /// in [`Koreink::shell_asks`].
+    pub fn gesture_action(&mut self, action: Action) {
+        match action {
+            Action::None => {}
+            Action::Back => self.tap_key(KEY_BACK),
+            Action::Clean => self.full_refresh(),
+            Action::Rotate => self.set_rotation(self.rotation.next()),
+            Action::NextRefreshMode => {
+                self.settings.mode = match self.settings.mode {
+                    Mode::Quality => Mode::Auto,
+                    Mode::Auto => Mode::Fast,
+                    Mode::Fast => Mode::Fastest,
+                    Mode::Fastest => Mode::Quality,
+                };
+                self.mode_changed();
+            }
+            other => {
+                if self.shell_asks.len() >= MAX_SHELL_ASKS {
+                    self.shell_asks.remove(0);
+                }
+                self.shell_asks.push(other);
+                self.state_changed = true;
+            }
+        }
+    }
+
+    /// A key from input device `device` (a Linux key code). Returns `true` when it was a page
+    /// button and has been dealt with, so it must not reach the app as it is.
+    pub fn page_key(&mut self, device: &str, code: u32, pressed: bool) -> bool {
+        if !pressed {
+            return self.presses.release(device, code);
+        }
+        let now = Situation {
+            rotation: self.rotation,
+            rtl: self.rtl_book,
+        };
+        match self.buttons.meaning(device, code, now) {
+            Meaning::Page(page) => {
+                let t = self.now();
+                let sends = self.presses.press(t, device, code, page);
+                self.page_turned();
+                self.send_keys(sends);
+                true
+            }
+            Meaning::Already(_) => {
+                self.page_turned();
+                false
+            }
+            Meaning::Other => false,
+        }
+    }
+
+    /// A page turn is a natural break. A clean refresh it calls for waits for the app's new page.
+    fn page_turned(&mut self) {
+        let now = self.now();
+        if self.policy.natural_break(now, Break::Page) {
+            let pending = self.pending;
+            self.full_refresh();
+            self.pending = pending;
+        }
+    }
+
+    fn send_keys(&mut self, sends: Vec<Send>) {
+        for Send::Tap(code) in sends {
+            self.tap_key(code);
+        }
+    }
+
+    /// Press and release one key (a Linux key code) for the focused app.
+    fn tap_key(&mut self, code: u32) {
+        let Some(keyboard) = self.seat.get_keyboard() else {
+            return;
+        };
+        let time = u32::try_from(self.now().as_millis()).unwrap_or(u32::MAX);
+        for key_state in [KeyState::Pressed, KeyState::Released] {
+            keyboard.input::<(), _>(
+                self,
+                (code + 8).into(),
+                key_state,
+                SERIAL_COUNTER.next_serial(),
+                time,
+                |_, _, _| FilterResult::Forward,
+            );
+        }
+    }
+
+    /// A finger touched the panel at panel point `p`.
+    pub fn touch_down(&mut self, slot: i32, p: (f64, f64), time: u32) {
+        let now = self.now();
+        if self.policy.rejects_touch(now) {
+            // Palm rejection: ignored while the pen is near (docs/06).
+            self.touches.insert(slot, false);
+            return;
+        }
+        if self.touches.is_empty() {
+            self.policy.input(now, Input::TouchDown);
+        }
+        self.touches.insert(slot, true);
+        let at = self.panel_to_logical(p);
+        let outs = self.matcher.touch(
+            now,
+            Touch::Down {
+                slot,
+                at: (at.x, at.y),
+                time,
+            },
+        );
+        self.gesture_outs(outs);
+    }
+
+    fn deliver_down(&mut self, slot: i32, at: (f64, f64), time: u32) {
+        self.frame_wanted = true;
+        let location: Point<f64, Logical> = at.into();
+        let focus = self.surface_under(location);
+        if let Some(window) = self.space.element_under(location).map(|(w, _)| w.clone()) {
+            self.focus(Some(window));
+        }
+        if let Some(touch) = self.seat.get_touch() {
+            touch.down(
+                self,
+                focus,
+                &smithay::input::touch::DownEvent {
+                    slot: Some(slot as u32).into(),
+                    location,
+                    serial: SERIAL_COUNTER.next_serial(),
+                    time,
+                },
+            );
+        }
+    }
+
+    /// A finger moved to panel point `p`.
+    pub fn touch_motion(&mut self, slot: i32, p: (f64, f64), time: u32) {
+        if self.touches.get(&slot) != Some(&true) {
+            return;
+        }
+        let at = self.panel_to_logical(p);
+        let now = self.now();
+        let outs = self.matcher.touch(
+            now,
+            Touch::Motion {
+                slot,
+                at: (at.x, at.y),
+                time,
+            },
+        );
+        self.gesture_outs(outs);
+    }
+
+    fn deliver_motion(&mut self, slot: i32, at: (f64, f64), time: u32) {
+        self.frame_wanted = true;
+        let location: Point<f64, Logical> = at.into();
+        let focus = self.surface_under(location);
+        if let Some(touch) = self.seat.get_touch() {
+            touch.motion(
+                self,
+                focus,
+                &smithay::input::touch::MotionEvent {
+                    slot: Some(slot as u32).into(),
+                    location,
+                    time,
+                },
+            );
+        }
+    }
+
+    /// A finger lifted.
+    pub fn touch_up(&mut self, slot: i32, time: u32) {
+        let to_app = self.touches.remove(&slot);
+        if self.touches.is_empty() {
+            let now = self.now();
+            self.policy.input(now, Input::TouchUp);
+        }
+        if to_app != Some(true) {
+            return;
+        }
+        let now = self.now();
+        let outs = self.matcher.touch(now, Touch::Up { slot, time });
+        self.gesture_outs(outs);
+    }
+
+    fn deliver_up(&mut self, slot: i32, time: u32) {
+        self.frame_wanted = true;
+        if let Some(touch) = self.seat.get_touch() {
+            touch.up(
+                self,
+                &smithay::input::touch::UpEvent {
+                    slot: Some(slot as u32).into(),
+                    serial: SERIAL_COUNTER.next_serial(),
+                    time,
+                },
+            );
+        }
+    }
+
+    /// The end of a group of touch events.
+    pub fn touch_frame(&mut self) {
+        if !std::mem::take(&mut self.frame_wanted) {
+            return;
+        }
+        if let Some(touch) = self.seat.get_touch() {
+            touch.frame(self);
+        }
+    }
+
+    /// The touches so far were not meant for the app.
+    pub fn touch_cancel(&mut self) {
+        self.matcher.reset();
+        self.frame_wanted = false;
+        if let Some(touch) = self.seat.get_touch() {
+            touch.cancel(self);
+        }
+        self.touches.clear();
+        let now = self.now();
+        self.policy.input(now, Input::TouchUp);
+    }
+
+    /// The tablet and tool handles for an event, created when first seen. Vendor and product IDs
+    /// and the device path pass to apps unchanged (docs/06).
+    fn pen_handles(
+        &mut self,
+        tablet: &TabletDescriptor,
+        tool: &TabletToolDescriptor,
+    ) -> (TabletHandle, TabletToolHandle) {
+        let seat = self.seat.tablet_seat();
+        let dh = self.dh.clone();
+        let t = seat
+            .get_tablet(tablet)
+            .unwrap_or_else(|| seat.add_tablet::<Koreink>(&dh, tablet));
+        let tool = seat.add_tool::<Koreink>(self, &dh, tool);
+        (t, tool)
+    }
+
+    /// The pen came near the panel at panel point `p`, or left. While it is near, and for a
+    /// moment after, touches are a resting hand (docs/06 "Palm rejection").
+    pub fn pen_proximity(
+        &mut self,
+        tablet: &TabletDescriptor,
+        tool: &TabletToolDescriptor,
+        p: (f64, f64),
+        near: bool,
+        time: u32,
+    ) {
+        let now = self.now();
+        let (t, handle) = self.pen_handles(tablet, tool);
+        if near {
+            self.policy.input(now, Input::PenIn);
+            if self.touches.values().any(|to_app| *to_app)
+                && let Some(touch) = self.seat.get_touch()
+            {
+                touch.cancel(self);
+            }
+            for to_app in self.touches.values_mut() {
+                *to_app = false;
+            }
+            self.matcher.reset();
+            let location = self.panel_to_logical(p);
+            if let Some(focus) = self.surface_under(location) {
+                handle.proximity_in(location, focus, &t, SERIAL_COUNTER.next_serial(), time);
+            }
+        } else {
+            self.policy.input(now, Input::PenOut);
+            self.pen_grab = None;
+            handle.proximity_out(time);
+        }
+    }
+
+    /// The pen moved, or its pressure, tilt or distance changed.
+    pub fn pen_motion(
+        &mut self,
+        tablet: &TabletDescriptor,
+        tool: &TabletToolDescriptor,
+        p: (f64, f64),
+        axes: PenAxes,
+        time: u32,
+    ) {
+        let (t, handle) = self.pen_handles(tablet, tool);
+        if let Some(v) = axes.pressure {
+            handle.pressure(v);
+        }
+        if let Some(v) = axes.tilt {
+            handle.tilt(v);
+        }
+        if let Some(v) = axes.distance {
+            handle.distance(v);
+        }
+        let location = self.panel_to_logical(p);
+        let focus = match &self.pen_grab {
+            Some(grab) => Some(grab.clone()),
+            None => self.surface_under(location),
+        };
+        handle.motion(location, focus, &t, SERIAL_COUNTER.next_serial(), time);
+    }
+
+    /// The pen tip touched the panel or lifted.
+    pub fn pen_tip(
+        &mut self,
+        tablet: &TabletDescriptor,
+        tool: &TabletToolDescriptor,
+        p: (f64, f64),
+        down: bool,
+        time: u32,
+    ) {
+        let (_, handle) = self.pen_handles(tablet, tool);
+        if down {
+            let location = self.panel_to_logical(p);
+            self.pen_grab = self.surface_under(location);
+            if let Some(window) = self.space.element_under(location).map(|(w, _)| w.clone()) {
+                self.focus(Some(window));
+            }
+            handle.tip_down(SERIAL_COUNTER.next_serial(), time);
+        } else {
+            handle.tip_up(time);
+            self.pen_grab = None;
+        }
+        let now = self.now();
+        self.policy.input(now, Input::PenIn);
+    }
+
+    /// A button on the pen.
+    pub fn pen_button(
+        &mut self,
+        tablet: &TabletDescriptor,
+        tool: &TabletToolDescriptor,
+        button: u32,
+        pressed: bool,
+        time: u32,
+    ) {
+        let (_, handle) = self.pen_handles(tablet, tool);
+        let state = if pressed {
+            smithay::backend::input::ButtonState::Pressed
+        } else {
+            smithay::backend::input::ButtonState::Released
+        };
+        handle.button(button, state, SERIAL_COUNTER.next_serial(), time);
+    }
+
+    /// The surface under a point of the turned picture, with its origin.
+    pub fn surface_under(
+        &self,
+        location: Point<f64, Logical>,
+    ) -> Option<(WlSurface, Point<f64, Logical>)> {
+        let layers = layer_map_for_output(&self.output);
+        let layer_at = |layer: Layer| {
+            layers.layer_under(layer, location).and_then(|l| {
+                let loc = layers.layer_geometry(l)?.loc;
+                l.surface_under(location - loc.to_f64(), WindowSurfaceType::ALL)
+                    .map(|(s, p)| (s, (p + loc).to_f64()))
+            })
+        };
+        if let Some(hit) = layer_at(Layer::Overlay).or_else(|| layer_at(Layer::Top)) {
+            return Some(hit);
+        }
+        let window = self
+            .space
+            .element_under(location)
+            .and_then(|(window, loc)| {
+                window
+                    .surface_under(
+                        location - loc.to_f64(),
+                        smithay::desktop::WindowSurfaceType::ALL,
+                    )
+                    .map(|(s, p)| (s, (p + loc).to_f64()))
+            });
+        window
+            .or_else(|| layer_at(Layer::Bottom))
+            .or_else(|| layer_at(Layer::Background))
+    }
+
+    /// Lay out layer surfaces again and give windows the room left. Windows are told their new
+    /// size when it changed, for example when the on-screen keyboard appears.
+    fn layout_changed(&mut self) {
+        let zone = {
+            let mut map = layer_map_for_output(&self.output);
+            map.arrange();
+            map.non_exclusive_zone()
+        };
+        if zone == self.window_zone {
+            return;
+        }
+        self.window_zone = zone;
+        let windows: Vec<Window> = self.space.elements().cloned().collect();
+        for w in windows {
+            self.space.map_element(w.clone(), zone.loc, false);
+            if let Some(t) = w.toplevel() {
+                self.configure_full(t);
+                t.send_pending_configure();
+            }
+        }
+        self.pending = true;
     }
 
     /// Size of the space absolute pointer positions arrive in.
@@ -330,6 +987,8 @@ impl Koreink {
             }
         } else {
             self.adapter = Some(link);
+            // A new adapter learns the mode and app in front at once.
+            self.mode_changed();
         }
     }
 
@@ -347,6 +1006,7 @@ impl Koreink {
     pub fn session_resumed(&mut self) {
         if self.presenter.resume() {
             self.full_refresh();
+            self.natural_break(Break::Wake);
         }
     }
 
@@ -362,6 +1022,24 @@ impl Koreink {
         self.draw.reset();
         self.remap = true;
         self.pending = true;
+    }
+
+    /// The mode for the app in front: its own, or the one for all apps. Tells the policy and the
+    /// adapter.
+    pub fn mode_changed(&mut self) {
+        let mode = self
+            .focused_app
+            .as_ref()
+            .and_then(|a| self.settings.app_modes.get(a))
+            .copied()
+            .unwrap_or(self.settings.mode);
+        self.policy.set_mode(mode);
+        if let Some(a) = self.adapter.as_mut()
+            && a.mode(mode, self.focused_app.as_deref()).is_err()
+        {
+            self.adapter = None;
+        }
+        self.state_changed = true;
     }
 
     /// Ask for a table for the current settings. The event loop builds it.
@@ -439,7 +1117,7 @@ impl Koreink {
             "tone".into(),
             json!({"value": tone_mode, "strength": tone.strength, "contrast": tone.contrast}),
         );
-        m.insert("rotation".into(), json!(0));
+        m.insert("rotation".into(), json!(self.rotation.degrees()));
         m.insert("size".into(), json!([w, h]));
         m.insert("simulate".into(), json!(self.simulate));
         m.insert("commits".into(), json!(self.commits.total));
@@ -484,11 +1162,7 @@ impl Koreink {
 
     /// Size and states every app window gets: the whole panel, maximized and active.
     fn configure_full(&self, toplevel: &ToplevelSurface) {
-        let (w, h) = self.screen.size();
-        let size = (
-            i32::try_from(w).unwrap_or(i32::MAX),
-            i32::try_from(h).unwrap_or(i32::MAX),
-        );
+        let size = (self.window_zone.size.w, self.window_zone.size.h);
         toplevel.with_pending_state(|s| {
             s.size = Some(size.into());
             s.states.set(xdg_toplevel::State::Maximized);
@@ -581,6 +1255,23 @@ impl CompositorHandler for Koreink {
         }
         self.send_initial_configure(surface);
         self.popups.commit(surface);
+        let layer = layer_map_for_output(&self.output)
+            .layer_for_surface(surface, WindowSurfaceType::TOPLEVEL)
+            .cloned();
+        if let Some(layer) = layer {
+            let sent = with_states(surface, |states| {
+                states
+                    .data_map
+                    .get::<smithay::wayland::shell::wlr_layer::LayerSurfaceData>()
+                    .and_then(|d| d.lock().ok().map(|d| d.initial_configure_sent))
+                    .unwrap_or(true)
+            });
+            self.layout_changed();
+            layer_map_for_output(&self.output).arrange();
+            if !sent {
+                layer.layer_surface().send_configure();
+            }
+        }
         self.pending = true;
     }
 }
@@ -596,6 +1287,23 @@ impl ShmHandler for Koreink {
 }
 
 impl XdgShellHandler for Koreink {
+    fn app_id_changed(&mut self, surface: ToplevelSurface) {
+        // Apps usually name themselves just after their window got focus.
+        let focused = self
+            .seat
+            .get_keyboard()
+            .and_then(|k| k.current_focus())
+            .is_some_and(|f| &f == surface.wl_surface());
+        if focused {
+            let app = app_id_of(surface.wl_surface());
+            if app != self.focused_app {
+                self.focused_app = app;
+                self.mode_changed();
+                self.gestures_changed();
+            }
+        }
+    }
+
     fn xdg_shell_state(&mut self) -> &mut XdgShellState {
         &mut self.xdg_shell
     }
@@ -603,7 +1311,8 @@ impl XdgShellHandler for Koreink {
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
         self.configure_full(&surface);
         let window = Window::new_wayland_window(surface);
-        self.space.map_element(window.clone(), (0, 0), true);
+        self.space
+            .map_element(window.clone(), self.window_zone.loc, true);
         self.focus(Some(window));
     }
 
@@ -681,6 +1390,13 @@ impl SeatHandler for Koreink {
     fn focus_changed(&mut self, seat: &Seat<Self>, focused: Option<&WlSurface>) {
         let client = focused.and_then(|s| self.dh.get_client(s.id()).ok());
         set_data_device_focus(&self.dh, seat, client);
+        let app = focused.and_then(app_id_of);
+        if app != self.focused_app {
+            self.focused_app = app;
+            self.mode_changed();
+            self.gestures_changed();
+            self.natural_break(Break::Switch);
+        }
     }
 
     fn cursor_image(&mut self, _: &Seat<Self>, _: CursorImageStatus) {}
@@ -711,3 +1427,84 @@ delegate_xdg_decoration!(Koreink);
 delegate_seat!(Koreink);
 delegate_data_device!(Koreink);
 delegate_output!(Koreink);
+delegate_tablet_manager!(Koreink);
+delegate_text_input_manager!(Koreink);
+delegate_input_method_manager!(Koreink);
+delegate_virtual_keyboard_manager!(Koreink);
+delegate_layer_shell!(Koreink);
+
+impl InputMethodHandler for Koreink {
+    /// Candidate windows (fcitx5) sit next to the text being typed; Smithay places them.
+    fn new_popup(&mut self, surface: ImPopupSurface) {
+        let _ = self.popups.track_popup(PopupKind::from(surface));
+        self.pending = true;
+    }
+
+    fn popup_repositioned(&mut self, _: ImPopupSurface) {
+        self.pending = true;
+    }
+
+    fn dismiss_popup(&mut self, surface: ImPopupSurface) {
+        if let Some(parent) = surface.get_parent().map(|p| p.surface.clone()) {
+            let _ = PopupManager::dismiss_popup(&parent, &PopupKind::from(surface));
+        }
+        self.pending = true;
+    }
+
+    fn parent_geometry(&self, parent: &WlSurface) -> Rectangle<i32, Logical> {
+        self.space
+            .elements()
+            .find_map(|w| {
+                (w.toplevel().is_some_and(|t| t.wl_surface() == parent)).then(|| w.geometry())
+            })
+            .unwrap_or_default()
+    }
+}
+
+impl WlrLayerShellHandler for Koreink {
+    fn shell_state(&mut self) -> &mut WlrLayerShellState {
+        &mut self.layer_shell
+    }
+
+    /// The on-screen keyboard, and in M4 the bar, are layer surfaces. All go on the one output.
+    fn new_layer_surface(
+        &mut self,
+        surface: WlrLayerSurface,
+        _output: Option<WlOutput>,
+        _layer: Layer,
+        namespace: String,
+    ) {
+        let mapped =
+            layer_map_for_output(&self.output).map_layer(&LayerSurface::new(surface, namespace));
+        if mapped.is_ok() {
+            self.layout_changed();
+        }
+    }
+
+    fn layer_destroyed(&mut self, surface: WlrLayerSurface) {
+        let found = {
+            let map = layer_map_for_output(&self.output);
+            map.layers()
+                .find(|l| l.layer_surface() == &surface)
+                .cloned()
+        };
+        if let Some(layer) = found {
+            layer_map_for_output(&self.output).unmap_layer(&layer);
+        }
+        self.layout_changed();
+        self.pending = true;
+    }
+}
+
+impl TabletSeatHandler for Koreink {}
+
+/// The app id of a toplevel surface.
+fn app_id_of(surface: &WlSurface) -> Option<String> {
+    with_states(surface, |states| {
+        states
+            .data_map
+            .get::<XdgToplevelSurfaceData>()
+            .and_then(|d| d.lock().ok())
+            .and_then(|d| d.app_id.clone())
+    })
+}

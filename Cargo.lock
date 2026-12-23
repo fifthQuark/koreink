@@ -924,8 +924,18 @@ dependencies = [
  "rustix 1.1.7",
  "serde_json",
  "smithay",
+ "toml_edit",
  "wayland-client",
  "wayland-protocols",
+]
+
+[[package]]
+name = "koreink-adapter-epdd"
+version = "0.1.0"
+dependencies = [
+ "koreink-text",
+ "rustix 1.1.7",
+ "serde_json",
 ]
 
 [[package]]

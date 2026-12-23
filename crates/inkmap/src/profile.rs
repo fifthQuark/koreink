@@ -82,6 +82,9 @@ pub struct Refresh {
     pub settle_ms: u32,
     /// Full refresh after this many screens' worth of change. 0: never.
     pub full_after_area: f64,
+    /// `policy = driver`: the driver picks waveforms itself, so the compositor only passes hints
+    /// and natural breaks (docs/03, D46). `policy = desktop` (default): the compositor decides.
+    pub driver_policy: bool,
 }
 
 impl Default for Refresh {
@@ -93,6 +96,7 @@ impl Default for Refresh {
             motion_area: 0.10,
             settle_ms: 400,
             full_after_area: 12.0,
+            driver_policy: false,
         }
     }
 }
@@ -116,6 +120,9 @@ pub struct Panel {
     pub match_compatible: Option<String>,
     /// KMS connector name this profile fits.
     pub match_output: Option<String>,
+    /// DRM driver name of the card that shows this panel, such as `onyx-epd`. Also picks that
+    /// card when a device has several (D46).
+    pub match_driver: Option<String>,
     /// Panel black, linear sRGB relative to paper white.
     pub black: Rgb,
     /// `cfa`: colors with one filter channel fully on, in R, G, B order.
@@ -383,6 +390,7 @@ impl Panel {
             .get("match", "compatible")
             .and_then(|(v, _)| nonempty(v));
         let match_output = raw.get("match", "output").and_then(|(v, _)| nonempty(v));
+        let match_driver = raw.get("match", "driver").and_then(|(v, _)| nonempty(v));
 
         let color = |key: &str| -> Result<Option<Rgb>, ProfileError> {
             raw.get("color", key)
@@ -471,6 +479,11 @@ impl Panel {
         if let Some((v, l)) = raw.get("refresh", "full_after_area") {
             refresh.full_after_area = number(v, l, "full_after_area", 0.0, 1000.0)?;
         }
+        refresh.driver_policy = match raw.get("refresh", "policy") {
+            None | Some(("desktop", _)) => false,
+            Some(("driver", _)) => true,
+            Some((_, l)) => return Err(err(l, ProfileErrorKind::BadValue("policy".to_owned()))),
+        };
 
         let panel = Panel {
             name,
@@ -481,6 +494,7 @@ impl Panel {
             dither,
             match_compatible,
             match_output,
+            match_driver,
             black,
             primaries,
             pattern,

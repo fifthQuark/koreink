@@ -130,6 +130,21 @@ crash the shell, and can be written in any language.
 **D22. No reading-progress sync in Kore Ink.** It depends on the reader, and the owner asked for it only if it did not.
 See `docs/07`.
 
+**D47. Details settled while building M3, 2026-12-23.** Small choices made without the owner, listed so they can be changed.
+- Rotation numbers are how far the **picture** is turned clockwise on the panel. A tablet held a quarter turn clockwise shows the picture at 270. Wayland counts output transforms the other way, so 90 is sent as `_270`.
+- Gestures: a swipe from an edge travels 10 mm; "and hold" is 500 ms; a touch on an edge that is not a gesture within 1 s goes to the app. Pixels per millimetre assume 300 per inch until panels report their size.
+- `gestures.toml`: `edge-size = "small|normal|large"`, `gesture = "action"` lines, and `[app."<id>"]` sections with their own lines or `off = true`. Lines not understood are skipped and named in the log.
+- The way out also works when an app turned gestures off: two swipes up from the bottom within 2 s are Home.
+- Page buttons: data files are `/usr/share/koreink/buttons/*.toml` (format in `crates/koreink/src/buttons.rs`); entries at the same place are one physical button sending different codes. Devices that already send page keys are left alone, so their holds repeat as the app likes. Holding repeats after 600 ms, then once per finished refresh.
+- `[match] driver` matches the name of the card's device or of its kernel driver in sysfs, so no card is opened to learn it. A profile that names a driver never falls back to another card.
+- Smithay 0.7.1 sends a tablet's product ID where the vendor ID belongs; Kore Ink swaps them before Smithay sees them.
+
+**D46. Owner's answers for M3, 2026-12-23.**
+- M3 must fit the owner's Linux port for the Boox Go Color 7 Gen 2 (`~/boox-gc7g2-port`). There the panel is a KMS card, `onyx-epd` (1264×1680, damage clips), and the port's userspace daemon `epdd` drives the panel: waveforms, temperature, the CFA pick, its own automatic waveform choice, motion detection and a pen fast path. Per-app settings live in epdd's `apps.conf`.
+- **Split on that tablet: "in between".** epdd keeps choosing the waveform of every update. Kore Ink owns what epdd cannot see: the per-app mode chosen in Kore Ink, which app is in front, and natural breaks (page turn, "full clean every N pages", app switch, going home, waking). A new `adapters/epdd` turns these into epdd commands. Kore Ink's own motion and settle rules are off there. The profile says so with `policy = driver` (`docs/03`, "Avoiding double processing"). epdd needs one small change in the port, a `clean` command on its user-writable app FIFO; Kore Ink does not edit the port.
+- **Hints gain two optional fields**, `why` (`typing`, `motion`, `pen`, `menu`, `page`, `settle`, `wake`, `switch`) and `color` (true or false), so adapters can pick between waveforms of one class (DU or A2, GL16 or GCC16). The four classes stay. Adapters ignore fields they do not know.
+- The owner approved downloading fcitx5, its GTK 4 module, Chinese and Japanese input, and squeekboard into the Alpine test machine (91 packages, about 241 MiB).
+
 **D45. Details settled while building M2, 2026-12-23.** Small choices `docs/plans/m2.md` said I would settle and report:
 - KMS keeps one dumb buffer on screen. A commit writes only the changed rectangles into it and passes them to the driver as `DIRTYFB` clip rectangles, which e-ink DRM drivers turn into partial refreshes and virtio-gpu into partial uploads. No second buffer and no page flips: an e-ink panel reads the buffer when told to.
 - The KMS backend sits behind a `kms` cargo feature, on by default. Building it needs the libseat, libinput and libudev headers. `scripts/run-sim.sh` and `scripts/shot.sh` build without it, and fall back to the Debian container when the host lacks the other development files.
@@ -236,6 +251,10 @@ Reader does it. Kore Ink offers only the general `opens` hook and the default-re
 | Combining windows, mapping, refresh policy | `koreink` on Smithay | **New.** No existing project found does this |
 | Nested development window | Smithay `backend_winit`, behind the `nested` feature (D42) | Reused |
 | Real screens (KMS) | Smithay `backend_drm`, `backend_session_libseat`, `backend_libinput`, `backend_udev`, behind the `kms` feature (D45) | Reused |
+| Gestures and page buttons | Pure matchers in `koreink`; settings files read with `toml_edit` (already in the build through Smithay's macros) | **New, small** |
+| Pen | Smithay `tablet_manager` (tablet-v2) | Reused |
+| Typing protocols and the keyboard's place on screen | Smithay `text_input`, `input_method`, `virtual_keyboard`, `wlr_layer` | Reused |
+| epdd on the Go Color 7 Gen 2 port | `adapters/epdd`: modes and breaks as lines for epdd's FIFO | **New, small** |
 | Headless output | Small backend in `koreink`: fixed-size output and a timer | **New, small.** Smithay 0.7.1 has none |
 | Color mapping | `inkmap` | **New** |
 | Bar, library and apps pages, settings | `koreink-shell` | **New, small** |

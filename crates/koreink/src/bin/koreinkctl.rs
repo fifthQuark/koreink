@@ -155,10 +155,17 @@ fn build(text: &Text, command: &str, rest: &[String]) -> Result<Option<Value>, E
             println!("{}", tr!(text, "ctl-version", version = koreink::VERSION));
             return Ok(None);
         }
-        "get-state" | "subscribe" | "refresh" | "home" | "rotate" => {
+        "get-state" | "subscribe" | "refresh" | "home" => {
             none()?;
             json!({"cmd": command})
         }
+        "rotate" => match free.as_slice() {
+            [] => json!({"cmd": command}),
+            _ => {
+                let deg: u32 = one(&["0", "90", "180", "270"])?.parse().unwrap_or(0);
+                json!({"cmd": command, "value": deg})
+            }
+        },
         "set-color" => json!({"cmd": command, "value": one(&["auto", "off"])?}),
         "set-mode" => json!({
             "cmd": command,

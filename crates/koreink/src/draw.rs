@@ -93,8 +93,13 @@ impl Draw {
         };
         self.age = 1;
         let (w, h) = (self.w, self.h);
+        // Damage comes in the turned output's space; the image is in panel pixels.
+        let transform = output.current_transform();
+        let turned =
+            transform.transform_size(smithay::utils::Size::<i32, _>::from((w as i32, h as i32)));
         let rects: Vec<Rect> = damage
             .iter()
+            .map(|r| transform.invert().transform_rect_in(*r, &turned))
             .filter_map(|r| {
                 let x0 = usize::try_from(r.loc.x.max(0)).ok()?;
                 let y0 = usize::try_from(r.loc.y.max(0)).ok()?;

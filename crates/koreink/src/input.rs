@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Basic input for M2: keys to the focused window, and an absolute pointer that focuses what it
-//! clicks. Enough to use an app nested or on KMS. Touch, gestures, rotation and the on-screen
-//! keyboard come in M3 (docs/05).
+//! Input from libinput or the nested window: keys (with page buttons, docs/04), pointer, touch
+//! (through the gesture matcher) and pen (tablet-v2, docs/06), all in panel coordinates and then
+//! turned with the picture.
 
 use smithay::backend::input::{
-    AbsolutePositionEvent, Axis, Event, InputBackend, InputEvent, KeyboardKeyEvent,
-    PointerAxisEvent, PointerButtonEvent, PointerMotionEvent,
+    AbsolutePositionEvent, Axis, Device, Event, InputBackend, InputEvent, KeyboardKeyEvent,
+    PointerAxisEvent, PointerButtonEvent, PointerMotionEvent, ProximityState,
+    TabletToolButtonEvent, TabletToolEvent, TabletToolProximityEvent, TabletToolTipEvent,
+    TabletToolTipState, TouchEvent,
 };
-use smithay::desktop::WindowSurfaceType;
+use smithay::wayland::tablet_manager::TabletDescriptor;
+
+use crate::state::PenAxes;
 use smithay::input::keyboard::FilterResult;
 use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent};
 use smithay::utils::{Logical, Point, SERIAL_COUNTER};
@@ -24,6 +28,12 @@ pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
             let serial = SERIAL_COUNTER.next_serial();
             let time = Event::time_msec(&event);
             let pressed = event.state() == smithay::backend::input::KeyState::Pressed;
+            // Page buttons are translated before the keyboard map, and only for their device.
+            let code = event.key_code().raw().saturating_sub(8);
+            let device = Event::device(&event);
+            if state.page_key(&device.name(), code, pressed) {
+                return;
+            }
             if let Some(keyboard) = state.seat.get_keyboard() {
                 let vt = keyboard.input::<i32, _>(
                     state,
@@ -46,22 +56,83 @@ pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
         }
         InputEvent::PointerMotionAbsolute { event } => {
             let (aw, ah) = state.input_area();
-            let Some(location) = state.to_panel(event.x_transformed(aw), event.y_transformed(ah))
-            else {
+            let Some(p) = state.to_panel(event.x_transformed(aw), event.y_transformed(ah)) else {
                 return;
             };
+            let location = state.panel_to_logical((p.x, p.y));
             pointer_to(state, location, Event::time_msec(&event));
         }
         InputEvent::PointerMotion { event } => {
             let Some(pointer) = state.seat.get_pointer() else {
                 return;
             };
-            let (w, h) = state.screen.size();
+            let (w, h) = state.logical_size();
             let mut to = pointer.current_location() + event.delta();
-            to.x = to.x.clamp(0.0, w as f64 - 1.0);
-            to.y = to.y.clamp(0.0, h as f64 - 1.0);
+            to.x = to.x.clamp(0.0, w - 1.0);
+            to.y = to.y.clamp(0.0, h - 1.0);
             pointer_to(state, to, Event::time_msec(&event));
         }
+        InputEvent::TouchDown { event } => {
+            if let Some(p) = touch_point(state, &event) {
+                state.touch_down(slot(&event), p, Event::time_msec(&event));
+            }
+        }
+        InputEvent::TouchMotion { event } => {
+            if let Some(p) = touch_point(state, &event) {
+                state.touch_motion(slot(&event), p, Event::time_msec(&event));
+            }
+        }
+        InputEvent::TouchUp { event } => {
+            state.touch_up(slot(&event), Event::time_msec(&event));
+        }
+        InputEvent::TabletToolProximity { event } => {
+            if let Some(p) = touch_point(state, &event) {
+                let tablet = tablet_of(&Event::device(&event));
+                let near = event.state() == ProximityState::In;
+                state.pen_proximity(&tablet, &event.tool(), p, near, Event::time_msec(&event));
+                if near {
+                    state.pen_motion(
+                        &tablet,
+                        &event.tool(),
+                        p,
+                        axes(&event),
+                        Event::time_msec(&event),
+                    );
+                }
+            }
+        }
+        InputEvent::TabletToolAxis { event } => {
+            if let Some(p) = touch_point(state, &event) {
+                let tablet = tablet_of(&Event::device(&event));
+                state.pen_motion(
+                    &tablet,
+                    &event.tool(),
+                    p,
+                    axes(&event),
+                    Event::time_msec(&event),
+                );
+            }
+        }
+        InputEvent::TabletToolTip { event } => {
+            if let Some(p) = touch_point(state, &event) {
+                let tablet = tablet_of(&Event::device(&event));
+                let down = event.tip_state() == TabletToolTipState::Down;
+                state.pen_tip(&tablet, &event.tool(), p, down, Event::time_msec(&event));
+            }
+        }
+        InputEvent::TabletToolButton { event } => {
+            let tablet = tablet_of(&Event::device(&event));
+            let pressed = event.button_state() == smithay::backend::input::ButtonState::Pressed;
+            state.pen_button(
+                &tablet,
+                &event.tool(),
+                event.button(),
+                pressed,
+                Event::time_msec(&event),
+            );
+        }
+        InputEvent::TouchCancel { .. } => state.touch_cancel(),
+        InputEvent::TouchFrame { .. } => state.touch_frame(),
         InputEvent::PointerButton { event } => {
             let serial = SERIAL_COUNTER.next_serial();
             let Some(pointer) = state.seat.get_pointer() else {
@@ -105,18 +176,45 @@ pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
     }
 }
 
+/// The tablet as apps should see it. Smithay 0.7.1 stores libinput's IDs as (product, vendor) and
+/// sends them in that order where tablet-v2 expects (vendor, product), so they are stored the
+/// other way round here; apps then get them unchanged (docs/06).
+pub fn tablet_of<D: Device>(device: &D) -> TabletDescriptor {
+    let mut t = TabletDescriptor::from(device);
+    t.usb_id = t.usb_id.map(|(product, vendor)| (vendor, product));
+    t
+}
+
+/// Pressure, tilt and distance of a pen event, where they changed.
+fn axes<E: TabletToolEvent<B>, B: InputBackend>(event: &E) -> PenAxes {
+    PenAxes {
+        pressure: event.pressure_has_changed().then(|| event.pressure()),
+        tilt: (event.tilt_has_changed()).then(|| event.tilt()),
+        distance: event.distance_has_changed().then(|| event.distance()),
+    }
+}
+
+/// Touch slot as a number; devices without slots (reported as -1) use 0.
+fn slot<E: TouchEvent<B>, B: InputBackend>(event: &E) -> i32 {
+    i32::from(event.slot()).max(0)
+}
+
+/// Panel position of a touch, or `None` outside the panel.
+fn touch_point<E: AbsolutePositionEvent<B>, B: InputBackend>(
+    state: &Koreink,
+    event: &E,
+) -> Option<(f64, f64)> {
+    let (aw, ah) = state.input_area();
+    state
+        .to_panel(event.x_transformed(aw), event.y_transformed(ah))
+        .map(|p| (p.x, p.y))
+}
+
 fn pointer_to(state: &mut Koreink, location: Point<f64, Logical>, time: u32) {
     let Some(pointer) = state.seat.get_pointer() else {
         return;
     };
-    let under = state
-        .space
-        .element_under(location)
-        .and_then(|(window, loc)| {
-            window
-                .surface_under(location - loc.to_f64(), WindowSurfaceType::ALL)
-                .map(|(s, p)| (s, (p + loc).to_f64()))
-        });
+    let under = state.surface_under(location);
     pointer.motion(
         state,
         under,

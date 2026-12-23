@@ -21,6 +21,7 @@ ctl-help =
       focus [ID]                        Bring an app to the front
       close [ID]                        Ask an app to close
       home                              Show Home
+      rotate [0|90|180|270]             Turn the picture clockwise, or a further quarter turn
       shot FILE [--source|--simulated]  Save the screen as a PNG picture
     Options:
       --help     Show this text
@@ -34,6 +35,17 @@ ctl-no-command = No command given. Run “koreinkctl --help” to see what it ca
 
 # Shown when koreinkctl gets a command it does not know. { $command } is what was typed.
 ctl-unknown-command = Unknown command: { $command }. Run “koreinkctl --help” to see what it can do.
+
+# Shown by "koreink-adapter-epdd --help".
+adapter-epdd-help =
+    Usage: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean]
+
+    Tells the epdd panel daemon which mode the app in front uses, through its
+    FIFO (/run/epd/app unless --fifo is given). With --clean, page turns, app
+    changes and waking also ask epdd to clean the screen.
+
+# Shown for an option koreink-adapter-epdd does not know. { $option } is what was typed.
+adapter-epdd-unknown-option = Unknown option: { $option }. Run “koreink-adapter-epdd --help” to see the options.
 
 # Shown when an option needs a value. { $option } is the option, such as --app.
 ctl-needs-value = { $option } needs a value.
@@ -65,7 +77,7 @@ ctl-error-unknown-command = This version of Kore Ink does not know that command.
 # Shown by koreinkctl when Kore Ink refused a value, such as a file path that is not allowed.
 ctl-error-bad-value = Kore Ink refused a value in the request.
 
-# Shown by koreinkctl for a command that a later version of Kore Ink will do, such as rotate.
+# Shown by koreinkctl for a command that a later version of Kore Ink will do, such as home before the shell exists.
 ctl-error-not-yet = This version of Kore Ink cannot do that yet.
 
 # Shown by koreinkctl focus or close when no app window matches.
@@ -140,6 +152,13 @@ compositor-cannot-start = Kore Ink could not start: { $reason }
 
 # Shown when another Kore Ink already uses the control socket. { $path } is the socket, { $reason } a technical detail.
 compositor-control-in-use = Kore Ink could not use { $path }. Is it already running? ({ $reason })
+
+# A line in the gestures settings file was not understood and is left out; the rest still works.
+# { $key } is the setting's name, empty when the whole file could not be read.
+compositor-gestures-skipped = Kore Ink skipped "{ $key }" in { $path }, which it did not understand.
+
+# A page button data file could not be read and is left out. { $path } is the file.
+compositor-buttons-skipped = Kore Ink skipped the page button file { $path }, which it did not understand.
 
 # Shown on start, for people running koreink by hand. { $socket } is a name such as wayland-1.
 compositor-running = Kore Ink is running. Apps can connect with WAYLAND_DISPLAY={ $socket }.

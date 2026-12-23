@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Pen checks from docs/06: a recorded pen log replayed into the compositor reaches a tablet-v2
+//! client with the same pressure, tilt and IDs; a palm during a stroke gives no input; the pen
+//! lands right in all four rotations.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
+
+mod common;
+
+use std::sync::mpsc::channel;
+use std::time::Duration;
+
+use common::{Client, Cmd, PenSeen, compositor, connect, run_for};
+use koreink::rotation::Rotation;
+use koreink::run::Compositor;
+use koreink::state::PenAxes;
+use smithay::backend::input::{TabletToolCapabilities, TabletToolDescriptor, TabletToolType};
+use smithay::wayland::tablet_manager::TabletDescriptor;
+
+const W: usize = 300;
+const H: usize = 400;
+/// Vendor and product of the pen in the log.
+const VID: u32 = 0x2d1f;
+const PID: u32 = 0x0095;
+
+/// The tablet as `input::tablet_of` builds it from a libinput device with these IDs.
+fn tablet() -> TabletDescriptor {
+    TabletDescriptor {
+        name: "Test Pen".into(),
+        usb_id: Some((VID, PID)),
+        syspath: None,
+    }
+}
+
+fn pen() -> TabletToolDescriptor {
+    TabletToolDescriptor {
+        tool_type: TabletToolType::Pen,
+        hardware_serial: 7,
+        hardware_id_wacom: 0,
+        capabilities: TabletToolCapabilities::PRESSURE | TabletToolCapabilities::TILT,
+    }
+}
+
+/// A recorded pen event.
+#[derive(Clone, Copy)]
+enum Rec {
+    Near((f64, f64)),
+    Away((f64, f64)),
+    Move((f64, f64), f64, (f64, f64)),
+    Tip((f64, f64), bool),
+}
+
+/// A short stroke: near, down, five moves with rising pressure and changing tilt, up, away.
+fn stroke() -> Vec<Rec> {
+    let mut log = vec![Rec::Near((100.0, 100.0)), Rec::Tip((100.0, 100.0), true)];
+    for i in 1..=5 {
+        let f = f64::from(i);
+        log.push(Rec::Move(
+            (100.0 + 10.0 * f, 100.0 + 5.0 * f),
+            0.15 * f,
+            (-20.0 + 4.0 * f, 10.0 - f),
+        ));
+    }
+    log.push(Rec::Tip((150.0, 125.0), false));
+    log.push(Rec::Away((150.0, 125.0)));
+    log
+}
+
+fn replay(c: &mut Compositor, log: &[Rec]) {
+    let (t, p) = (tablet(), pen());
+    for (i, r) in log.iter().enumerate() {
+        let time = i as u32 * 8;
+        match *r {
+            Rec::Near(at) => {
+                c.state.pen_proximity(&t, &p, at, true, time);
+                c.state.pen_motion(&t, &p, at, PenAxes::default(), time);
+            }
+            Rec::Away(at) => c.state.pen_proximity(&t, &p, at, false, time),
+            Rec::Move(at, pressure, tilt) => c.state.pen_motion(
+                &t,
+                &p,
+                at,
+                PenAxes {
+                    pressure: Some(pressure),
+                    tilt: Some(tilt),
+                    distance: None,
+                },
+                time,
+            ),
+            Rec::Tip(at, down) => c.state.pen_tip(&t, &p, at, down, time),
+        }
+        run_for(c, Duration::from_millis(8));
+    }
+}
+
+fn ask<T>(
+    c: &mut Compositor,
+    client: &Client,
+    cmd: impl FnOnce(std::sync::mpsc::Sender<T>) -> Cmd,
+) -> T {
+    let (tx, rx) = channel();
+    client.tx.send(cmd(tx)).unwrap();
+    for _ in 0..1000 {
+        run_for(c, Duration::from_millis(10));
+        if let Ok(v) = rx.try_recv() {
+            return v;
+        }
+    }
+    panic!("client did not answer");
+}
+
+#[test]
+fn a_replayed_pen_log_reaches_the_app_unchanged() {
+    let mut c = compositor("generic-mono16", W, H);
+    let client = connect(&mut c);
+    replay(&mut c, &stroke());
+    let seen = ask(&mut c, &client, Cmd::Pen);
+    assert!(
+        seen.contains(&PenSeen::Tablet { vid: VID, pid: PID }),
+        "vendor and product unchanged: {seen:?}"
+    );
+    let order: Vec<&PenSeen> = seen
+        .iter()
+        .filter(|s| matches!(s, PenSeen::In | PenSeen::Down | PenSeen::Up | PenSeen::Out))
+        .collect();
+    assert_eq!(
+        order,
+        [&PenSeen::In, &PenSeen::Down, &PenSeen::Up, &PenSeen::Out]
+    );
+    let pressures: Vec<u32> = seen
+        .iter()
+        .filter_map(|s| match s {
+            PenSeen::Pressure(p) => Some(*p),
+            _ => None,
+        })
+        .collect();
+    let want: Vec<u32> = (1..=5)
+        .map(|i| (0.15 * f64::from(i) * 65535.0).round() as u32)
+        .collect();
+    assert_eq!(pressures, want);
+    let tilts: Vec<(f64, f64)> = seen
+        .iter()
+        .filter_map(|s| match s {
+            PenSeen::Tilt(x, y) => Some((*x, *y)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(tilts.len(), 5);
+    for (i, (x, y)) in tilts.iter().enumerate() {
+        let f = (i + 1) as f64;
+        // tablet-v2 carries tilt as 24.8 fixed point.
+        assert!((x - (-20.0 + 4.0 * f)).abs() < 0.01 && (y - (10.0 - f)).abs() < 0.01);
+    }
+    let last = seen.iter().rev().find_map(|s| match s {
+        PenSeen::Motion(x, y) => Some((*x, *y)),
+        _ => None,
+    });
+    assert_eq!(last, Some((150.0, 125.0)));
+}
+
+#[test]
+fn a_palm_during_a_stroke_gives_no_input() {
+    let mut c = compositor("generic-mono16", W, H);
+    let client = connect(&mut c);
+    let log = stroke();
+    let (head, tail) = log.split_at(4);
+    replay(&mut c, head);
+    // The hand rests on the panel mid-stroke, and moves.
+    c.state.touch_down(0, (200.0, 300.0), 100);
+    c.state.touch_frame();
+    c.state.touch_motion(0, (210.0, 310.0), 110);
+    c.state.touch_frame();
+    replay(&mut c, tail);
+    c.state.touch_up(0, 200);
+    c.state.touch_frame();
+    run_for(&mut c, Duration::from_millis(400));
+    assert!(
+        ask(&mut c, &client, Cmd::Touches).is_empty(),
+        "no touch reached the app"
+    );
+    // Well after the pen left, touch works again.
+    c.state.touch_down(1, (50.0, 50.0), 900);
+    c.state.touch_frame();
+    c.state.touch_up(1, 950);
+    c.state.touch_frame();
+    run_for(&mut c, Duration::from_millis(400));
+    assert_eq!(ask(&mut c, &client, Cmd::Touches), vec![(50.0, 50.0)]);
+}
+
+#[test]
+fn a_touch_already_down_is_cancelled_when_the_pen_comes_near() {
+    let mut c = compositor("generic-mono16", W, H);
+    let client = connect(&mut c);
+    // Two-finger gestures are on, so a lone finger is held briefly; let it reach the app first.
+    c.state.touch_down(0, (200.0, 300.0), 0);
+    c.state.touch_frame();
+    run_for(&mut c, Duration::from_millis(300));
+    replay(&mut c, &stroke());
+    c.state.touch_motion(0, (220.0, 320.0), 400);
+    c.state.touch_up(0, 410);
+    c.state.touch_frame();
+    run_for(&mut c, Duration::from_millis(100));
+    // The app saw the finger go down once; nothing after the pen came near.
+    assert_eq!(ask(&mut c, &client, Cmd::Touches), vec![(200.0, 300.0)]);
+}
+
+#[test]
+fn pen_position_is_right_in_all_four_rotations() {
+    for deg in [0, 90, 180, 270] {
+        let r = Rotation::from_degrees(deg).unwrap();
+        let mut c = compositor("generic-mono16", W, H);
+        c.state.set_rotation(r);
+        let client = connect(&mut c);
+        let at = (60.0, 90.0);
+        replay(&mut c, &[Rec::Near(at), Rec::Away(at)]);
+        let seen = ask(&mut c, &client, Cmd::Pen);
+        let got = seen.iter().find_map(|s| match s {
+            PenSeen::Motion(x, y) => Some((*x, *y)),
+            _ => None,
+        });
+        let want = r.to_logical(at, (W as f64, H as f64));
+        assert_eq!(got, Some(want), "{deg}°");
+    }
+}

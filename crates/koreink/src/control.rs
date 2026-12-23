@@ -247,12 +247,12 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
                 }
                 None => state.settings.mode = mode,
             }
-            state.state_changed = true;
+            state.mode_changed();
             Ok(none)
         }
         Request::SetAppMode { app_id, mode } => {
             state.settings.app_modes.insert(app_id, mode);
-            state.state_changed = true;
+            state.mode_changed();
             Ok(none)
         }
         Request::SetTone { tone, app_id } => {
@@ -266,7 +266,14 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             Ok(none)
         }
         Request::Home => Err(ErrorCode::NoShell),
-        Request::Rotate => Err(ErrorCode::NotYet),
+        Request::Rotate(deg) => {
+            let r = match deg {
+                Some(d) => crate::rotation::Rotation::from_degrees(d).ok_or(ErrorCode::BadValue)?,
+                None => state.rotation.next(),
+            };
+            state.set_rotation(r);
+            Ok(none)
+        }
         Request::Focus { app_id } => {
             let w = state
                 .find_window(app_id.as_deref())

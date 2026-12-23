@@ -34,8 +34,15 @@ in the compositor and retire the adapters.
 The compositor listens on `$XDG_RUNTIME_DIR/koreink-refresh.sock` (mode 0600), JSON lines.
 
     adapter -> {"hello":1,"driver":"rockchip_ebc","classes":["fast","text","quality","full"]}
-    koreink   -> {"id":7,"class":"text","rects":[[0,120,1404,60]]}
+    koreink   -> {"id":7,"class":"text","why":"typing","color":false,"rects":[[0,120,1404,60]]}
     adapter -> {"id":7,"ok":true}
+
+- `why` (optional) says what caused the refresh: `typing`, `motion`, `pen`, `menu`, `page`, `settle`,
+  `wake` or `switch`. `color` (optional) says whether the changed area has color. Adapters use them to
+  choose between waveforms of one class, such as DU or A2 for `fast` and GL16 or GCC16 for `text`
+  (D46). Adapters ignore fields they do not know.
+- `{"mode":"auto","app":"org.example.App"}` (no reply) is sent when the mode in use or the app in front changes,
+  for drivers that keep settings per app.
 
 - Send the hint **before** the matching commit and wait up to 5 ms for the reply. On timeout,
   commit anyway. After 3 timeouts in a row, stop waiting until the adapter reconnects.
@@ -86,6 +93,7 @@ motion_window_ms = 600     ; ... within this time means motion
 motion_area = 0.10         ; "large" is this share of the screen
 settle_ms = 400            ; quiet time before the high-quality redraw
 full_after_area = 12.0     ; full refresh after this many screens' worth of change
+policy = desktop           ; desktop | driver: the driver picks waveforms itself (D46)
 ```
 
 1. **Collect.** Gather changes for `min_interval_ms`. After an idle period, draw at once so
@@ -124,6 +132,7 @@ twice causes noise and extra flashing.
 | Dithers by itself | `dither = driver` | Gamut fit only, output 8 bits per channel |
 | Applies the filter pattern | `output = rgb` | No mosaic step |
 | Its own automatic full refresh | `full_after_area = 0` | DE never schedules `full` |
+| Picks a waveform for every update by itself, and keeps it working well | `policy = driver` | DE sends hints, modes and natural breaks only; no motion or settle rules (D46) |
 
 Prefer turning the driver's feature **off** and letting the DE own it, because only the DE
 knows when a page was turned. Never leave both on.

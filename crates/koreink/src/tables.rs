@@ -21,6 +21,67 @@ pub fn panel_dirs() -> Vec<PathBuf> {
     dirs
 }
 
+/// Folders searched for page button data files (docs/04), most specific first:
+/// `KOREINK_BUTTON_DIR`, `/etc/koreink/buttons`, `/usr/share/koreink/buttons`, and in development
+/// builds the repository's `buttons/`.
+pub fn button_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(d) = std::env::var_os("KOREINK_BUTTON_DIR") {
+        dirs.push(PathBuf::from(d));
+    }
+    dirs.push(PathBuf::from("/etc/koreink/buttons"));
+    dirs.push(PathBuf::from("/usr/share/koreink/buttons"));
+    if cfg!(debug_assertions) || std::env::var_os("KOREINK_DEV").is_some() {
+        dirs.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../buttons"));
+    }
+    dirs
+}
+
+/// Read a small text file, at most `max` bytes.
+fn read_small(path: &Path, max: usize) -> Option<String> {
+    use std::io::Read;
+    let file = std::fs::File::open(path).ok()?;
+    let mut text = String::new();
+    file.take(max as u64 + 1).read_to_string(&mut text).ok()?;
+    (text.len() <= max).then_some(text)
+}
+
+/// The page buttons of this device and the person's choices. A file with a problem is left out
+/// and named in the second value; a file name found earlier wins over the same name later.
+pub fn page_buttons() -> (crate::buttons::Buttons, Vec<PathBuf>) {
+    use crate::buttons::{Buttons, Chosen, DataFile, MAX_FILE};
+    let mut seen = std::collections::HashSet::new();
+    let mut files = Vec::new();
+    let mut bad = Vec::new();
+    for dir in button_dirs() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        let mut paths: Vec<PathBuf> = entries
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+            .collect();
+        paths.sort();
+        for path in paths.into_iter().take(256) {
+            let Some(name) = path.file_name().map(|n| n.to_owned()) else {
+                continue;
+            };
+            if !seen.insert(name) {
+                continue;
+            }
+            match read_small(&path, MAX_FILE).map(|t| DataFile::parse(&t)) {
+                Some(Ok(f)) => files.push(f),
+                _ => bad.push(path),
+            }
+        }
+    }
+    let chosen = crate::gesture::settings_path()
+        .map(|p| p.with_file_name("buttons.toml"))
+        .and_then(|p| read_small(&p, MAX_FILE))
+        .map_or_else(Chosen::standard, |t| Chosen::parse(&t));
+    (Buttons::new(&files, &device_compatible(), chosen), bad)
+}
+
 /// Where a profile was found, by path or by name (`mono16` also finds `generic-mono16.ini`).
 pub fn find_panel(name: &str) -> Option<PathBuf> {
     let direct = Path::new(name);
@@ -133,6 +194,54 @@ pub fn choose_panel(explicit: Option<&str>, output: Option<&str>) -> Result<Pane
     }
 }
 
+/// The screen driver the profile for this device asks for (`[match] driver`), before any screen
+/// is opened: the profile named by `explicit`, else one matching the device tree.
+pub fn wanted_driver(explicit: Option<&str>) -> Option<String> {
+    let panel = match explicit {
+        Some(name) => load_panel(name).ok(),
+        None => matching_panel(all_panels(), &device_compatible(), None),
+    };
+    panel.and_then(|p| p.match_driver)
+}
+
+/// Names a DRM card is known by without opening it: the name of its device and of the kernel
+/// driver bound to that device, from sysfs. `card` is a path such as `/dev/dri/card0`.
+pub fn card_names(card: &Path) -> Vec<String> {
+    let Some(name) = card.file_name() else {
+        return Vec::new();
+    };
+    let device = Path::new("/sys/class/drm").join(name).join("device");
+    let base = |p: &Path| {
+        std::fs::canonicalize(p)
+            .ok()
+            .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+    };
+    [base(&device), base(&device.join("driver"))]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+/// Which card to open. With a wanted driver, only a card known by that name, and an error
+/// (`Err(driver)`) if there is none: on some tablets another card belongs to the panel's own
+/// refresh program and must never be opened. Without one, `primary`, else the first card.
+pub fn pick_card(
+    cards: &[(PathBuf, Vec<String>)],
+    primary: Option<&Path>,
+    wanted: Option<&str>,
+) -> Result<Option<PathBuf>, String> {
+    if let Some(w) = wanted {
+        return cards
+            .iter()
+            .find(|(_, names)| names.iter().any(|n| n == w))
+            .map(|(p, _)| Some(p.clone()))
+            .ok_or_else(|| w.to_owned());
+    }
+    Ok(primary
+        .map(Path::to_path_buf)
+        .or_else(|| cards.first().map(|(p, _)| p.clone())))
+}
+
 /// `$XDG_CACHE_HOME/koreink`, or `~/.cache/koreink`.
 pub fn cache_dir() -> Option<PathBuf> {
     if let Some(d) = std::env::var_os("XDG_CACHE_HOME").filter(|d| !d.is_empty()) {
@@ -218,5 +327,41 @@ mod tests {
         assert_eq!(pick(&["other"], Some("DSI-1")).as_deref(), Some("a"));
         assert_eq!(pick(&[], Some("HDMI-A-1")), None);
         assert_eq!(pick(&[], None), None);
+    }
+
+    #[test]
+    fn the_wanted_card_is_the_only_one_opened() {
+        use std::path::PathBuf;
+        let card = |n: &str, names: &[&str]| {
+            (
+                PathBuf::from(format!("/dev/dri/{n}")),
+                names.iter().map(|s| s.to_string()).collect::<Vec<_>>(),
+            )
+        };
+        // As on the Go Color 7 Gen 2: the panel's card, the GPU, and the DSI link of epdd.
+        let cards = [
+            card("card0", &["onyx-epd", "faux_driver"]),
+            card("card1", &["5900000.gpu", "msm_adreno"]),
+            card("card2", &["ae00000.display-controller", "msm_dpu"]),
+        ];
+        let primary = Some(std::path::Path::new("/dev/dri/card2"));
+        assert_eq!(
+            super::pick_card(&cards, primary, Some("onyx-epd")),
+            Ok(Some(PathBuf::from("/dev/dri/card0")))
+        );
+        // Missing: an error, never the primary card.
+        assert_eq!(
+            super::pick_card(&cards[1..], primary, Some("onyx-epd")),
+            Err("onyx-epd".to_owned())
+        );
+        // No driver asked for: the primary card, else the first.
+        assert_eq!(
+            super::pick_card(&cards, primary, None),
+            Ok(Some(PathBuf::from("/dev/dri/card2")))
+        );
+        assert_eq!(
+            super::pick_card(&cards, None, None),
+            Ok(Some(PathBuf::from("/dev/dri/card0")))
+        );
     }
 }

@@ -45,18 +45,20 @@ The riskiest original part, and it needs no compositor.
 
 ## M3 Input and refresh policy
 
-- [ ] Touch, pointer, keyboard, on-screen keyboard, rotation
-- [ ] text-input-v3 and input-method-v2 tested with fcitx5, including its candidate window
-- [ ] Squeekboard running, with the six checks in `docs/15`. **Report the results to the owner before building the layout editor**
-- [ ] Page turn buttons (`docs/04`): data files, set up by pressing, rotation, hold, remotes. Tested with recorded key events from the table there
-- [ ] Gesture matcher and `gestures.toml` (`docs/04`), tested with recorded touches. Check: pinch zoom reaches the app
-- [ ] Check: with every gesture set to Nothing, a person can still reach Home and quick settings
-- [ ] Policy state machine with recorded-event tests: typing, scrolling, page turns, video
-- [ ] `adapters/none`, plus timeout and adapter-crash tests
-- [ ] Pen events and palm rejection, with the simulator checks in `docs/06`
+- [x] Touch, pointer, keyboard, on-screen keyboard, rotation
+- [x] text-input-v3 and input-method-v2 tested with fcitx5, including its candidate window
+- [x] Squeekboard running, with the six checks in `docs/15` (results in `docs/plans/m3.md`). **Report the results to the owner before building the layout editor**
+- [x] Page turn buttons (`docs/04`): data files, set up by pressing, rotation, hold, remotes. Tested with recorded key events from the table there.
+      The set-up page itself is in M4; M3 reads what it saves
+- [x] Gesture matcher and `gestures.toml` (`docs/04`), tested with recorded touches. Check: pinch zoom reaches the app
+- [ ] Check: with every gesture set to Nothing, a person can still reach Home and quick settings.
+      Home passes in M3; quick settings needs the bar (tap it), so this finishes in M4
+- [x] Policy state machine with recorded-event tests: typing, scrolling, page turns, video
+- [x] `adapters/none`, plus timeout and adapter-crash tests
+- [x] Pen events and palm rejection, with the simulator checks in `docs/06`
 - [ ] **v2** Pen calibration and pressure curve
-- [ ] Check: scrolling switches to two-level, then settles to full quality
-- [ ] Check: touch and mapped pixels line up in all four rotations
+- [x] Check: scrolling switches to two-level, then settles to full quality
+- [x] Check: touch and mapped pixels line up in all four rotations
 
 ## M4 Shell and readers
 

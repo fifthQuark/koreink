@@ -150,10 +150,17 @@ fn run(text: &Text) -> Result<(), String> {
                 }
                 continue;
             }
+            if let Some(mode) = v.get("mode").and_then(Value::as_str) {
+                let app = v.get("app").and_then(Value::as_str).unwrap_or("-");
+                eprintln!("mode {mode} app {app}"); // text-check: not for people
+                continue;
+            }
             let Some(id) = v.get("id").and_then(Value::as_u64) else {
                 continue;
             };
             let class = v.get("class").and_then(Value::as_str).unwrap_or("");
+            let why = v.get("why").and_then(Value::as_str).unwrap_or("-");
+            let color = v.get("color").and_then(Value::as_bool).unwrap_or(false);
             let rects = v.get("rects").cloned().unwrap_or(Value::Null);
             match v.get("present").and_then(Value::as_u64) {
                 Some(b) => {
@@ -170,11 +177,11 @@ fn run(text: &Text) -> Result<(), String> {
                         })?;
                     }
                     let shown = file.display();
-                    eprintln!("present {id} buffer {b} {class} {rects} -> {shown}"); // text-check: not for people
+                    eprintln!("present {id} buffer {b} {class} why {why} {rects} -> {shown}"); // text-check: not for people
                     send(&stream, &json!({"id": id, "done": true})).map_err(lost)?;
                 }
                 None => {
-                    eprintln!("hint {id} {class} {rects}"); // text-check: not for people
+                    eprintln!("hint {id} {class} why {why} color {color} {rects}"); // text-check: not for people
                     send(&stream, &json!({"id": id, "ok": true})).map_err(lost)?;
                 }
             }

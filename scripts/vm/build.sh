@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Build the Alpine virtual machine used for the KMS checks (D42).
 #   scripts/vm/build.sh
+#   KOREINK_VM_SUITE=typing scripts/vm/build.sh   (fcitx5 and squeekboard, docs/15)
 # The disk, kernel and initramfs go to ${XDG_CACHE_HOME:-~/.cache}/koreink-vm. The first run
 # downloads about 220 MiB of Alpine packages into a container image, koreink-vm:root.
 set -eu
@@ -16,16 +17,31 @@ if ! podman image exists koreink-vm:root; then
     podman commit -q koreink-vm-build koreink-vm:root
     podman rm koreink-vm-build >/dev/null
 fi
+suite=${KOREINK_VM_SUITE:-kms}
+image=koreink-vm:root
+test=guest-test.sh
+if [ "$suite" = typing ]; then
+    # About 240 MiB more of Alpine packages, approved by the owner (M3).
+    if ! podman image exists koreink-vm:typing; then
+        podman rm -f koreink-vm-typing >/dev/null 2>&1 || true
+        podman run --platform linux/amd64 --name koreink-vm-typing koreink-vm:root \
+            apk add -q fcitx5 fcitx5-gtk4 fcitx5-chinese-addons fcitx5-anthy squeekboard
+        podman commit -q koreink-vm-typing koreink-vm:typing
+        podman rm koreink-vm-typing >/dev/null
+    fi
+    image=koreink-vm:typing
+    test=guest-typing.sh
+fi
 # Kore Ink itself, built for musl in the Alpine CI container.
 "$root/scripts/ci.sh" alpine cargo build -q -p koreink -p koreink-adapter-none
 bin="$root/target-alpine/debug"
 podman rm -f koreink-vm-export >/dev/null 2>&1 || true
-podman create -q --name koreink-vm-export koreink-vm:root >/dev/null
+podman create -q --name koreink-vm-export "$image" >/dev/null
 podman export -o "$out/root.tar" koreink-vm-export
 podman rm koreink-vm-export >/dev/null
 # Unpack and pack inside the user namespace, so files keep root as their owner.
 podman unshare sh -eu -c '
-    out=$1 bin=$2 src=$3
+    out=$1 bin=$2 src=$3 test=$4
     rm -rf "$out/root" "$out/disk.img"
     mkdir "$out/root"
     tar -xpf "$out/root.tar" -C "$out/root"
@@ -33,7 +49,9 @@ podman unshare sh -eu -c '
     install -m 0755 "$bin/koreink" "$bin/koreinkctl" "$bin/koreink-adapter-none" "$r/usr/bin/"
     mkdir -p "$r/usr/share/koreink/panels"
     cp "$src"/panels/*.ini "$r/usr/share/koreink/panels/"
-    install -m 0755 "$src/scripts/vm/guest-test.sh" "$r/usr/bin/koreink-vm-test"
+    mkdir -p "$r/usr/share/koreink/buttons"
+    cp "$src"/buttons/*.toml "$r/usr/share/koreink/buttons/"
+    install -m 0755 "$src/scripts/vm/$test" "$r/usr/bin/koreink-vm-test"
     printf "/dev/vda / ext4 rw,relatime 0 1\n" > "$r/etc/fstab"
     echo koreink-vm > "$r/etc/hostname"
     for s in sysinit:devfs sysinit:dmesg sysinit:udev sysinit:udev-trigger sysinit:udev-settle \
@@ -42,10 +60,13 @@ podman unshare sh -eu -c '
         mkdir -p "$r/etc/runlevels/${s%%:*}"
         ln -sf "/etc/init.d/${s#*:}" "$r/etc/runlevels/${s%%:*}/${s#*:}"
     done
+    if [ -e "$r/etc/init.d/dbus" ]; then
+        ln -sf /etc/init.d/dbus "$r/etc/runlevels/default/dbus"
+    fi
     printf "#!/bin/sh\n/usr/bin/koreink-vm-test\n" > "$r/etc/local.d/koreink.start"
     chmod 0755 "$r/etc/local.d/koreink.start"
     cp "$r/boot/vmlinuz-virt" "$r/boot/initramfs-virt" "$out/"
-    mkfs.ext4 -q -L koreink -d "$r" "$out/disk.img" 1536M
+    mkfs.ext4 -q -L koreink -d "$r" "$out/disk.img" 2560M
     rm -rf "$r" "$out/root.tar"
-' sh "$out" "$bin" "$root"
+' sh "$out" "$bin" "$root" "$test"
 echo "$out/disk.img" # text-check: not for people

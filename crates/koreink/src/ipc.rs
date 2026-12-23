@@ -55,8 +55,8 @@ pub enum Request {
         /// The app, or the focused window.
         app_id: Option<String>,
     },
-    /// Turn the screen. Arrives with input in M3.
-    Rotate,
+    /// Turn the picture to this many degrees clockwise, or a further quarter turn.
+    Rotate(Option<u32>),
     /// Save a PNG of the screen at `path`, which must be absolute.
     Shot {
         /// Where to write.
@@ -242,7 +242,15 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
         "home" => Request::Home,
         "focus" => Request::Focus { app_id: app_id()? },
         "close" => Request::Close { app_id: app_id()? },
-        "rotate" => Request::Rotate,
+        "rotate" => match obj.get("value") {
+            None => Request::Rotate(None),
+            Some(d) => Request::Rotate(Some(
+                d.as_u64()
+                    .and_then(|d| u32::try_from(d).ok())
+                    .filter(|d| matches!(d, 0 | 90 | 180 | 270))
+                    .ok_or(ErrorCode::BadValue)?,
+            )),
+        },
         "shot" => {
             let path = PathBuf::from(text("path").ok_or(ErrorCode::BadValue)?);
             if !path.is_absolute() {

@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use inkmap::Rect;
 
 use crate::ipc::LineBuffer;
-use crate::policy::RefreshClass;
+use crate::policy::{Mode, Refresh, RefreshClass};
 use crate::present::Presenter;
 use crate::screen::Screen;
 
@@ -208,10 +208,10 @@ impl Link {
     }
 
     /// Send a hint before a commit and wait briefly for the reply. `Err` means the adapter is gone.
-    pub fn hint(&mut self, class: RefreshClass, rects: &[Rect]) -> std::io::Result<()> {
+    pub fn hint(&mut self, refresh: Refresh, rects: &[Rect]) -> std::io::Result<()> {
         let id = self.id();
-        let class = self.class_for(class);
-        self.send(&json!({"id": id, "class": class, "rects": rect_list(rects)}))?;
+        let msg = self.message(id, refresh, rects, None);
+        self.send(&msg)?;
         if self.timeouts >= MAX_TIMEOUTS {
             // Stopped waiting; drop replies that still arrive.
             while self.read_line(Instant::now())?.is_some() {}
@@ -223,6 +223,29 @@ impl Link {
             self.timeouts += 1;
         }
         Ok(())
+    }
+}
+
+impl Link {
+    /// A hint or present message: id, class, why, color, rectangles, and the buffer for a bridge.
+    fn message(&self, id: u64, refresh: Refresh, rects: &[Rect], present: Option<usize>) -> Value {
+        let mut m = serde_json::Map::new();
+        m.insert("id".into(), json!(id));
+        if let Some(i) = present {
+            m.insert("present".into(), json!(i));
+        }
+        m.insert("class".into(), json!(self.class_for(refresh.class)));
+        if let Some(why) = refresh.why {
+            m.insert("why".into(), json!(why.as_str()));
+        }
+        m.insert("color".into(), json!(refresh.color));
+        m.insert("rects".into(), json!(rect_list(rects)));
+        Value::Object(m)
+    }
+
+    /// Tell the adapter which mode is in use and which app is in front. No reply is expected.
+    pub fn mode(&mut self, mode: Mode, app: Option<&str>) -> std::io::Result<()> {
+        self.send(&json!({"mode": mode.as_str(), "app": app}))
     }
 }
 
@@ -360,7 +383,7 @@ impl Bridge {
         Ok(())
     }
 
-    fn present_to(&mut self, screen: &Screen, class: RefreshClass) -> std::io::Result<()> {
+    fn present_to(&mut self, screen: &Screen, refresh: Refresh) -> std::io::Result<()> {
         let Some(i) = self.free_buffer(Instant::now() + BRIDGE_WAIT)? else {
             return Err(std::io::Error::new(
                 ErrorKind::TimedOut,
@@ -381,8 +404,8 @@ impl Bridge {
             }
         }
         let id = link.id();
-        let class = link.class_for(class);
-        link.send(&json!({"id": id, "present": i, "class": class, "rects": rect_list(&dirty)}))?;
+        let msg = link.message(id, refresh, &dirty, Some(i));
+        link.send(&msg)?;
         if let Some(b) = self.busy.get_mut(i) {
             *b = Some(id);
         }
@@ -392,7 +415,7 @@ impl Bridge {
 }
 
 impl Presenter for Bridge {
-    fn present(&mut self, screen: &Screen, rects: &[Rect], class: RefreshClass, _simulate: bool) {
+    fn present(&mut self, screen: &Screen, rects: &[Rect], refresh: Refresh, _simulate: bool) {
         let full = Rect::new(0, 0, self.w, self.h);
         for d in &mut self.dirty {
             for &r in rects {
@@ -402,7 +425,7 @@ impl Presenter for Bridge {
                 *d = vec![full];
             }
         }
-        if self.link.is_some() && self.present_to(screen, class).is_err() {
+        if self.link.is_some() && self.present_to(screen, refresh).is_err() {
             // The bridge died or is stuck. Keep the session; a restarted bridge gets everything.
             self.link = None;
         }

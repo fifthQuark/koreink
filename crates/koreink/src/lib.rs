@@ -7,8 +7,10 @@
 #![deny(clippy::indexing_slicing)]
 #![deny(clippy::undocumented_unsafe_blocks)]
 
+pub mod buttons;
 pub mod control;
 pub mod draw;
+pub mod gesture;
 pub mod input;
 pub mod ipc;
 #[cfg(feature = "kms")]
@@ -18,6 +20,7 @@ pub mod nested;
 pub mod policy;
 pub mod present;
 pub mod refresh;
+pub mod rotation;
 pub mod run;
 pub mod screen;
 pub mod shot;

@@ -13,7 +13,7 @@ use smithay::utils::{Physical, Rectangle, Size, Transform};
 
 use inkmap::Rect;
 
-use crate::policy::RefreshClass;
+use crate::policy::Refresh;
 use crate::present::{Presenter, simulated};
 use crate::screen::Screen;
 use crate::state::Koreink;
@@ -130,7 +130,7 @@ impl Nested {
 }
 
 impl Presenter for Nested {
-    fn present(&mut self, screen: &Screen, rects: &[Rect], _: RefreshClass, simulate: bool) {
+    fn present(&mut self, screen: &Screen, rects: &[Rect], _: Refresh, simulate: bool) {
         let full = screen.full();
         if simulate {
             let mut sim = std::mem::take(&mut self.sim);

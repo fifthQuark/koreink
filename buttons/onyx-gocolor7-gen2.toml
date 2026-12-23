@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Page buttons of the Boox Go Color 7 Gen 2 (docs/04 "Page turn buttons").
+#
+# From the owner's Linux port of this tablet, read 2026-12-23. Both buttons are on the
+# gpio-keys input device. The lower one (gpio98) sends KEY_PAGEDOWN and was tried on the device;
+# older port kernels sent KEY_VOLUMEDOWN. The upper one (gpio144) sends KEY_VOLUMEUP when it
+# works; on the port it gives no signal yet, and may become KEY_PAGEUP.
+#
+# Only the order is known: upper above lower, on the right edge with the tablet upright.
+# Positions along the edge are placeholders until they are measured on the device (M5).
+compatible = "onyx,gocolor7-gen2"
+
+[[button]]
+device = "gpio-keys"
+code = 115 # KEY_VOLUMEUP, upper
+edge = "right"
+at = 0.45
+
+[[button]]
+device = "gpio-keys"
+code = 104 # KEY_PAGEUP, upper, if the port changes it
+edge = "right"
+at = 0.45
+
+[[button]]
+device = "gpio-keys"
+code = 109 # KEY_PAGEDOWN, lower
+edge = "right"
+at = 0.55
+
+[[button]]
+device = "gpio-keys"
+code = 114 # KEY_VOLUMEDOWN, lower, older port kernels
+edge = "right"
+at = 0.55

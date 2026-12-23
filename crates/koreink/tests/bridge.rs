@@ -15,7 +15,7 @@ use std::os::unix::net::UnixStream;
 use std::time::Duration;
 
 use inkmap::{Lut, Panel, Quality, Rect, Tone};
-use koreink::policy::RefreshClass;
+use koreink::policy::{Refresh, RefreshClass};
 use koreink::present::Presenter;
 use koreink::refresh::{Bridge, Link};
 use koreink::screen::Screen;
@@ -97,7 +97,7 @@ fn frames_go_through_two_buffers_and_wait_for_done() {
 
     // Frame 1: all white, into buffer 0.
     let changed = s.update(&[full], Quality::Full);
-    bridge.present(&s, &changed, RefreshClass::Text, false);
+    bridge.present(&s, &changed, Refresh::plain(RefreshClass::Text), false);
     let m1 = fake.next();
     assert_eq!(m1["present"], 0);
     assert_eq!(m1["class"], "text");
@@ -106,7 +106,7 @@ fn frames_go_through_two_buffers_and_wait_for_done() {
     // Frame 2 while buffer 0 is still held: goes to buffer 1.
     s.shadow_mut()[3 * W + 4] = 0;
     let changed = s.update(&[Rect::new(4, 3, 1, 1)], Quality::Full);
-    bridge.present(&s, &changed, RefreshClass::Full, false);
+    bridge.present(&s, &changed, Refresh::plain(RefreshClass::Full), false);
     let m2 = fake.next();
     assert_eq!(m2["present"], 1);
     assert_eq!(m2["class"], "full");
@@ -132,7 +132,7 @@ fn frames_go_through_two_buffers_and_wait_for_done() {
     });
     s.shadow_mut()[10 * W + 10] = 0;
     let changed = s.update(&[Rect::new(10, 10, 1, 1)], Quality::Full);
-    bridge.present(&s, &changed, RefreshClass::Text, false);
+    bridge.present(&s, &changed, Refresh::plain(RefreshClass::Text), false);
     t.join().unwrap();
     let m3 = fake.next();
     assert_eq!(m3["present"], 0);

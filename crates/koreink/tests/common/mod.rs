@@ -21,12 +21,39 @@ use inkmap::{Frame, FrameMut, Lut, Panel, Quality, Rect, Tone, map};
 use koreink::present::Headless;
 use koreink::run::{Clock, Compositor};
 
+use wayland_client::event_created_child;
 use wayland_client::protocol::{
-    wl_buffer::WlBuffer, wl_compositor::WlCompositor, wl_registry, wl_shm::WlShm,
-    wl_shm_pool::WlShmPool, wl_surface::WlSurface,
+    wl_buffer::WlBuffer, wl_compositor::WlCompositor, wl_registry, wl_seat, wl_seat::WlSeat,
+    wl_shm::WlShm, wl_shm_pool::WlShmPool, wl_surface::WlSurface, wl_touch, wl_touch::WlTouch,
 };
 use wayland_client::{Connection, Dispatch, QueueHandle, delegate_noop};
+use wayland_protocols::wp::tablet::zv2::client::{
+    zwp_tablet_manager_v2::ZwpTabletManagerV2,
+    zwp_tablet_pad_v2::ZwpTabletPadV2,
+    zwp_tablet_seat_v2::{self, ZwpTabletSeatV2},
+    zwp_tablet_tool_v2::{self, ZwpTabletToolV2},
+    zwp_tablet_v2::{self, ZwpTabletV2},
+};
 use wayland_protocols::xdg::shell::client::{xdg_surface, xdg_toplevel, xdg_wm_base};
+
+/// What a tablet-v2 client saw.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PenSeen {
+    /// A tablet with this vendor and product ID.
+    Tablet {
+        vid: u32,
+        pid: u32,
+    },
+    In,
+    Out,
+    Down,
+    Up,
+    Motion(f64, f64),
+    /// 0 to 65535.
+    Pressure(u32),
+    Tilt(f64, f64),
+    Frame,
+}
 
 pub fn panel(name: &str) -> Panel {
     let path = format!("{}/../../panels/{name}.ini", env!("CARGO_MANIFEST_DIR"));
@@ -81,6 +108,10 @@ pub enum Cmd {
     Recommit,
     /// Send back a copy of everything drawn so far.
     Snapshot(Sender<Vec<u32>>),
+    /// Send back where touches went down so far, in window coordinates, and forget them.
+    Touches(Sender<Vec<(f64, f64)>>),
+    /// Send back the tablet-v2 events seen so far, and forget them.
+    Pen(Sender<Vec<PenSeen>>),
     /// Disconnect.
     Quit,
 }
@@ -149,6 +180,12 @@ struct App {
     wm: Option<xdg_wm_base::XdgWmBase>,
     size: Option<(i32, i32)>,
     configured: bool,
+    seat: Option<WlSeat>,
+    touch: Option<WlTouch>,
+    touches: Vec<(f64, f64)>,
+    tablets: Option<ZwpTabletManagerV2>,
+    tablet_seat: Option<ZwpTabletSeatV2>,
+    pen: Vec<PenSeen>,
 }
 
 fn run_client(stream: UnixStream, rx: Receiver<Cmd>, ready: Sender<()>, done: Sender<()>) {
@@ -162,7 +199,17 @@ fn run_client(stream: UnixStream, rx: Receiver<Cmd>, ready: Sender<()>, done: Se
         wm: None,
         size: None,
         configured: false,
+        seat: None,
+        touch: None,
+        touches: Vec::new(),
+        tablets: None,
+        tablet_seat: None,
+        pen: Vec::new(),
     };
+    queue.roundtrip(&mut app).unwrap();
+    if let (Some(m), Some(seat)) = (&app.tablets, &app.seat) {
+        app.tablet_seat = Some(m.get_tablet_seat(seat, &qh, ()));
+    }
     queue.roundtrip(&mut app).unwrap();
     let surface = app.compositor.as_ref().unwrap().create_surface(&qh, ());
     let xdg = app.wm.as_ref().unwrap().get_xdg_surface(&surface, &qh, ());
@@ -238,10 +285,18 @@ fn run_client(stream: UnixStream, rx: Receiver<Cmd>, ready: Sender<()>, done: Se
             Cmd::Snapshot(s) => {
                 s.send(image.clone()).unwrap();
             }
+            Cmd::Touches(s) => {
+                queue.roundtrip(&mut app).unwrap();
+                s.send(std::mem::take(&mut app.touches)).unwrap();
+            }
+            Cmd::Pen(s) => {
+                queue.roundtrip(&mut app).unwrap();
+                s.send(std::mem::take(&mut app.pen)).unwrap();
+            }
             Cmd::Quit => break,
         }
         queue.roundtrip(&mut app).unwrap();
-        done.send(()).unwrap();
+        let _ = done.send(());
     }
 }
 
@@ -262,6 +317,8 @@ impl Dispatch<wl_registry::WlRegistry, ()> for App {
                 "wl_compositor" => app.compositor = Some(registry.bind(name, 4, qh, ())),
                 "wl_shm" => app.shm = Some(registry.bind(name, 1, qh, ())),
                 "xdg_wm_base" => app.wm = Some(registry.bind(name, 2, qh, ())),
+                "wl_seat" => app.seat = Some(registry.bind(name, 7, qh, ())),
+                "zwp_tablet_manager_v2" => app.tablets = Some(registry.bind(name, 1, qh, ())),
                 _ => {}
             }
         }
@@ -317,6 +374,101 @@ impl Dispatch<xdg_toplevel::XdgToplevel, ()> for App {
     }
 }
 
+impl Dispatch<WlSeat, ()> for App {
+    fn event(
+        app: &mut Self,
+        seat: &WlSeat,
+        event: wl_seat::Event,
+        _: &(),
+        _: &Connection,
+        qh: &QueueHandle<Self>,
+    ) {
+        if let wl_seat::Event::Capabilities {
+            capabilities: wayland_client::WEnum::Value(caps),
+        } = event
+            && caps.contains(wl_seat::Capability::Touch)
+            && app.touch.is_none()
+        {
+            app.touch = Some(seat.get_touch(qh, ()));
+        }
+    }
+}
+
+impl Dispatch<WlTouch, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &WlTouch,
+        event: wl_touch::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let wl_touch::Event::Down { x, y, .. } = event {
+            app.touches.push((x, y));
+        }
+    }
+}
+
+impl Dispatch<ZwpTabletSeatV2, ()> for App {
+    fn event(
+        _: &mut Self,
+        _: &ZwpTabletSeatV2,
+        _: zwp_tablet_seat_v2::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+
+    event_created_child!(App, ZwpTabletSeatV2, [
+        zwp_tablet_seat_v2::EVT_TABLET_ADDED_OPCODE => (ZwpTabletV2, ()),
+        zwp_tablet_seat_v2::EVT_TOOL_ADDED_OPCODE => (ZwpTabletToolV2, ()),
+        zwp_tablet_seat_v2::EVT_PAD_ADDED_OPCODE => (ZwpTabletPadV2, ()),
+    ]);
+}
+
+impl Dispatch<ZwpTabletV2, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &ZwpTabletV2,
+        event: zwp_tablet_v2::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let zwp_tablet_v2::Event::Id { vid, pid } = event {
+            app.pen.push(PenSeen::Tablet { vid, pid });
+        }
+    }
+}
+
+impl Dispatch<ZwpTabletToolV2, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &ZwpTabletToolV2,
+        event: zwp_tablet_tool_v2::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        use zwp_tablet_tool_v2::Event as E;
+        let seen = match event {
+            E::ProximityIn { .. } => PenSeen::In,
+            E::ProximityOut => PenSeen::Out,
+            E::Down { .. } => PenSeen::Down,
+            E::Up => PenSeen::Up,
+            E::Motion { x, y } => PenSeen::Motion(x, y),
+            E::Pressure { pressure } => PenSeen::Pressure(pressure),
+            E::Tilt { tilt_x, tilt_y } => PenSeen::Tilt(tilt_x, tilt_y),
+            E::Frame { .. } => PenSeen::Frame,
+            _ => return,
+        };
+        app.pen.push(seen);
+    }
+}
+
+delegate_noop!(App: ignore ZwpTabletManagerV2);
+delegate_noop!(App: ignore ZwpTabletPadV2);
 delegate_noop!(App: ignore WlCompositor);
 delegate_noop!(App: ignore WlSurface);
 delegate_noop!(App: ignore WlShm);

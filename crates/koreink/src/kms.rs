@@ -28,7 +28,7 @@ use smithay::utils::{DeviceFd, Rectangle, Transform};
 
 use inkmap::Rect;
 
-use crate::policy::RefreshClass;
+use crate::policy::Refresh;
 use crate::present::{Presenter, simulated};
 use crate::screen::Screen;
 
@@ -131,18 +131,24 @@ fn pick_output(
 }
 
 impl Kms {
-    /// Take the seat, open its primary GPU and light the first connected output.
-    pub fn open() -> Result<(Kms, KmsSources), KmsError> {
+    /// Take the seat, open the screen's card and light the first connected output. With
+    /// `driver` (the profile's `[match] driver`), only a card known by that name is opened.
+    pub fn open(driver: Option<&str>) -> Result<(Kms, KmsSources), KmsError> {
         let (mut session, notifier) =
             LibSeatSession::new().map_err(|e| KmsError::new("seat", e))?;
         let seat = session.seat();
-        let path: PathBuf = match udev::primary_gpu(&seat) {
-            Ok(Some(p)) => p,
-            _ => udev::all_gpus(&seat)
-                .ok()
-                .and_then(|v| v.into_iter().next())
-                .ok_or_else(|| KmsError("no GPU on this seat".into()))?, // text-check: not for people
-        };
+        let cards: Vec<(PathBuf, Vec<String>)> = udev::all_gpus(&seat)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|p| {
+                let names = crate::tables::card_names(&p);
+                (p, names)
+            })
+            .collect();
+        let primary = udev::primary_gpu(&seat).ok().flatten();
+        let path: PathBuf = crate::tables::pick_card(&cards, primary.as_deref(), driver)
+            .map_err(|d| KmsError(format!("no card with driver {d}")))? // text-check: not for people
+            .ok_or_else(|| KmsError("no GPU on this seat".into()))?; // text-check: not for people
         let owned = session
             .open(
                 &path,
@@ -265,7 +271,7 @@ impl Kms {
 }
 
 impl Presenter for Kms {
-    fn present(&mut self, screen: &Screen, rects: &[Rect], _: RefreshClass, simulate: bool) {
+    fn present(&mut self, screen: &Screen, rects: &[Rect], _: Refresh, simulate: bool) {
         if !self.active || screen.size() != (self.w, self.h) {
             return;
         }

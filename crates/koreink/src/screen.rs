@@ -87,8 +87,17 @@ impl Screen {
     /// Map the `damage` rectangles from the shadow, compare with what is shown, and return the
     /// rectangles that really changed. Those are now counted as shown: the caller commits them.
     pub fn update(&mut self, damage: &[Rect], q: Quality) -> Vec<Rect> {
+        self.update_measured(damage, q).rects
+    }
+
+    /// [`Screen::update`], also saying what kind of change it was, for the refresh policy.
+    pub fn update_measured(&mut self, damage: &[Rect], q: Quality) -> Update {
         let (w, h) = (self.w, self.h);
         let mut changed: Vec<Rect> = Vec::new();
+        let mut kind = Kind {
+            two_level: true,
+            color: false,
+        };
         for &area in damage {
             let area = expand(&self.panel, area.clip(w, h)).clip(w, h);
             if area.w == 0 || area.h == 0 {
@@ -111,15 +120,21 @@ impl Screen {
                 // wrong pixels.
                 continue;
             }
-            if let Some(r) = self.commit_changes(area) {
+            if let Some(r) = self.commit_changes(area, &mut kind) {
                 add_rect(&mut changed, r);
             }
         }
-        changed
+        let pixels: usize = changed.iter().map(|r| r.w * r.h).sum();
+        Update {
+            area: pixels as f64 / (w * h).max(1) as f64,
+            two_level: kind.two_level && !changed.is_empty(),
+            color: kind.color,
+            rects: changed,
+        }
     }
 
     /// Copy changed pixels of `area` from mapped to shown, returning their bounding box.
-    fn commit_changes(&mut self, area: Rect) -> Option<Rect> {
+    fn commit_changes(&mut self, area: Rect, kind: &mut Kind) -> Option<Rect> {
         let (mut x0, mut y0, mut x1, mut y1) = (usize::MAX, usize::MAX, 0, 0);
         for y in area.y..area.y + area.h {
             let start = y * self.w + area.x;
@@ -137,6 +152,13 @@ impl Screen {
                 .rposition(|(a, b)| a != b)
                 .unwrap_or(first);
             if let (Some(from), Some(to)) = (m.get(first..=last), s.get_mut(first..=last)) {
+                for (&new, &old) in from.iter().zip(to.iter()) {
+                    if new == old {
+                        continue;
+                    }
+                    kind.two_level &= extreme(new) && extreme(old);
+                    kind.color |= colored(new);
+                }
                 to.copy_from_slice(from);
             }
             x0 = x0.min(area.x + first);
@@ -146,6 +168,35 @@ impl Screen {
         }
         (x0 < x1).then(|| Rect::new(x0, y0, x1 - x0, y1 - y0))
     }
+}
+
+/// What a [`Screen::update_measured`] changed.
+#[derive(Debug, Clone, Default)]
+pub struct Update {
+    /// The changed rectangles, to commit.
+    pub rects: Vec<Rect>,
+    /// Their area as a share of the screen.
+    pub area: f64,
+    /// Every changed pixel was black or white before and after.
+    pub two_level: bool,
+    /// Some changed pixel is colored.
+    pub color: bool,
+}
+
+struct Kind {
+    two_level: bool,
+    color: bool,
+}
+
+/// Black or white in a mapped frame: every channel fully off or fully on.
+fn extreme(px: u32) -> bool {
+    matches!(px & 0x00ff_ffff, 0 | 0x00ff_ffff)
+}
+
+/// A mapped pixel whose channels differ.
+fn colored(px: u32) -> bool {
+    let (r, g, b) = ((px >> 16) & 0xff, (px >> 8) & 0xff, px & 0xff);
+    r != g || g != b
 }
 
 /// Add `r` to a list of rectangles, merging it with any it overlaps or touches.

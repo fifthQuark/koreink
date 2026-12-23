@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "koreink-adapter-epdd"
+description = "Refresh adapter for the epdd panel daemon of the Boox Go Color 7 Gen 2 Linux port (D46)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "koreink-adapter-epdd"
+path = "src/main.rs"
+
+[dependencies]
+koreink-text.workspace = true
+rustix.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

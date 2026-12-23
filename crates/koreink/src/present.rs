@@ -5,15 +5,16 @@
 
 use inkmap::{Frame, FrameMut, Rect};
 
-use crate::policy::RefreshClass;
+use crate::policy::Refresh;
 use crate::refresh::Link;
 use crate::screen::Screen;
 
 /// Something that shows what the panel shows.
 pub trait Presenter: std::fmt::Debug {
     /// Show `screen.shown()`; only `rects` changed since the last call, to be refreshed as
-    /// `class`. With `simulate`, show how the panel should look instead (`inkmap::simulate`).
-    fn present(&mut self, screen: &Screen, rects: &[Rect], class: RefreshClass, simulate: bool);
+    /// `refresh` says. With `simulate`, show how the panel should look instead
+    /// (`inkmap::simulate`).
+    fn present(&mut self, screen: &Screen, rects: &[Rect], refresh: Refresh, simulate: bool);
 
     /// A presenter bridge (re)connected. True if this presenter took it.
     fn attach_bridge(&mut self, _link: Link) -> bool {
@@ -80,5 +81,5 @@ pub fn simulated(screen: &Screen, out: &mut Vec<u32>) -> bool {
 pub struct Headless;
 
 impl Presenter for Headless {
-    fn present(&mut self, _: &Screen, _: &[Rect], _: RefreshClass, _: bool) {}
+    fn present(&mut self, _: &Screen, _: &[Rect], _: Refresh, _: bool) {}
 }

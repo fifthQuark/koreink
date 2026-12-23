@@ -57,7 +57,6 @@ pub struct Compositor {
     event_loop: EventLoop<'static, Koreink>,
     /// The state.
     pub state: Koreink,
-    clock: Clock,
     tables: Sender<Lut>,
     panel: Panel,
 }
@@ -78,7 +77,7 @@ impl Compositor {
             .map_err(|e| StartError::Io(std::io::Error::other(e.to_string())))?;
         let tone = lut.tone();
         let screen = Screen::new(panel.clone(), lut, size.0, size.1);
-        let mut state = Koreink::new(&display.handle(), screen, presenter, simulate)
+        let mut state = Koreink::new(&display.handle(), screen, presenter, simulate, clock)
             .map_err(StartError::State)?;
         state.settings.tone = tone;
 
@@ -105,7 +104,6 @@ impl Compositor {
             display,
             event_loop,
             state,
-            clock,
             tables,
             panel,
         })
@@ -169,16 +167,13 @@ impl Compositor {
 
     /// Time since the start.
     pub fn now(&self) -> Duration {
-        match self.clock {
-            Clock::Real(start) => start.elapsed(),
-            Clock::Manual(t) => t,
-        }
+        self.state.now()
     }
 
     /// Set the manual clock. Ignored for a real clock.
     pub fn set_time(&mut self, t: Duration) {
-        if let Clock::Manual(_) = self.clock {
-            self.clock = Clock::Manual(t);
+        if let Clock::Manual(_) = self.state.clock {
+            self.state.clock = Clock::Manual(t);
         }
     }
 

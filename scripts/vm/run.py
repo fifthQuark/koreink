@@ -6,7 +6,8 @@
 
 Needs scripts/vm/build.sh first. The guest asks for host actions on the serial port:
 KOREINK-SHOT NAME saves what the virtual screen shows as OUTDIR/screen-NAME.png, and
-KOREINK-TYPE TEXT types TEXT on the virtual keyboard. Afterwards the guest's own files
+KOREINK-TYPE TEXT types TEXT on the virtual keyboard, KOREINK-KEY KEYS presses QEMU key names
+one after another, and KOREINK-CLICK X Y clicks the virtual tablet at screen pixel X, Y. Afterwards the guest's own files
 (koreinkctl shots, logs) are copied to OUTDIR/guest.
 """
 import os
@@ -27,6 +28,40 @@ def monitor(path, command, wait=0.5):
         s.recv(4096)
         s.sendall(command.encode() + b"\n")
         time.sleep(wait)
+
+
+def qmp_click(path, x, y, size):
+    """Click the virtual tablet at screen pixel (x, y). HMP's mouse_move only moves relative
+    devices, so absolute events go through QMP input-send-event (0 to 32767 on each axis)."""
+    import json
+    ax = round(x * 32767 / max(1, size[0] - 1))
+    ay = round(y * 32767 / max(1, size[1] - 1))
+    with socket.socket(socket.AF_UNIX) as s:
+        s.connect(path)
+        s.settimeout(5)
+        f = s.makefile("rwb")
+        f.readline()
+
+        def call(cmd, args=None):
+            msg = {"execute": cmd}
+            if args is not None:
+                msg["arguments"] = args
+            f.write(json.dumps(msg).encode() + b"\n")
+            f.flush()
+            while True:
+                reply = json.loads(f.readline())
+                if "return" in reply or "error" in reply:
+                    return reply
+
+        call("qmp_capabilities")
+        move = [{"type": "abs", "data": {"axis": "x", "value": ax}},
+                {"type": "abs", "data": {"axis": "y", "value": ay}}]
+        call("input-send-event", {"events": move})
+        time.sleep(0.1)
+        for down in (True, False):
+            call("input-send-event", {"events": [
+                {"type": "btn", "data": {"down": down, "button": "left"}}]})
+            time.sleep(0.1)
 
 
 def ppm_to_png(src, dst):
@@ -51,6 +86,7 @@ def main():
     vm = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "koreink-vm")
     os.makedirs(out, exist_ok=True)
     mon = os.path.join(out, "monitor.sock")
+    qmp = os.path.join(out, "qmp.sock")
     size = os.environ.get("KOREINK_VM_SIZE", "1072x1448").split("x")
     qemu = [
         "qemu-system-x86_64", "-enable-kvm", "-m", "2048", "-smp", "2",
@@ -61,6 +97,7 @@ def main():
         "-device", "virtio-keyboard-pci", "-device", "virtio-tablet-pci",
         "-vga", "none", "-display", "none", "-nic", "none", "-serial", "stdio",
         "-monitor", f"unix:{mon},server,nowait",
+        "-qmp", f"unix:{qmp},server,nowait",
     ]
     log = open(os.path.join(out, "serial.log"), "w")
     proc = subprocess.Popen(qemu, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
@@ -74,6 +111,12 @@ def main():
             monitor(mon, f"screendump {ppm}")
             if os.path.exists(ppm):
                 ppm_to_png(ppm, ppm[:-4] + ".png")
+        elif line.startswith("KOREINK-KEY "):
+            for key in line.split(" ")[1:]:
+                monitor(mon, f"sendkey {key}", 0.1)
+        elif line.startswith("KOREINK-CLICK "):
+            _, x, y = line.split(" ")
+            qmp_click(qmp, int(x), int(y), (int(size[0]), int(size[1])))
         elif line.startswith("KOREINK-TYPE "):
             for ch in line.split(" ", 1)[1] + "\n":
                 key = KEYS.get(ch, "ret" if ch == "\n" else ch.lower())

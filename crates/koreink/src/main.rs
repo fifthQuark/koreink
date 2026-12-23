@@ -154,7 +154,7 @@ fn run(text: &Text) -> Result<(), String> {
     #[cfg(feature = "kms")]
     if o.backend == "kms" {
         kms = Some(
-            koreink::kms::Kms::open()
+            koreink::kms::Kms::open(tables::wanted_driver(o.panel.as_deref()).as_deref())
                 .map_err(|e| tr!(text, "compositor-no-screen", reason = e.0))?,
         );
     }
@@ -260,6 +260,33 @@ fn run(text: &Text) -> Result<(), String> {
         compositor
             .listen_refresh(listener)
             .map_err(|e| tr!(text, "compositor-cannot-start", reason = e.to_string()))?;
+    }
+    let (buttons, bad) = tables::page_buttons();
+    for path in bad {
+        eprintln!(
+            "{}",
+            tr!(
+                text,
+                "compositor-buttons-skipped",
+                path = path.display().to_string()
+            )
+        );
+    }
+    compositor.state.buttons = buttons;
+    if let Some(path) = koreink::gesture::settings_path() {
+        let (table, problems) = koreink::gesture::load(&path);
+        for p in problems {
+            eprintln!(
+                "{}",
+                tr!(
+                    text,
+                    "compositor-gestures-skipped",
+                    path = path.display().to_string(),
+                    key = p.key
+                )
+            );
+        }
+        compositor.state.set_gestures(table);
     }
     let socket = compositor
         .listen_wayland(o.socket.as_deref())

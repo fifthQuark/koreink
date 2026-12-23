@@ -27,6 +27,7 @@ koreink-text.workspace = true
 png.workspace = true
 rustix.workspace = true
 serde_json.workspace = true
+toml_edit.workspace = true
 smithay = { workspace = true, features = ["wayland_frontend", "renderer_pixman", "desktop"] }
 
 [dev-dependencies]
