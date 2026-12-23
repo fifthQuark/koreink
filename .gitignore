@@ -5,3 +5,5 @@
 !/fuzz/corpus/profile/
 /fuzz/artifacts
 __pycache__/
+# Color tables cached by koreink when run in the CI container, where HOME is the repository.
+/.cache

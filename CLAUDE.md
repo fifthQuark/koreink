@@ -89,6 +89,8 @@ color-mapping library and a touch shell, written in Rust.
     cargo build --workspace
     cargo test --workspace
     cargo clippy --workspace --all-targets -- -D warnings
-    ./scripts/run-sim.sh mono16|cfa|palette6     # nested window or headless
+    ./scripts/run-sim.sh mono16|cfa|palette6     # apps on a simulated panel, nested
+    ./scripts/sheet-sim.sh mono16|cfa|palette6   # the test sheet alone, no compositor
     ./scripts/shot.sh out.png                    # screenshot of the mapped output
+    ./scripts/vm/build.sh; ./scripts/vm/run.py out  # KMS check in a virtual machine
     python3 docs/reference/color_reference.py    # test values for inkmap (needs numpy)

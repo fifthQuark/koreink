@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 [package]
 name = "koreink-adapter-none"
-description = "Refresh adapter that only logs hints, for tests (docs/03)"
+description = "Refresh adapter and presenter bridge for tests (docs/03)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,6 +11,12 @@ publish.workspace = true
 [[bin]]
 name = "koreink-adapter-none"
 path = "src/main.rs"
+
+[dependencies]
+koreink-text.workspace = true
+png.workspace = true
+rustix.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

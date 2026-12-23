@@ -1,2 +1,364 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Control socket messages (docs/01, "Control socket"). Built in milestone M2.
+//! Control socket messages (docs/01, "Control socket"): one JSON object per line each way.
+//!
+//! Pure parsing, so it can be tested and fuzzed without a socket. Errors are short codes, not
+//! text: `koreinkctl` turns them into translated messages.
+
+use std::path::PathBuf;
+
+use serde_json::{Map, Value, json};
+
+/// Longest request line accepted. Longer lines get [`ErrorCode::TooLong`] and are skipped.
+pub const MAX_LINE: usize = 64 * 1024;
+
+/// What a request asks for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Request {
+    /// Panel, gray levels, color, mode, rotation, windows.
+    GetState,
+    /// The state now and whenever it changes.
+    Subscribe,
+    /// A full clean refresh.
+    Refresh,
+    /// `off` treats a color panel as grayscale.
+    SetColor(ColorSetting),
+    /// Refresh mode, for one app if `app_id` is given.
+    SetMode {
+        /// The mode.
+        mode: Mode,
+        /// One app, or all.
+        app_id: Option<String>,
+    },
+    /// Color mode, strength and contrast (docs/02).
+    SetTone {
+        /// The tone.
+        tone: inkmap::Tone,
+        /// One app, or all.
+        app_id: Option<String>,
+    },
+    /// A mode remembered for one app.
+    SetAppMode {
+        /// The app.
+        app_id: String,
+        /// The mode.
+        mode: Mode,
+    },
+    /// Show Home.
+    Home,
+    /// Raise and focus an app's window, or the top one.
+    Focus {
+        /// The app, or the top window.
+        app_id: Option<String>,
+    },
+    /// Ask an app's window, or the focused one, to close.
+    Close {
+        /// The app, or the focused window.
+        app_id: Option<String>,
+    },
+    /// Turn the screen. Arrives with input in M3.
+    Rotate,
+    /// Save a PNG of the screen at `path`, which must be absolute.
+    Shot {
+        /// Where to write.
+        path: PathBuf,
+        /// Which frame.
+        what: ShotKind,
+    },
+}
+
+/// `set-color` values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ColorSetting {
+    /// Color where the panel has it.
+    Auto,
+    /// Grayscale.
+    Off,
+}
+
+/// Refresh modes (docs/03 "Modes").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Mode {
+    /// Balanced.
+    #[default]
+    Auto,
+    /// Crisp.
+    Quality,
+    /// Fast.
+    Fast,
+    /// Fastest.
+    Fastest,
+}
+
+impl Mode {
+    /// The wire name.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Mode::Auto => "auto",
+            Mode::Quality => "quality",
+            Mode::Fast => "fast",
+            Mode::Fastest => "fastest",
+        }
+    }
+}
+
+/// Which frame `shot` saves (docs/01).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShotKind {
+    /// What the panel is sent.
+    Mapped,
+    /// The frame before mapping.
+    Source,
+    /// How the panel should look (`inkmap::simulate`).
+    Simulated,
+}
+
+/// Why a request failed. Sent as `{"ok":false,"error":"<code>"}`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ErrorCode {
+    /// Not JSON.
+    BadJson,
+    /// JSON, but not an object with a `cmd` string.
+    NotAnObject,
+    /// `cmd` is not known.
+    UnknownCommand,
+    /// A field has a wrong or missing value.
+    BadValue,
+    /// The line is longer than [`MAX_LINE`].
+    TooLong,
+    /// The command arrives in a later milestone.
+    NotYet,
+    /// No window matches.
+    NoWindow,
+    /// The shell is not running.
+    NoShell,
+    /// The request was valid but could not be done.
+    Failed,
+}
+
+impl ErrorCode {
+    /// The wire name.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ErrorCode::BadJson => "bad-json",
+            ErrorCode::NotAnObject => "not-an-object",
+            ErrorCode::UnknownCommand => "unknown-command",
+            ErrorCode::BadValue => "bad-value",
+            ErrorCode::TooLong => "too-long",
+            ErrorCode::NotYet => "not-yet",
+            ErrorCode::NoWindow => "no-window",
+            ErrorCode::NoShell => "no-shell",
+            ErrorCode::Failed => "failed",
+        }
+    }
+}
+
+/// `{"ok":false,"error":"<code>"}` and a newline.
+pub fn error_reply(code: ErrorCode) -> String {
+    line(&json!({"ok": false, "error": code.as_str()}))
+}
+
+/// `{"ok":true}` with `fields` added, and a newline.
+pub fn ok_reply(fields: Map<String, Value>) -> String {
+    let mut m = fields;
+    m.insert("ok".into(), Value::Bool(true));
+    line(&Value::Object(m))
+}
+
+fn line(v: &Value) -> String {
+    let mut s = v.to_string();
+    s.push('\n');
+    s
+}
+
+/// Parse one request line, without its newline. Unknown fields are ignored.
+pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
+    if line.len() > MAX_LINE {
+        return Err(ErrorCode::TooLong);
+    }
+    let value: Value = serde_json::from_slice(line).map_err(|_| ErrorCode::BadJson)?;
+    let obj = value.as_object().ok_or(ErrorCode::NotAnObject)?;
+    let cmd = obj
+        .get("cmd")
+        .and_then(Value::as_str)
+        .ok_or(ErrorCode::NotAnObject)?;
+    let text = |key: &str| obj.get(key).and_then(Value::as_str);
+    let app_id = || -> Result<Option<String>, ErrorCode> {
+        match obj.get("app_id") {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(s)) if !s.is_empty() && s.len() <= 256 => Ok(Some(s.clone())),
+            Some(_) => Err(ErrorCode::BadValue),
+        }
+    };
+    let mode = |v: Option<&str>| match v {
+        Some("auto") => Ok(Mode::Auto),
+        Some("quality") => Ok(Mode::Quality),
+        Some("fast") => Ok(Mode::Fast),
+        Some("fastest") => Ok(Mode::Fastest),
+        _ => Err(ErrorCode::BadValue),
+    };
+    let percent = |key: &str| -> Result<u8, ErrorCode> {
+        match obj.get(key) {
+            None => Ok(50),
+            Some(v) => v
+                .as_u64()
+                .filter(|n| *n <= 100)
+                .and_then(|n| u8::try_from(n).ok())
+                .ok_or(ErrorCode::BadValue),
+        }
+    };
+    Ok(match cmd {
+        "get-state" => Request::GetState,
+        "subscribe" => Request::Subscribe,
+        "refresh" => Request::Refresh,
+        "set-color" => Request::SetColor(match text("value") {
+            Some("auto") => ColorSetting::Auto,
+            Some("off") => ColorSetting::Off,
+            _ => return Err(ErrorCode::BadValue),
+        }),
+        "set-mode" => Request::SetMode {
+            mode: mode(text("value"))?,
+            app_id: app_id()?,
+        },
+        "set-tone" => {
+            let tone_mode = match text("value") {
+                Some("natural") => inkmap::ColorMode::Natural,
+                Some("vivid") => inkmap::ColorMode::Vivid,
+                Some("gray") => inkmap::ColorMode::Gray,
+                _ => return Err(ErrorCode::BadValue),
+            };
+            Request::SetTone {
+                tone: inkmap::Tone {
+                    mode: tone_mode,
+                    strength: percent("strength")?,
+                    contrast: percent("contrast")?,
+                },
+                app_id: app_id()?,
+            }
+        }
+        "set-app-mode" => Request::SetAppMode {
+            app_id: app_id()?.ok_or(ErrorCode::BadValue)?,
+            mode: mode(text("value"))?,
+        },
+        "home" => Request::Home,
+        "focus" => Request::Focus { app_id: app_id()? },
+        "close" => Request::Close { app_id: app_id()? },
+        "rotate" => Request::Rotate,
+        "shot" => {
+            let path = PathBuf::from(text("path").ok_or(ErrorCode::BadValue)?);
+            if !path.is_absolute() {
+                return Err(ErrorCode::BadValue);
+            }
+            let what = match text("what") {
+                None | Some("mapped") => ShotKind::Mapped,
+                Some("source") => ShotKind::Source,
+                Some("simulated") => ShotKind::Simulated,
+                Some(_) => return Err(ErrorCode::BadValue),
+            };
+            Request::Shot { path, what }
+        }
+        _ => return Err(ErrorCode::UnknownCommand),
+    })
+}
+
+/// Splits a byte stream into lines, refusing lines longer than [`MAX_LINE`] without holding them.
+#[derive(Debug, Default)]
+pub struct LineBuffer {
+    buf: Vec<u8>,
+    skipping: bool,
+}
+
+impl LineBuffer {
+    /// Add bytes; returns each complete line, or [`ErrorCode::TooLong`] once for an overlong one.
+    pub fn push(&mut self, mut data: &[u8]) -> Vec<Result<Vec<u8>, ErrorCode>> {
+        let mut out = Vec::new();
+        while !data.is_empty() {
+            let nl = data.iter().position(|&b| b == b'\n');
+            let (part, rest) = match nl {
+                Some(i) => (
+                    data.get(..i).unwrap_or_default(),
+                    data.get(i + 1..).unwrap_or_default(),
+                ),
+                None => (data, &[][..]),
+            };
+            if !self.skipping {
+                if self.buf.len() + part.len() > MAX_LINE {
+                    self.buf.clear();
+                    self.skipping = true;
+                    out.push(Err(ErrorCode::TooLong));
+                } else {
+                    self.buf.extend_from_slice(part);
+                }
+            }
+            if nl.is_some() {
+                if !self.skipping {
+                    out.push(Ok(std::mem::take(&mut self.buf)));
+                }
+                self.skipping = false;
+            }
+            data = rest;
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn requests() {
+        assert_eq!(
+            parse(br#"{"cmd":"get-state","x":1}"#),
+            Ok(Request::GetState)
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"set-color","value":"off"}"#),
+            Ok(Request::SetColor(ColorSetting::Off))
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"set-tone","value":"vivid","strength":70}"#),
+            Ok(Request::SetTone {
+                tone: inkmap::Tone {
+                    mode: inkmap::ColorMode::Vivid,
+                    strength: 70,
+                    contrast: 50
+                },
+                app_id: None
+            })
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"set-tone","value":"vivid","strength":101}"#),
+            Err(ErrorCode::BadValue)
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"shot","path":"rel.png"}"#),
+            Err(ErrorCode::BadValue)
+        );
+        assert_eq!(parse(b"[1]"), Err(ErrorCode::NotAnObject));
+        assert_eq!(parse(b"{"), Err(ErrorCode::BadJson));
+        assert_eq!(parse(br#"{"cmd":"dance"}"#), Err(ErrorCode::UnknownCommand));
+    }
+
+    #[test]
+    fn lines_split_and_overlong_lines_are_refused_once() {
+        let mut b = LineBuffer::default();
+        assert!(b.push(b"{\"cmd\":").is_empty());
+        assert_eq!(
+            b.push(b"1}\nab\n"),
+            vec![Ok(b"{\"cmd\":1}".to_vec()), Ok(b"ab".to_vec())]
+        );
+        let long = vec![b'x'; MAX_LINE + 10];
+        assert_eq!(b.push(&long), vec![Err(ErrorCode::TooLong)]);
+        assert!(b.push(&long).is_empty());
+        assert_eq!(b.push(b"tail\nok\n"), vec![Ok(b"ok".to_vec())]);
+    }
+
+    #[test]
+    fn replies() {
+        assert_eq!(
+            error_reply(ErrorCode::NotYet),
+            "{\"error\":\"not-yet\",\"ok\":false}\n"
+        );
+        assert_eq!(ok_reply(Map::new()), "{\"ok\":true}\n");
+    }
+}

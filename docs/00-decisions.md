@@ -130,6 +130,26 @@ crash the shell, and can be written in any language.
 **D22. No reading-progress sync in Kore Ink.** It depends on the reader, and the owner asked for it only if it did not.
 See `docs/07`.
 
+**D45. Details settled while building M2, 2026-12-23.** Small choices `docs/plans/m2.md` said I would settle and report:
+- KMS keeps one dumb buffer on screen. A commit writes only the changed rectangles into it and passes them to the driver as `DIRTYFB` clip rectangles, which e-ink DRM drivers turn into partial refreshes and virtio-gpu into partial uploads. No second buffer and no page flips: an e-ink panel reads the buffer when told to.
+- The KMS backend sits behind a `kms` cargo feature, on by default. Building it needs the libseat, libinput and libudev headers. `scripts/run-sim.sh` and `scripts/shot.sh` build without it, and fall back to the Debian container when the host lacks the other development files.
+- `libudev` is a direct link of `koreink` (Smithay's udev backend). It is not a systemd library under D42: Alpine provides it from eudev. `scripts/check.sh` fails if any binary has `libsystemd` among its `NEEDED` entries.
+- Profile choice, as in `docs/01`: `--panel`, else the first profile whose `[match] compatible` equals one of the device's `compatible` strings (most specific first), else one whose `[match] output` equals the connector name (such as `DSI-1`), else `generic-mono16`.
+- Ctrl+Alt+F1 to F12 switch virtual terminals on KMS. When the seat comes back, the whole screen is mapped and committed again.
+- `run-sim.sh` now runs apps on a simulated panel through the compositor (D40). The M1 test-sheet viewer is kept as `scripts/sheet-sim.sh`.
+- The KMS test machine is built and run by `scripts/vm/build.sh` and `scripts/vm/run.py`: Alpine 3.24 with `linux-virt`, booted by QEMU with virtio-gpu, a virtual keyboard and tablet, and no network. Alpine's `seatd` package does not include `libseat`; the machine adds it.
+
+**D44. Domain, 2026-12-23.** The owner owns the domain `koreink.org`. Nothing uses it yet: it is not in package metadata, the README or any code until the owner asks.
+
+**D43. Versions after the first are named after trees, alphabetically.** The owner asked for this on 2026-12-23.
+The first release after version 1 is finished gets a tree name starting with A, the next with B, and so on. The
+owner picks the names. See "Release names" in `docs/20`.
+
+**D42. Owner's answers for M2, 2026-12-23.**
+- C9: the `docs/09` rule "no Kore Ink binary links to a systemd library" means **direct** links only. Kore Ink's own code never links or calls systemd and never needs it running. What the distribution's libinput and libseat link is the distribution's choice: on Debian they pull in `libudev1` and `libsystemd0`, on Alpine eudev and elogind. The check runs `readelf -d` on our binaries' own `NEEDED` entries.
+- The KMS check runs in a QEMU virtual machine with a virtual GPU, booting a small Alpine image.
+- Settled by me, reported to the owner: the nested window reuses Smithay's `backend_winit`. It needs GL, which is used only to show the finished mapped frame; windows are still combined with pixman. It sits behind a `nested` cargo feature, so device packages can leave GL out. The headless backend is new, as `docs/01` says. The test terminal is `foot`.
+
 **D41. Details settled while building M1, 2026-12-23.** Small choices `docs/plans/m0-m1.md` said I would settle and report:
 - Contrast slope tops out at 1.5, not 1.6: above 1.5 the curve gets darker as the input gets lighter near the ends.
 - `mono` uses 4096 luminance bins, not 256, so dark gradients have no visible steps.
@@ -214,6 +234,9 @@ Reader does it. Kore Ink offers only the general `opens` hook and the default-re
 | Need | Choice | New code? |
 |---|---|---|
 | Combining windows, mapping, refresh policy | `koreink` on Smithay | **New.** No existing project found does this |
+| Nested development window | Smithay `backend_winit`, behind the `nested` feature (D42) | Reused |
+| Real screens (KMS) | Smithay `backend_drm`, `backend_session_libseat`, `backend_libinput`, `backend_udev`, behind the `kms` feature (D45) | Reused |
+| Headless output | Small backend in `koreink`: fixed-size output and a timer | **New, small.** Smithay 0.7.1 has none |
 | Color mapping | `inkmap` | **New** |
 | Bar, library and apps pages, settings | `koreink-shell` | **New, small** |
 | EPUB reader: engine | CREngine, KOReader's version, unmodified | Reused |

@@ -1,0 +1,51 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Build the Alpine virtual machine used for the KMS checks (D42).
+#   scripts/vm/build.sh
+# The disk, kernel and initramfs go to ${XDG_CACHE_HOME:-~/.cache}/koreink-vm. The first run
+# downloads about 220 MiB of Alpine packages into a container image, koreink-vm:root.
+set -eu
+root=$(cd "$(dirname "$0")/../.." && pwd)
+out="${XDG_CACHE_HOME:-$HOME/.cache}/koreink-vm"
+mkdir -p "$out"
+packages="alpine-base linux-virt mkinitfs seatd libseat libinput eudev foot gtk4.0-demo font-dejavu mesa-dri-gallium"
+if ! podman image exists koreink-vm:root; then
+    podman rm -f koreink-vm-build >/dev/null 2>&1 || true
+    podman run --platform linux/amd64 --name koreink-vm-build docker.io/library/alpine:3.24 \
+        apk add -q $packages
+    podman commit -q koreink-vm-build koreink-vm:root
+    podman rm koreink-vm-build >/dev/null
+fi
+# Kore Ink itself, built for musl in the Alpine CI container.
+"$root/scripts/ci.sh" alpine cargo build -q -p koreink -p koreink-adapter-none
+bin="$root/target-alpine/debug"
+podman rm -f koreink-vm-export >/dev/null 2>&1 || true
+podman create -q --name koreink-vm-export koreink-vm:root >/dev/null
+podman export -o "$out/root.tar" koreink-vm-export
+podman rm koreink-vm-export >/dev/null
+# Unpack and pack inside the user namespace, so files keep root as their owner.
+podman unshare sh -eu -c '
+    out=$1 bin=$2 src=$3
+    rm -rf "$out/root" "$out/disk.img"
+    mkdir "$out/root"
+    tar -xpf "$out/root.tar" -C "$out/root"
+    r=$out/root
+    install -m 0755 "$bin/koreink" "$bin/koreinkctl" "$bin/koreink-adapter-none" "$r/usr/bin/"
+    mkdir -p "$r/usr/share/koreink/panels"
+    cp "$src"/panels/*.ini "$r/usr/share/koreink/panels/"
+    install -m 0755 "$src/scripts/vm/guest-test.sh" "$r/usr/bin/koreink-vm-test"
+    printf "/dev/vda / ext4 rw,relatime 0 1\n" > "$r/etc/fstab"
+    echo koreink-vm > "$r/etc/hostname"
+    for s in sysinit:devfs sysinit:dmesg sysinit:udev sysinit:udev-trigger sysinit:udev-settle \
+             boot:root boot:modules boot:hostname boot:bootmisc boot:sysctl \
+             default:seatd default:local shutdown:killprocs shutdown:mount-ro; do
+        mkdir -p "$r/etc/runlevels/${s%%:*}"
+        ln -sf "/etc/init.d/${s#*:}" "$r/etc/runlevels/${s%%:*}/${s#*:}"
+    done
+    printf "#!/bin/sh\n/usr/bin/koreink-vm-test\n" > "$r/etc/local.d/koreink.start"
+    chmod 0755 "$r/etc/local.d/koreink.start"
+    cp "$r/boot/vmlinuz-virt" "$r/boot/initramfs-virt" "$out/"
+    mkfs.ext4 -q -L koreink -d "$r" "$out/disk.img" 1536M
+    rm -rf "$r" "$out/root.tar"
+' sh "$out" "$bin" "$root"
+echo "$out/disk.img" # text-check: not for people

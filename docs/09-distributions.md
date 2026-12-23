@@ -36,7 +36,7 @@ never the distribution's name.
 - Smithay reaches the seat through libseat, which works with logind, elogind and seatd.
 - Allow running with **no** login service, for a Kindle chroot: suspend and brightness are then
   hidden, and input devices can be listed in the config file.
-- Do not link systemd libraries. Log to standard error and let the system collect it.
+- Do not link systemd libraries directly (D42). Log to standard error and let the system collect it.
 - Rust on Alpine: link to the system's shared libraries (`-C target-feature=-crt-static`), because
   GTK and libinput are shared libraries.
 - `Cargo.lock` is committed and vendoring works offline, since both distributions build that way.
@@ -57,5 +57,5 @@ never the distribution's name.
       and elogind
 - [ ] Killing the shell restarts it on both
 - [ ] Get apps installs and removes an app on both, and is hidden when no package service exists
-- [ ] No Kore Ink binary links to a systemd library
+- [ ] No Kore Ink binary links to a systemd library directly (D42: what libinput and libseat link is the distribution's choice)
 - [ ] On one other distribution (Fedora or Arch), Kore Ink builds and opens a book without code changes

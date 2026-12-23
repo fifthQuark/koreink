@@ -1,0 +1,313 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The control socket server (docs/01, "Control socket"): `$XDG_RUNTIME_DIR/koreink.sock`,
+//! mode 0600, one JSON object per line each way.
+//!
+//! A bad or very long line gets an error reply and never stops the compositor. A client that does
+//! not read its replies is disconnected once [`MAX_PENDING`] bytes wait for it.
+
+use std::collections::HashMap;
+use std::io::{ErrorKind, Read, Write};
+use std::os::unix::fs::PermissionsExt;
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::{Path, PathBuf};
+
+use serde_json::{Map, Value};
+use smithay::reexports::calloop::generic::Generic;
+use smithay::reexports::calloop::{
+    Interest, LoopHandle, Mode as LoopMode, PostAction, RegistrationToken,
+};
+
+use crate::ipc::{self, ErrorCode, LineBuffer, Request};
+use crate::state::Koreink;
+
+/// Most reply bytes kept for a client that does not read.
+pub const MAX_PENDING: usize = 1 << 20;
+
+/// Most clients at once.
+pub const MAX_CLIENTS: usize = 64;
+
+/// The socket path: `KOREINK_SOCKET`, or `koreink.sock` in `XDG_RUNTIME_DIR`.
+pub fn socket_path() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("KOREINK_SOCKET").filter(|p| !p.is_empty()) {
+        return Some(PathBuf::from(p));
+    }
+    std::env::var_os("XDG_RUNTIME_DIR")
+        .filter(|d| !d.is_empty())
+        .map(|d| PathBuf::from(d).join("koreink.sock"))
+}
+
+#[derive(Debug)]
+struct Conn {
+    writer: UnixStream,
+    lines: LineBuffer,
+    out: Vec<u8>,
+    subscribed: bool,
+    token: Option<RegistrationToken>,
+}
+
+/// Connected control clients.
+#[derive(Debug, Default)]
+pub struct Control {
+    conns: HashMap<u64, Conn>,
+    next_id: u64,
+    path: Option<PathBuf>,
+}
+
+impl Control {
+    /// Bytes waiting to be written to some client.
+    pub fn has_output(&self) -> bool {
+        self.conns.values().any(|c| !c.out.is_empty())
+    }
+
+    /// Number of connected clients.
+    pub fn clients(&self) -> usize {
+        self.conns.len()
+    }
+
+    fn send(&mut self, id: u64, text: &str) {
+        if let Some(c) = self.conns.get_mut(&id) {
+            c.out.extend_from_slice(text.as_bytes());
+        }
+    }
+
+    /// Write what can be written without blocking; drop clients that fall too far behind.
+    /// Returns the registrations to remove from the event loop.
+    fn flush(&mut self) -> Vec<RegistrationToken> {
+        let mut dead = Vec::new();
+        for (&id, c) in &mut self.conns {
+            while !c.out.is_empty() {
+                match c.writer.write(&c.out) {
+                    Ok(0) => {
+                        dead.push(id);
+                        break;
+                    }
+                    Ok(n) => {
+                        c.out.drain(..n.min(c.out.len()));
+                    }
+                    Err(e) if e.kind() == ErrorKind::WouldBlock => break,
+                    Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                    Err(_) => {
+                        dead.push(id);
+                        break;
+                    }
+                }
+            }
+            if c.out.len() > MAX_PENDING {
+                dead.push(id);
+            }
+        }
+        dead.iter()
+            .filter_map(|id| self.conns.remove(id))
+            .filter_map(|c| c.token)
+            .collect()
+    }
+}
+
+impl Drop for Control {
+    fn drop(&mut self) {
+        if let Some(p) = &self.path {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
+/// Bind the socket at `path` and serve it on `handle`'s loop. A stale socket from a crashed run
+/// is replaced; a live one is an error.
+pub fn listen(
+    handle: &LoopHandle<'static, Koreink>,
+    state: &mut Koreink,
+    path: &Path,
+) -> std::io::Result<()> {
+    if UnixStream::connect(path).is_ok() {
+        return Err(std::io::Error::new(
+            ErrorKind::AddrInUse,
+            path.display().to_string(),
+        ));
+    }
+    let _ = std::fs::remove_file(path);
+    let listener = UnixListener::bind(path)?;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    listener.set_nonblocking(true)?;
+    state.control.path = Some(path.to_path_buf());
+    let loop_handle = handle.clone();
+    handle
+        .insert_source(
+            Generic::new(listener, Interest::READ, LoopMode::Level),
+            move |_, listener, state| {
+                loop {
+                    match listener.accept() {
+                        Ok((stream, _)) => accept(&loop_handle, state, stream),
+                        Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                        Err(_) => break,
+                    }
+                }
+                Ok(PostAction::Continue)
+            },
+        )
+        .map_err(|e| std::io::Error::other(e.to_string()))?;
+    Ok(())
+}
+
+fn accept(handle: &LoopHandle<'static, Koreink>, state: &mut Koreink, stream: UnixStream) {
+    if state.control.conns.len() >= MAX_CLIENTS || stream.set_nonblocking(true).is_err() {
+        return;
+    }
+    let Ok(writer) = stream.try_clone() else {
+        return;
+    };
+    let id = state.control.next_id;
+    state.control.next_id += 1;
+    state.control.conns.insert(
+        id,
+        Conn {
+            writer,
+            lines: LineBuffer::default(),
+            out: Vec::new(),
+            subscribed: false,
+            token: None,
+        },
+    );
+    let token = handle.insert_source(
+        Generic::new(stream, Interest::READ, LoopMode::Level),
+        move |_, stream, state| {
+            let mut buf = [0u8; 4096];
+            loop {
+                match (&**stream).read(&mut buf) {
+                    Ok(0) => {
+                        state.control.conns.remove(&id);
+                        return Ok(PostAction::Remove);
+                    }
+                    Ok(n) => {
+                        let data = buf.get(..n).unwrap_or_default();
+                        let lines = match state.control.conns.get_mut(&id) {
+                            Some(c) => c.lines.push(data),
+                            None => return Ok(PostAction::Remove),
+                        };
+                        for line in lines {
+                            handle_line(state, id, line);
+                        }
+                    }
+                    Err(e) if e.kind() == ErrorKind::WouldBlock => return Ok(PostAction::Continue),
+                    Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                    Err(_) => {
+                        state.control.conns.remove(&id);
+                        return Ok(PostAction::Remove);
+                    }
+                }
+            }
+        },
+    );
+    match token {
+        Ok(t) => {
+            if let Some(c) = state.control.conns.get_mut(&id) {
+                c.token = Some(t);
+            }
+        }
+        Err(_) => {
+            state.control.conns.remove(&id);
+        }
+    }
+}
+
+/// Answer one request line from client `id`.
+pub fn handle_line(state: &mut Koreink, id: u64, line: Result<Vec<u8>, ErrorCode>) {
+    let reply = match line.and_then(|l| ipc::parse(&l)) {
+        Ok(request) => match answer(state, id, request) {
+            Ok(fields) => ipc::ok_reply(fields),
+            Err(code) => ipc::error_reply(code),
+        },
+        Err(code) => ipc::error_reply(code),
+    };
+    state.control.send(id, &reply);
+}
+
+fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, Value>, ErrorCode> {
+    let none = Map::new();
+    match request {
+        Request::GetState => Ok(state.state_json()),
+        Request::Subscribe => {
+            if let Some(c) = state.control.conns.get_mut(&id) {
+                c.subscribed = true;
+            }
+            Ok(state.state_json())
+        }
+        Request::Refresh => {
+            state.full_refresh();
+            Ok(none)
+        }
+        Request::SetColor(c) => {
+            state.settings.color = Some(c);
+            state.settings_changed();
+            Ok(none)
+        }
+        Request::SetMode { mode, app_id } => {
+            match app_id {
+                Some(app) => {
+                    state.settings.app_modes.insert(app, mode);
+                }
+                None => state.settings.mode = mode,
+            }
+            state.state_changed = true;
+            Ok(none)
+        }
+        Request::SetAppMode { app_id, mode } => {
+            state.settings.app_modes.insert(app_id, mode);
+            state.state_changed = true;
+            Ok(none)
+        }
+        Request::SetTone { tone, app_id } => {
+            match app_id {
+                Some(app) => {
+                    state.settings.app_tones.insert(app, tone);
+                }
+                None => state.settings.tone = tone,
+            }
+            state.settings_changed();
+            Ok(none)
+        }
+        Request::Home => Err(ErrorCode::NoShell),
+        Request::Rotate => Err(ErrorCode::NotYet),
+        Request::Focus { app_id } => {
+            let w = state
+                .find_window(app_id.as_deref())
+                .ok_or(ErrorCode::NoWindow)?;
+            state.focus(Some(w));
+            Ok(none)
+        }
+        Request::Close { app_id } => {
+            let w = state
+                .find_window(app_id.as_deref())
+                .ok_or(ErrorCode::NoWindow)?;
+            if let Some(t) = w.toplevel() {
+                t.send_close();
+            }
+            Ok(none)
+        }
+        Request::Shot { path, what } => {
+            crate::shot::save(&state.screen, what, &path).map_err(|_| ErrorCode::Failed)?;
+            Ok(none)
+        }
+    }
+}
+
+/// Send the state to subscribers if it changed, and write waiting replies. Called once per loop.
+pub fn after_dispatch(handle: &LoopHandle<'static, Koreink>, state: &mut Koreink) {
+    if std::mem::take(&mut state.state_changed) {
+        let mut fields = state.state_json();
+        fields.insert("event".into(), Value::String("state".into()));
+        let text = ipc::ok_reply(fields);
+        let ids: Vec<u64> = state
+            .control
+            .conns
+            .iter()
+            .filter(|(_, c)| c.subscribed)
+            .map(|(&id, _)| id)
+            .collect();
+        for id in ids {
+            state.control.send(id, &text);
+        }
+    }
+    for token in state.control.flush() {
+        handle.remove(token);
+    }
+}

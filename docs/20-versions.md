@@ -16,6 +16,12 @@ This document decides **which version** something belongs to. `docs/05` decides 
 - Nothing half-working is shown. A row, tab or button appears when it works.
 - The pictures in `docs/design/` show all versions together. Its index says which version each screen belongs to and what version 1 leaves out.
 
+## Release names
+
+Every Kore Ink version after the first finished release is named after a tree, in alphabetical order: the first
+name starts with A, the next with B, and so on (for example Alder, Birch, Cedar). The owner picks each name. The name
+is used together with "Kore Ink", never with "Kore" alone (D43).
+
 ## Version 1: Read
 
 **Finish line:** the owner reads three whole books on a real device over two weeks, gets them over Wi-Fi, and never needs a keyboard or another computer after installing. No lost places, no lost notes.

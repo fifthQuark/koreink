@@ -19,6 +19,10 @@ fluent-syntax = "=0.12.0"
 unic-langid = { version = "=0.9.6", features = ["macros"] }
 smithay = { version = "=0.7.1", default-features = false }
 koreink-text = { path = "crates/koreink-text" }
+inkmap = { path = "crates/inkmap" }
+png = "=0.18.1"
+serde_json = "=1.0.145"
+rustix = { version = "=1.1.7", features = ["fs", "net", "std"] }
 
 [workspace.lints.rust]
 # Crates raise this to forbid in their root; koreink allows it in `sys` only.
@@ -33,6 +37,10 @@ panic = "deny"
 todo = "deny"
 unimplemented = "deny"
 dbg_macro = "deny"
+
+# Color tables take seconds to build unoptimized; tests and debug runs build them often.
+[profile.dev.package.inkmap]
+opt-level = 3
 
 [profile.release]
 lto = "thin"

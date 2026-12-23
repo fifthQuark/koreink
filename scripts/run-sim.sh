@@ -1,21 +1,32 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Show how the test sheet looks on a panel: mono16, cfa or palette6.
-# Milestone M1 version: maps and simulates the sheet with inkmap-cli (D40). M2 replaces this with
-# the compositor, nested or headless.
-#   scripts/run-sim.sh mono16|cfa|palette6 [extra inkmap-cli options]
+# Run apps on a simulated panel: the compositor in a desktop window, showing how the panel
+# would look (D40). For the test sheet alone, use scripts/sheet-sim.sh.
+#   scripts/run-sim.sh mono16|cfa|palette6 [WxH] [-- command ...]
+# Without a command, a terminal is started if one is found. While it runs, scripts/shot.sh and
+# koreinkctl work from another terminal.
 set -eu
-panel=${1:?usage: scripts/run-sim.sh mono16|cfa|palette6 [options]}
+panel=${1:?usage: scripts/run-sim.sh mono16|cfa|palette6 [WxH] [-- command ...]}
 shift
+size=702x936
+case ${1:-} in [0-9]*x[0-9]*) size=$1; shift ;; esac
+[ "${1:-}" != "--" ] || shift
 root=$(cd "$(dirname "$0")/.." && pwd)
-out="$root/target/sim"
-mkdir -p "$out"
-[ -f "$out/sheet-light.png" ] || python3 "$root/scripts/test-sheet.py" "$out" >/dev/null
-cargo build --quiet --release --package inkmap --features cli --manifest-path "$root/Cargo.toml"
-for look in light dark; do
-    "$root/target/release/inkmap-cli" "$out/sheet-$look.png" "$out/$panel-$look.png" --panel "$panel" --simulate "$@"
-    echo "$out/$panel-$look.png"
-done
-# Dither dots look wrong when a viewer shrinks the image; also write reading-distance previews.
-python3 "$root/scripts/view.py" "$out/$panel-light.png" "$out/$panel-dark.png" 2>/dev/null ||
-    echo "scripts/view.py needs Pillow and numpy; skipped the -view.png previews" >&2
+# The desktop needs no KMS backend, so no libseat or libudev headers. Without the other
+# development files here (pixman, xkbcommon), build in the Debian container instead.
+features="--package koreink --no-default-features --features nested"
+if cargo build --quiet $features --manifest-path "$root/Cargo.toml" 2>/dev/null; then
+    bin="$root/target/debug"
+else
+    "$root/scripts/ci.sh" debian cargo build --quiet $features
+    bin="$root/target-debian/debug"
+fi
+if [ $# -eq 0 ]; then
+    for t in foot ptyxis kgx gnome-terminal; do
+        if command -v "$t" >/dev/null; then set -- "$t"; break; fi
+    done
+fi
+# Apps that find a running copy of themselves on the desktop's session bus would open there.
+if [ $# -gt 0 ] && command -v dbus-run-session >/dev/null; then set -- dbus-run-session "$@"; fi
+export KOREINK_PANEL_DIR="$root/panels"
+exec "$bin/koreink" --backend nested --simulate --panel "$panel" --size "$size" -- "$@"

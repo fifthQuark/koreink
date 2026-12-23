@@ -1,14 +1,20 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Save the mapped values (what the driver receives) for the light test sheet.
-# Milestone M1 version (D40). M2 replaces this with `koreinkctl shot`.
-#   scripts/shot.sh out.png [mono16|cfa|palette6]
+# Save what a running Kore Ink shows, as a PNG (D40). Started from scripts/run-sim.sh, or any
+# compositor reachable through KOREINK_SOCKET or XDG_RUNTIME_DIR.
+#   scripts/shot.sh out.png [--source|--simulated]
+# Default: the mapped values the driver receives. --source is the frame before mapping,
+# --simulated how the panel should look.
 set -eu
-target=${1:?usage: scripts/shot.sh out.png [panel]}
-panel=${2:-mono16}
+target=${1:?usage: scripts/shot.sh out.png [--source|--simulated]}
+shift
 root=$(cd "$(dirname "$0")/.." && pwd)
-out="$root/target/sim"
-mkdir -p "$out"
-[ -f "$out/sheet-light.png" ] || python3 "$root/scripts/test-sheet.py" "$out" >/dev/null
-cargo build --quiet --release --package inkmap --features cli --manifest-path "$root/Cargo.toml"
-"$root/target/release/inkmap-cli" "$out/sheet-light.png" "$target" --panel "$panel"
+features="--package koreink --no-default-features --bin koreinkctl"
+if cargo build --quiet $features --manifest-path "$root/Cargo.toml" 2>/dev/null; then
+    bin="$root/target/debug"
+else
+    "$root/scripts/ci.sh" debian cargo build --quiet $features
+    bin="$root/target-debian/debug"
+fi
+case $target in /*) ;; *) target="$PWD/$target" ;; esac
+exec "$bin/koreinkctl" shot "$target" "$@"

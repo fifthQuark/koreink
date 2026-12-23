@@ -1,19 +1,304 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `koreink`, the compositor. Milestone M2 builds it; for now it only answers `--version`.
+//! `koreink`, the compositor (docs/01).
+//!
+//! ```text
+//! koreink [--backend headless|nested|kms|bridge] [--panel NAME] [--size WxH] [--simulate] [--socket NAME]
+//!         [--] [COMMAND ARGS...]
+//! ```
+//! COMMAND is started with `WAYLAND_DISPLAY` set, for trying apps before the shell exists.
 
 use std::process::ExitCode;
+use std::time::{Duration, Instant};
 
+use inkmap::{ProfileErrorKind, Tone};
+use koreink::present::{Headless, Presenter};
+use koreink::run::{Clock, Compositor};
+use koreink::tables::{self, PanelError};
 use koreink_text::{Text, tr};
+
+/// Default output size: a 7.8-inch 300 ppi panel, upright.
+const DEFAULT_SIZE: (usize, usize) = (1404, 1872);
+
+#[derive(Debug)]
+struct Options {
+    backend: String,
+    panel: Option<String>,
+    size: (usize, usize),
+    simulate: bool,
+    socket: Option<String>,
+    command: Vec<String>,
+}
 
 fn main() -> ExitCode {
     let text = Text::from_env();
-    if std::env::args().nth(1).as_deref() == Some("--version") {
-        println!(
-            "{}",
-            tr!(text, "compositor-version", version = koreink::VERSION)
-        );
-        return ExitCode::SUCCESS;
+    match run(&text) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("{message}");
+            ExitCode::FAILURE
+        }
     }
-    eprintln!("{}", tr!(text, "compositor-not-built"));
-    ExitCode::FAILURE
+}
+
+fn parse_args(text: &Text) -> Result<Option<Options>, String> {
+    let mut o = Options {
+        backend: "headless".into(),
+        panel: None,
+        size: DEFAULT_SIZE,
+        simulate: false,
+        socket: None,
+        command: Vec::new(),
+    };
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        let mut value = |name: &str| {
+            args.next()
+                .ok_or_else(|| tr!(text, "compositor-needs-value", option = name))
+        };
+        match a.as_str() {
+            "--help" | "-h" => {
+                println!("{}", tr!(text, "compositor-help"));
+                return Ok(None);
+            }
+            "--version" => {
+                println!(
+                    "{}",
+                    tr!(text, "compositor-version", version = koreink::VERSION)
+                );
+                return Ok(None);
+            }
+            "--backend" => o.backend = value("--backend")?,
+            "--panel" => o.panel = Some(value("--panel")?),
+            "--simulate" => o.simulate = true,
+            "--socket" => o.socket = Some(value("--socket")?),
+            "--size" => {
+                let v = value("--size")?;
+                o.size =
+                    parse_size(&v).ok_or_else(|| tr!(text, "compositor-bad-size", value = v))?;
+            }
+            "--" => {
+                o.command = args.collect();
+                break;
+            }
+            other if other.starts_with('-') => {
+                return Err(tr!(text, "compositor-unknown-option", option = other));
+            }
+            _ => {
+                o.command = std::iter::once(a).chain(args).collect();
+                break;
+            }
+        }
+    }
+    Ok(Some(o))
+}
+
+fn parse_size(v: &str) -> Option<(usize, usize)> {
+    let (w, h) = v.split_once(['x', 'X'])?;
+    let (w, h) = (w.parse().ok()?, h.parse().ok()?);
+    ((16..=16384).contains(&w) && (16..=16384).contains(&h)).then_some((w, h))
+}
+
+fn panel_message(text: &Text, e: &PanelError) -> String {
+    match e {
+        PanelError::NotFound(name) => tr!(text, "profile-not-found", name = name.as_str()),
+        PanelError::Read(path, _) => {
+            tr!(
+                text,
+                "compositor-cannot-read",
+                path = path.display().to_string()
+            )
+        }
+        PanelError::Parse(path, e) => {
+            let problem = match &e.kind {
+                ProfileErrorKind::TooLarge => tr!(text, "profile-too-large"),
+                ProfileErrorKind::BadLine => tr!(text, "profile-bad-line"),
+                ProfileErrorKind::BadSection => tr!(text, "profile-bad-section"),
+                ProfileErrorKind::BadValue(key) => {
+                    tr!(text, "profile-bad-value", key = key.as_str())
+                }
+                ProfileErrorKind::Repeated(key) => {
+                    tr!(text, "profile-repeated", key = key.as_str())
+                }
+                ProfileErrorKind::Missing(key) => tr!(text, "profile-missing", key = key.as_str()),
+                ProfileErrorKind::OutOfRange(key) => {
+                    tr!(text, "profile-out-of-range", key = key.as_str())
+                }
+                ProfileErrorKind::NoOutValue(ink) => {
+                    tr!(text, "profile-no-out", ink = ink.as_str())
+                }
+                ProfileErrorKind::SingularPrimaries => tr!(text, "profile-singular"),
+            };
+            let path = path.display().to_string();
+            if e.line == 0 {
+                tr!(text, "profile-problem", path = path, problem = problem)
+            } else {
+                tr!(
+                    text,
+                    "profile-problem-line",
+                    path = path,
+                    line = e.line,
+                    problem = problem
+                )
+            }
+        }
+    }
+}
+
+fn run(text: &Text) -> Result<(), String> {
+    let Some(o) = parse_args(text)? else {
+        return Ok(());
+    };
+    // A real screen is opened first: its connector name can choose the profile.
+    #[cfg(feature = "kms")]
+    let mut kms = None;
+    #[cfg(feature = "kms")]
+    if o.backend == "kms" {
+        kms = Some(
+            koreink::kms::Kms::open()
+                .map_err(|e| tr!(text, "compositor-no-screen", reason = e.0))?,
+        );
+    }
+    #[cfg(feature = "kms")]
+    let output = kms.as_ref().map(|(k, _)| k.output_name().to_owned());
+    #[cfg(not(feature = "kms"))]
+    let output: Option<String> = None;
+    let panel = tables::choose_panel(o.panel.as_deref(), output.as_deref())
+        .map_err(|e| panel_message(text, &e))?;
+    // Refresh adapters and presenter bridges connect here (docs/03).
+    let refresh = match koreink::refresh::socket_path() {
+        Some(path) => Some(koreink::refresh::bind(&path).map_err(|e| {
+            tr!(
+                text,
+                "compositor-control-in-use",
+                path = path.display().to_string(),
+                reason = e.to_string()
+            )
+        })?),
+        None => None,
+    };
+    let mut size = o.size;
+    #[cfg(feature = "nested")]
+    let mut nested_events = None;
+    #[cfg(feature = "kms")]
+    let mut kms_sources = None;
+    let presenter: Box<dyn Presenter> = match o.backend.as_str() {
+        "headless" => Box::new(Headless),
+        "bridge" => {
+            let listener = refresh
+                .as_ref()
+                .ok_or_else(|| tr!(text, "compositor-no-runtime-dir"))?;
+            eprintln!("{}", tr!(text, "compositor-waiting-bridge"));
+            let bridge = listener
+                .accept()
+                .and_then(|(stream, _)| {
+                    koreink::refresh::Link::handshake(stream, Duration::from_secs(5))
+                })
+                .and_then(koreink::refresh::Bridge::new)
+                .map_err(|e| tr!(text, "compositor-bad-bridge", reason = e.to_string()))?;
+            size = bridge.size();
+            Box::new(bridge)
+        }
+        #[cfg(feature = "nested")]
+        "nested" => {
+            let title = tr!(text, "compositor-window-title", panel = panel.name.as_str());
+            let (window, events) = koreink::nested::Nested::new(size.0, size.1, &title)
+                .map_err(|e| tr!(text, "compositor-no-window", reason = e.0))?;
+            nested_events = Some(events);
+            Box::new(window)
+        }
+        #[cfg(feature = "kms")]
+        "kms" => match kms.take() {
+            Some((screen, sources)) => {
+                size = screen.size();
+                kms_sources = Some(sources);
+                Box::new(screen)
+            }
+            None => return Err(tr!(text, "compositor-no-screen", reason = "")),
+        },
+        other => return Err(tr!(text, "compositor-unknown-backend", backend = other)),
+    };
+    let lut = tables::table(&panel, &Tone::default());
+    let mut compositor = Compositor::new(
+        panel,
+        lut,
+        size,
+        presenter,
+        o.simulate,
+        Clock::Real(Instant::now()),
+    )
+    .map_err(|e| tr!(text, "compositor-cannot-start", reason = format!("{e:?}")))?; // text-check: not for people
+    #[cfg(feature = "nested")]
+    if let Some(events) = nested_events {
+        compositor
+            .handle()
+            .insert_source(events, |event, _, state| {
+                koreink::nested::handle_event(state, event);
+            })
+            .map_err(|e| tr!(text, "compositor-no-window", reason = e.to_string()))?;
+    }
+    #[cfg(feature = "kms")]
+    if let Some(sources) = kms_sources {
+        use smithay::backend::session::Event as SessionEvent;
+        let handle = compositor.handle();
+        let fail = |e: String| tr!(text, "compositor-no-screen", reason = e);
+        handle
+            .insert_source(sources.session, |event, _, state| match event {
+                SessionEvent::PauseSession => state.session_paused(),
+                SessionEvent::ActivateSession => state.session_resumed(),
+            })
+            .map_err(|e| fail(e.to_string()))?;
+        handle
+            .insert_source(sources.drm, |_, _, _| {})
+            .map_err(|e| fail(e.to_string()))?;
+        handle
+            .insert_source(sources.input, |event, _, state| {
+                koreink::input::handle(state, event);
+            })
+            .map_err(|e| fail(e.to_string()))?;
+    }
+    if let Some(listener) = refresh {
+        compositor
+            .listen_refresh(listener)
+            .map_err(|e| tr!(text, "compositor-cannot-start", reason = e.to_string()))?;
+    }
+    let socket = compositor
+        .listen_wayland(o.socket.as_deref())
+        .map_err(|e| tr!(text, "compositor-cannot-start", reason = format!("{e:?}")))?; // text-check: not for people
+    let control = koreink::control::socket_path();
+    if let Some(path) = &control {
+        compositor.listen_control(path).map_err(|e| {
+            tr!(
+                text,
+                "compositor-control-in-use",
+                path = path.display().to_string(),
+                reason = e.to_string()
+            )
+        })?;
+    }
+    eprintln!(
+        "{}",
+        tr!(text, "compositor-running", socket = socket.as_str())
+    );
+    let mut child = None;
+    if let Some((program, args)) = o.command.split_first() {
+        let mut cmd = std::process::Command::new(program);
+        cmd.args(args).env("WAYLAND_DISPLAY", &socket);
+        if let Some(path) = &control {
+            cmd.env("KOREINK_SOCKET", path);
+        }
+        child = Some(cmd.spawn().map_err(|e| {
+            tr!(
+                text,
+                "compositor-cannot-run",
+                command = program.as_str(),
+                reason = e.to_string()
+            )
+        })?);
+    }
+    let result = compositor.run();
+    if let Some(mut c) = child {
+        let _ = c.kill();
+        let _ = c.wait();
+    }
+    result.map_err(|e| tr!(text, "compositor-stopped", reason = e.to_string()))
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The Kore Ink compositor (docs/01). Built on Smithay from milestone M2.
+//! The Kore Ink compositor (docs/01), built on Smithay.
 //!
 //! `unsafe` is denied everywhere except the `sys` module, and every `unsafe` block there carries a
 //! `// SAFETY:` comment (CLAUDE.md).
@@ -7,9 +7,23 @@
 #![deny(clippy::indexing_slicing)]
 #![deny(clippy::undocumented_unsafe_blocks)]
 
+pub mod control;
+pub mod draw;
+pub mod input;
 pub mod ipc;
+#[cfg(feature = "kms")]
+pub mod kms;
+#[cfg(feature = "nested")]
+pub mod nested;
 pub mod policy;
+pub mod present;
+pub mod refresh;
+pub mod run;
+pub mod screen;
+pub mod shot;
+pub mod state;
 pub mod sys;
+pub mod tables;
 
 /// The version shown by `--version`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

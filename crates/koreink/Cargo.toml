@@ -8,12 +8,30 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The nested development window (D42). Needs GL, which device packages can leave out.
+default = ["nested", "kms"]
+nested = ["smithay/backend_winit"]
+# Real screens: DRM with dumb buffers, the seat from libseat, input from libinput, devices from
+# udev. No GL.
+kms = [
+    "smithay/backend_drm",
+    "smithay/backend_session_libseat",
+    "smithay/backend_udev",
+    "smithay/backend_libinput",
+]
+
 [dependencies]
+inkmap.workspace = true
 koreink-text.workspace = true
-smithay = { workspace = true, features = ["wayland_frontend", "renderer_pixman"] }
+png.workspace = true
+rustix.workspace = true
+serde_json.workspace = true
+smithay = { workspace = true, features = ["wayland_frontend", "renderer_pixman", "desktop"] }
 
 [dev-dependencies]
 wayland-client = "=0.31.14"
+wayland-protocols = { version = "=0.32.13", features = ["client"] }
 
 [lints]
 workspace = true

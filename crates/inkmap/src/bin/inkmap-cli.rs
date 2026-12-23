@@ -202,7 +202,7 @@ fn find_panel(name: &str) -> Option<PathBuf> {
 }
 
 fn load_panel(text: &Text, name: &str) -> Result<Panel, String> {
-    let path = find_panel(name).ok_or_else(|| tr!(text, "cli-no-panel", name = name))?;
+    let path = find_panel(name).ok_or_else(|| tr!(text, "profile-not-found", name = name))?;
     let shown = path.display().to_string();
     let source = std::fs::read_to_string(&path)
         .map_err(|_| tr!(text, "cli-cannot-read", path = shown.clone()))?;
@@ -223,14 +223,14 @@ fn load_panel(text: &Text, name: &str) -> Result<Panel, String> {
         if e.line == 0 {
             tr!(
                 text,
-                "cli-profile-problem",
+                "profile-problem",
                 path = shown.clone(),
                 problem = problem
             )
         } else {
             tr!(
                 text,
-                "cli-profile-problem-line",
+                "profile-problem-line",
                 path = shown.clone(),
                 line = e.line,
                 problem = problem

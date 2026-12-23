@@ -7,8 +7,11 @@ distro=${1:?usage: scripts/ci.sh debian|alpine [command...]}
 shift
 root=$(cd "$(dirname "$0")/.." && pwd)
 image="koreink-ci:$distro"
-if ! podman image exists "$image"; then
-    podman build -t "$image" -f "$root/ci/Containerfile.$distro" "$root/ci"
+# Always this machine's own architecture: a base image pulled for an emulated test must not
+# turn the normal containers into emulated ones.
+arch=$(podman info --format '{{.Host.Arch}}')
+if [ "$(podman image inspect --format '{{.Architecture}}' "$image" 2>/dev/null)" != "$arch" ]; then
+    podman build --platform "linux/$arch" -t "$image" -f "$root/ci/Containerfile.$distro" "$root/ci"
 fi
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/koreink-ci/$distro"
 mkdir -p "$cache/cargo"
