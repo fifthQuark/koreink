@@ -332,6 +332,10 @@ where = ["selected", "panels"]
         assert!(css.contains(".ki-tile.on.fast { background-color: #cccccc; color: #000000; }"));
         assert!(css.contains("transition: none; animation: none;"));
         assert!(!css.contains("gradient"));
+        assert!(
+            !css.contains("solid #000000px"),
+            "a style was used where a width belongs"
+        );
         let v: serde_json::Value = serde_json::from_str(&json(&t)).unwrap();
         assert_eq!(v["colors"]["accent"], "#1f3a5f");
         assert_eq!(v["px"]["touch"], 106);

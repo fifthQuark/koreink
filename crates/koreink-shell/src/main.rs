@@ -1,11 +1,178 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Kore Ink's shell (docs/04, docs/10). The GTK pages are built in milestone M4.
+//! Kore Ink's shell (docs/04, docs/10). The pages are being built in milestone M4; for now it
+//! shows the sample page.
+//!
+//! koreink-shell --sample list|panel|grid|detail|choice|message [--dark] [--mono]
+//!               [--px-per-mm N] [--font NAME] [--check-labels]
 #![forbid(unsafe_code)]
 
-use koreink_text::{Text, tr};
+use std::cell::RefCell;
+use std::process::ExitCode;
+use std::rc::Rc;
 
-fn main() -> std::process::ExitCode {
-    let text = Text::from_env();
-    eprintln!("{}", tr!(text, "shell-not-built"));
-    std::process::ExitCode::FAILURE
+use gtk4::prelude::*;
+use gtk4::{gdk, glib};
+use koreink_shell::{sample, theme, ui};
+use koreink_text::{Direction, Text, tr};
+
+#[derive(Debug, Default, Clone)]
+struct Options {
+    sample: Option<String>,
+    dark: bool,
+    mono: bool,
+    px_per_mm: Option<f64>,
+    font: Option<String>,
+    check_labels: bool,
+}
+
+fn options(text: &Text) -> Result<Options, String> {
+    let mut o = Options::default();
+    let mut args = std::env::args().skip(1);
+    while let Some(a) = args.next() {
+        let mut value = |name: &str| {
+            args.next()
+                .ok_or_else(|| tr!(text, "shell-missing-value", option = name))
+        };
+        match a.as_str() {
+            "--sample" => o.sample = Some(value("--sample")?),
+            "--dark" => o.dark = true,
+            "--mono" => o.mono = true,
+            "--px-per-mm" => {
+                let v = value("--px-per-mm")?;
+                o.px_per_mm = Some(
+                    v.parse::<f64>()
+                        .ok()
+                        .filter(|p| p.is_finite() && *p > 0.5 && *p < 100.0)
+                        .ok_or_else(|| {
+                            tr!(
+                                text,
+                                "shell-bad-value",
+                                option = "--px-per-mm",
+                                value = v.as_str()
+                            )
+                        })?,
+                );
+            }
+            "--font" => o.font = Some(value("--font")?),
+            "--check-labels" => o.check_labels = true,
+            other => return Err(tr!(text, "shell-unknown-option", option = other)),
+        }
+    }
+    Ok(o)
+}
+
+/// Pixels per millimetre of the first screen, in GTK's units. Unknown sizes assume 300 per inch.
+fn px_per_mm(display: &gdk::Display) -> f64 {
+    match first_monitor(display) {
+        Some(m) if m.width_mm() > 0 => f64::from(m.geometry().width()) / f64::from(m.width_mm()),
+        Some(m) => 300.0 / 25.4 / f64::from(m.scale_factor().max(1)),
+        None => 300.0 / 25.4,
+    }
+}
+
+fn first_monitor(display: &gdk::Display) -> Option<gdk::Monitor> {
+    display
+        .monitors()
+        .item(0)
+        .and_then(|m| m.downcast::<gdk::Monitor>().ok())
+}
+
+fn main() -> ExitCode {
+    let text = Rc::new(Text::from_env());
+    let o = match options(&text) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let Some(page) = o.sample.clone() else {
+        eprintln!("{}", tr!(text, "shell-not-built"));
+        return ExitCode::FAILURE;
+    };
+    if !sample::PAGES.iter().any(|(p, _)| *p == page) {
+        eprintln!("{}", tr!(text, "shell-unknown-page", page = page.as_str()));
+        return ExitCode::FAILURE;
+    }
+    let app = gtk4::Application::builder()
+        .application_id("org.koreink.Shell")
+        .flags(gtk4::gio::ApplicationFlags::NON_UNIQUE)
+        .build();
+    let result = Rc::new(RefCell::new(ExitCode::SUCCESS));
+    let r = result.clone();
+    app.connect_activate(move |app| {
+        if let Err(e) = start(app, &text, &o, &page, &r) {
+            eprintln!("{e}");
+            *r.borrow_mut() = ExitCode::FAILURE;
+            app.quit();
+        }
+    });
+    app.run_with_args::<&str>(&[]);
+    *result.borrow()
+}
+
+fn start(
+    app: &gtk4::Application,
+    text: &Rc<Text>,
+    o: &Options,
+    page: &str,
+    result: &Rc<RefCell<ExitCode>>,
+) -> Result<(), String> {
+    let display = gdk::Display::default().ok_or_else(|| tr!(text, "shell-no-display"))?;
+    ui::register_icons(&display).map_err(|e| tr!(text, "shell-no-icons", error = e.to_string()))?;
+    if text.direction() == Direction::Rtl {
+        gtk4::Widget::set_default_direction(gtk4::TextDirection::Rtl);
+    }
+    if let (Some(font), Some(settings)) = (&o.font, gtk4::Settings::default()) {
+        settings.set_gtk_font_name(Some(font));
+    }
+    let ppm = o.px_per_mm.unwrap_or_else(|| px_per_mm(&display));
+    let screen = theme::Screen {
+        px_per_mm: ppm,
+        text_scale: 1.0,
+        dark: o.dark,
+        mono: o.mono,
+        two_levels: false,
+    };
+    let tokens = Rc::new(theme::tokens(
+        &theme::Theme::plain(),
+        &screen,
+        &theme::Monitor,
+    ));
+    ui::apply_theme(&display, &tokens, None);
+    let ui = ui::Ui::new(text.clone(), tokens, ppm);
+    let width = first_monitor(&display).map_or(600, |m| m.geometry().width());
+    let content = sample::page(&ui, page, width)
+        .ok_or_else(|| tr!(text, "shell-unknown-page", page = page))?;
+    let window = gtk4::ApplicationWindow::builder()
+        .application(app)
+        .title(tr!(text, "shell-sample-title"))
+        .decorated(false)
+        .child(&content)
+        .build();
+    window.add_css_class("koreink");
+    window.present();
+    if o.check_labels {
+        let app = app.clone();
+        let result = result.clone();
+        let text = text.clone();
+        glib::timeout_add_local_once(std::time::Duration::from_millis(500), move || {
+            let missing = ui.unnamed(&content);
+            for m in &missing {
+                eprintln!(
+                    "{}",
+                    tr!(text, "shell-unnamed-control", control = m.as_str())
+                );
+            }
+            if !missing.is_empty() {
+                *result.borrow_mut() = ExitCode::FAILURE;
+            }
+            eprintln!(
+                "{}",
+                tr!(text, "shell-labels-checked", missing = missing.len())
+            );
+            app.quit();
+        });
+    }
+    Ok(())
 }

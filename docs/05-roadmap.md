@@ -65,16 +65,16 @@ The riskiest original part, and it needs no compositor.
 - [x] **First, a short trial:** run unmodified KOReader and a few GTK and Qt apps under Kore Ink and list what breaks.
       Show the owner before going on (`docs/plans/m4.md`, D48)
 - [x] Theme tokens in place, with Plain as the only theme (`docs/11`)
-- [ ] A script that puts a screenshot beside the matching picture in `docs/design/`, light and dark
+- [x] A script that puts a screenshot beside the matching picture in `docs/design/`, light and dark
 - [ ] The six page templates and shared components from `docs/10`, on a sample page the owner approves.
       The sample is shown in English, the long test language, the mirrored test language and Japanese
-- [ ] Icons bundled from Phosphor at a pinned version, with the list in `docs/10`
+- [x] Icons bundled from Phosphor at a pinned version, with the list in `docs/10`
 - [ ] Fonts page, language page, book status
 - [ ] Keyboard page and keyboard app choice (`docs/15`)
 - [ ] **v2** Keyboard layout editor
 - [ ] Page turn buttons page, shown only when there are buttons
 - [ ] First start for one user: language, keyboards, Wi-Fi, catalogs, turning pages, reading comfort, tour (`docs/18`, `docs/20`)
-- [ ] Labels on every control, and the automatic test for them (`docs/10`), before the second page is built
+- [x] Labels on every control, and the automatic test for them (`docs/10`), before the second page is built
 - [ ] Library tab: five views, sort and filter, series, collections, removing with undo (`docs/19`)
 - [ ] **v2** Edit details, and changing several books at once
 - [ ] Fonts page with bold and easier fonts, and Size of everything

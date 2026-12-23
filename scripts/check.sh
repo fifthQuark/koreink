@@ -19,3 +19,5 @@ for f in "$dir"/*; do
     fi
 done
 [ "$bad" = 0 ]
+# Every control on every sample page has a name for people (docs/10).
+scripts/check-labels.sh "$dir"

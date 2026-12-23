@@ -139,6 +139,11 @@ See `docs/07`.
 - Cut corners are drawn square, and dot, line and hatch shading are left to the components, until the themes that use them arrive in M7. Plain uses neither.
 - Components use the classes listed in `crates/koreink-shell/src/theme/css.rs` (`ki-row`, `ki-tile`, and so on) and nothing else.
 - gtk4-rs is built for the GTK 4.22 API (`v4_22`), the older of Alpine 3.24 (4.22.4) and Debian forky (4.24.1). `DesktopAppInfo` moved to a separate crate, `gio-unix`, in gtk4-rs 0.11, so apps are listed and started through the generic `gio::AppInfo`, which covers what the shell needs.
+- Shell components and templates are methods on one `Ui` value in `crates/koreink-shell/src/ui/`, which also records each control's name for the label check. The bar is drawn inside the sample page for now; the real bar is a layer-shell surface, built with the Bar item.
+- A Detail page's picture is 40 mm wide. A Message sits at the bottom of the screen with a thick border, its main button last, as in the design's Low battery picture. A Choice option's radio mark is drawn by the stylesheet, not an icon.
+- When the Home tab names do not fit, every tab shows its icon and the selected one also its name. Fit is measured in the theme's font, so it follows text size and language.
+- Kore Ink's own font for the sample shots is Atkinson Hyperlegible (`docs/15`), set with `--font`; on devices it comes from `org.gnome.desktop.interface font-name`.
+- The owner approved downloading Phosphor icons 2.1.1 (1.4 MiB, checked against the npm checksum), and Atkinson Hyperlegible (0.1 MiB) and Noto Sans CJK (54.0 MiB) into the Debian check container.
 - The owner approved downloading gtk4-rs and its dependencies (at most 62 crates, 7.0 MiB) and the GTK 4 development packages for the check containers (Debian 90.4 MiB, Alpine 178.8 MiB).
 
 **D48. Owner's answers for the M4 app trial, 2026-12-23.**

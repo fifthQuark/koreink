@@ -16,7 +16,19 @@
 //! | `ki-field` | Text field |
 //! | `ki-footer` | Page footer |
 //! | `ki-caption` | Small text |
-//! | `ki-cover` | Cover tile |
+//! | `ki-cover` | Cover tile; `ki-cover-art` is the box drawn for a book with no cover |
+//! | `ki-bar` | Top bar |
+//! | `ki-segments`, `ki-segment.selected` | A row of choices, such as file formats |
+//! | `ki-switch`, `ki-switch-part.selected` | Switch showing On and Off |
+//! | `ki-slider` | Front light and warmth sliders |
+//! | `ki-stepper` | Minus, value, plus |
+//! | `ki-choice`, `ki-choice.chosen` | One option on a Choice page |
+//! | `ki-action` | Quick settings action without a box |
+//! | `ki-app`, `ki-app-icon` | App tile and its icon box |
+//! | `ki-heading`, `ki-big-title`, `ki-note` | Section heading, a Detail page's title, secondary text |
+//! | `ki-sheet` | Quick settings panel over the page |
+//! | `ki-message` | Message box |
+//! | `ki-button.main` | The page's one main action |
 
 use std::fmt::Write as _;
 
@@ -76,25 +88,55 @@ pub fn css(t: &Tokens) -> String {
 * {{ transition: none; animation: none; box-shadow: none; text-shadow: none; outline-style: none; background-image: none; }}
 *:focus-visible {{ outline: {focus}px solid {fg}; outline-offset: -{focus}px; }}
 window.koreink, window.koreink .ki-page {{ background-color: {bg}; color: {fg}; font-size: {body}px; {font} }}
-.ki-page {{ padding: {margin}px; }}
-.ki-title-row {{ {title_edge} border-radius: {radius}px; min-height: {touch}px; font-size: {title}px; font-weight: {heading}; {title_shade} }}
+window.koreink button, window.koreink entry {{ color: {fg}; font-weight: 400; }}
+.ki-page {{ padding: 0 {margin}px {margin}px {margin}px; }}
+.ki-title-row {{ {title_edge} border-radius: {radius}px; min-height: {touch}px; font-size: {title}px; {title_shade} }}
+.ki-title-row > label {{ font-weight: {heading}; }}
 .ki-tab {{ min-height: {touch}px; padding: 0 {gap}px; border-radius: 0; background: none; color: {fg}; }}
 .ki-tab + .ki-tab {{ border-left: {divider}; }}
-.ki-tab.selected {{ font-weight: 700; border-bottom: {underline}px solid {fg}; }}
+.ki-tab.selected {{ font-weight: 700; border-bottom: {underline}px solid {accent}; }}
 .ki-button, .ki-icon-button {{ {button_edge} border-radius: {radius}px; min-height: {touch}px; min-width: {touch}px; padding: 0 {gap}px; background-color: {bg}; color: {fg}; box-shadow: {shadow}; {button_shade} }}
-.ki-button.suggested {{ background-color: {accent}; color: {on_accent}; font-weight: 700; }}
-.ki-group-heading {{ font-size: {caption}px; font-weight: {heading}; margin-top: {group_gap}px; margin-bottom: {gap}px; }}
+.ki-button.main {{ background-color: {fg}; color: {bg}; font-weight: 700; }}
+.ki-button.accent {{ background-color: {accent}; color: {on_accent}; font-weight: 700; }}
+.ki-group-heading {{ font-weight: {heading}; margin-bottom: {gap}px; }}
 .ki-group {{ {rows_edge} border-radius: {radius}px; margin-bottom: {group_gap}px; {panel_shade} }}
 .ki-row {{ {row_edge} min-height: {row}px; padding: 0 {row_padding}px; }}
 .ki-group > .ki-row + .ki-row {{ border-top: {divider}; }}
 .ki-row.selected {{ font-weight: 700; {selected_shade} }}
 .ki-tile {{ {tile_edge} border-radius: {radius}px; min-height: {tile}px; padding: 0 {row_padding}px; background-color: {bg}; color: {fg}; }}
-.ki-tile.on {{ font-weight: 700; }}
+.ki-tile.on .ki-tile-name {{ font-weight: 700; }}
 .ki-switch {{ {button_edge} border-radius: {radius}px; min-height: {touch}px; min-width: {switch}px; }}
 .ki-field {{ border: {border}px solid {line}; border-radius: {radius}px; min-height: {touch}px; padding: 0 {gap}px; background-color: {bg}; color: {fg}; }}
-.ki-footer {{ min-height: {touch}px; border-top: {divider}; }}
+.ki-footer {{ min-height: {touch}px; border-top: {border}px solid {line}; }}
+.ki-footer button.next {{ font-weight: 700; }}
 .ki-caption {{ font-size: {caption}px; }}
-.ki-cover {{ border: {divider}; border-radius: {radius}px; min-width: {cover}px; }}
+.ki-cover-art {{ border: {border}px solid {line}; border-radius: {radius}px; padding: {gap}px; background-color: {bg}; }}
+.ki-bar {{ min-height: {touch}px; padding: 0 {margin}px; background-color: {bg}; color: {fg}; border: none; border-radius: 0; }}
+.ki-segments {{ border: {border}px solid {line}; border-radius: {radius}px; }}
+.ki-segment {{ min-height: {touch}px; border: none; border-radius: 0; background: none; color: {fg}; }}
+.ki-segment + .ki-segment {{ border-left: {border}px solid {line}; }}
+.ki-segment.selected {{ background-color: {fg}; color: {bg}; font-weight: 700; }}
+.ki-switch {{ padding: 0; background: none; }}
+.ki-switch-part {{ padding: 0 {gap}px; min-height: {touch}px; }}
+.ki-switch-part.selected {{ background-color: {fg}; color: {bg}; font-weight: 700; }}
+.ki-slider trough {{ min-height: {divider_px}px; background-color: {fg}; border: none; border-radius: 0; }}
+.ki-slider highlight {{ min-height: {slider_line}px; margin: 0; background-color: {fg}; border: none; border-radius: 0; }}
+.ki-slider slider {{ min-width: {knob}px; min-height: {knob}px; margin: -{knob_margin}px 0; border: {border}px solid {fg}; border-radius: 50%; background-color: {bg}; }}
+.ki-stepper > button {{ min-width: {touch}px; }}
+.ki-choice {{ min-height: {row}px; padding: {row_padding}px; background: none; border-radius: 0; color: {fg}; }}
+.ki-choice > radio {{ -gtk-icon-source: none; min-width: 0; min-height: 0; margin: 0; padding: 0; border: none; background: none; }}
+.ki-choice.chosen .ki-choice-name {{ font-weight: 700; }}
+.ki-action {{ min-height: {touch}px; padding: 0 {gap}px; border: none; background: none; color: {fg}; }}
+.ki-app {{ background: none; border: none; padding: 0; color: {fg}; }}
+.ki-app-icon {{ border: {border}px solid {line}; border-radius: {radius}px; min-width: {app}px; min-height: {app}px; background-color: {bg}; }}
+.ki-heading {{ font-size: {body}px; font-weight: {heading}; }}
+.ki-big-title {{ font-size: {big}px; font-weight: 700; }}
+.ki-note {{ font-size: {caption}px; }}
+.ki-sheet {{ background-color: {bg}; border-bottom: {sheet_line}px solid {line}; }}
+.ki-message {{ border: {sheet_line}px solid {line}; border-radius: {big_radius}px; padding: {margin}px; background-color: {bg}; box-shadow: {shadow}; }}
+.ki-message-title {{ font-size: {title}px; font-weight: 700; }}
+.ki-radio {{ min-width: {radio}px; min-height: {radio}px; border: {border}px solid {fg}; border-radius: 50%; background-color: {bg}; }}
+.ki-radio.selected {{ background-color: {fg}; box-shadow: inset 0 0 0 {radio_ring}px {bg}; }}
 ",
         name = t.name.replace("*/", ""),
         focus = t.border,
@@ -111,7 +153,16 @@ window.koreink, window.koreink .ki-page {{ background-color: {bg}; color: {fg}; 
         switch = t.touch * 2,
         underline = t.border * 2,
         border = t.border,
-        cover = t.cover_width,
+        slider_line = t.border * 2,
+        divider_px = t.divider,
+        knob = t.touch / 2,
+        knob_margin = t.touch / 4,
+        app = t.touch * 2,
+        big = t.text_title * 3 / 2,
+        sheet_line = t.border * 2,
+        big_radius = t.corner * 2,
+        radio = t.touch / 2,
+        radio_ring = t.touch / 10,
         title_edge = edge(t.border_places.panels),
         button_edge = edge(t.border_places.buttons),
         row_edge = edge(t.border_places.rows),

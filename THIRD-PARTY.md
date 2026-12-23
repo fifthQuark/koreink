@@ -6,4 +6,4 @@ icons and copied code.
 
 | Component | Version | Used for | License | Source |
 |---|---|---|---|---|
-| | | Nothing yet. Phosphor icons and fonts arrive in M4 | | |
+| Phosphor icons | 2.1.1 (`@phosphor-icons/core`) | Icons in the shell, 37 files in `crates/koreink-shell/icons/`, packed into the program | MIT, Copyright (c) 2023 Phosphor Icons | <https://github.com/phosphor-icons/core> |

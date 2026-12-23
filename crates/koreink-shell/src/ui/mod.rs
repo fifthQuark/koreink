@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The shared components and page templates (docs/10). Pages are made only from these; GTK's own
+//! widgets are never placed on a page directly.
+//!
+//! Every control gets a name in the person's language when it is made, through [`Ui::named`], and
+//! [`Ui::unnamed`] finds any that did not (docs/10: "An automatic test opens every page and fails
+//! if any control has no name").
+
+mod parts;
+mod templates;
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use gtk4::prelude::*;
+use gtk4::{gdk, gio, glib};
+use koreink_text::{Direction, Text};
+
+use crate::theme::Tokens;
+
+pub use parts::{Choice, Tile};
+pub use templates::{Footer, Group};
+
+/// Where the icons are in the program's resources.
+const ICON_PATH: &str = "/org/koreink/shell/icons";
+
+/// Icons packed by `build.rs`.
+static ICONS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/icons.gresource"));
+
+/// Make the bundled icons available to GTK. Call once, after GTK has started.
+pub fn register_icons(display: &gdk::Display) -> Result<(), glib::Error> {
+    let resource = gio::Resource::from_data(&glib::Bytes::from_static(ICONS))?;
+    gio::resources_register(&resource);
+    gtk4::IconTheme::for_display(display).add_resource_path(ICON_PATH);
+    Ok(())
+}
+
+/// Apply `tokens` as the stylesheet for `display`, replacing the one applied before.
+pub fn apply_theme(
+    display: &gdk::Display,
+    tokens: &Tokens,
+    old: Option<&gtk4::CssProvider>,
+) -> gtk4::CssProvider {
+    if let Some(old) = old {
+        gtk4::style_context_remove_provider_for_display(display, old);
+    }
+    let css = gtk4::CssProvider::new();
+    css.load_from_string(&crate::theme::css(tokens));
+    gtk4::style_context_add_provider_for_display(
+        display,
+        &css,
+        gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
+    );
+    css
+}
+
+/// A control and the name it was given, kept for the label check.
+type Named = (glib::WeakRef<gtk4::Widget>, String);
+
+/// What every component needs: the person's text, the theme tokens, and the list of names given.
+#[derive(Debug, Clone)]
+pub struct Ui {
+    /// Text in the person's language.
+    pub text: Rc<Text>,
+    /// The theme, worked out for this screen.
+    pub tokens: Rc<Tokens>,
+    /// Pixels per millimetre, as the tokens were made with.
+    pub px_per_mm: f64,
+    names: Rc<RefCell<Vec<Named>>>,
+}
+
+impl Ui {
+    /// A new context.
+    pub fn new(text: Rc<Text>, tokens: Rc<Tokens>, px_per_mm: f64) -> Ui {
+        Ui {
+            text,
+            tokens,
+            px_per_mm,
+            names: Rc::default(),
+        }
+    }
+
+    /// True when the interface language is written right to left.
+    pub fn rtl(&self) -> bool {
+        self.text.direction() == Direction::Rtl
+    }
+
+    /// `mm` in pixels.
+    pub fn px(&self, mm: f64) -> i32 {
+        let v = (mm * self.px_per_mm).round();
+        if v.is_finite() && v > 0.0 && v < f64::from(i32::MAX) {
+            // In range, checked above.
+            #[expect(clippy::cast_possible_truncation, reason = "checked to fit")]
+            let p = v as i32;
+            p
+        } else {
+            0
+        }
+    }
+
+    /// Give `widget` its name for people: GTK's accessible label, remembered for the check.
+    pub fn named<W: IsA<gtk4::Widget>>(&self, widget: &W, name: &str) {
+        widget
+            .upcast_ref::<gtk4::Widget>()
+            .update_property(&[gtk4::accessible::Property::Label(name)]);
+        self.names.borrow_mut().push((
+            widget.upcast_ref::<gtk4::Widget>().downgrade(),
+            name.to_owned(),
+        ));
+    }
+
+    /// Mark a picture as decoration, so screen readers skip it.
+    pub fn decorative<W: IsA<gtk4::Widget>>(&self, widget: &W) {
+        widget
+            .upcast_ref::<gtk4::Widget>()
+            .set_accessible_role(gtk4::AccessibleRole::Presentation);
+    }
+
+    /// An icon from the bundled set, `size_mm` tall. Direction icons are mirrored in
+    /// right-to-left languages (docs/10).
+    pub fn icon(&self, name: &str, size_mm: f64) -> gtk4::Image {
+        let name = if self.rtl() { mirror(name) } else { name };
+        let image = gtk4::Image::from_icon_name(&format!("ki-{name}-symbolic")); // text-check: not for people
+        image.set_pixel_size(self.px(size_mm));
+        self.decorative(&image);
+        image
+    }
+
+    /// Controls under `root` that have no name for people. Empty means the page passes.
+    pub fn unnamed(&self, root: &gtk4::Widget) -> Vec<String> {
+        let named: Vec<gtk4::Widget> = self
+            .names
+            .borrow()
+            .iter()
+            .filter(|(_, n)| !n.trim().is_empty())
+            .filter_map(|(w, _)| w.upgrade())
+            .collect();
+        let mut missing = Vec::new();
+        walk(root, &named, &mut missing);
+        missing
+    }
+}
+
+/// Icons that point a direction, swapped in right-to-left languages. Clocks, media and logos are
+/// never mirrored.
+fn mirror(name: &str) -> &str {
+    match name {
+        "caret-left" => "caret-right",
+        "caret-right" => "caret-left",
+        other => other,
+    }
+}
+
+/// True for widgets a person can act on.
+fn is_control(w: &gtk4::Widget) -> bool {
+    w.is::<gtk4::Button>()
+        || w.is::<gtk4::CheckButton>()
+        || w.is::<gtk4::Entry>()
+        || w.is::<gtk4::Range>()
+        || w.is::<gtk4::Switch>()
+        || w.is::<gtk4::DropDown>()
+        || w.is_focusable()
+}
+
+fn walk(w: &gtk4::Widget, named: &[gtk4::Widget], missing: &mut Vec<String>) {
+    if !w.is_visible() {
+        return;
+    }
+    if is_control(w) {
+        if !named.contains(w) {
+            missing.push(format!(
+                "{} {}",
+                w.type_().name(),
+                w.css_classes().join(".")
+            )); // text-check: not for people (check output)
+        }
+        // Parts inside a named control belong to it.
+        return;
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        walk(&c, named, missing);
+        child = c.next_sibling();
+    }
+}

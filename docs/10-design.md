@@ -108,6 +108,10 @@ design). Do not draw, trace, edit or generate icons. If an idea has no icon in t
 | Front light, warmth | `sun`, `sun-horizon` | Clean, rotate | `broom`, `device-rotate` |
 | Color, dark, fast | `palette`, `circle-half`, `lightning` | Sleep, screen | `moon`, `device-tablet` |
 | Status | `book`, `book-open`, `pause-circle`, `check-circle`, `x-circle` | Close, add | `x`, `plus` |
+| Home tabs when names do not fit | `book-open`, `books`, `globe`, `squares-four` | Open and close quick settings, check | `caret-down`, `caret-up`, `check` |
+
+Shipped: Phosphor 2.1.1, bold weight for all of the above, fill weight for `airplane` and `circle-half`. The files are in
+`crates/koreink-shell/icons/`; adding an icon means copying it from the same release.
 
 - Ship only the files used, as symbolic icons in a GResource, so they take the text color. Pin the version and list the
   notice in `THIRD-PARTY.md`.

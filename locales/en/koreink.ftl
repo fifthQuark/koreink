@@ -209,7 +209,305 @@ adapter-lost = The connection to Kore Ink was lost: { $reason }
 ## koreink-shell
 
 # Shown when the shell is started before its pages have been built (development only).
-shell-not-built = The Kore Ink shell is not built yet.
+shell-not-built = The Kore Ink shell is not built yet. Try “koreink-shell --sample list”.
+
+# Shown for an option the shell does not know. { $option } is what was typed.
+shell-unknown-option = Unknown option: { $option }
+
+# Shown when an option needs a value and none was given. { $option } is the option.
+shell-missing-value = { $option } needs a value.
+
+# Shown when an option's value cannot be used. { $option } is the option, { $value } what was typed.
+shell-bad-value = { $option } cannot be “{ $value }”.
+
+# Shown when --sample names a page that does not exist. { $page } is what was typed.
+shell-unknown-page = There is no sample page called “{ $page }”. Use list, panel, grid, detail, choice or message.
+
+# Shown when the shell cannot reach the screen.
+shell-no-display = Cannot open the screen. Is Kore Ink running?
+
+# Shown when the built-in icons cannot be loaded. { $error } is a technical detail in English.
+shell-no-icons = The icons cannot be loaded: { $error }
+
+# Shown by --check-labels for each control without a name. { $control } is its widget type, for developers.
+shell-unnamed-control = This control has no name: { $control }
+
+# Shown by --check-labels when it has finished. { $missing } is how many controls had no name.
+shell-labels-checked = Labels checked: { $missing } missing.
+
+# Window title of the sample page, read by screen readers.
+shell-sample-title = Kore Ink sample page
+
+## Shell components, used on every page
+
+# The word for a switch or tile that is on.
+shell-on = On
+
+# The word for a switch or tile that is off.
+shell-off = Off
+
+# Footer button to the next page of a list.
+shell-next = Next
+
+# Footer button to the previous page of a list.
+shell-previous = Previous
+
+# Footer text: which page of how many, such as "2 of 5".
+shell-page-of = { $page } of { $pages }
+
+# Name of the back arrow at the start of a page's title row.
+shell-back = Back
+
+# A percentage, such as battery or front light. { $value } is a number from 0 to 100.
+shell-percent = { $value }%
+
+# Name of the minus button beside a number. { $name } is what the number is.
+shell-less = Less: { $name }
+
+# Name of the plus button beside a number. { $name } is what the number is.
+shell-more = More: { $name }
+
+# Name of a book's cover tile, read by screen readers.
+shell-book-by = { $title }, by { $author }
+
+# Name of the top bar, which opens quick settings when tapped.
+shell-quick-settings = Quick settings
+
+# Home tab with recent books.
+shell-tab-books = Books
+
+# Home tab with every book.
+shell-tab-library = Library
+
+# Home tab with book sources.
+shell-tab-catalog = Catalog
+
+# Home tab with apps.
+shell-tab-apps = Apps
+
+# Name of the gear icon at the end of the Home tabs.
+shell-tab-settings = Settings
+
+# Quick settings tile.
+shell-tile-wifi = Wi-Fi
+
+# Quick settings tile.
+shell-tile-bluetooth = Bluetooth
+
+# Quick settings tile; turns Wi-Fi and Bluetooth off.
+shell-tile-airplane = Airplane
+
+# Quick settings tile; shows colors on a color panel.
+shell-tile-color = Color
+
+# Quick settings tile and settings row.
+shell-tile-dark = Dark mode
+
+# Quick settings tile; quicker, rougher screen updates.
+shell-tile-fast = Fast mode
+
+# Slider for the screen's light.
+shell-front-light = Front light
+
+# Slider for the light's color.
+shell-warmth = Warmth
+
+## The sample page (docs/05, M4). Books, names and numbers are samples, like the design pictures.
+
+# Settings group heading.
+sample-group-home = Home and reading
+
+# Settings group heading.
+sample-group-screen = Screen
+
+# Settings row.
+sample-row-home-page = Home page
+
+# Sample value of the Home page row.
+sample-value-book-list = Book list
+
+# Settings row, and the title of its page.
+sample-default-reader = Default reader
+
+# The reader that comes with Kore Ink.
+sample-reader-built-in = Built-in reader
+
+# Settings row.
+sample-row-book-folders = Book folders
+
+# Sample value of the Book folders row.
+sample-value-folders = { $count ->
+    [one] { $count } folder
+   *[other] { $count } folders
+}
+
+# Settings row.
+sample-row-screen-modes = Screen modes
+
+# Sample value of the Screen modes row: refresh mode and color mode.
+sample-value-modes = Balanced, Natural
+
+# Settings row: how often the whole screen is cleaned while reading.
+sample-row-clean-every = Full clean every
+
+# Sample value of the Full clean every row.
+sample-value-pages = { $count ->
+    [one] { $count } page
+   *[other] { $count } pages
+}
+
+# Quick settings action: clean the screen.
+sample-action-clean = Clean
+
+# Quick settings action: turn the screen.
+sample-action-rotate = Rotate
+
+# Quick settings action: go to sleep.
+sample-action-sleep = Sleep
+
+# Quick settings action: opens the Screen panel.
+sample-action-screen = Screen
+
+# Sample book title.
+sample-book-1 = Salt Road
+
+# Sample book title.
+sample-book-2 = North Light
+
+# Sample book title.
+sample-book-3 = Field Notes
+
+# Sample book title.
+sample-book-4 = Paper Birds
+
+# Sample book title, also on the Book details sample.
+sample-book-title = Low Tide
+
+# Sample book title.
+sample-book-6 = Ninth Mile
+
+# Sample book title.
+sample-book-7 = Letters to a Cartographer
+
+# Sample book title.
+sample-book-8 = Glass Hill
+
+# Sample author.
+sample-author-1 = Tomas Vey
+
+# Sample author, on the Book details sample.
+sample-book-author = Ines Calloway
+
+# Heading on the Apps tab.
+sample-all-apps = All apps
+
+# Shown under an app that is being installed. { $percent } is a number from 0 to 100.
+sample-installing = Installing, { $percent }%
+
+# Sample app name.
+sample-app-browser = Browser
+
+# App name, also a reader choice.
+sample-app-koreader = KOReader
+
+# Sample app name.
+sample-app-dictionary = Dictionary
+
+# Sample app name.
+sample-app-files = Files
+
+# Sample app name.
+sample-app-stats = Reading stats
+
+# Sample app name.
+sample-app-drawing = Drawing
+
+# Sample app name.
+sample-app-search = Search
+
+# Sample app name.
+sample-app-weather = Weather
+
+# Title of a book's page.
+sample-book-details = Book details
+
+# Sample file facts of a book.
+sample-book-file = EPUB, 1.4 MB
+
+# Sample date a book was added.
+sample-book-added = Added 18 December 2026
+
+# Main button on a book's page.
+sample-read = Read
+
+# Button on a book's page.
+sample-open-with = Open with another reader
+
+# Book details row.
+sample-row-series = Series
+
+# Sample value of the Series row.
+sample-value-series = Tidewater, book 2
+
+# Book details row, and the title of the collections page.
+sample-collections = Collections
+
+# Sample value of the Collections row.
+sample-value-collections = Summer, Sea
+
+# Book details row.
+sample-row-status = Status
+
+# A book's status.
+sample-value-finished = Finished
+
+# Button at the bottom of a book's page.
+sample-remove = Remove from device
+
+# File format choice on the Default reader page.
+sample-format-epub = EPUB
+
+# File format choice on the Default reader page.
+sample-format-pdf = PDF
+
+# File format choice on the Default reader page.
+sample-format-comics = Comics
+
+# File format choice on the Default reader page.
+sample-format-other = Other
+
+# Under the Built-in reader choice.
+sample-reader-built-in-note = Simple and fast, for EPUB books
+
+# Under the KOReader choice.
+sample-reader-koreader-note = Many formats and detailed controls
+
+# Default reader choice.
+sample-ask-each-time = Ask each time
+
+# Under the Ask each time choice.
+sample-ask-each-time-note = Choose whenever a book is opened
+
+# Button under the reader choices.
+sample-find-readers = Find more readers
+
+# Title of the message for making a collection.
+sample-new-collection = New collection
+
+# Words in the message for making a collection.
+sample-new-collection-words = Books you add to a collection are shown together in the Library.
+
+# Name of the text field for a collection's name.
+sample-collection-name = Name
+
+# Hint inside the empty collection name field.
+sample-collection-hint = Such as Summer reading
+
+# Main button of the message: makes the collection.
+sample-create = Create
+
+# Button that closes a message without doing anything.
+sample-cancel = Cancel
 
 ## inkmap-cli, the color mapping test program
 
