@@ -2,6 +2,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "adapters/none", "xtask"]
+exclude = ["fuzz"]
 default-members = ["crates/*", "adapters/none"]
 
 [workspace.package]

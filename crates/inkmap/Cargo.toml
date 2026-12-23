@@ -8,5 +8,26 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# The command-line program. Keeps PNG and message code out of the library.
+cli = ["dep:png", "dep:koreink-text"]
+
+[dependencies]
+png = { version = "=0.18.1", optional = true }
+koreink-text = { workspace = true, optional = true }
+
+[[bin]]
+name = "inkmap-cli"
+path = "src/bin/inkmap-cli.rs"
+required-features = ["cli"]
+
+[[bench]]
+name = "map"
+harness = false
+
 [lints]
 workspace = true
+
+[dev-dependencies]
+serde_json = "=1.0.145"
+criterion = { version = "=0.8.2", default-features = false }

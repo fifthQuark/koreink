@@ -130,6 +130,15 @@ crash the shell, and can be written in any language.
 **D22. No reading-progress sync in Kore Ink.** It depends on the reader, and the owner asked for it only if it did not.
 See `docs/07`.
 
+**D41. Details settled while building M1, 2026-12-23.** Small choices `docs/plans/m0-m1.md` said I would settle and report:
+- Contrast slope tops out at 1.5, not 1.6: above 1.5 the curve gets darker as the input gets lighter near the ends.
+- `mono` uses 4096 luminance bins, not 256, so dark gradients have no visible steps.
+- `text_snap` is measured in reflectance, as a share of the black-to-paper range.
+- `map` returns a `Result` and refuses frames whose stride or size does not fit the buffer.
+- Test 6 is read as in `docs/02`: strict for grays and exact colors, within test 3's bound for dithered colored tiles.
+- `Lut::cfa_drive_of` is public but hidden from the docs, only so tests can compare tables with the reference.
+- `cfa` mapping remembers the result for the last 2048 source colors (exact, same output). This took a full frame from 123 ms to 41 ms on x86_64.
+
 **D40. Owner's answers for M0 and M1, 2026-12-23.** The owner accepted the defaults in `docs/plans/m0-m1.md`:
 - Rust: `rust-version = 1.96` (Alpine 3.24's rustc). CI builds with each distribution's own rustc in Debian 14 and Alpine 3.24 containers (`ci/`). Debian 13 is best effort through rustup.
 - CI: GitHub Actions in the owner's own repository. aarch64 on native ARM runners, armv7 Alpine as a build-only job under qemu.

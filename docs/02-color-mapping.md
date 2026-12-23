@@ -78,8 +78,8 @@ Start with the 4x4 Bayer matrix, thresholds `(m + 0.5) / 16`, indexed by panel `
 A 64x64 blue-noise tile is a later option with a less visible grid. On `cfa` with `mosaic`,
 index by color-cell position so that the pattern does not beat against the filter pattern.
 
-Set `text_snap`: values within 2% of black or paper snap to it, so page backgrounds and
-text cores contain no stray dots.
+Set `text_snap`: target reflectances within 2% of the black-to-paper range from black or paper
+snap to it, so page backgrounds and text cores contain no stray dots.
 
 ### Color off
 
@@ -159,8 +159,9 @@ pub enum Quality { Full, Fast1Bit }
 pub struct Frame<'a>    { pub px: &'a [u32],     pub stride: usize, pub w: usize, pub h: usize }
 pub struct FrameMut<'a> { pub px: &'a mut [u32], pub stride: usize, pub w: usize, pub h: usize }
 
-/// `area` is in panel coordinates and is clipped to the frame.
-pub fn map(lut: &Lut, q: Quality, src: Frame, dst: FrameMut, area: Rect);
+/// `area` is in panel coordinates and is clipped to the frame. Errors on a frame whose stride
+/// or size does not fit its buffer, or when `src` and `dst` differ in size.
+pub fn map(lut: &Lut, q: Quality, src: Frame, dst: FrameMut, area: Rect) -> Result<(), FrameError>;
 pub fn expand(panel: &Panel, area: Rect) -> Rect;            // extra pixels for neighbor reads
 pub fn simulate(panel: &Panel, mapped: Frame, out: FrameMut);
 ```
@@ -169,11 +170,14 @@ pub fn simulate(panel: &Panel, mapped: Frame, out: FrameMut);
 On `palette`, each ink is written as its `out.<name>` value.
 
 **Tone (D40):** strength 0..100 maps linearly to a chroma factor of 0.5..1.5, multiplied with
-Vivid's 1.35. Contrast 0..100 maps to `k` from 0.6 to 1.6 in `L' = 0.5 + (L - 0.5) * k`, blended
-with a smoothstep so that 0 and 1 stay fixed. Both are starting points to tune by eye.
+Vivid's 1.35. Contrast 0..100 maps to a slope `k` at middle gray from 0.6 to 1.5 (1.0 at 50). The
+curve is the symmetric cubic through 0 and 1 with slope `k` at 0.5 and `3 - 2k` at the ends. D40
+said 1.6 at the top; 1.5 is the steepest slope at which the curve never falls (test 6), so the code
+uses 1.5 (D41). Both are starting points to tune by eye.
 
 Color table: 33x33x33 for `cfa` with tetrahedral interpolation; 32x32x32 nearest for
-`palette`; 256 entries for `mono`. `inkmap` does no file I/O: `koreink` builds tables off the
+`palette`; 4096 luminance bins for `mono` (256 entries left visible steps in dark gradients
+after lightness scaling, D41). `inkmap` does no file I/O: `koreink` builds tables off the
 main thread and caches them in `~/.cache/koreink` with `to_bytes` and `cache_key`. The reference
 script searches slowly on purpose; the Rust builder must be faster.
 
@@ -210,6 +214,10 @@ reason for the rule that color never carries meaning alone.
 4. **Partial equals full:** mapping any random set of rectangles, each expanded with
    `expand`, gives the same bytes as mapping the full frame.
 5. Mapping the same input twice gives the same bytes.
-6. A smooth lightness ramp never gets darker as the input gets lighter.
+6. A smooth lightness ramp never gets darker as the input gets lighter. Read as (D41): a gray
+   ramp strictly; the exact `cfa` color before dithering strictly; a dithered colored tile within
+   test 3's bound (1/32 of the largest level step), because each channel is dithered on its own.
+   On `palette` the 16-ink pattern method itself can dip up to 0.05 (open question P1 in
+   `docs/plans/m0-m1.md`).
 7. Malformed profiles return an error with a line number. Fuzz the parser
    with `cargo fuzz`; it must never panic.
