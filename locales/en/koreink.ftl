@@ -110,8 +110,16 @@ compositor-help =
       --size WxH       Screen size in pixels for headless, such as 1404x1872
       --simulate       Show how the panel would look
       --socket NAME    Name of the Wayland socket for apps
+      --shell PROGRAM  The shell to start, such as koreink-shell. It is started
+                       again whenever it stops
       --help           Show this text
       --version        Show the version
+
+# Shown when the shell or another program Kore Ink keeps running has stopped. { $program } is its name, { $seconds } how long it ran, { $wait } seconds until it starts again.
+compositor-kept-ended = { $program } stopped after { $seconds } seconds. Starting it again in { $wait } seconds.
+
+# Shown when the shell or another kept program cannot be started. { $reason } is a technical detail in English, { $wait } seconds until the next try.
+compositor-kept-cannot-start = { $program } cannot be started: { $reason }. Trying again in { $wait } seconds.
 
 # Shown when an option needs a value and none was given. { $option } is the option, such as --panel.
 compositor-needs-value = { $option } needs a value.
