@@ -139,6 +139,9 @@ See `docs/07`.
 - Q1: the first real device (M5) is the Boox Go Color 7 Gen 2 running Nura (postmarketOS's new name).
 - Sign-offs: work goes on without waiting for them. The owner checks everything with a screen once, at the end,
   before merging. Owner reviews in `docs/05` are collected for that check rather than blocking the next item.
+- Plugins: build only the OPDS plugin for now, and no other plugins (no RSS, storage or Anki samples) until the owner
+  says so.
+- The "New, small" row for `koreink::typing` in "New or reused" is approved.
 
 **D49. Details settled while building M4, 2026-12-23.** Small choices made without the owner, listed so they can be changed.
 - Themes are a module of `koreink-shell` (`crates/koreink-shell/src/theme/`), as `docs/01` places them; the built-in reader reads `theme.json`, so nothing else needs the code. Installed themes end in `.toml`, shared ones in `.koretheme`; both load.
