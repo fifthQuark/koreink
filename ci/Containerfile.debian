@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Build and test environment for Debian 14 "forky", used by CI and scripts/ci.sh.
+FROM docker.io/library/debian:forky
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        rustc cargo rust-clippy rustfmt pkg-config ca-certificates git \
+        libpixman-1-dev libxkbcommon-dev libinput-dev libudev-dev libseat-dev \
+        python3 python3-numpy \
+    && rm -rf /var/lib/apt/lists/*

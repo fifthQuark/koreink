@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Connect to Wi-Fi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+body{margin:0}
+a{color:#000}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 600px; height: 800px; box-sizing: border-box; background: #fff; color: #000; font-family: 'Atkinson Hyperlegible', sans-serif; font-size: 18px; line-height: 1.25; display: flex; flex-direction: column; ">
+<div style="height: 58px; flex: none; padding: 0 25px; display: flex; align-items: center; justify-content: space-between; font-size: 16px"><span>Step 5 of 9</span><a href="SetupCatalogs.dc.html" style="height: 46px; box-sizing: border-box; padding: 0 18px; border: 2px solid #000; text-decoration: none; display: flex; align-items: center; font-size: 18px; border-radius: 8px; overflow: hidden">Skip</a></div>
+<div role="progressbar" aria-valuenow="5" aria-valuemin="1" aria-valuemax="9" aria-label="Setup" style="margin: 0 25px; height: 8px; box-sizing: border-box; border: 2px solid #000; border-radius: 4px; flex: none"><div style="height: 100%; width: 56%; background: #000"></div></div>
+<main style="flex: 1; min-height: 0; padding: 22px 25px 0; display: flex; flex-direction: column; gap: 16px"><div><h1 style="margin: 0 0 6px; font-size: 30px; line-height: 1.15">Connect to Wi-Fi</h1><p style="margin: 0">Needed for catalogs, plugins and updates. Reading works without it.</p></div>
+<div style="border: 2px solid #000; border-radius: 10px; overflow: hidden; ">
+<button type="button" onClick="{{w0}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 100%; height: 58px; padding-left: 16px; padding-right: 16px; display: flex; align-items: center; gap: 14px"><svg width="26" height="26" viewBox="0 0 256 256" fill="#000" aria-hidden="true" style="flex: none"><path d="M144,204a16,16,0,1,1-16-16A16,16,0,0,1,144,204ZM239.61,83.91a176,176,0,0,0-223.22,0,12,12,0,1,0,15.23,18.55,152,152,0,0,1,192.76,0,12,12,0,1,0,15.23-18.55Zm-32.16,35.73a128,128,0,0,0-158.9,0,12,12,0,0,0,14.9,18.81,104,104,0,0,1,129.1,0,12,12,0,0,0,14.9-18.81ZM175.07,155.3a80.05,80.05,0,0,0-94.14,0,12,12,0,0,0,14.14,19.4,56,56,0,0,1,65.86,0,12,12,0,1,0,14.14-19.4Z"></path></svg><span style="flex: 1; font-weight: {{f0}}">Home network</span><span style="font-size: 16px">{{t0}}</span><svg width="20" height="20" viewBox="0 0 256 256" fill="#000" aria-hidden="true" style="flex: none"><path d="M208,76H180V56A52,52,0,0,0,76,56V76H48A20,20,0,0,0,28,96V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V96A20,20,0,0,0,208,76ZM100,56a28,28,0,0,1,56,0V76H100ZM204,204H52V100H204Zm-60-52a16,16,0,1,1-16-16A16,16,0,0,1,144,152Z"></path></svg></button>
+<button type="button" onClick="{{w1}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 100%; height: 58px; border-top: 1px solid #000; padding-left: 16px; padding-right: 16px; display: flex; align-items: center; gap: 14px"><svg width="26" height="26" viewBox="0 0 256 256" fill="#000" aria-hidden="true" style="flex: none"><path d="M144,204a16,16,0,1,1-16-16A16,16,0,0,1,144,204ZM239.61,83.91a176,176,0,0,0-223.22,0,12,12,0,1,0,15.23,18.55,152,152,0,0,1,192.76,0,12,12,0,1,0,15.23-18.55Zm-32.16,35.73a128,128,0,0,0-158.9,0,12,12,0,0,0,14.9,18.81,104,104,0,0,1,129.1,0,12,12,0,0,0,14.9-18.81ZM175.07,155.3a80.05,80.05,0,0,0-94.14,0,12,12,0,0,0,14.14,19.4,56,56,0,0,1,65.86,0,12,12,0,1,0,14.14-19.4Z"></path></svg><span style="flex: 1; font-weight: {{f1}}">Harbor Cafe</span><span style="font-size: 16px">{{t1}}</span></button>
+<button type="button" onClick="{{w2}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 100%; height: 58px; border-top: 1px solid #000; padding-left: 16px; padding-right: 16px; display: flex; align-items: center; gap: 14px"><svg width="26" height="26" viewBox="0 0 256 256" fill="#000" aria-hidden="true" style="flex: none"><path d="M144,204a16,16,0,1,1-16-16A16,16,0,0,1,144,204Zm63.45-84.36a128,128,0,0,0-158.9,0,12,12,0,0,0,14.9,18.81,104,104,0,0,1,129.1,0,12,12,0,0,0,14.9-18.81ZM175.07,155.3a80.05,80.05,0,0,0-94.14,0,12,12,0,0,0,14.14,19.4,56,56,0,0,1,65.86,0,12,12,0,1,0,14.14-19.4Z"></path></svg><span style="flex: 1; font-weight: {{f2}}">Quay 14</span><span style="font-size: 16px">{{t2}}</span><svg width="20" height="20" viewBox="0 0 256 256" fill="#000" aria-hidden="true" style="flex: none"><path d="M208,76H180V56A52,52,0,0,0,76,56V76H48A20,20,0,0,0,28,96V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V96A20,20,0,0,0,208,76ZM100,56a28,28,0,0,1,56,0V76H100ZM204,204H52V100H204Zm-60-52a16,16,0,1,1-16-16A16,16,0,0,1,144,152Z"></path></svg></button>
+<button type="button" onClick="{{w3}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 100%; height: 58px; border-top: 1px solid #000; padding-left: 16px; padding-right: 16px; display: flex; align-items: center; gap: 14px"><svg width="26" height="26" viewBox="0 0 256 256" fill="#000" aria-hidden="true" style="flex: none"><path d="M144,204a16,16,0,1,1-16-16A16,16,0,0,1,144,204Zm31.06-48.7a80,80,0,0,0-94.12,0,12,12,0,1,0,14.13,19.4,56,56,0,0,1,65.86,0,12,12,0,1,0,14.13-19.4Z"></path></svg><span style="flex: 1; font-weight: {{f3}}">Lamp room</span><span style="font-size: 16px">{{t3}}</span><svg width="20" height="20" viewBox="0 0 256 256" fill="#000" aria-hidden="true" style="flex: none"><path d="M208,76H180V56A52,52,0,0,0,76,56V76H48A20,20,0,0,0,28,96V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V96A20,20,0,0,0,208,76ZM100,56a28,28,0,0,1,56,0V76H100ZM204,204H52V100H204Zm-60-52a16,16,0,1,1-16-16A16,16,0,0,1,144,152Z"></path></svg></button>
+</div>
+<button type="button" style="all: unset; box-sizing: border-box; cursor: pointer; height: 52px; padding: 0 16px; border: 2px solid #000; display: flex; align-items: center; justify-content: space-between; border-radius: 8px; overflow: hidden"><span>Other network</span><svg width="20" height="20" viewBox="0 0 256 256" fill="#000" aria-hidden="true" style="flex: none"><path d="M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z"></path></svg></button>
+<span style="font-size: 16px">Reading mode uses networks saved here too.</span></main>
+<div style="flex: none; padding: 14px 25px 22px; display: flex; gap: 12px"><a href="SetupStart.dc.html" style="flex: 1; height: 60px; box-sizing: border-box; border: 2px solid #000; text-decoration: none; font-size: 20px; display: flex; align-items: center; justify-content: center; border-radius: 8px; overflow: hidden">Back</a><a href="SetupCatalogs.dc.html" style="flex: 2; height: 60px; box-sizing: border-box; border: 2px solid #000; background: #000; color: #fff; font-weight: 700; text-decoration: none; font-size: 20px; display: flex; align-items: center; justify-content: center; border-radius: 8px; overflow: hidden">Next</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":800}}'>
+class Component extends DCLogic {
+state = { c: 0 };
+renderVals() {
+const o = {}; for (let i = 0; i < 4; i++) { const on = this.state.c === i; o['t' + i] = on ? 'Connected' : ''; o['f' + i] = on ? 700 : 400; o['w' + i] = () => this.setState({ c: i }); } return o;
+}
+}
+</script>
+</body>
+</html>

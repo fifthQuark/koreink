@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Who is this app for?</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#000}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 600px; height: 800px; box-sizing: border-box; background: #fff; color: #000; font-family: 'Atkinson Hyperlegible', sans-serif; font-size: 18px; line-height: 1.25; display: flex; flex-direction: column; position: relative; overflow: hidden">
+<div style="position: absolute; inset: 0"><dc-import name="Apps" hint-size="600px,800px"></dc-import></div>
+<div role="dialog" aria-label="Who is this app for" style="position: absolute; left: 25px; right: 25px; top: 170px; background: #fff; border: 4px solid #000; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div><h1 style="margin: 0 0 6px; font-size: 25px">Install Chess for</h1><p style="margin: 0; font-size: 16px">4 MB to download, 14 MB on the device</p></div>
+<div role="radiogroup" style="border: 2px solid #000; border-radius: 10px; overflow: hidden"><button type="button" role="radio" aria-checked="{{r0.on}}" onClick="{{r0.pick}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 78px; padding: 10px 16px; display: flex; align-items: center; gap: 14px; border-top: 0"><span style="width: 24px; height: 24px; flex: none; box-sizing: border-box; border: 2px solid #000; border-radius: 50%; display: flex; align-items: center; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{r0.dot}}"></span></span><svg width="28" height="28" viewBox="0 0 256 256" fill="#000" aria-hidden="true" style="flex: none"><path d="M234.38,210a123.36,123.36,0,0,0-60.78-53.23,76,76,0,1,0-91.2,0A123.36,123.36,0,0,0,21.62,210a12,12,0,1,0,20.77,12c18.12-31.32,50.12-50,85.61-50s67.49,18.69,85.61,50a12,12,0,0,0,20.77-12ZM76,96a52,52,0,1,1,52,52A52.06,52.06,0,0,1,76,96Z"></path></svg><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><b>Just me</b><span style="font-size: 16px; line-height: 1.3">Only Ari sees it</span></span></button>
+<button type="button" role="radio" aria-checked="{{r1.on}}" onClick="{{r1.pick}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 100%; min-height: 78px; padding: 10px 16px; display: flex; align-items: center; gap: 14px; border-top: 1px solid #000"><span style="width: 24px; height: 24px; flex: none; box-sizing: border-box; border: 2px solid #000; border-radius: 50%; display: flex; align-items: center; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{r1.dot}}"></span></span><svg width="28" height="28" viewBox="0 0 256 256" fill="#000" aria-hidden="true" style="flex: none"><path d="M125.18,156.94a64,64,0,1,0-82.36,0,100.23,100.23,0,0,0-39.49,32,12,12,0,0,0,19.35,14.2,76,76,0,0,1,122.64,0,12,12,0,0,0,19.36-14.2A100.33,100.33,0,0,0,125.18,156.94ZM44,108a40,40,0,1,1,40,40A40,40,0,0,1,44,108Zm206.1,97.67a12,12,0,0,1-16.78-2.57A76.31,76.31,0,0,0,172,172a12,12,0,0,1,0-24,40,40,0,1,0-10.3-78.67,12,12,0,1,1-6.16-23.19,64,64,0,0,1,57.64,110.8,100.23,100.23,0,0,1,39.49,32A12,12,0,0,1,250.1,205.67Z"></path></svg><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><b>Everyone</b><span style="font-size: 16px; line-height: 1.3">All users see it</span></span></button>
+</div>
+<div style="border: 2px solid #000; border-radius: 10px; overflow: hidden; ">
+<div style="height: 54px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding-left: 16px; padding-right: 16px"><span>Ask this every time</span><span style="display: flex; border: 2px solid #000; border-radius: 8px; overflow: hidden"><button type="button" aria-pressed="{{all.on}}" onClick="{{all.setOn}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 58px; height: 40px; display: flex; align-items: center; justify-content: center; font-weight: 700; background: {{all.onBg}}; color: {{all.onFg}}">On</button><button type="button" aria-pressed="{{all.off}}" onClick="{{all.setOff}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 58px; height: 40px; display: flex; align-items: center; justify-content: center; font-weight: 700; background: {{all.offBg}}; color: {{all.offFg}}">Off</button></span></div>
+</div>
+<div style="display: flex; gap: 12px"><a href="Apps.dc.html" style="flex: 1; height: 58px; box-sizing: border-box; border: 2px solid #000; text-decoration: none; display: flex; align-items: center; justify-content: center; border-radius: 8px; overflow: hidden">Cancel</a><a href="AskPassword.dc.html" style="flex: 1; height: 58px; box-sizing: border-box; border: 2px solid #000; background: #000; color: #fff; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center; border-radius: 8px; overflow: hidden">Install</a></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":800}}'>
+class Component extends DCLogic {
+state = { r: 0, all: true };
+renderVals() {
+const sw = (k) => { const v = this.state[k]; return { on: v, off: !v, setOn: () => this.setState({ [k]: true }), setOff: () => this.setState({ [k]: false }), onBg: v ? '#000' : '#fff', onFg: v ? '#fff' : '#000', offBg: v ? '#fff' : '#000', offFg: v ? '#000' : '#fff' }; };
+const st = (k) => { const v = this.state[k]; return { value: v, label: v === 0 ? 'Off' : v + '%', width: v + '%', set: (e) => this.setState({ [k]: Number(e.target.value) }) }; };
+const o = {}; for (let i = 0; i < 2; i++) { const on = this.state.r === i; o['r' + i] = { on, dot: on ? '#000' : '#fff', pick: () => this.setState({ r: i }) }; }
+o.all = sw('all');
+return o;
+}
+}
+</script>
+</body>
+</html>

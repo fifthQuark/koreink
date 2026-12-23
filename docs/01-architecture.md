@@ -1,0 +1,154 @@
+# 01 Architecture
+
+## Parts
+
+```
+ apps (koreink-reader, KOReader)     koreink-shell (bar, library, settings)
+          |  Wayland                      |  Wayland + control socket
+          v                               v
+ +------------------------- koreink (compositor) ---------------------------+
+ |  windows and gestures -> combine (pixman) -> inkmap -> refresh policy    |
+ +--------------------------------------------------------------------------+
+     |  KMS: mapped frame + changed areas     |  refresh hints (optional)
+     v                                        v
+  kernel display driver  <--- driver API --- adapters/<driver>
+```
+
+| Crate | Responsibility |
+|---|---|
+| `inkmap` | Panel profiles, gamut mapping, dithering, simulation. Pure functions, no `unsafe` |
+| `koreink` | The compositor, on Smithay, and the `koreinkctl` program. Modules: `policy` (refresh and gestures, pure), `ipc` (socket messages), `sys` (the only `unsafe`: buffer mapping, passing file descriptors) |
+| `koreink-shell` | Bar, library, apps, settings (gtk4-rs) |
+| `koreink-plugin` | Starts plugins and speaks their protocol. Used by the shell and by `koreink-reader`, which may use it because it is MIT OR Apache-2.0 |
+| `koreink-text` | Fluent message files, language fallback and the test languages (`docs/15`). Used by every program |
+| `plugins/*` | Book sources: OPDS and rclone, plus third-party ones. Separate programs, started on demand (`docs/12`) |
+| `adapters/*` | Refresh hints or frame presentation for one driver. Separate programs, only when needed |
+
+These crates are enough. Split a module out only when something else has to depend on it. Readers
+are separate apps and are not in this repository (`docs/07`).
+
+## Smithay
+
+Pin **smithay 0.7.1** (published 2026-12-16) exactly. The main branch has breaking changes and
+newer modules that this release lacks. Read from the 0.7.1 source:
+
+| Need | In 0.7.1 | Action |
+|---|---|---|
+| xdg-shell, layer-shell, decoration, viewporter, fractional scale | Yes | Use |
+| text-input, input-method, virtual-keyboard | Yes | Use |
+| tablet-v2: tablets, tools, pressure, tilt, distance, buttons | Yes | Use. No tablet *pad* support, not needed for e-reader pens |
+| Software rendering (pixman), DRM dumb buffers, damage clips | Yes | Use |
+| Idle notify, session lock | Yes | Use |
+| Headless backend | No | Write a small one: a fixed-size output and a timer |
+| Screen capture protocols | No (image copy capture is only on main) | `koreinkctl shot` first, protocol later |
+| wlr-output-management | No | Not needed. Rotation and scale go through the control socket |
+
+No library implements every Wayland protocol, and Kore Ink does not need them all. An app that
+misses an optional protocol normally loses a feature rather than failing to start.
+
+## Frame path
+
+1. A client commits, and Smithay's damage tracker records the changed area.
+2. The scheduler decides whether to draw now or wait (`docs/03`).
+3. The windows are combined with pixman into a **shadow buffer**, a CPU-readable XRGB8888 buffer that is
+   never shown. Never scan out a client buffer directly, which would skip mapping.
+4. `inkmap` converts the changed rectangles from shadow to **mapped buffer**. This works
+   in panel pixel coordinates, after rotation and scaling, because dither positions and
+   color-filter positions are physical.
+5. Compare with the previously *shown* values and drop pixels that did not change. A shift
+   from one gray to another that maps to the same level costs no refresh.
+6. The policy picks a refresh class and sends the hint to the adapter, if there is one.
+7. Present the mapped buffer: a KMS commit with damage clips for the rectangles that really
+   changed, or a message to a presenter bridge (`docs/03`).
+
+The output buffers may be reused in any order. Keep one persistent mapped frame in memory
+and bring each output buffer fully up to date from it. Do not assume buffer age.
+
+Frame callbacks go to clients only after a commit, so an animating app is slowed to panel
+speed without needing to know about e-ink.
+
+`koreinkctl shot` saves the mapped frame. `koreinkctl shot --source` saves the frame before mapping.
+
+## Simulation
+
+`--simulate` replaces the output with `inkmap::simulate(mapped)`: how the panel should look,
+including its gray paper, weak colors and filter pattern. It works nested in a normal
+desktop and headless. Also simulate refresh time (hold each frame for its class's duration)
+and faint ghosting, both switchable. Without these, designs look better in development than
+on a device.
+
+## Windows
+
+- One app is visible at a time, full-screen under the bar. There is no split view.
+- Dialogs with a parent are centered above it. Popups follow xdg-shell.
+- One window has focus. Home is the shell's own window, always at the bottom of the stack.
+- Ask for server-side decorations and draw none. The bar shows the title and close button.
+
+## Wayland protocols
+
+Required: core Wayland, xdg-shell, layer-shell, xdg-decoration, tablet-v2, text-input-v3 with
+input-method-v2 and virtual-keyboard (on-screen keyboards; squeekboard by default),
+clipboard, viewporter, fractional-scale, cursor-shape, ext-idle-notify.
+Reading mode (`docs/18`) is a state of the compositor, with a list of clients it may show. It is not the session-lock protocol, which hides everything.
+
+Later: session-lock, image copy capture, XWayland for X11-only apps.
+
+## Control socket
+
+`$XDG_RUNTIME_DIR/koreink.sock`, mode 0600, one JSON object per line each way.
+
+| Request | Effect |
+|---|---|
+| `{"cmd":"get-state"}` | Panel, real gray levels, color on or off, mode, rotation, windows |
+| `{"cmd":"subscribe"}` | The same state again whenever it changes |
+| `{"cmd":"refresh"}` | Full clean refresh |
+| `{"cmd":"set-color","value":"auto\|off"}` | `off` treats a color panel as grayscale |
+| `{"cmd":"set-mode","value":"auto\|quality\|fast\|fastest","app_id":"..."}` | Refresh mode, for one app if `app_id` is given |
+| `{"cmd":"set-tone","value":"natural\|vivid\|gray","strength":50,"contrast":50,"app_id":"..."}` | Color mode (`docs/02`) |
+| `{"cmd":"set-app-mode","app_id":"...","value":"..."}` | Remembered per app |
+| `{"cmd":"home"}`, `focus`, `close`, `rotate` | Window control |
+
+Replies are `{"ok":true,...}` or `{"ok":false,"error":"text"}`. Unknown fields are ignored.
+A bad or very long line gets an error reply and never crashes the compositor. A slow
+subscriber is disconnected rather than allowed to block.
+
+## Configuration
+
+- Panel profiles: `/usr/share/koreink/panels/*.ini`, overridden in `/etc/koreink/panels/`
+- System defaults: `/etc/koreink/koreink.conf`; user settings: `~/.config/koreink/koreink.conf`
+- A bad value logs the file and line, then uses the default. It never blocks startup.
+
+**Choosing a profile:** explicit config, then a profile whose `[match]` fits the device-tree
+`compatible` string or the output name, then `generic-mono16`. Drivers do not reliably
+report panel type, so never guess color.
+
+## Repository layout
+
+```
+Cargo.toml   workspace, exact version pins, Cargo.lock committed, shared lint rules
+crates/      inkmap/ koreink/ koreink-shell/ koreink-plugin/ koreink-text/
+adapters/    none/ (one folder per driver)
+plugins/     opds/ rclone/ sample/
+themes/      plain.toml and others
+panels/      generic-mono16.ini  example-cfa.ini  example-palette6.ini
+locales/     <language>/koreink.ftl (docs/15)
+session/     koreink.desktop
+packaging/   debian/  alpine/
+ci/          Containerfile.debian  Containerfile.alpine, used by CI and scripts/ci.sh
+xtask/       cargo xtask check: license lines, text in code, message files
+fuzz/        cargo fuzz targets (from M1)
+scripts/     ci.sh check.sh run-sim.sh shot.sh
+docs/
+deny.toml  about.toml  THIRD-PARTY.md  .github/workflows/
+```
+
+`koreink-text` was added in M0 (D40): every program shows translated text, so the loading code is shared.
+
+## Failure behavior
+
+- Shell crash: apps stay open. The compositor starts the shell and adapter itself, and restarts them,
+  waiting longer after each crash. This needs no service manager.
+- Adapter crash or absence: keep drawing without hints.
+- Panel unplugged: keep running and draw everything again when it returns.
+- Compositor crash: the session ends, so its parsers and socket need the most testing.
+  Rust turns memory errors into panics, and a panic still ends the session.

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "koreink-adapter-none"
+description = "Refresh adapter that only logs hints, for tests (docs/03)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "koreink-adapter-none"
+path = "src/main.rs"
+
+[lints]
+workspace = true

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Turning pages</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+body{margin:0}
+a{color:#000}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 600px; height: 800px; box-sizing: border-box; background: #fff; color: #000; font-family: 'Atkinson Hyperlegible', sans-serif; font-size: 18px; line-height: 1.25; display: flex; flex-direction: column; ">
+<div style="height: 58px; flex: none; padding: 0 25px; display: flex; align-items: center; justify-content: space-between; font-size: 16px"><span>Step 7 of 9</span><a href="SetupReading.dc.html" style="height: 46px; box-sizing: border-box; padding: 0 18px; border: 2px solid #000; text-decoration: none; display: flex; align-items: center; font-size: 18px; border-radius: 8px; overflow: hidden">Skip</a></div>
+<div role="progressbar" aria-valuenow="7" aria-valuemin="1" aria-valuemax="9" aria-label="Setup" style="margin: 0 25px; height: 8px; box-sizing: border-box; border: 2px solid #000; border-radius: 4px; flex: none"><div style="height: 100%; width: 78%; background: #000"></div></div>
+<main style="flex: 1; min-height: 0; padding: 22px 25px 0; display: flex; flex-direction: column; gap: 16px"><div><h1 style="margin: 0 0 6px; font-size: 30px; line-height: 1.15">Turning pages</h1><p style="margin: 0">Press the page buttons to try them.</p></div>
+<div style="height: 220px; box-sizing: border-box; border: 2px solid #000; border-radius: 10px; display: flex; align-items: center; padding-left: 110px"><div style="position: relative; width: 142px; height: 176px; box-sizing: border-box; border: 3px solid #000; border-radius: 14px"><span style="position: absolute; left: 9px; top: 9px; right: 17px; bottom: 9px; border: 2px solid #000; border-radius: 6px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 16px; padding: 4px">{{last}}</span><button type="button" aria-label="{{up.name}}, press to test" onClick="{{up.press}}" style="all: unset; box-sizing: border-box; cursor: pointer; position: absolute; right: -13px; top: 16px; width: 24px; height: 62px; border: 2px solid #000; border-radius: 8px; background: {{up.bg}}"></button><span style="position: absolute; left: 180px; top: 36px; width: 170px; font-weight: {{up.w}}">{{up.name}}</span><button type="button" aria-label="{{dn.name}}, press to test" onClick="{{dn.press}}" style="all: unset; box-sizing: border-box; cursor: pointer; position: absolute; right: -13px; top: 92px; width: 24px; height: 62px; border: 2px solid #000; border-radius: 8px; background: {{dn.bg}}"></button><span style="position: absolute; left: 180px; top: 112px; width: 170px; font-weight: {{dn.w}}">{{dn.name}}</span></div></div>
+<div style="border: 2px solid #000; border-radius: 10px; overflow: hidden; ">
+<div style="height: 54px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding-left: 16px; padding-right: 16px"><span>Reverse the buttons</span><span style="display: flex; border: 2px solid #000; border-radius: 8px; overflow: hidden"><button type="button" aria-pressed="{{rev.on}}" onClick="{{rev.setOn}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 58px; height: 40px; display: flex; align-items: center; justify-content: center; font-weight: 700; background: {{rev.onBg}}; color: {{rev.onFg}}">On</button><button type="button" aria-pressed="{{rev.off}}" onClick="{{rev.setOff}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 58px; height: 40px; display: flex; align-items: center; justify-content: center; font-weight: 700; background: {{rev.offBg}}; color: {{rev.offFg}}">Off</button></span></div>
+<div style="height: 54px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #000; padding-left: 16px; padding-right: 16px"><span>Tap areas</span><span style="width: 300px"><div role="group" aria-label="Tap areas" style="display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 2px solid #000; border-radius: 8px; overflow: hidden"><sc-for list="{{tap}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="all: unset; box-sizing: border-box; cursor: pointer; height: 38px; display: flex; align-items: center; justify-content: center; font-weight: {{o.weight}}; background: {{o.bg}}; color: {{o.fg}}">{{o.name}}</button></sc-for></div>
+</span></div>
+</div>
+<span style="font-size: 16px">No buttons on your device? Tap the right side of a page for next and the left for back.</span></main>
+<div style="flex: none; padding: 14px 25px 22px; display: flex; gap: 12px"><a href="SetupCatalogs.dc.html" style="flex: 1; height: 60px; box-sizing: border-box; border: 2px solid #000; text-decoration: none; font-size: 20px; display: flex; align-items: center; justify-content: center; border-radius: 8px; overflow: hidden">Back</a><a href="SetupReading.dc.html" style="flex: 2; height: 60px; box-sizing: border-box; border: 2px solid #000; background: #000; color: #fff; font-weight: 700; text-decoration: none; font-size: 20px; display: flex; align-items: center; justify-content: center; border-radius: 8px; overflow: hidden">Next</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":800}}'>
+class Component extends DCLogic {
+state = { rev: false, tap: 'Standard', hit: '', last: 'Press a button' };
+renderVals() {
+const mk = (k, names) => names.map((name) => { const on = this.state[k] === name; return { name, on, weight: on ? 700 : 400, bg: on ? '#000' : '#fff', fg: on ? '#fff' : '#000', pick: () => this.setState({ [k]: name }) }; });
+const sw = (k) => { const v = this.state[k]; return { on: v, off: !v, setOn: () => this.setState({ [k]: true }), setOff: () => this.setState({ [k]: false }), onBg: v ? '#000' : '#fff', onFg: v ? '#fff' : '#000', offBg: v ? '#fff' : '#000', offFg: v ? '#000' : '#fff' }; };
+const st = (k) => { const v = this.state[k]; return { value: v, label: v === 0 ? 'Off' : v + '%', width: v + '%', set: (e) => this.setState({ [k]: Number(e.target.value) }) }; };
+const s = this.state; const sw2 = s.rev; const mkb = (k, next) => ({ name: next ? 'Next page' : 'Previous page', bg: s.hit === k ? '#000' : '#fff', w: s.hit === k ? 700 : 400, press: () => this.setState({ hit: k, last: next ? 'Next page' : 'Previous page' }) });
+return { up: mkb('up', sw2), dn: mkb('dn', !sw2), last: s.last, rev: sw('rev'), tap: mk('tap', ['Standard', 'Left hand', 'Next only']) };
+}
+}
+</script>
+</body>
+</html>

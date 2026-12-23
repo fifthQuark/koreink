@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Choose your language</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+body{margin:0}
+a{color:#000}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 600px; height: 800px; box-sizing: border-box; background: #fff; color: #000; font-family: 'Atkinson Hyperlegible', sans-serif; font-size: 18px; line-height: 1.25; display: flex; flex-direction: column; ">
+<div style="height: 58px; flex: none; padding: 0 25px; display: flex; align-items: center; justify-content: space-between; font-size: 16px"><span>Step 1 of 9</span><a href="SetupKeyboard.dc.html" style="height: 46px; box-sizing: border-box; padding: 0 18px; border: 2px solid #000; text-decoration: none; display: flex; align-items: center; font-size: 18px; border-radius: 8px; overflow: hidden">Skip</a></div>
+<div role="progressbar" aria-valuenow="1" aria-valuemin="1" aria-valuemax="9" aria-label="Setup" style="margin: 0 25px; height: 8px; box-sizing: border-box; border: 2px solid #000; border-radius: 4px; flex: none"><div style="height: 100%; width: 11%; background: #000"></div></div>
+<main style="flex: 1; min-height: 0; padding: 22px 25px 0; display: flex; flex-direction: column; gap: 16px"><div><h1 style="margin: 0 0 6px; font-size: 30px; line-height: 1.15">Choose your language</h1><p style="margin: 0">You can change everything here later in Settings.</p></div>
+<div role="radiogroup" style="border: 2px solid #000; border-radius: 10px; overflow: hidden"><button type="button" role="radio" aria-checked="{{r0.on}}" onClick="{{r0.pick}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 100%; height: 50px; padding: 0 16px; display: flex; align-items: center; gap: 14px; border-top: 0"><span style="width: 24px; height: 24px; flex: none; box-sizing: border-box; border: 2px solid #000; border-radius: 50%; display: flex; align-items: center; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{r0.dot}}"></span></span><span lang="en" style="flex: 1; font-size: 20px; text-align: left">English</span><span style="font-size: 16px"></span></button>
+<button type="button" role="radio" aria-checked="{{r1.on}}" onClick="{{r1.pick}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 100%; height: 50px; padding: 0 16px; display: flex; align-items: center; gap: 14px; border-top: 1px solid #000"><span style="width: 24px; height: 24px; flex: none; box-sizing: border-box; border: 2px solid #000; border-radius: 50%; display: flex; align-items: center; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{r1.dot}}"></span></span><span lang="de" style="flex: 1; font-size: 20px; text-align: left">Deutsch</span><span style="font-size: 16px"></span></button>
+<button type="button" role="radio" aria-checked="{{r2.on}}" onClick="{{r2.pick}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 100%; height: 50px; padding: 0 16px; display: flex; align-items: center; gap: 14px; border-top: 1px solid #000"><span style="width: 24px; height: 24px; flex: none; box-sizing: border-box; border: 2px solid #000; border-radius: 50%; display: flex; align-items: center; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{r2.dot}}"></span></span><span lang="es" style="flex: 1; font-size: 20px; text-align: left">Español</span><span style="font-size: 16px"></span></button>
+<button type="button" role="radio" aria-checked="{{r3.on}}" onClick="{{r3.pick}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 100%; height: 50px; padding: 0 16px; display: flex; align-items: center; gap: 14px; border-top: 1px solid #000"><span style="width: 24px; height: 24px; flex: none; box-sizing: border-box; border: 2px solid #000; border-radius: 50%; display: flex; align-items: center; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{r3.dot}}"></span></span><span lang="fr" style="flex: 1; font-size: 20px; text-align: left">Français</span><span style="font-size: 16px"></span></button>
+<button type="button" role="radio" aria-checked="{{r4.on}}" onClick="{{r4.pick}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 100%; height: 50px; padding: 0 16px; display: flex; align-items: center; gap: 14px; border-top: 1px solid #000"><span style="width: 24px; height: 24px; flex: none; box-sizing: border-box; border: 2px solid #000; border-radius: 50%; display: flex; align-items: center; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{r4.dot}}"></span></span><span lang="pt" style="flex: 1; font-size: 20px; text-align: left">Português</span><span style="font-size: 16px"></span></button>
+<button type="button" role="radio" aria-checked="{{r5.on}}" onClick="{{r5.pick}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 100%; height: 50px; padding: 0 16px; display: flex; align-items: center; gap: 14px; border-top: 1px solid #000"><span style="width: 24px; height: 24px; flex: none; box-sizing: border-box; border: 2px solid #000; border-radius: 50%; display: flex; align-items: center; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{r5.dot}}"></span></span><span lang="ru" style="flex: 1; font-size: 20px; text-align: left">Русский</span><span style="font-size: 16px"></span></button>
+<button type="button" role="radio" aria-checked="{{r6.on}}" onClick="{{r6.pick}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 100%; height: 50px; padding: 0 16px; display: flex; align-items: center; gap: 14px; border-top: 1px solid #000"><span style="width: 24px; height: 24px; flex: none; box-sizing: border-box; border: 2px solid #000; border-radius: 50%; display: flex; align-items: center; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{r6.dot}}"></span></span><span lang="he" style="flex: 1; font-size: 20px; text-align: left">עברית</span><span style="font-size: 16px"></span></button>
+<button type="button" role="radio" aria-checked="{{r7.on}}" onClick="{{r7.pick}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 100%; height: 50px; padding: 0 16px; display: flex; align-items: center; gap: 14px; border-top: 1px solid #000"><span style="width: 24px; height: 24px; flex: none; box-sizing: border-box; border: 2px solid #000; border-radius: 50%; display: flex; align-items: center; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{r7.dot}}"></span></span><span lang="ar" style="flex: 1; font-size: 20px; text-align: left">العربية</span><span style="font-size: 16px"></span></button>
+<button type="button" role="radio" aria-checked="{{r8.on}}" onClick="{{r8.pick}}" style="all: unset; box-sizing: border-box; cursor: pointer; width: 100%; height: 50px; padding: 0 16px; display: flex; align-items: center; gap: 14px; border-top: 1px solid #000"><span style="width: 24px; height: 24px; flex: none; box-sizing: border-box; border: 2px solid #000; border-radius: 50%; display: flex; align-items: center; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{r8.dot}}"></span></span><span lang="ja" style="flex: 1; font-size: 20px; text-align: left">日本語</span><span style="font-size: 16px"></span></button>
+</div>
+<button type="button" style="all: unset; box-sizing: border-box; cursor: pointer; height: 52px; padding: 0 16px; border: 2px solid #000; display: flex; align-items: center; justify-content: space-between; border-radius: 8px; overflow: hidden"><span>More languages</span><svg width="20" height="20" viewBox="0 0 256 256" fill="#000" aria-hidden="true" style="flex: none"><path d="M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z"></path></svg></button>
+</main>
+<div style="flex: none; padding: 14px 25px 22px; display: flex; gap: 12px"><a href="SetupKeyboard.dc.html" style="flex: 2; height: 60px; box-sizing: border-box; border: 2px solid #000; background: #000; color: #fff; font-weight: 700; text-decoration: none; font-size: 20px; display: flex; align-items: center; justify-content: center; border-radius: 8px; overflow: hidden">Next</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":800}}'>
+class Component extends DCLogic {
+state = { r: 0 };
+renderVals() {
+const o = {}; for (let i = 0; i < 9; i++) { const on = this.state.r === i; o['r' + i] = { on, dot: on ? '#000' : '#fff', pick: () => this.setState({ r: i }) }; }
+return o;
+}
+}
+</script>
+</body>
+</html>

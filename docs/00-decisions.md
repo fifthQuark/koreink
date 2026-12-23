@@ -1,0 +1,265 @@
+# 00 Decisions, assumptions and open questions
+
+## Goal
+
+A person picks up an e-reader running Linux, opens a book with one tap, and can also run
+ordinary Linux apps. Text is crisp, the screen does not flash more than it has to, and
+color appears where the panel can show it.
+
+## Requirements from the owner
+
+| # | Requirement |
+|---|---|
+| R1 | Linux DE designed for e-readers |
+| R2 | Works in both black-and-white and color |
+| R3 | Maps colors into the limited range of color e-ink |
+| R4 | Display, touchscreen and other hardware are handled by drivers, not the DE |
+| R5 | The pen behaves like a Wacom stylus for apps that support one, and like a finger or mouse for all others |
+| R6 | Rust, for memory safety |
+| R7 | Test on a simulator first, then possibly a Kindle and a Boox |
+| R8 | As few new components as possible |
+| R9 | A default-reader setting, so people can choose between readers |
+| R10 | The default reader feels built in, and uses KOReader's own renderer with a different interface (Kobalt was chosen first, then replaced) |
+| R11 | Run other Linux apps, and install them from the device itself |
+| R12 | No heavy app store or framework that costs battery life |
+| R13 | Work broadly across distributions, with Debian and Alpine as the focus |
+| R14 | One app at a time, full-screen. No split view, no floating windows |
+| R15 | Themes for color and style: corners, borders, shading |
+| R16 | OPDS catalogs |
+| R17 | ACSM is possible through a third-party plugin, not built in |
+| R18 | Plugins that add storage such as Dropbox and WebDAV |
+| R19 | The plugin interface also fits other things, such as RSS with changing articles |
+| R20 | Plugins and apps are different: a plugin extends Kore Ink, an app is made for its own ends |
+| R22 | Dark mode |
+| R23 | Pen testing and calibration, shown only on devices with a stylus |
+| R24 | A page of reading statistics, such as books read |
+| R25 | Gestures that people can configure |
+| R26 | App icons can use shading or color. Each app can have settings for light, dark, color and black and white, in any combination |
+| R27 | A book's status can be Not started, Reading, Paused, Finished or Did not finish |
+| R28 | All icons come from one professionally designed set, never hand-made or generated |
+| R29 | A font for books and articles, separate from Kore Ink's own font, which readers may follow |
+| R30 | Many languages are supported from the first implementation, not added later |
+| R31 | Apps from other e-reader projects are as easy as possible to bring over |
+| R41 | A person on the device is an ordinary Linux user, as in other desktops |
+| R42 | Reading mode: part of the user. Opens without a PIN, locked to reading, so the device acts like a normal e-reader. The PIN opens the rest |
+| R43 | A PIN can be used to sign in to a normal user and to change settings |
+| R44 | First start: language, keyboards, user, Wi-Fi, catalogs, a few basic settings, then a short tour. Everything can be skipped |
+| R45 | When installing, choose whether an app is for one user or everyone. Ask each time or set a default |
+| R47 | Library tab: all books, sorted by their details |
+| R48 | Series come from the book's details and can be corrected. Collections are the person's own groups, separate from series |
+| R49 | Edit book details, on this device only |
+| R50 | System updates need a minimum charge. The person decides when to be told about a low battery |
+| R51 | Closing the cover sleeps, opening it wakes |
+| R52 | Bold text and fonts for dyslexia on the Fonts page. A size setting for everything, for easier tapping |
+| R53 | Every element has a proper label from the start. The screen reader itself comes later |
+| R54 | A Licenses and credits page |
+| R40 | Squeekboard is the first on-screen keyboard. Settings can edit its layouts and choose another keyboard app |
+| R39 | Audiobooks, in a future version |
+| R38 | Physical page turn buttons work everywhere it makes sense, and can be configured |
+| R34 | The built-in reader keeps most of KOReader's reading features. Its menus hold only things about reading, never general settings |
+| R35 | In the reader, page formatting is at the bottom and book navigation at the top |
+| R36 | Kore Ink's own plugins, the ones in Settings, can work with the open book, such as making Anki cards. KOReader's plugins are not used |
+| R37 | Dictionaries are managed in Settings |
+| R33 | KOReader's engine is changed as little as possible, so it can be upgraded with each KOReader release |
+| R32 | Notes are stored KOReader's way, in the `.sdr` folder. Sharing them is an option in Settings, with a warning |
+| R21 | Name: **Kore Ink**. Commands, packages and folders: `koreink` |
+
+## Assumed (the owner has not confirmed these)
+
+| # | Assumption | Why | Cost to change |
+|---|---|---|---|
+| A2 | Smithay as the compositor library | The established Rust choice; niri and COSMIC are built on it | Very high |
+| A3 | Shell in Rust with plain GTK 4 (gtk4-rs, gtk4-layer-shell), without libadwaita | Same language as the rest. Qt was compared and saves almost no memory (`docs/10`). Repeat the measurement in M5 | Medium |
+| A4 | EPUB opens in the built-in reader; PDF, comics and other formats open in KOReader | KOReader already covers the rest well | Low |
+| A5 | No store and no two-way sync. OPDS is in version 1, cloud sources in version 2 (`docs/20`) | Scope | Low |
+
+## Decided, with reasons
+
+**D1. Our own compositor, not a theme or plugin for an existing one.** Two parts need
+control of the final frame: mapping after all windows are combined, and choosing when and
+how the panel refreshes.
+
+**D2. The DE maps color; the driver moves ink.** The DE turns an RGB frame into values the
+panel can show. The driver handles waveforms, voltage, temperature and timing. See `docs/03`.
+
+**D3. CPU rendering (pixman) by default.** E-ink updates a few times a second, the mapping
+step needs the pixels in CPU memory anyway, and GPU support on e-reader chips is uneven.
+
+**D4. Ordered dithering, not error diffusion, on the live screen.** With error diffusion a
+one-character change shifts dots across the rest of the page, forcing needless redraws and
+ghosting. Error diffusion remains allowed for sleep covers, which are drawn once.
+
+**D5. Panel differences are data.** A new panel is a new profile file, not new code.
+
+**D6. Refresh adapters are separate, optional programs.** KMS has no standard property for
+choosing an e-ink waveform, so drivers expose this in their own ways. The DE defines one
+small interface and stays free of driver code.
+
+**D7. Rust with Smithay, not C with wlroots.** The owner chose Rust. Smithay is written for it,
+so no unsafe wrapper around wlroots is needed. Memory safety has limits: libinput, xkbcommon,
+pixman, GTK and any PDF library remain C or C++. Hence one `unsafe` module, and
+readers kept in their own processes. What Smithay lacks is listed in `docs/01`.
+
+**D8. The pen uses the standard Linux tablet path.** libinput to compositor to Wayland
+`tablet-v2`. App toolkits already turn unused pen input into mouse input, so Kore Ink adds no emulation.
+See `docs/06-pen.md`.
+
+**D9. Devices without KMS use a presenter bridge.** Kindles do not offer a KMS display. A
+separate bridge program receives finished frames and talks to the vendor driver, so R4 still
+holds inside the DE.
+
+**D10. Readers are ordinary apps.** The built-in one has no private access to Kore Ink, so any reader can take its place. See D31 and
+`docs/07-readers.md`.
+
+**D11. No existing app store.** The stores looked at (GNOME Software, KDE Discover, Bazaar) are full
+desktop apps, and Bazaar added a background service in 2026. Kore Ink has a small install page over
+the distribution's package manager instead. See `docs/08-apps.md`.
+
+**D12. Debian and Alpine are the supported pair.** They differ in C library, service manager and
+package manager. Code that works on both usually works elsewhere. See `docs/09-distributions.md`.
+
+**D13. The library belongs to the shell, not to a reader.** Readers can be swapped, so the page that
+lists books must stay the same whichever one opens them. This replaces the earlier idea of using
+each reader's own library. Reading progress stays with the reader.
+
+**D14. Themes are data, not CSS.** This keeps every theme readable on e-ink and safe to share.
+
+**D15. Plugins are separate programs that send data, not screens.** They run only when used, cannot
+crash the shell, and can be written in any language.
+
+**D22. No reading-progress sync in Kore Ink.** It depends on the reader, and the owner asked for it only if it did not.
+See `docs/07`.
+
+**D40. Owner's answers for M0 and M1, 2026-12-23.** The owner accepted the defaults in `docs/plans/m0-m1.md`:
+- Rust: `rust-version = 1.96` (Alpine 3.24's rustc). CI builds with each distribution's own rustc in Debian 14 and Alpine 3.24 containers (`ci/`). Debian 13 is best effort through rustup.
+- CI: GitHub Actions in the owner's own repository. aarch64 on native ARM runners, armv7 Alpine as a build-only job under qemu.
+- Shared message code lives in one new crate, `koreink-text` (see "New or reused").
+- Text for people in code is found by `cargo xtask check`. Log lines for developers stay English and are marked `// text-check: not for people`.
+- `run-sim.sh` and `shot.sh` first work on `inkmap-cli` (M1), and switch to the compositor in M2.
+- The inkmap API changes, the profile keys `paper` and `out.<ink>`, `dither = none`, and `Quality::Fast1Bit` are as now written in `docs/02`.
+
+**D39. Three versions: Read, Live with it, More than reading.** OPDS moved into version 1, because cable transfer is later and people need an easy way to get books. See `docs/20`.
+
+**D38. Rnote first, Xournal++ as the fallback, for handwriting.** Rnote is GTK 4 and Rust like Kore Ink, adapts to small screens, marks up PDFs and exports Xournal++ files. Its smoothness on e-ink is untested, so M5 compares both. Our own app is a later idea.
+
+**D37. Changed book details stay on the device.** Files and servers are never changed by the editor. See `docs/19`.
+
+**D36. For distribution packages, "Just me" means shown only to me.** apt and apk have no installs for one user. A second package system only for this would cost storage and updates. See `docs/08`.
+
+**D35. Reading mode is a part of the user: a lock on their own session.** Not an account, and there is no guest account either. Both were tried on paper and dropped: a separate account needs shared folders for books and notes and a slow change to open a setting. The cost: Kore Ink enforces the lock, not Linux, so installing and changing users still need a password. See `docs/18`.
+
+**D34. A PIN signs in, a password changes the device.** The PIN works only on the device's own screens, with few tries. See `docs/18`.
+
+**D33. One plugin system, extended to the open book.** Plugins from Settings get a new `reader` ability in the same protocol. They ask the reader to
+do things and never touch the engine, so the engine stays unmodified and a faulty plugin cannot crash a book. See `docs/13`.
+
+**D32. KOReader's engine is never modified.** It is pinned to the commit each KOReader release uses, and a script moves it to the next. The owner
+asked for upgrades to be easy. A test against six releases over three years needed one small change on our side. See `docs/07`.
+
+**D31. Our own reader on KOReader's engine, replacing Kobalt.** `koreink-reader` is a separate program in its own repository. KOReader stays
+the EPUB default until it is ready. A small test showed the engine works on its own. See `docs/07`.
+
+**D30. Notes use KOReader's format.** Sharing the same files with KOReader is a setting, off at first, with a warning. Only one reader may have
+a book open at a time. See `docs/07`.
+
+**D29. App folders and a reMarkable bridge, but no emulation of vendor systems.** Apps can be copied over as a folder. See
+`docs/16`.
+
+**D28. Messages use Fluent files, and locale rules come from ICU4X.** Both are Rust code, so results are the same on
+glibc and musl. See `docs/15`.
+
+**D27. The reading font uses the existing `document-font-name` desktop setting.** No new standard is needed. See `docs/15`.
+
+**D26. Icons are Phosphor, MIT licensed.** It has matching bold, filled and two-tone versions, which suit e-ink. See `docs/10`.
+
+**D25. Per-app looks use standard app files with optional extra keys.** An ordinary app needs no changes, and one that
+wants separate icons or a grayscale version can say so. See `docs/08`.
+
+**D24. Reading time is measured by Kore Ink, from the outside.** It counts how long a reader is on screen, so it works
+the same with every reader and reads no reader's private files. See `docs/10`.
+
+**D23. Dark mode is a full second look, not an inverted picture.** Covers and pictures keep their colors. See `docs/11`.
+
+**D21. Catalog** (first called Stacks) is the tab for getting books: OPDS catalogs, cloud storage and other sources, with one search over all of
+them from a local SQLite index. Home pages and home sections are chosen in Settings, including ones from plugins.
+
+**D20. License: MIT OR Apache-2.0.** The owner chose to start permissive. All planned built-in libraries
+allow it. No GPL or AGPL code is linked or copied in. See `docs/14-licensing.md`.
+
+**D19. The name is Kore Ink.** *Kore* (קורא, said ko-REH) is Hebrew for "reader" and echoes the English
+"core". Always write both words in public text: other companies and a Linux program use "Kore" alone, and
+"Kore Reader" would be confused with KOReader. In code, use `koreink`, never `kore`. The name still needs a
+trademark check before release. Description: "a reading environment for e-ink".
+
+**D18. Plugins have no screens, and apps cannot change Kore Ink's pages.** They are described, installed,
+shown and removed separately. `docs/13` has the definition and a simple test.
+
+**D17. Plugins deal in items and content, not in services.** Content can be a file or an article, can be
+made on demand, can change and can expire. The shell turns articles into EPUB, so any reader opens them.
+
+**D16. ACSM is left to third-party plugins.** The owner decided this after reviewing how CrossPoint
+Reader does it. Kore Ink offers only the general `opens` hook and the default-reader setting.
+
+## New or reused
+
+| Need | Choice | New code? |
+|---|---|---|
+| Combining windows, mapping, refresh policy | `koreink` on Smithay | **New.** No existing project found does this |
+| Color mapping | `inkmap` | **New** |
+| Bar, library and apps pages, settings | `koreink-shell` | **New, small** |
+| EPUB reader: engine | CREngine, KOReader's version, unmodified | Reused |
+| EPUB reader: interface | `koreink-reader`, in its own repository | **New, medium.** The largest new part after the compositor |
+| Dictionary lookup | `sdcv` with StarDict files | Reused |
+| Running plugins | `koreink-plugin` crate, used by the shell and the reader | **New, small** |
+| PDF, comics, other formats | KOReader | Reused |
+| Installing apps: page to browse and install | `koreink-shell` | **New, small** |
+| Installing apps: the real work | PackageKit on Debian, apk-polkit-rs on Alpine | Reused |
+| Book covers | Installed freedesktop thumbnailers | Reused |
+| Themes | `koreink-shell`, generating GTK CSS | **New, small** |
+| Index for searching every source | SQLite with FTS5, through `rusqlite` | Reused |
+| Cleaning article HTML | An existing Rust crate, such as ammonia | Reused |
+| Cloud storage | rclone, behind one small plugin | Mostly reused |
+| OPDS | Bundled plugin on an existing Rust crate, if one is good enough | **New, small** |
+| Choosing a default reader | freedesktop default apps (`mimeapps.list`) | Reused |
+| On-screen keyboard | squeekboard, or another the person picks | Reused |
+| Editing keyboard layouts | A page in `koreink-shell` that writes squeekboard's own layout files | **New, small** |
+| Icons | Phosphor (MIT) | Reused |
+| Message files | Fluent (`fluent-bundle`) | Reused |
+| Loading messages, language fallback, test languages | `koreink-text`, used by every Kore Ink program | **New, small.** `fluent-pseudo` was checked and not used: its text grows about 30%, not 40%, and it leaves vowels unaccented |
+| Repository checks: license lines, text in code, message files | `xtask` | **New, small** |
+| Dates, numbers, sorting | ICU4X (`icu`) | Reused |
+| Typing Chinese, Japanese, Korean and others | fcitx5 | Reused, optional |
+| Handwriting | Rnote, or Xournal++ if it works better on the real panel | Reused |
+| Wi-Fi, Bluetooth, power, brightness | NetworkManager, BlueZ, logind or elogind | Reused |
+| Signing in and starting without a password | greetd, with a small greeter made from the shell's components | Reused, greeter is **new, small** |
+| Making and changing users | AccountsService | Reused |
+| Asking for permission | polkit, with a password dialog in the shell | Reused, dialog is **new, small** |
+| Who an app is shown to | `koreink-app-scope`, through polkit | **New, small** |
+| Checking a PIN | `koreink-pin`, called by Linux's `pam_exec` | **New, small.** Security-sensitive, needs outside review |
+| Notifications, file manager, terminal | Whatever the distribution offers | Reused |
+| Pen and touch | libinput, libwacom | Reused |
+| Refresh adapter or presenter bridge | One per device, only when needed | **New, small** |
+
+niri and cosmic-comp were considered as a base. Both draw with the GPU, and both are built around
+moving, animated windows, so changing them would mean carrying a large fork.
+
+## Open questions for the owner
+
+| # | Question | Default if unanswered | Needed by |
+|---|---|---|---|
+| Q1 | Exact Boox and Kindle models? They decide what is possible (`docs/03`, Test devices) | Simulator only | M5 |
+
+## Prior art to look at first
+
+- **PineNote images** already run Sway or GNOME with a D-Bus service that controls the e-ink
+  driver. Learn from their refresh handling: <https://git.sr.ht/~hrdl/pinenote-dist>,
+  <https://git.sr.ht/~phantomas/pinenote-service>
+- **WinkShell**: scripts for wlroots compositors on e-ink, Sway only. Linked from
+  <https://pine64.org/documentation/PineNote/Development/Apps/>
+- **epd-wm**: unfinished Wayland compositor for IT8951 panels. It drives the panel directly
+  and bypasses the kernel, the opposite of R4: <https://github.com/dj311/epd-wm>
+- **Nura on Kobo Clara HD** (Nura is the new name of postmarketOS since September 2026): its wiki says a patched mainline kernel exposes the
+  panel as a DRM device: <https://wiki.postmarketos.org/wiki/Kobo_Clara_HD_(kobo-clara)>
+
+What Kore Ink adds: panel-aware color mapping for color e-ink, inside the compositor, together
+with a refresh policy and a shell designed around it.

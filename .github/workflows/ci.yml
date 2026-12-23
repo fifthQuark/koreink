@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Build and test in Debian 14 and Alpine 3.24, x86_64 and aarch64; build for armv7 on Alpine;
+# check licenses and advisories (docs/05 M0, docs/09, docs/14).
+name: CI
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.distro }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [debian, alpine]
+        arch: [x86_64, aarch64]
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/koreink-ci
+          key: cargo-${{ matrix.distro }}-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: cargo-${{ matrix.distro }}-${{ matrix.arch }}-
+      - name: Build the container
+        run: docker build -t koreink-ci -f ci/Containerfile.${{ matrix.distro }} ci
+      - name: Format, clippy, tests, repository checks
+        run: |
+          mkdir -p ~/.cache/koreink-ci/cargo
+          docker run --rm -v "$PWD:/src" -w /src \
+            -v "$HOME/.cache/koreink-ci/cargo:/cargo" -e CARGO_HOME=/cargo \
+            koreink-ci scripts/check.sh
+
+  armv7:
+    name: alpine armv7 (build only)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+      - name: Build the container
+        run: docker build --platform linux/arm/v7 -t koreink-ci -f ci/Containerfile.alpine ci
+      - name: Build
+        run: |
+          docker run --rm --platform linux/arm/v7 -v "$PWD:/src" -w /src koreink-ci \
+            cargo build --workspace --locked
+
+  licenses-and-advisories:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny,cargo-audit,cargo-about
+      - run: cargo deny check
+      - run: cargo audit
+      - name: Every crate has a license text
+        run: cargo about generate --fail about.hbs > /dev/null

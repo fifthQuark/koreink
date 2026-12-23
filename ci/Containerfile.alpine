@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Build and test environment for Alpine 3.24, used by CI and scripts/ci.sh.
+FROM docker.io/library/alpine:3.24
+RUN apk add --no-cache \
+        rust cargo rust-clippy rustfmt pkgconf musl-dev git \
+        pixman-dev libxkbcommon-dev libinput-dev eudev-dev libseat-dev \
+        python3 py3-numpy

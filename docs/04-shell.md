@@ -1,0 +1,203 @@
+# 04 Shell
+
+`koreink-shell` is an ordinary Wayland client. It uses the control socket and has no private
+access to the compositor.
+
+## Visual rules
+
+- White background, black text, solid 2 px borders. No shadows, gradients, transparency or
+  gray body text. Grays dither and look rough at small sizes.
+- Body text at least 10 pt. Touch targets at least 9 mm, sized from the real panel ppi.
+- Pressed state: invert the control. It needs only two levels, so it can use the `fast`
+  class.
+- Lists move by **page**, with previous and next buttons and swipes. No smooth scrolling.
+- Selected, error and warning states always have an icon, text or border as well as color.
+- Color is for book covers, app icons, theme colors and one accent. The layout is identical with color off.
+- One user action should cause one redraw. Load data first, then show the finished screen.
+
+## Bar (layer-shell, top edge, about 8 mm)
+
+Home, current app title, close, on-screen keyboard, clock, and status icons: airplane mode, Bluetooth, Wi-Fi,
+front light, battery. People choose which icons appear (`docs/10`). The clock updates once a
+minute and is skipped while a reader is open full-screen. Tapping the battery side opens quick
+settings.
+
+## Screens
+
+**Home.** Three tabs, Books, Catalog and Apps, and a settings icon. Layout, components and contents are in `docs/10`.
+
+**Reader.** A separate app; see `docs/07`.
+
+**Quick settings.** Tiles, actions and light sliders. Contents are in `docs/10`.
+
+**Recents.** A plain list of names and icons. Live thumbnails would cost a full redraw.
+
+**Sleep.** Draw what Settings > Sleep screen asks for (`docs/10`) with a `full` refresh, wait until it is done, then
+suspend through logind. The picture stays without power. On wake, draw everything again.
+
+## Gestures (handled by the compositor)
+
+Each gesture has one action, chosen in Settings > Gestures. Standard set:
+
+| Gesture | Name in the settings file | Standard action |
+|---|---|---|
+| Swipe down from the top | `edge-top` | Quick settings |
+| Swipe up from the bottom | `edge-bottom` | Home |
+| Swipe up from the bottom and hold | `edge-bottom-hold` | Recent apps |
+| Swipe up, bottom right corner | `corner-bottom-right` | Screen panel |
+| Swipe up, bottom left corner | `corner-bottom-left` | Back |
+| Two-finger swipe down | `two-down` | Clean screen |
+| Two-finger swipe up | `two-up` | Nothing |
+| Two-finger tap | `two-tap` | Nothing |
+| Slide along the left edge | `slide-left` | Nothing |
+
+**Actions:** `none`, `home`, `back`, `recents`, `reading-mode`, `quick-settings`, `screen-panel`, `clean`, `next-refresh-mode`, `light`,
+`dark`, `rotate`, `sleep`, `app:<id>`. A slide may also be set to `light-level` or `warmth-level`, which follow the finger.
+
+- **Settings:** any gesture can be changed or turned off. "Edge size" is Small (3 mm), Normal (5 mm) or Large (8 mm).
+  Each app can turn gestures off for itself in its details page, for drawing apps and games.
+- **There is always a way out.** With gestures off, or no gesture left for Home, `edge-bottom` still means Home if it is
+  drawn twice within 2 seconds. Tapping the bar always opens quick settings.
+- **A gesture set to Nothing is not watched**, so the app gets those touches without delay.
+- **Two-finger gestures belong to the app first.** Pinch zoom must keep working: only two fingers moving the same way, at
+  least 20 mm, count as a swipe. While undecided, hold the touches for at most 150 ms, then pass them all on.
+- **Back** sends the standard Back key (`XF86Back`). Apps that ignore it do nothing. In the shell it goes up a page.
+- Each corner is a quarter of the bottom edge, at least 20 mm. The part between them means Home.
+- The table is data: `~/.config/koreink/gestures.toml`, with `gesture = "action"` lines and optional `[app.<id>]`
+  sections. The matcher is pure code in `policy`, tested with recorded touches. Plugins cannot add actions in version 1.
+
+Pen strokes never trigger gestures, so writing near an edge is safe.
+Touches that start elsewhere always go straight to the app. If a touch starting on an edge turns out not to be a gesture, pass the whole sequence on to the app.
+Gestures give no moving preview; the result just appears.
+
+Keyboard: Super (home), Super+Tab (recents), Super+R (refresh), Super+Q (close).
+
+## Page turn buttons
+
+Built-in buttons, Bluetooth page turners and volume keys are all key presses to Linux. The compositor turns them into two standard keys, so **apps need nothing special**:
+
+| Meaning | Sent to the app |
+|---|---|
+| Next page | `KEY_PAGEDOWN` |
+| Previous page | `KEY_PAGEUP` |
+
+KOReader's Linux version, the built-in reader, browsers and most document apps already use these.
+
+**Devices disagree about their buttons, so never assume a code.** From KOReader's device tables:
+
+| Device | Codes sent |
+|---|---|
+| Kobo with buttons | 193 previous, 194 next |
+| Some Kindles, some PocketBooks | 104 previous, 109 next |
+| Other Kindles | 104 **next**, 109 **previous**: the exact opposite |
+| reMarkable 1 | 105 and 106, the ordinary left and right arrow keys |
+| Bookeen | 158 and 407. Codes above 255 cannot be sent to Wayland apps at all |
+
+**How a button gets its meaning**, first match wins:
+
+1. What the person chose in Settings.
+2. A data file for that input device, `/usr/share/koreink/buttons/*.toml`, matched on the name and IDs the kernel reports. It comes with the device's package.
+   It also gives each button's place: which edge, and where along it. No device names in code.
+3. The standard keys, if the device already sends them.
+
+Translate codes before they reach the keyboard layout, and only for the device they came from. Page keys on an ordinary keyboard are left alone.
+
+**Behavior**
+
+- **In the shell:** the buttons turn pages of lists and grids. **In apps:** they go to the app in front. **With a menu or panel open:** they turn its pages if it has any, else do nothing.
+- **Rotation: a button's job depends on where it is for the person now, not on which button it is.** Work it out again each time the screen turns:
+
+  | The two buttons now sit | Next page is |
+  |---|---|
+  | One above the other | The lower one |
+  | Side by side | The right one. The left one while a right-to-left book is open |
+  | On opposite edges | The same rule: lower or right |
+
+  Example, two buttons stacked on the right edge: upright, the lower one is next. Turned a quarter clockwise they are at the bottom, side by side, and the **upper** one is now on the right, so it becomes next. Turned a quarter
+  the other way, the lower one ends up on the right and stays next. Upside down, the two change places.
+  - A pair on each side is treated as two pairs. A single button is always next.
+  - Buttons on a remote do not follow the screen.
+  - The change happens together with the turned picture, never while a button is held down.
+  - It follows the direction the picture is shown, also when rotation is locked or chosen for one app.
+  - "Follow how I hold it" can be turned off.
+  - **"Reverse the buttons"** is for people who want it the other way: next becomes the upper or left button. It is applied after the rule, so it stays reversed in every rotation. Off at first. Also asked in first start (`docs/18`).
+    It is separate for this device and for each remote, and does not change tap areas.
+- **Right-to-left books:** next is always the next page of the story. Only side by side buttons change places, as in the table.
+- **One press, one page.** Send the first press at once, with no waiting for a possible double press. If presses come faster than the panel can draw, keep them in order and draw only the last page.
+- **Holding** repeats, but no faster than the screen finishes: one repeat after each finished refresh. Or a hold does one action, see Settings.
+- **While asleep** they do nothing, so a bag cannot turn pages. A setting lets them wake the device, without turning a page.
+- **While the pen is writing** they still work. Buttons and touch at the same moment both count.
+- A stuck button is ignored after 30 seconds until it is released.
+
+**Settings > Pen, touch and buttons > Page turn buttons.** The row appears only if the device has such buttons, or a page turner or other key device is connected.
+
+| Setting | Choices |
+|---|---|
+| Reverse the buttons | On, Off |
+| Set up by pressing | "Press the button for next page", then for previous |
+| Hold a button | Turn many pages, Next or previous chapter, or any gesture action |
+| Follow how I hold it | On, Off. Shown with a small device that can be turned to see the result |
+| Volume keys turn pages | Off, While reading, Always. Only if there are volume keys |
+| Wake with a button | Off, On |
+
+- Chosen buttons are saved for each device in `~/.config/koreink/buttons.toml`, so a remote is remembered when it reconnects.
+- Next or previous chapter is sent as Control with the page key. The built-in reader understands it. Other apps may not, and the page says so.
+- Set up asks for the buttons as the device is held at that moment. Upright, with the first press lower or to the right, this gives their places too. If it cannot tell, it shows a picture and asks which edge they are on.
+- Set up also finds buttons nobody has described yet, so a new device works before it has a data file. Offer to save the result as a file to share with the project.
+
+## Sleep, cover and battery
+
+**Settings > Sleep and battery.**
+
+**Cover.** Closing it sleeps, opening it wakes. Two switches, both On at first, shown only if the device has a cover sensor.
+
+- Read it as a normal lid switch (`SW_LID`) through logind or elogind, and take over its handling with an inhibitor, so that nothing else suspends as well. A device that reports something else gets a line in its data file.
+- Closing always wins: it sleeps even with a menu open, but waits for a running system update.
+- Opening wakes only if closing put it to sleep, so the sleep picture chosen with the power button stays. After waking, "After sleep" (`docs/18`) applies.
+- Ignore changes shorter than half a second. A magnetic cover folded behind the device must not count as closed: check on real hardware, and offer the switch as the way out.
+
+**Low battery.** The person decides when to be told: On or Off, First at (20%) and Again at (10%), in steps of 5. Again is always lower than First.
+
+- Levels come from UPower. Each notice appears once until the device has been charged.
+- The notice covers the bottom of the page, never the whole page, and waits for a page turn if someone is reading. Buttons: Change this, Keep reading.
+- **At 3% it saves the place and turns off**, with the sleep picture and "Charge to continue". This cannot be switched off, because losing power while writing can damage files. While asleep, check the level when the device wakes by itself, if the hardware allows.
+
+## System updates
+
+**Settings > About and updates.** One update for the whole system, through the same package service as Get apps, at a time the person chooses.
+
+- **Needs 40% battery, or 20% with a charger connected.** Checked before downloading and again just before installing. Below that, the button says "Charge first" and the page says how much is needed. These two numbers can be raised for a device in its data file.
+- Download everything and check its signature first, so the network cannot break an update halfway. Check free space too.
+- Needs an administrator's password. "Install at night while charging" asks once, when it is switched on.
+- During installing: a full page with plain words and a percentage, no sleep, and "Keep it plugged in". It is drawn before anything is replaced.
+- Reader app updates do not need this, except when they come with the system.
+- **Until recovery exists (`docs/05`), a failed update may need a computer to repair.** Say so in the release notes, and test an update by cutting the power at each stage before offering updates on a real device.
+
+## Helping ordinary apps
+
+- Tell toolkits to stop animating: GTK `gtk-enable-animations=false` through the settings
+  portal, the reduced-motion preference for web content, and cursor blinking off.
+- Ship a light, high-contrast GTK theme. Test Qt apps too.
+- Let people choose `quality` or `fast` per app from quick settings, and remember it.
+
+## Untrusted files
+
+For the library, the shell reads only a book's details (`docs/19`), from the EPUB's metadata file, in
+safe Rust with a size limit and no external XML entities. Covers come from thumbnailer programs in
+their own processes. Everything else is parsed by the reader, in its own process, so a crash there
+closes the reader and not the session. A stricter sandbox can come later with bubblewrap.
+
+## Budgets (targets to measure, not results)
+
+- Compositor plus idle shell: under 150 MB of memory. Measure with the built-in reader open as well
+- Tap to first change, before panel refresh time: under 100 ms
+- Idle: no wakeups except the clock
+
+## Acceptance checks for page turn buttons
+
+- [ ] Recorded events from each row of the button table give next and previous correctly in the shell, the built-in reader and KOReader
+- [ ] In all four rotations, for buttons on each edge, next is the lower or right one. Tested as a table of every combination, with "Reverse the buttons" on and off
+- [ ] Turning the device while a button is held never turns a page the wrong way
+- [ ] Ordinary keyboard keys are not changed
+- [ ] A Bluetooth page turner keeps its setup after reconnecting and after a restart
+- [ ] Volume keys change volume when the setting is off

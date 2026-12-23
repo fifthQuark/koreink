@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calibrate the pen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+body{margin:0}
+a{color:#000}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 600px; height: 800px; box-sizing: border-box; background: #fff; color: #000; font-family: 'Atkinson Hyperlegible', sans-serif; font-size: 18px; line-height: 1.25; display: flex; flex-direction: column; position: relative; overflow: hidden">
+<sc-if value="{{busy}}" hint-placeholder-val="{{ true }}"><button type="button" aria-label="Tap the center of the cross with the pen" onPointerDown="{{hit}}" style="all: unset; box-sizing: border-box; cursor: pointer; position: absolute; inset: 0; cursor: crosshair"><svg width="64" height="64" viewBox="0 0 256 256" fill="#000" aria-hidden="true" style="position: absolute; left: {{x}}; top: {{y}}"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm48-88a8,8,0,0,1-8,8H136v32a8,8,0,0,1-16,0V136H88a8,8,0,0,1,0-16h32V88a8,8,0,0,1,16,0v32h32A8,8,0,0,1,176,128Z"></path></svg></button></sc-if>
+<div style="position: absolute; left: 100px; right: 100px; top: {{top}}; text-align: center; pointer-events: none"><h1 style="margin: 0 0 10px; font-size: 28px">{{title}}</h1><p style="margin: 0; font-size: 20px">{{text}}</p></div>
+<div style="position: absolute; left: 150px; right: 150px; bottom: 130px; display: flex; flex-direction: column; gap: 12px"><sc-if value="{{done}}" hint-placeholder-val="{{ false }}"><a href="Pen.dc.html" style="height: 58px; border: 2px solid #000; background: #000; color: #fff; font-weight: 700; text-decoration: none; display: flex; align-items: center; justify-content: center; border-radius: 8px; overflow: hidden">Save</a><button type="button" onClick="{{again}}" style="all: unset; box-sizing: border-box; cursor: pointer; height: 58px; border: 2px solid #000; display: flex; align-items: center; justify-content: center; border-radius: 8px; overflow: hidden">Try again</button></sc-if><a href="Pen.dc.html" style="height: 58px; border: 2px solid #000; background: #fff; text-decoration: none; display: flex; align-items: center; justify-content: center; border-radius: 8px; overflow: hidden">Cancel</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":800}}'>
+class Component extends DCLogic {
+state = { hits: [] };
+renderVals() {
+const P = [[60, 60], [540, 60], [540, 740], [60, 740], [300, 400]]; const n = this.state.hits.length; const done = n >= 5; const p = P[Math.min(n, 4)];
+const err = done ? this.state.hits.reduce((s, h, i) => s + Math.hypot(h[0] - P[i][0], h[1] - P[i][1]), 0) / 5 / 5.05 : 0;
+return { busy: !done, done, x: (p[0] - 32) + 'px', y: (p[1] - 32) + 'px', top: n === 4 ? '180px' : '300px', title: done ? 'Pen measured' : 'Tap the center of the cross', text: done ? 'It was off by ' + err.toFixed(1) + ' mm on average. Save to correct it.' : 'Cross ' + (n + 1) + ' of 5. Hold the pen the way you write.',
+hit: (e) => { const c = e.currentTarget.getBoundingClientRect(); this.setState({ hits: [...this.state.hits, [(e.clientX - c.left) * 600 / c.width, (e.clientY - c.top) * 800 / c.height]] }); }, again: () => this.setState({ hits: [] }) };
+}
+}
+</script>
+</body>
+</html>

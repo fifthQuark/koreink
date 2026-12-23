@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Enter your PIN</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+body{margin:0}
+a{color:#000}a:hover{color:#000}
+</style>
+</helmet>
+<div style="width: 600px; height: 800px; box-sizing: border-box; background: #fff; color: #000; font-family: 'Atkinson Hyperlegible', sans-serif; font-size: 18px; line-height: 1.25; display: flex; flex-direction: column; ">
+<div style="height: 46px; flex: none; padding: 0 25px; display: flex; justify-content: space-between; align-items: center; font-size: 16px"><span>10:42</span><span>78%</span></div>
+<main style="flex: 1; padding: 30px 110px 0; display: flex; flex-direction: column; align-items: center; gap: 20px"><svg width="48" height="48" viewBox="0 0 256 256" fill="#000" aria-hidden="true" style="flex: none"><path d="M234.38,210a123.36,123.36,0,0,0-60.78-53.23,76,76,0,1,0-91.2,0A123.36,123.36,0,0,0,21.62,210a12,12,0,1,0,20.77,12c18.12-31.32,50.12-50,85.61-50s67.49,18.69,85.61,50a12,12,0,0,0,20.77-12ZM76,96a52,52,0,1,1,52,52A52.06,52.06,0,0,1,76,96Z"></path></svg><div style="text-align: center"><h1 style="margin: 0 0 6px; font-size: 30px">Ari</h1><p style="margin: 0">{{msg}}</p></div>
+<div aria-label="{{n}} digits entered" style="height: 34px; display: flex; gap: 18px; align-items: center"><sc-for list="{{dots}}" as="d" hint-placeholder-count="4"><span style="width: 24px; height: 24px; box-sizing: border-box; border: 2px solid #000; border-radius: 50%; background: {{d.bg}}"></span></sc-for></div>
+<div style="width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px"><button type="button" onClick="{{k1}}" style="all: unset; box-sizing: border-box; cursor: pointer; height: 76px; border: 2px solid #000; display: flex; align-items: center; justify-content: center; font-size: 30px; border-radius: 8px; overflow: hidden">1</button><button type="button" onClick="{{k2}}" style="all: unset; box-sizing: border-box; cursor: pointer; height: 76px; border: 2px solid #000; display: flex; align-items: center; justify-content: center; font-size: 30px; border-radius: 8px; overflow: hidden">2</button><button type="button" onClick="{{k3}}" style="all: unset; box-sizing: border-box; cursor: pointer; height: 76px; border: 2px solid #000; display: flex; align-items: center; justify-content: center; font-size: 30px; border-radius: 8px; overflow: hidden">3</button><button type="button" onClick="{{k4}}" style="all: unset; box-sizing: border-box; cursor: pointer; height: 76px; border: 2px solid #000; display: flex; align-items: center; justify-content: center; font-size: 30px; border-radius: 8px; overflow: hidden">4</button><button type="button" onClick="{{k5}}" style="all: unset; box-sizing: border-box; cursor: pointer; height: 76px; border: 2px solid #000; display: flex; align-items: center; justify-content: center; font-size: 30px; border-radius: 8px; overflow: hidden">5</button><button type="button" onClick="{{k6}}" style="all: unset; box-sizing: border-box; cursor: pointer; height: 76px; border: 2px solid #000; display: flex; align-items: center; justify-content: center; font-size: 30px; border-radius: 8px; overflow: hidden">6</button><button type="button" onClick="{{k7}}" style="all: unset; box-sizing: border-box; cursor: pointer; height: 76px; border: 2px solid #000; display: flex; align-items: center; justify-content: center; font-size: 30px; border-radius: 8px; overflow: hidden">7</button><button type="button" onClick="{{k8}}" style="all: unset; box-sizing: border-box; cursor: pointer; height: 76px; border: 2px solid #000; display: flex; align-items: center; justify-content: center; font-size: 30px; border-radius: 8px; overflow: hidden">8</button><button type="button" onClick="{{k9}}" style="all: unset; box-sizing: border-box; cursor: pointer; height: 76px; border: 2px solid #000; display: flex; align-items: center; justify-content: center; font-size: 30px; border-radius: 8px; overflow: hidden">9</button><button type="button" onClick="{{del}}" aria-label="Delete" style="all: unset; box-sizing: border-box; cursor: pointer; height: 76px; border: 2px solid #000; display: flex; align-items: center; justify-content: center; border-radius: 8px; overflow: hidden"><svg width="30" height="30" viewBox="0 0 256 256" fill="#000" aria-hidden="true" style="flex: none"><path d="M216,36H68.53a20.09,20.09,0,0,0-17.15,9.71L5.71,121.83a12,12,0,0,0,0,12.34l45.67,76.12A20.09,20.09,0,0,0,68.53,220H216a20,20,0,0,0,20-20V56A20,20,0,0,0,216,36Zm-4,160H70.8L30,128,70.8,60H212ZM103.51,143.51,119,128l-15.52-15.51a12,12,0,0,1,17-17L136,111l15.51-15.52a12,12,0,0,1,17,17L153,128l15.52,15.51a12,12,0,0,1-17,17L136,145l-15.51,15.52a12,12,0,0,1-17-17Z"></path></svg></button><button type="button" onClick="{{k0}}" style="all: unset; box-sizing: border-box; cursor: pointer; height: 76px; border: 2px solid #000; display: flex; align-items: center; justify-content: center; font-size: 30px; border-radius: 8px; overflow: hidden">0</button><a href="Main.dc.html" style="height: 76px; box-sizing: border-box; border: 2px solid #000; background: #000; color: #fff; font-weight: 700; font-size: 20px; text-decoration: none; display: flex; align-items: center; justify-content: center; border-radius: 8px; overflow: hidden">Open</a></div>
+<div style="width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px"><a href="Login.dc.html" style="height: 54px; box-sizing: border-box; border: 2px solid #000; text-decoration: none; display: flex; align-items: center; justify-content: center; border-radius: 8px; overflow: hidden">Back</a><button type="button" style="all: unset; box-sizing: border-box; cursor: pointer; height: 54px; border: 2px solid #000; display: flex; align-items: center; justify-content: center; border-radius: 8px; overflow: hidden">Use password</button></div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":600,"height":800}}'>
+class Component extends DCLogic {
+state = { n: 2 };
+renderVals() {
+const o = {}; for (let i = 0; i < 10; i++) o['k' + i] = () => this.setState({ n: Math.min(8, this.state.n + 1) }); const n = this.state.n; return { ...o, n, msg: n ? 'Press Open when done' : 'Enter your PIN', del: () => this.setState({ n: Math.max(0, n - 1) }), dots: Array.from({ length: Math.max(4, n) }, (_, i) => ({ bg: i < n ? '#000' : '#fff' })) };
+}
+}
+</script>
+</body>
+</html>
