@@ -210,3 +210,49 @@ fn malformed_control_messages_do_not_crash() {
     drop(c);
     assert!(!path.exists(), "the socket is removed on exit");
 }
+
+/// Gestures that belong to the shell wait until something subscribes, then arrive as `ask`
+/// events (docs/01, "Control socket").
+#[test]
+fn shell_asks_reach_subscribers() {
+    use koreink::gesture::Action;
+    let dir = std::env::temp_dir().join(format!("koreink-ask-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("koreink.sock");
+    let mut c = compositor("generic-mono16", 64, 48);
+    c.listen_control(&path).unwrap();
+    c.state.gesture_action(Action::QuickSettings);
+    c.dispatch(Some(Duration::from_millis(1))).unwrap();
+    assert_eq!(
+        c.state.shell_asks,
+        vec![Action::QuickSettings],
+        "kept while nobody listens"
+    );
+
+    let stream = UnixStream::connect(&path).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_millis(1)))
+        .unwrap();
+    let mut writer = stream.try_clone().unwrap();
+    let mut reader = BufReader::new(stream);
+    writer.write_all(b"{\"cmd\":\"subscribe\"}\n").unwrap();
+    let mut lines = Vec::new();
+    let mut partial = String::new();
+    for _ in 0..500 {
+        c.dispatch(Some(Duration::from_millis(1))).unwrap();
+        while reader.read_line(&mut partial).is_ok_and(|n| n > 0) {
+            if partial.ends_with('\n') {
+                lines.push(std::mem::take(&mut partial));
+            }
+        }
+        if lines.iter().any(|l| l.contains("\"ask\"")) {
+            break;
+        }
+    }
+    let ask = lines
+        .iter()
+        .find(|l| l.contains("\"ask\""))
+        .unwrap_or_else(|| panic!("no ask in {lines:?}"));
+    assert!(ask.contains("\"action\":\"quick-settings\""), "{ask}");
+    assert!(c.state.shell_asks.is_empty(), "sent once");
+}

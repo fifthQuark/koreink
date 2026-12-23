@@ -314,6 +314,26 @@ pub fn after_dispatch(handle: &LoopHandle<'static, Koreink>, state: &mut Koreink
             state.control.send(id, &text);
         }
     }
+    // Gestures that belong to the shell go to everyone subscribed, as `ask` events. They wait
+    // while nobody is subscribed, such as while the shell restarts.
+    if !state.shell_asks.is_empty() && state.control.conns.values().any(|c| c.subscribed) {
+        let ids: Vec<u64> = state
+            .control
+            .conns
+            .iter()
+            .filter(|(_, c)| c.subscribed)
+            .map(|(&id, _)| id)
+            .collect();
+        for action in std::mem::take(&mut state.shell_asks) {
+            let mut fields = Map::new();
+            fields.insert("event".into(), Value::String("ask".into()));
+            fields.insert("action".into(), Value::String(action.name()));
+            let text = ipc::ok_reply(fields);
+            for &id in &ids {
+                state.control.send(id, &text);
+            }
+        }
+    }
     for token in state.control.flush() {
         handle.remove(token);
     }

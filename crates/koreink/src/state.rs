@@ -204,7 +204,7 @@ pub struct Koreink {
     matcher: Matcher,
     /// Touches were given to the app since the last touch frame.
     frame_wanted: bool,
-    /// Gesture actions for the shell, oldest first. The shell takes them (M4).
+    /// Gesture actions for the shell, oldest first, sent to subscribers as `ask` events.
     pub shell_asks: Vec<Action>,
     /// Page turn buttons (docs/04).
     pub buttons: Buttons,

@@ -100,7 +100,7 @@ Later: session-lock, image copy capture, XWayland for X11-only apps.
 | Request | Effect |
 |---|---|
 | `{"cmd":"get-state"}` | Panel, real gray levels, color on or off, mode, rotation, windows |
-| `{"cmd":"subscribe"}` | The same state again whenever it changes |
+| `{"cmd":"subscribe"}` | The same state again whenever it changes, plus `{"event":"ask","action":"quick-settings"}` when a gesture asks the shell for something (`docs/04` "Actions") |
 | `{"cmd":"refresh"}` | Full clean refresh |
 | `{"cmd":"set-color","value":"auto\|off"}` | `off` treats a color panel as grayscale |
 | `{"cmd":"set-mode","value":"auto\|quality\|fast\|fastest","app_id":"..."}` | Refresh mode, for one app if `app_id` is given |

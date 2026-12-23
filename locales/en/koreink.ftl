@@ -208,8 +208,23 @@ adapter-lost = The connection to Kore Ink was lost: { $reason }
 
 ## koreink-shell
 
-# Shown when the shell is started before its pages have been built (development only).
-shell-not-built = The Kore Ink shell is not built yet. Try “koreink-shell --sample list”.
+# Shown when the shell cannot reach the compositor's control socket.
+shell-no-compositor = Cannot reach Kore Ink. Is Kore Ink running?
+
+# Shown when the compositor stops while the shell is running.
+shell-compositor-gone = Kore Ink has stopped, so the shell stops too.
+
+# Shown when a quick settings button could not do its job. { $reason } is a technical detail in English.
+shell-action-failed = That did not work: { $reason }
+
+# Shown when Dark mode could not be saved for next time. { $reason } is a technical detail in English.
+shell-not-saved = The setting could not be saved: { $reason }
+
+# Window title of the top bar, read by screen readers.
+shell-bar-title = Top bar
+
+# Window title of the quick settings panel, read by screen readers.
+shell-quick-title = Quick settings
 
 # Shown for an option the shell does not know. { $option } is what was typed.
 shell-unknown-option = Unknown option: { $option }
@@ -257,6 +272,15 @@ shell-page-of = { $page } of { $pages }
 
 # Name of the back arrow at the start of a page's title row.
 shell-back = Back
+
+# The clock in the top bar. { $hours } and { $minutes } are two digits each, such as 09 and 05.
+shell-clock = { $hours }:{ $minutes }
+
+# Quick settings action: a full clean refresh of the screen, to remove ghosting.
+shell-action-clean = Clean
+
+# Quick settings action: turn the screen a quarter turn.
+shell-action-rotate = Rotate
 
 # A percentage, such as battery or front light. { $value } is a number from 0 to 100.
 shell-percent = { $value }%

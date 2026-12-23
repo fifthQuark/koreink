@@ -500,22 +500,33 @@ impl Ui {
     }
 
     /// The top bar: time on one side, state icons and battery on the other. Tapping it opens
-    /// quick settings (docs/10, "Top bar settings").
-    pub fn bar(&self, time: &str, battery: u8, open: bool) -> gtk4::Button {
+    /// quick settings (docs/10, "Top bar settings"). Parts given as `None` or left out of
+    /// `icons` are not shown; the bar keeps its height.
+    pub fn bar(
+        &self,
+        time: Option<&str>,
+        icons: &[&str],
+        battery: Option<u8>,
+        open: bool,
+    ) -> gtk4::Button {
         let b = gtk4::Button::new();
         b.add_css_class("ki-bar");
         let row = gtk4::CenterBox::new();
-        row.set_start_widget(Some(&label(time, &[])));
-        let icons = hbox(self.tokens.gap as i32 * 2);
-        for i in ["airplane", "bluetooth", "wifi-high", "sun"] {
-            icons.append(&self.icon(i, 4.0));
+        if let Some(time) = time {
+            row.set_start_widget(Some(&label(time, &[])));
         }
-        icons.append(&label(
-            &tr!(self.text, "shell-percent", value = battery),
-            &[],
-        ));
-        icons.append(&self.icon(if open { "caret-up" } else { "caret-down" }, 4.0));
-        row.set_end_widget(Some(&icons));
+        let end = hbox(self.tokens.gap as i32 * 2);
+        for i in icons {
+            end.append(&self.icon(i, 4.0));
+        }
+        if let Some(battery) = battery {
+            end.append(&label(
+                &tr!(self.text, "shell-percent", value = battery),
+                &[],
+            ));
+        }
+        end.append(&self.icon(if open { "caret-up" } else { "caret-down" }, 4.0));
+        row.set_end_widget(Some(&end));
         b.set_child(Some(&row));
         self.named(&b, &tr!(self.text, "shell-quick-settings"));
         b

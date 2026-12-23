@@ -20,10 +20,11 @@ pub const PAGES: [(&str, &str); 6] = [
 
 const TIME: &str = "10:42";
 const BATTERY: u8 = 78;
+const ICONS: [&str; 4] = ["airplane", "bluetooth", "wifi-high", "sun"];
 
 /// Build the sample page `name` for a screen `width` pixels wide, or `None` for an unknown name.
 pub fn page(ui: &Ui, name: &str, width: i32) -> Option<gtk4::Widget> {
-    let bar = ui.bar(TIME, BATTERY, false);
+    let bar = ui.bar(Some(TIME), &ICONS, Some(BATTERY), false);
     let t = &ui.text;
     let w: gtk4::Widget = match name {
         "list" => ui
@@ -43,7 +44,7 @@ pub fn page(ui: &Ui, name: &str, width: i32) -> Option<gtk4::Widget> {
             );
             let sheet = quick_settings(ui, width);
             let top = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-            top.append(&ui.bar(TIME, BATTERY, true));
+            top.append(&ui.bar(Some(TIME), &ICONS, Some(BATTERY), true));
             sheet.add_css_class("ki-page");
             top.append(&sheet);
             ui.panel(&top, &below).upcast()

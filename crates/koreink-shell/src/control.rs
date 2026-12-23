@@ -1,0 +1,324 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The shell's side of the compositor's control socket (docs/01, "Control socket"): one JSON
+//! object per line each way.
+//!
+//! Commands use a short connection of their own. [`subscribe`] keeps one connection open and
+//! hands each state and ask to a callback from GTK's main loop, so nothing polls (docs/08).
+
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
+use std::os::fd::OwnedFd;
+use std::os::unix::net::UnixStream;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use gtk4::gio::prelude::SocketExtManual;
+use gtk4::{gio, glib};
+use serde_json::{Value, json};
+
+/// Longest line read from the compositor. A longer one is skipped.
+pub const MAX_LINE: usize = 1 << 20;
+
+/// How long a command may wait for its reply.
+const REPLY_WAIT: Duration = Duration::from_secs(2);
+
+/// The socket path: `KOREINK_SOCKET`, or `koreink.sock` in `XDG_RUNTIME_DIR`. The same rule as
+/// the compositor's.
+pub fn socket_path() -> Option<PathBuf> {
+    if let Some(p) = std::env::var_os("KOREINK_SOCKET").filter(|p| !p.is_empty()) {
+        return Some(PathBuf::from(p));
+    }
+    std::env::var_os("XDG_RUNTIME_DIR")
+        .filter(|d| !d.is_empty())
+        .map(|d| PathBuf::from(d).join("koreink.sock"))
+}
+
+/// Why a command did not work. Codes, not text: the caller words them for people.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Failure {
+    /// No socket path, or nothing listening.
+    NoCompositor,
+    /// The compositor answered with this error code.
+    Refused(String),
+    /// The reply was missing or not JSON.
+    BadReply,
+}
+
+/// What the compositor reports (docs/01 `get-state`). Fields the shell does not use are left out.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct State {
+    /// `mono`, `cfa` or `palette`.
+    pub kind: String,
+    /// `none` on a black-and-white panel, otherwise `auto` or `off`.
+    pub color: String,
+    /// The refresh mode for all apps: `auto`, `quality`, `fast` or `fastest`.
+    pub mode: String,
+    /// Degrees clockwise.
+    pub rotation: u32,
+    /// The panel's real gray levels, 0 to 1, darkest first.
+    pub levels: Vec<f64>,
+    /// The app in front, if any.
+    pub focused_app: Option<String>,
+}
+
+impl State {
+    /// True when the panel can show color at all.
+    pub fn has_color(&self) -> bool {
+        self.color != "none" && !self.kind.is_empty() && self.kind != "mono"
+    }
+
+    /// Read a state object. Missing or odd fields keep their defaults.
+    pub fn from_json(v: &Value) -> State {
+        let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
+        let focused_app = v
+            .get("windows")
+            .and_then(Value::as_array)
+            .and_then(|ws| {
+                ws.iter()
+                    .find(|w| w.get("focused").and_then(Value::as_bool) == Some(true))
+            })
+            .and_then(|w| w.get("app_id"))
+            .and_then(Value::as_str)
+            .filter(|a| !a.is_empty())
+            .map(str::to_owned);
+        State {
+            kind: s("kind"),
+            color: s("color"),
+            mode: s("mode"),
+            rotation: v
+                .get("rotation")
+                .and_then(Value::as_u64)
+                .and_then(|r| u32::try_from(r).ok())
+                .unwrap_or(0),
+            levels: v
+                .get("levels")
+                .and_then(Value::as_array)
+                .map(|l| {
+                    l.iter()
+                        .filter_map(Value::as_f64)
+                        .filter(|x| x.is_finite())
+                        .collect()
+                })
+                .unwrap_or_default(),
+            focused_app,
+        }
+    }
+}
+
+/// One line from the compositor, as the shell understands it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Event {
+    /// The state, at first and after each change.
+    State(State),
+    /// A gesture asked the shell for something, such as `quick-settings` or `home`
+    /// (docs/04, "Actions").
+    Ask(String),
+}
+
+/// Read one line. Replies without `event` are the state that answers `subscribe`.
+pub fn parse_event(line: &[u8]) -> Option<Event> {
+    let v: Value = serde_json::from_slice(line).ok()?;
+    if v.get("ok").and_then(Value::as_bool) != Some(true) {
+        return None;
+    }
+    match v.get("event").and_then(Value::as_str) {
+        None | Some("state") => Some(Event::State(State::from_json(&v))),
+        Some("ask") => v
+            .get("action")
+            .and_then(Value::as_str)
+            .map(|a| Event::Ask(a.to_owned())),
+        Some(_) => None,
+    }
+}
+
+/// Send one command and wait briefly for its reply.
+pub fn send(cmd: &Value) -> Result<(), Failure> {
+    let path = socket_path().ok_or(Failure::NoCompositor)?;
+    let mut stream = UnixStream::connect(path).map_err(|_| Failure::NoCompositor)?;
+    stream
+        .set_read_timeout(Some(REPLY_WAIT))
+        .map_err(|_| Failure::NoCompositor)?;
+    let mut line = cmd.to_string();
+    line.push('\n');
+    stream
+        .write_all(line.as_bytes())
+        .map_err(|_| Failure::NoCompositor)?;
+    let mut reply = Vec::new();
+    BufReader::new(stream.take(MAX_LINE as u64))
+        .read_until(b'\n', &mut reply)
+        .map_err(|_| Failure::BadReply)?;
+    let v: Value = serde_json::from_slice(&reply).map_err(|_| Failure::BadReply)?;
+    if v.get("ok").and_then(Value::as_bool) == Some(true) {
+        Ok(())
+    } else {
+        Err(Failure::Refused(
+            v.get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_owned(),
+        ))
+    }
+}
+
+/// `{"cmd": name}` with no other fields.
+pub fn command(name: &str) -> Value {
+    json!({ "cmd": name })
+}
+
+/// Splits a byte stream into lines, skipping lines longer than [`MAX_LINE`] without holding them.
+#[derive(Debug, Default)]
+pub struct Lines {
+    buf: Vec<u8>,
+    skipping: bool,
+}
+
+impl Lines {
+    /// Add bytes; return the complete lines, without their newlines.
+    pub fn push(&mut self, mut bytes: &[u8]) -> Vec<Vec<u8>> {
+        let mut out = Vec::new();
+        while let Some(i) = bytes.iter().position(|&b| b == b'\n') {
+            let (head, rest) = bytes.split_at(i);
+            if !self.skipping && self.buf.len() + head.len() <= MAX_LINE {
+                self.buf.extend_from_slice(head);
+                out.push(std::mem::take(&mut self.buf));
+            }
+            self.buf.clear();
+            self.skipping = false;
+            bytes = rest.get(1..).unwrap_or_default();
+        }
+        if !self.skipping {
+            if self.buf.len() + bytes.len() > MAX_LINE {
+                self.buf.clear();
+                self.skipping = true;
+            } else {
+                self.buf.extend_from_slice(bytes);
+            }
+        }
+        out
+    }
+}
+
+/// Keep a `subscribe` connection open and call `on_event` from GTK's main loop for each line.
+/// `on_closed` is called once if the compositor goes away.
+pub fn subscribe(
+    on_event: impl Fn(Event) + 'static,
+    on_closed: impl FnOnce() + 'static,
+) -> Result<(), Failure> {
+    let path = socket_path().ok_or(Failure::NoCompositor)?;
+    let mut stream = UnixStream::connect(path).map_err(|_| Failure::NoCompositor)?;
+    stream
+        .write_all(b"{\"cmd\":\"subscribe\"}\n")
+        .map_err(|_| Failure::NoCompositor)?;
+    stream
+        .set_nonblocking(true)
+        .map_err(|_| Failure::NoCompositor)?;
+    // GLib watches a copy of the socket; the stream reads from the same connection.
+    let watched = stream.try_clone().map_err(|_| Failure::NoCompositor)?;
+    let socket = gio::Socket::from_fd(OwnedFd::from(watched)).map_err(|_| Failure::NoCompositor)?;
+    let mut lines = Lines::default();
+    let mut on_closed = Some(on_closed);
+    let source = SocketExtManual::create_source(
+        &socket,
+        glib::IOCondition::IN | glib::IOCondition::HUP | glib::IOCondition::ERR,
+        None::<&gio::Cancellable>,
+        None,
+        glib::Priority::DEFAULT,
+        move |_, _| {
+            let mut chunk = [0u8; 8192];
+            loop {
+                match stream.read(&mut chunk) {
+                    Ok(0) => {
+                        if let Some(f) = on_closed.take() {
+                            f();
+                        }
+                        return glib::ControlFlow::Break;
+                    }
+                    Ok(n) => {
+                        for line in lines.push(chunk.get(..n).unwrap_or_default()) {
+                            if let Some(e) = parse_event(&line) {
+                                on_event(e);
+                            }
+                        }
+                    }
+                    Err(e) if e.kind() == ErrorKind::WouldBlock => {
+                        return glib::ControlFlow::Continue;
+                    }
+                    Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                    Err(_) => {
+                        if let Some(f) = on_closed.take() {
+                            f();
+                        }
+                        return glib::ControlFlow::Break;
+                    }
+                }
+            }
+        },
+    );
+    source.attach(None);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
+    use super::*;
+
+    #[test]
+    fn reads_state_and_focused_app() {
+        let line = br#"{"ok":true,"event":"state","kind":"cfa","color":"auto","mode":"fast","rotation":90,"levels":[0.03,0.5,0.8],"windows":[{"app_id":"org.a","focused":false},{"app_id":"koreader","focused":true}]}"#;
+        let Some(Event::State(s)) = parse_event(line) else {
+            panic!("not a state");
+        };
+        assert_eq!(s.kind, "cfa");
+        assert!(s.has_color());
+        assert_eq!(s.mode, "fast");
+        assert_eq!(s.rotation, 90);
+        assert_eq!(s.levels, vec![0.03, 0.5, 0.8]);
+        assert_eq!(s.focused_app.as_deref(), Some("koreader"));
+    }
+
+    #[test]
+    fn subscribe_reply_without_event_is_state() {
+        let Some(Event::State(s)) = parse_event(br#"{"ok":true,"kind":"mono","color":"none"}"#)
+        else {
+            panic!("not a state");
+        };
+        assert!(!s.has_color());
+        assert_eq!(s.focused_app, None);
+    }
+
+    #[test]
+    fn reads_asks_and_ignores_the_rest() {
+        assert_eq!(
+            parse_event(br#"{"ok":true,"event":"ask","action":"quick-settings"}"#),
+            Some(Event::Ask("quick-settings".into()))
+        );
+        assert_eq!(parse_event(br#"{"ok":false,"error":"bad-json"}"#), None);
+        assert_eq!(parse_event(br#"{"ok":true,"event":"later"}"#), None);
+        assert_eq!(parse_event(b"not json"), None);
+        assert_eq!(parse_event(br#"{"ok":true,"event":"ask"}"#), None);
+    }
+
+    #[test]
+    fn odd_fields_keep_defaults() {
+        let Some(Event::State(s)) = parse_event(
+            br#"{"ok":true,"kind":7,"rotation":-1,"levels":[1,"x",null],"windows":"no"}"#,
+        ) else {
+            panic!("not a state");
+        };
+        assert_eq!(s.kind, "");
+        assert_eq!(s.rotation, 0);
+        assert_eq!(s.levels, vec![1.0]);
+        assert_eq!(s.focused_app, None);
+    }
+
+    #[test]
+    fn lines_split_and_skip_long_ones() {
+        let mut l = Lines::default();
+        assert_eq!(l.push(b"ab"), Vec::<Vec<u8>>::new());
+        assert_eq!(l.push(b"c\nd\n"), vec![b"abc".to_vec(), b"d".to_vec()]);
+        let long = vec![b'x'; MAX_LINE + 1];
+        assert!(l.push(&long).is_empty());
+        assert!(l.push(b"yyy").is_empty());
+        assert_eq!(l.push(b"\nok\n"), vec![b"ok".to_vec()]);
+    }
+}

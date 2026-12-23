@@ -130,6 +130,16 @@ crash the shell, and can be written in any language.
 **D22. No reading-progress sync in Kore Ink.** It depends on the reader, and the owner asked for it only if it did not.
 See `docs/07`.
 
+**D51. Details settled while building the bar, 2026-12-24.** Small choices made without the owner, listed so they can be changed.
+- `koreink-shell` with no `--sample` is the running shell. The bar and quick settings are two layer-shell surfaces on the top layer, through gtk4-layer-shell 0.9.0 (MIT) on the system library 1.3.0 (MIT). The bar keeps its height for itself, so apps get the rest; quick settings opens under it and covers the top of the app.
+- The bar shows the clock, the battery percentage and the arrow. Wi-Fi, Bluetooth, airplane and front light icons are left out until the parts that report them exist, as `docs/20` asks ("Nothing half-working is shown"). The clock and the battery are redrawn once a minute, on the minute, together; nothing else wakes the shell.
+- The battery is read from the kernel's `power_supply` class (`type`, `capacity`, `status`). `KOREINK_POWER_SUPPLY` points elsewhere for the simulator and tests.
+- Quick settings shows what works today: Color (color panels only, through `set-color`), Dark mode, Fast mode (`set-mode fast` or `auto`), Clean and Rotate. Wi-Fi, Airplane, Sleep, Screen and the light sliders follow with NetworkManager, logind and the Screen panel. Escape closes it; tapping the bar again closes it too.
+- Dark mode is saved in `~/.config/koreink/shell.toml` (`dark = true`), keeping anything else in the file. Changing it asks the compositor for one full refresh (`docs/11`).
+- Gestures that belong to the shell reach it as `{"event":"ask","action":"quick-settings"}` lines on its `subscribe` connection (`docs/01`). They wait while nothing is subscribed.
+- The design's bar shows no Home, app title, close or keyboard buttons, which `docs/04` lists. The bar follows the design for now; **asked the owner** which is meant.
+- The owner approved the downloads: gtk4-layer-shell and gtk4-layer-shell-sys crates (28 KiB; `gl` 0.14.0, Apache-2.0, appears in `Cargo.lock` only for docs.rs builds and is never compiled), and the development packages for the check containers (Alpine `gtk4-layer-shell-dev` 1.3.0-r0, 150 KiB with its library; Debian `libgtk4-layer-shell-dev` 1.3.0-1+b1, 156 KiB with its library).
+
 **D49. Details settled while building M4, 2026-12-23.** Small choices made without the owner, listed so they can be changed.
 - Themes are a module of `koreink-shell` (`crates/koreink-shell/src/theme/`), as `docs/01` places them; the built-in reader reads `theme.json`, so nothing else needs the code. Installed themes end in `.toml`, shared ones in `.koretheme`; both load.
 - Plain's numbers are `docs/10`'s; its colors are the design's: accent `#1f3a5f`, a control that is on `#cccccc`. On black-and-white the accent is black.
@@ -139,7 +149,7 @@ See `docs/07`.
 - Cut corners are drawn square, and dot, line and hatch shading are left to the components, until the themes that use them arrive in M7. Plain uses neither.
 - Components use the classes listed in `crates/koreink-shell/src/theme/css.rs` (`ki-row`, `ki-tile`, and so on) and nothing else.
 - gtk4-rs is built for the GTK 4.22 API (`v4_22`), the older of Alpine 3.24 (4.22.4) and Debian forky (4.24.1). `DesktopAppInfo` moved to a separate crate, `gio-unix`, in gtk4-rs 0.11, so apps are listed and started through the generic `gio::AppInfo`, which covers what the shell needs.
-- Shell components and templates are methods on one `Ui` value in `crates/koreink-shell/src/ui/`, which also records each control's name for the label check. The bar is drawn inside the sample page for now; the real bar is a layer-shell surface, built with the Bar item.
+- Shell components and templates are methods on one `Ui` value in `crates/koreink-shell/src/ui/`, which also records each control's name for the label check. The sample page draws the bar inside the page; the running shell shows it as a layer-shell surface (D51).
 - A Detail page's picture is 40 mm wide. A Message sits at the bottom of the screen with a thick border, its main button last, as in the design's Low battery picture. A Choice option's radio mark is drawn by the stylesheet, not an icon.
 - When the Home tab names do not fit, every tab shows its icon and the selected one also its name. Fit is measured in the theme's font, so it follows text size and language.
 - Kore Ink's own font for the sample shots is Atkinson Hyperlegible (`docs/15`), set with `--font`; on devices it comes from `org.gnome.desktop.interface font-name`.
@@ -279,6 +289,7 @@ Reader does it. Kore Ink offers only the general `opens` hook and the default-re
 | Headless output | Small backend in `koreink`: fixed-size output and a timer | **New, small.** Smithay 0.7.1 has none |
 | Color mapping | `inkmap` | **New** |
 | Bar, library and apps pages, settings | `koreink-shell` | **New, small** |
+| Bar and quick settings on top of apps | gtk4-layer-shell, on Smithay's `wlr_layer` (D51) | Reused |
 | Shell widgets and drawing without a GPU | GTK 4 through gtk4-rs 0.11.5, Cairo renderer (`GSK_RENDERER=cairo`, checked on GTK 4.24.1) | Reused |
 | Listing and starting apps | GIO `AppInfo` (desktop files, `Exec` lines), with `SDL_APP_ID` added (D48) | Reused |
 | EPUB reader: engine | CREngine, KOReader's version, unmodified | Reused |

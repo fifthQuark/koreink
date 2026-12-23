@@ -1,0 +1,365 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The running shell: the top bar and quick settings, each a layer-shell surface (docs/04).
+//!
+//! The bar sits on the top edge and keeps its height for itself, so apps get the rest of the
+//! screen. Tapping it, or the `quick-settings` gesture, opens quick settings under it. Only what
+//! already works is shown (docs/20): Wi-Fi, airplane mode, sleep, the screen panel and the light
+//! sliders arrive with the parts of version 1 that drive them.
+//!
+//! The clock changes once a minute, on the minute, and the battery is read at the same moment,
+//! so the shell wakes once a minute and never polls (docs/08).
+
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use gtk4::prelude::*;
+use gtk4::{gdk, glib};
+use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+use koreink_text::{Text, tr};
+use serde_json::json;
+
+use crate::control::{self, Event, State};
+use crate::power;
+use crate::settings::{self, Settings};
+use crate::theme::{self, Control};
+use crate::ui::{Tile, Ui};
+
+/// How the shell sees the screen, fixed at start.
+#[derive(Debug, Clone)]
+pub struct Start {
+    /// Pixels per millimetre.
+    pub px_per_mm: f64,
+    /// Black-and-white tokens, as on a mono panel.
+    pub mono: bool,
+    /// Dark mode at start, overriding the saved setting.
+    pub dark: Option<bool>,
+}
+
+/// The shell while it runs.
+#[derive(Debug)]
+pub struct Shell {
+    app: gtk4::Application,
+    text: Rc<Text>,
+    display: gdk::Display,
+    start: Start,
+    css: RefCell<Option<gtk4::CssProvider>>,
+    ui: RefCell<Ui>,
+    bar: gtk4::ApplicationWindow,
+    quick: gtk4::ApplicationWindow,
+    state: RefCell<State>,
+    settings: Cell<Settings>,
+    settings_path: Option<PathBuf>,
+    open: Cell<bool>,
+}
+
+impl Shell {
+    /// Start the shell: connect to the compositor, then show the bar.
+    pub fn run(
+        app: &gtk4::Application,
+        text: Rc<Text>,
+        display: gdk::Display,
+        start: Start,
+    ) -> Result<Rc<Shell>, String> {
+        if !gtk4_layer_shell::is_supported() {
+            return Err(tr!(text, "shell-no-compositor"));
+        }
+        let settings_path = settings::path();
+        let mut saved = settings_path
+            .as_deref()
+            .map(settings::load)
+            .unwrap_or_default();
+        if let Some(dark) = start.dark {
+            saved.dark = dark;
+        }
+        let ui = Ui::new(
+            text.clone(),
+            Rc::new(tokens(&start, saved.dark)),
+            start.px_per_mm,
+        );
+        let bar = layer_window(app, &tr!(text, "shell-bar-title"), "koreink-bar");
+        bar.auto_exclusive_zone_enable();
+        bar.set_keyboard_mode(KeyboardMode::None);
+        let quick = layer_window(
+            app,
+            &tr!(text, "shell-quick-title"),
+            "koreink-quick-settings",
+        );
+        quick.set_keyboard_mode(KeyboardMode::OnDemand);
+        let shell = Rc::new(Shell {
+            app: app.clone(),
+            text,
+            display,
+            start,
+            css: RefCell::new(None),
+            ui: RefCell::new(ui),
+            bar,
+            quick,
+            state: RefCell::new(State::default()),
+            settings: Cell::new(saved),
+            settings_path,
+            open: Cell::new(false),
+        });
+        shell.restyle();
+        let keys = gtk4::EventControllerKey::new();
+        let weak = Rc::downgrade(&shell);
+        keys.connect_key_pressed(move |_, key, _, _| {
+            if key == gdk::Key::Escape {
+                if let Some(s) = weak.upgrade() {
+                    s.set_open(false);
+                }
+                return glib::Propagation::Stop;
+            }
+            glib::Propagation::Proceed
+        });
+        shell.quick.add_controller(keys);
+
+        let on_event = Rc::downgrade(&shell);
+        let on_closed = Rc::downgrade(&shell);
+        control::subscribe(
+            move |e| {
+                if let Some(s) = on_event.upgrade() {
+                    s.event(e);
+                }
+            },
+            move || {
+                if let Some(s) = on_closed.upgrade() {
+                    eprintln!("{}", tr!(s.text, "shell-compositor-gone"));
+                    s.app.quit();
+                }
+            },
+        )
+        .map_err(|_| tr!(shell.text, "shell-no-compositor"))?;
+
+        shell.draw_bar();
+        shell.bar.present();
+        Shell::tick(&shell);
+        // Callbacks hold the shell weakly; the application keeps it until it quits.
+        let keep = shell.clone();
+        app.connect_shutdown(move |_| {
+            keep.quick.set_visible(false);
+        });
+        Ok(shell)
+    }
+
+    /// The bar, for checks.
+    pub fn bar_window(&self) -> &gtk4::ApplicationWindow {
+        &self.bar
+    }
+
+    /// Quick settings, for checks.
+    pub fn quick_window(&self) -> &gtk4::ApplicationWindow {
+        &self.quick
+    }
+
+    /// The components context, for checks.
+    pub fn ui(&self) -> Ui {
+        self.ui.borrow().clone()
+    }
+
+    /// Redraw the clock on the next minute, then every minute after.
+    fn tick(shell: &Rc<Shell>) {
+        let now = glib::DateTime::now_local().ok();
+        let wait = now.map_or(60, |n| 60 - n.second().clamp(0, 59));
+        let weak = Rc::downgrade(shell);
+        glib::timeout_add_seconds_local_once(u32::try_from(wait).unwrap_or(60), move || {
+            if let Some(s) = weak.upgrade() {
+                s.draw_bar();
+                Shell::tick(&s);
+            }
+        });
+    }
+
+    fn event(self: &Rc<Self>, e: Event) {
+        match e {
+            Event::State(s) => {
+                let changed = *self.state.borrow() != s;
+                if changed {
+                    *self.state.borrow_mut() = s;
+                    if self.open.get() {
+                        self.draw_quick();
+                    }
+                }
+            }
+            // Home, recents and the screen panel are pages that come later in M4.
+            Event::Ask(action) => {
+                if action == "quick-settings" {
+                    self.set_open(!self.open.get());
+                }
+            }
+        }
+    }
+
+    /// Work the tokens out again and apply them, after a change of dark mode.
+    fn restyle(&self) {
+        let tokens = Rc::new(tokens(&self.start, self.settings.get().dark));
+        let old = self.css.borrow_mut().take();
+        let css = crate::ui::apply_theme(&self.display, &tokens, old.as_ref());
+        *self.css.borrow_mut() = Some(css);
+        let ui = Ui::new(self.text.clone(), tokens, self.start.px_per_mm);
+        *self.ui.borrow_mut() = ui;
+    }
+
+    fn draw_bar(self: &Rc<Self>) {
+        let ui = self.ui.borrow().clone();
+        let time = glib::DateTime::now_local().ok().map(|n| {
+            tr!(
+                self.text,
+                "shell-clock",
+                hours = format!("{:02}", n.hour()),
+                minutes = format!("{:02}", n.minute())
+            )
+        });
+        let battery = power::battery(&power::supply_dir()).map(|b| b.percent);
+        let button = ui.bar(time.as_deref(), &[], battery, self.open.get());
+        let weak = Rc::downgrade(self);
+        button.connect_clicked(move |_| {
+            if let Some(s) = weak.upgrade() {
+                s.set_open(!s.open.get());
+            }
+        });
+        self.bar.set_child(Some(&button));
+    }
+
+    /// Open or close quick settings.
+    pub fn set_open(self: &Rc<Self>, open: bool) {
+        if self.open.replace(open) == open {
+            return;
+        }
+        if open {
+            self.draw_quick();
+            self.quick.present();
+        } else {
+            self.quick.set_visible(false);
+        }
+        self.draw_bar();
+    }
+
+    fn draw_quick(self: &Rc<Self>) {
+        let ui = self.ui.borrow().clone();
+        let state = self.state.borrow().clone();
+        let t = &self.text;
+        let col = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
+        col.add_css_class("ki-page");
+        let tiles = gtk4::Grid::new();
+        tiles.set_row_spacing(ui.tokens.gap);
+        tiles.set_column_spacing(ui.tokens.gap);
+        tiles.set_column_homogeneous(true);
+        let mut shown: Vec<(Control, bool)> = Vec::new();
+        if state.has_color() {
+            shown.push((Control::Color, state.color == "auto"));
+        }
+        shown.push((Control::Dark, self.settings.get().dark));
+        shown.push((
+            Control::Fast,
+            matches!(state.mode.as_str(), "fast" | "fastest"),
+        ));
+        // Three across, as in the design, unless the screen is narrower than 85 mm.
+        let width = self.bar.width();
+        let columns = if width > 0 && width < ui.px(85.0) {
+            2
+        } else {
+            3
+        };
+        for (i, (control, on)) in shown.into_iter().enumerate() {
+            let tile = ui.tile(Tile { control, on });
+            let weak = Rc::downgrade(self);
+            tile.connect_clicked(move |_| {
+                if let Some(s) = weak.upgrade() {
+                    s.flip(control, on);
+                }
+            });
+            let i = i32::try_from(i).unwrap_or(0);
+            tiles.attach(&tile, i % columns, i / columns, 1, 1);
+        }
+        col.append(&tiles);
+        let actions = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+        actions.set_homogeneous(true);
+        for (icon, name, cmd) in [
+            ("broom", tr!(t, "shell-action-clean"), "refresh"),
+            ("device-rotate", tr!(t, "shell-action-rotate"), "rotate"),
+        ] {
+            let b = ui.action(icon, &name);
+            let text = self.text.clone();
+            b.connect_clicked(move |_| send(&text, &control::command(cmd)));
+            actions.append(&b);
+        }
+        col.append(&actions);
+        let sheet = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        sheet.add_css_class("ki-sheet");
+        sheet.append(&col);
+        self.quick.set_child(Some(&sheet));
+    }
+
+    /// A tile was tapped: it was `on` when drawn.
+    fn flip(self: &Rc<Self>, control: Control, on: bool) {
+        match control {
+            Control::Color => send(
+                &self.text,
+                &json!({"cmd": "set-color", "value": if on { "off" } else { "auto" }}),
+            ),
+            Control::Fast => send(
+                &self.text,
+                &json!({"cmd": "set-mode", "value": if on { "auto" } else { "fast" }}),
+            ),
+            Control::Dark => {
+                let s = Settings { dark: !on };
+                self.settings.set(s);
+                if let Some(p) = &self.settings_path
+                    && let Err(e) = settings::save(p, s)
+                {
+                    eprintln!(
+                        "{}",
+                        tr!(self.text, "shell-not-saved", reason = e.to_string())
+                    );
+                }
+                self.restyle();
+                self.draw_bar();
+                self.draw_quick();
+                // Changing dark mode causes one full refresh (docs/11).
+                send(&self.text, &control::command("refresh"));
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Send a command; a failure is logged, since the tile shows the state the compositor reports.
+fn send(text: &Text, cmd: &serde_json::Value) {
+    if let Err(e) = control::send(cmd) {
+        let reason = match e {
+            control::Failure::NoCompositor => "no-compositor".to_owned(), // text-check: not for people (code)
+            control::Failure::BadReply => "bad-reply".to_owned(), // text-check: not for people (code)
+            control::Failure::Refused(code) => code,
+        };
+        eprintln!("{}", tr!(text, "shell-action-failed", reason = reason));
+    }
+}
+
+fn tokens(start: &Start, dark: bool) -> theme::Tokens {
+    let screen = theme::Screen {
+        px_per_mm: start.px_per_mm,
+        text_scale: 1.0,
+        dark,
+        mono: start.mono,
+        two_levels: false,
+    };
+    theme::tokens(&theme::Theme::plain(), &screen, &theme::Monitor)
+}
+
+/// A window made into a layer surface across the top edge.
+fn layer_window(app: &gtk4::Application, title: &str, namespace: &str) -> gtk4::ApplicationWindow {
+    let w = gtk4::ApplicationWindow::builder()
+        .application(app)
+        .title(title)
+        .decorated(false)
+        .build();
+    w.add_css_class("koreink");
+    w.init_layer_shell();
+    w.set_layer(Layer::Top);
+    w.set_namespace(Some(namespace));
+    for edge in [Edge::Top, Edge::Left, Edge::Right] {
+        w.set_anchor(edge, true);
+    }
+    w
+}
