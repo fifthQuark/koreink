@@ -3,6 +3,7 @@
 # Build the Alpine virtual machine used for the KMS checks (D42).
 #   scripts/vm/build.sh
 #   KOREINK_VM_SUITE=typing scripts/vm/build.sh   (fcitx5 and squeekboard, docs/15)
+#   KOREINK_VM_SUITE=apps scripts/vm/build.sh     (the M4 app trial: KOReader, GTK and Qt apps)
 # The disk, kernel and initramfs go to ${XDG_CACHE_HOME:-~/.cache}/koreink-vm. The first run
 # downloads about 220 MiB of Alpine packages into a container image, koreink-vm:root.
 set -eu
@@ -20,7 +21,7 @@ fi
 suite=${KOREINK_VM_SUITE:-kms}
 image=koreink-vm:root
 test=guest-test.sh
-if [ "$suite" = typing ]; then
+if [ "$suite" = typing ] || [ "$suite" = apps ]; then
     # About 240 MiB more of Alpine packages, approved by the owner (M3).
     if ! podman image exists koreink-vm:typing; then
         podman rm -f koreink-vm-typing >/dev/null 2>&1 || true
@@ -32,6 +33,20 @@ if [ "$suite" = typing ]; then
     image=koreink-vm:typing
     test=guest-typing.sh
 fi
+size=2560M
+if [ "$suite" = apps ]; then
+    # About 167 MiB more of Alpine packages, approved by the owner (M4).
+    if ! podman image exists koreink-vm:apps; then
+        podman rm -f koreink-vm-apps >/dev/null 2>&1 || true
+        podman run --platform linux/amd64 --name koreink-vm-apps koreink-vm:typing \
+            apk add -q koreader papers gnome-text-editor mousepad kate
+        podman commit -q koreink-vm-apps koreink-vm:apps
+        podman rm koreink-vm-apps >/dev/null
+    fi
+    image=koreink-vm:apps
+    test=guest-apps.sh
+    size=4096M
+fi
 # Kore Ink itself, built for musl in the Alpine CI container.
 "$root/scripts/ci.sh" alpine cargo build -q -p koreink -p koreink-adapter-none
 bin="$root/target-alpine/debug"
@@ -41,7 +56,7 @@ podman export -o "$out/root.tar" koreink-vm-export
 podman rm koreink-vm-export >/dev/null
 # Unpack and pack inside the user namespace, so files keep root as their owner.
 podman unshare sh -eu -c '
-    out=$1 bin=$2 src=$3 test=$4
+    out=$1 bin=$2 src=$3 test=$4 size=$5
     rm -rf "$out/root" "$out/disk.img"
     mkdir "$out/root"
     tar -xpf "$out/root.tar" -C "$out/root"
@@ -52,6 +67,8 @@ podman unshare sh -eu -c '
     mkdir -p "$r/usr/share/koreink/buttons"
     cp "$src"/buttons/*.toml "$r/usr/share/koreink/buttons/"
     install -m 0755 "$src/scripts/vm/$test" "$r/usr/bin/koreink-vm-test"
+    mkdir -p "$r/root"
+    python3 -I "$src/scripts/vm/sample.py" "$r/root"
     printf "/dev/vda / ext4 rw,relatime 0 1\n" > "$r/etc/fstab"
     echo koreink-vm > "$r/etc/hostname"
     for s in sysinit:devfs sysinit:dmesg sysinit:udev sysinit:udev-trigger sysinit:udev-settle \
@@ -66,7 +83,7 @@ podman unshare sh -eu -c '
     printf "#!/bin/sh\n/usr/bin/koreink-vm-test\n" > "$r/etc/local.d/koreink.start"
     chmod 0755 "$r/etc/local.d/koreink.start"
     cp "$r/boot/vmlinuz-virt" "$r/boot/initramfs-virt" "$out/"
-    mkfs.ext4 -q -L koreink -d "$r" "$out/disk.img" 2560M
+    mkfs.ext4 -q -L koreink -d "$r" "$out/disk.img" "$size"
     rm -rf "$r" "$out/root.tar"
-' sh "$out" "$bin" "$root" "$test"
+' sh "$out" "$bin" "$root" "$test" "$size"
 echo "$out/disk.img" # text-check: not for people

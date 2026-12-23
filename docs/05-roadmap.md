@@ -62,9 +62,9 @@ The riskiest original part, and it needs no compositor.
 
 ## M4 Shell and readers
 
-- [ ] **First, a short trial:** run unmodified KOReader and a few GTK and Qt apps under Kore Ink and list what breaks.
-      Show the owner before going on
-- [ ] Theme tokens in place, with Plain as the only theme (`docs/11`)
+- [x] **First, a short trial:** run unmodified KOReader and a few GTK and Qt apps under Kore Ink and list what breaks.
+      Show the owner before going on (`docs/plans/m4.md`, D48)
+- [x] Theme tokens in place, with Plain as the only theme (`docs/11`)
 - [ ] A script that puts a screenshot beside the matching picture in `docs/design/`, light and dark
 - [ ] The six page templates and shared components from `docs/10`, on a sample page the owner approves.
       The sample is shown in English, the long test language, the mirrored test language and Japanese

@@ -130,6 +130,22 @@ crash the shell, and can be written in any language.
 **D22. No reading-progress sync in Kore Ink.** It depends on the reader, and the owner asked for it only if it did not.
 See `docs/07`.
 
+**D49. Details settled while building M4, 2026-12-23.** Small choices made without the owner, listed so they can be changed.
+- Themes are a module of `koreink-shell` (`crates/koreink-shell/src/theme/`), as `docs/01` places them; the built-in reader reads `theme.json`, so nothing else needs the code. Installed themes end in `.toml`, shared ones in `.koretheme`; both load.
+- Plain's numbers are `docs/10`'s; its colors are the design's: accent `#1f3a5f`, a control that is on `#cccccc`. On black-and-white the accent is black.
+- Shading amounts aim at a shown lightness of 62% (light), 42% (medium) and 25% (heavy), then take the nearest gray the panel shows with no dithering, found by mapping each gray through `inkmap`.
+- Density scales spacing by 0.8 (compact) and 1.25 (roomy). Rows never go under the 9 mm touch minimum.
+- In dark mode on black-and-white, the accent is white.
+- Cut corners are drawn square, and dot, line and hatch shading are left to the components, until the themes that use them arrive in M7. Plain uses neither.
+- Components use the classes listed in `crates/koreink-shell/src/theme/css.rs` (`ki-row`, `ki-tile`, and so on) and nothing else.
+- gtk4-rs is built for the GTK 4.22 API (`v4_22`), the older of Alpine 3.24 (4.22.4) and Debian forky (4.24.1). `DesktopAppInfo` moved to a separate crate, `gio-unix`, in gtk4-rs 0.11, so apps are listed and started through the generic `gio::AppInfo`, which covers what the shell needs.
+- The owner approved downloading gtk4-rs and its dependencies (at most 62 crates, 7.0 MiB) and the GTK 4 development packages for the check containers (Debian 90.4 MiB, Alpine 178.8 MiB).
+
+**D48. Owner's answers for the M4 app trial, 2026-12-23.**
+- The trial in `docs/plans/m4.md` is accepted: unmodified KOReader, GTK 4, GTK 3 and Qt 6 apps all work under Kore Ink, so M4 goes on.
+- KOReader names its window `luajit`, because SDL uses the program's name. When the shell starts an app from its desktop file, it sets `SDL_APP_ID` to the desktop file's name (`koreader` for `koreader.desktop`), so per-app settings and the Apps page find it.
+- The owner approved downloading KOReader, Papers, GNOME Text Editor, Mousepad and Kate into the Alpine test machine (108 packages, 167.4 MiB).
+
 **D47. Details settled while building M3, 2026-12-23.** Small choices made without the owner, listed so they can be changed.
 - Rotation numbers are how far the **picture** is turned clockwise on the panel. A tablet held a quarter turn clockwise shows the picture at 270. Wayland counts output transforms the other way, so 90 is sent as `_270`.
 - Gestures: a swipe from an edge travels 10 mm; "and hold" is 500 ms; a touch on an edge that is not a gesture within 1 s goes to the app. Pixels per millimetre assume 300 per inch until panels report their size.
@@ -258,6 +274,8 @@ Reader does it. Kore Ink offers only the general `opens` hook and the default-re
 | Headless output | Small backend in `koreink`: fixed-size output and a timer | **New, small.** Smithay 0.7.1 has none |
 | Color mapping | `inkmap` | **New** |
 | Bar, library and apps pages, settings | `koreink-shell` | **New, small** |
+| Shell widgets and drawing without a GPU | GTK 4 through gtk4-rs 0.11.5, Cairo renderer (`GSK_RENDERER=cairo`, checked on GTK 4.24.1) | Reused |
+| Listing and starting apps | GIO `AppInfo` (desktop files, `Exec` lines), with `SDL_APP_ID` added (D48) | Reused |
 | EPUB reader: engine | CREngine, KOReader's version, unmodified | Reused |
 | EPUB reader: interface | `koreink-reader`, in its own repository | **New, medium.** The largest new part after the compositor |
 | Dictionary lookup | `sdcv` with StarDict files | Reused |

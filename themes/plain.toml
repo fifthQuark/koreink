@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Plain, Kore Ink's default theme (docs/10 "Sizes" and "Color", docs/11). Every other theme starts
+# from it. The same values are built into the shell, so the shell never runs without a theme.
+name = "Plain"
+
+[color]
+background = "#ffffff"
+text = "#000000"
+accent = "#1f3a5f"
+on_accent = "#ffffff"
+selected = "#cccccc"
+border = "#000000"
+
+[color.mono]
+accent = "#000000"
+
+[controls]
+on = "#cccccc"
+
+[corners]
+style = "rounded"
+size_mm = 1.5
+
+[border]
+style = "solid"
+width_mm = 0.25
+buttons = "all"
+rows = "none"
+tiles = "all"
+panels = "all"
+
+[shading]
+amount = "none"
+kind = "flat"
+where = []
+
+[depth]
+shadow = "none"
+
+[dividers]
+style = "line"
+
+[lists]
+rows = "panel"
+
+[text]
+bold_headings = true
+
+[spacing]
+density = "normal"
+
+[icons]
+theme = "Phosphor"

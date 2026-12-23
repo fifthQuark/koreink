@@ -89,7 +89,7 @@ def main():
     qmp = os.path.join(out, "qmp.sock")
     size = os.environ.get("KOREINK_VM_SIZE", "1072x1448").split("x")
     qemu = [
-        "qemu-system-x86_64", "-enable-kvm", "-m", "2048", "-smp", "2",
+        "qemu-system-x86_64", "-enable-kvm", "-cpu", "host", "-m", "2048", "-smp", "2",
         "-kernel", f"{vm}/vmlinuz-virt", "-initrd", f"{vm}/initramfs-virt",
         "-append", "root=/dev/vda rootfstype=ext4 modules=ext4,virtio_blk console=ttyS0 rw quiet",
         "-drive", f"file={vm}/disk.img,format=raw,if=virtio",
