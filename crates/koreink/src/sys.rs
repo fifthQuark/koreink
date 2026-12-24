@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The only module where `unsafe` is allowed: buffer mapping and passing file descriptors.
-//! Every `unsafe` block needs a `// SAFETY:` comment.
-//!
-//! So far everything here goes through rustix's safe API, so there is no `unsafe` yet.
+//! The only module where `unsafe` is allowed: buffer mapping, passing file descriptors, and
+//! reading the seat keymap. Every `unsafe` block needs a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
 use std::fs::File;
@@ -67,6 +65,21 @@ pub fn recv_with_fds(
         }
     }
     Ok(msg.bytes)
+}
+
+/// Run `f` with the seat keyboard's xkb keymap, to look keys up in it (see `typing`).
+///
+/// Smithay hands the keymap out only through an `unsafe` getter, whose rule is that no
+/// reference count of it may outlive the `Xkb`. `f` only gets a borrow, for the length of the call.
+/// It must not clone the keymap: `xkb::Keymap::clone` takes a new reference count.
+pub fn with_keymap<T>(
+    xkb: &smithay::input::keyboard::Xkb,
+    f: impl FnOnce(&smithay::input::keyboard::xkb::Keymap) -> T,
+) -> T {
+    // SAFETY: the keymap is borrowed for this call only and the borrow cannot escape `f`, so no
+    // reference count is taken and none outlives `xkb`. `f` is documented not to clone it.
+    let keymap = unsafe { xkb.keymap() };
+    f(keymap)
 }
 
 #[cfg(test)]

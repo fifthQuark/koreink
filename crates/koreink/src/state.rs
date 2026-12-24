@@ -40,10 +40,9 @@ use smithay::wayland::shell::xdg::{
 };
 use smithay::wayland::shm::{ShmHandler, ShmState};
 use smithay::{
-    delegate_compositor, delegate_data_device, delegate_input_method_manager, delegate_layer_shell,
-    delegate_output, delegate_seat, delegate_shm, delegate_tablet_manager,
-    delegate_text_input_manager, delegate_virtual_keyboard_manager, delegate_xdg_decoration,
-    delegate_xdg_shell,
+    delegate_compositor, delegate_data_device, delegate_layer_shell, delegate_output,
+    delegate_seat, delegate_shm, delegate_tablet_manager, delegate_text_input_manager,
+    delegate_xdg_decoration, delegate_xdg_shell,
 };
 use smithay::desktop::{LayerSurface, WindowSurfaceType, layer_map_for_output};
 use smithay::utils::Rectangle;
@@ -179,6 +178,8 @@ pub struct Koreink {
     _fractional_scale: FractionalScaleManagerState,
     _viewporter: ViewporterState,
     layer_shell: WlrLayerShellState,
+    /// On-screen keyboard keys and the input method's keyboard grab (docs/15).
+    pub(crate) typing: crate::typing::Typing,
     /// The area windows get: the panel minus what layer surfaces such as the on-screen keyboard
     /// keep for themselves.
     window_zone: Rectangle<i32, Logical>,
@@ -373,6 +374,7 @@ impl Koreink {
             _fractional_scale: fractional_scale,
             _viewporter: viewporter,
             layer_shell,
+            typing: Default::default(),
             window_zone: Rectangle::from_size((size.0, size.1).into()),
             pen_grab: None,
             data_device,
@@ -1672,8 +1674,30 @@ delegate_data_device!(Koreink);
 delegate_output!(Koreink);
 delegate_tablet_manager!(Koreink);
 delegate_text_input_manager!(Koreink);
-delegate_input_method_manager!(Koreink);
-delegate_virtual_keyboard_manager!(Koreink);
+// Smithay's `delegate_input_method_manager!` and `delegate_virtual_keyboard_manager!`, minus
+// `zwp_input_method_v2` and `zwp_virtual_keyboard_v1`: `typing` handles those two first.
+smithay::reexports::wayland_server::delegate_global_dispatch!(Koreink: [
+    smithay::reexports::wayland_protocols_misc::zwp_input_method_v2::server::zwp_input_method_manager_v2::ZwpInputMethodManagerV2:
+    smithay::wayland::input_method::InputMethodManagerGlobalData
+] => InputMethodManagerState);
+smithay::reexports::wayland_server::delegate_dispatch!(Koreink: [
+    smithay::reexports::wayland_protocols_misc::zwp_input_method_v2::server::zwp_input_method_manager_v2::ZwpInputMethodManagerV2: ()
+] => InputMethodManagerState);
+smithay::reexports::wayland_server::delegate_dispatch!(Koreink: [
+    smithay::reexports::wayland_protocols_misc::zwp_input_method_v2::server::zwp_input_method_keyboard_grab_v2::ZwpInputMethodKeyboardGrabV2:
+    smithay::wayland::input_method::InputMethodKeyboardUserData<Self>
+] => InputMethodManagerState);
+smithay::reexports::wayland_server::delegate_dispatch!(Koreink: [
+    smithay::reexports::wayland_protocols_misc::zwp_input_method_v2::server::zwp_input_popup_surface_v2::ZwpInputPopupSurfaceV2:
+    smithay::wayland::input_method::InputMethodPopupSurfaceUserData
+] => InputMethodManagerState);
+smithay::reexports::wayland_server::delegate_global_dispatch!(Koreink: [
+    smithay::reexports::wayland_protocols_misc::zwp_virtual_keyboard_v1::server::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1:
+    smithay::wayland::virtual_keyboard::VirtualKeyboardManagerGlobalData
+] => VirtualKeyboardManagerState);
+smithay::reexports::wayland_server::delegate_dispatch!(Koreink: [
+    smithay::reexports::wayland_protocols_misc::zwp_virtual_keyboard_v1::server::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1: ()
+] => VirtualKeyboardManagerState);
 delegate_layer_shell!(Koreink);
 smithay::delegate_fractional_scale!(Koreink);
 smithay::delegate_viewporter!(Koreink);
