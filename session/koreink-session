@@ -1,0 +1,39 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Starts a Kore Ink session (docs/09 "Session start"): the compositor on the real screen, which
+# starts the shell and each installed refresh adapter, and starts them again after a crash,
+# waiting longer each time (docs/01 "Failure behavior"). A login manager runs this through
+# koreink.desktop; it can also be run by hand from a text console.
+#
+# POSIX sh only (docs/09).
+set -u
+
+# Each installed refresh adapter (koreink-adapter-*, but not the test one). A device package
+# installs its adapter only where its driver runs (docs/09). Each name once, from the first folder
+# on PATH that has it.
+set --
+seen=" "
+old_ifs=$IFS
+IFS=:
+for dir in $PATH; do
+    for adapter in "$dir"/koreink-adapter-*; do
+        name=${adapter##*/}
+        case "$name" in
+            koreink-adapter-none | "koreink-adapter-*") continue ;;
+        esac
+        case "$seen" in
+            *" $name "*) continue ;;
+        esac
+        if [ -x "$adapter" ]; then
+            seen="$seen$name "
+            set -- "$@" --adapter "$adapter"
+        fi
+    done
+done
+IFS=$old_ifs
+
+# Programs started in the session find the Kore Ink desktop by this name.
+XDG_CURRENT_DESKTOP=KoreInk
+XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+exec koreink --backend kms --shell koreink-shell "$@"

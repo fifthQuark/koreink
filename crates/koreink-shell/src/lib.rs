@@ -1,9 +1,34 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Kore Ink's shell (docs/04, docs/10): theme, components and templates, starting apps, and the
-//! sample page.
+//! Kore Ink's shell (docs/04, docs/10): theme, components and templates, the bar and quick
+//! settings, starting apps, and the sample page.
 #![forbid(unsafe_code)]
 
+pub mod battery;
+pub mod books;
+pub mod catalog;
+pub mod control;
+pub mod dict_download;
+pub mod dictionaries;
+pub mod fonts;
+pub mod home;
+pub mod keyboards;
 pub mod launch;
+pub mod library;
+pub mod library_prefs;
+pub mod licenses;
+pub mod light;
+pub mod osk;
+pub mod power;
+pub mod reading;
+pub mod recents;
 pub mod sample;
+pub mod screen_panel;
+pub mod settings;
+pub mod settings_tab;
+pub mod setup;
+pub mod shell;
+pub mod sleep;
+pub mod sources;
 pub mod theme;
 pub mod ui;
+pub mod wifi;

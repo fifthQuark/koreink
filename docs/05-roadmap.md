@@ -87,7 +87,7 @@ The riskiest original part, and it needs no compositor.
 - [ ] **v2** Gestures page, and Pen pages shown only when a built-in pen exists
 - [ ] **v2** App details page and icon choice for light, dark, color and gray (`docs/08`)
 - [ ] **v2** **Try early:** can a running app be told light or dark on its own? See "Limits" in `docs/08`
-- [ ] Recording reading times, from the first book opened (`docs/10`)
+- [x] Recording reading times, from the first book opened (`docs/10`, D58)
 - [ ] **v2** Reading stats page
 - [ ] Default-reader setting on `mimeapps.list`
 - [ ] **v2** Get apps with both backends, battery list and the `docs/08` checks
@@ -132,7 +132,7 @@ In its own repository. It can run beside M5 and later, because KOReader covers r
 
 ## M5 First real device
 
-- [ ] **Needs Q1.** Read "Test devices" in `docs/03`. A Boox Palma 2 is the easiest start
+- [ ] **Needs Q1.** Read "Test devices" in `docs/03`. A Boox Palma 2 is the easiest start. The owner chose the Go Color 7 Gen 2 on Nura; the steps to run on it are in `docs/plans/m5.md`
 - [ ] Follow "Adding a device"
 - [ ] Cover: sleep and wake, 50 times, and folded behind the device
 - [ ] Low battery notices, and turning off at 3% without losing the place
@@ -150,7 +150,7 @@ In its own repository. It can run beside M5 and later, because KOReader covers r
 - [ ] Presenter bridge for that Kindle, then the M5 measurements again
 - [ ] Measured profile for a real color panel, set to `measured = true`
 - [ ] Re-tune the gamut-fit weights `kL` and `kC` by eye with real covers and comics
-- [ ] **v1** Login-manager session file, `.deb` and `.apk` packages. Notices and `THIRD-PARTY.md` complete
+- [x] **v1** Login-manager session file, `.deb` and `.apk` packages. Notices and `THIRD-PARTY.md` complete (D78; built and installed on x86_64, aarch64 still to build)
 
 ## M7 Theming (v2)
 
@@ -208,6 +208,7 @@ Not scheduled, and nothing in M0 to M10 waits for these. Write a design document
 | **Books by cable** | Depends on each device: whether its USB port can act as a drive or as MTP. Never let a computer and Kore Ink write to the same storage at once |
 | **Screenshots** | How to take one, where it goes, and whether it keeps the panel's look or the original colors |
 | **Screen reader** | Orca or another reader, speech output, and gestures for it. The labels are already there |
+| **Page Turn Buttons page shaped by each device** | The owner's request (2026-12-24), for after v1: a table in the device's buttons data file (`docs/04`) says which parts of Settings > Page Turn Buttons show and in what order, and the device's size for its picture, so each device gets the page that suits its buttons. Parts that a later version adds, such as holding a button, the volume keys or waking with a button, are passed over by older versions. With no table, every part shows |
 | **Our own handwriting app** | Notebooks made for e-ink, and writing inside books, saved so that other apps can open it |
 
 ### Audiobooks

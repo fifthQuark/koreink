@@ -264,6 +264,17 @@ impl Chosen {
     }
 }
 
+/// One of the device's own buttons, for the picture in Settings.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Preview {
+    pub edge: Edge,
+    pub at: f64,
+    /// Where it is seen on a unit square, with the picture turned 0, 90, 180 and 270 degrees.
+    pub seen: [(f64, f64); 4],
+    /// Whether it turns to the next page then.
+    pub next: [bool; 4],
+}
+
 /// What the compositor tells [`Buttons`] about the moment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Situation {
@@ -300,6 +311,57 @@ impl Buttons {
             .flat_map(|f| f.buttons.iter().cloned())
             .collect();
         Buttons { built_in, chosen }
+    }
+
+    /// The input devices that have page buttons of their own, by name, without repeats.
+    pub fn built_in_devices(&self) -> Vec<String> {
+        let mut out: Vec<String> = self.built_in.iter().map(|b| b.device.clone()).collect();
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    /// The device's own buttons for the picture in Settings: each place once, where it is seen
+    /// and what it does with the picture turned 0, 90, 180 and 270 degrees, as chosen now.
+    pub fn preview(&self) -> Vec<Preview> {
+        let turns = [Rotation::R0, Rotation::R90, Rotation::R180, Rotation::R270];
+        let mut out: Vec<Preview> = Vec::new();
+        for b in &self.built_in {
+            if out
+                .iter()
+                .any(|p| p.edge == b.place.edge && same(p.at, b.place.at))
+            {
+                continue;
+            }
+            let reverse = self
+                .chosen
+                .devices
+                .get(&b.device)
+                .is_some_and(|c| c.reverse);
+            let seen = turns.map(|r| b.place.seen(r));
+            let next = turns.map(|r| {
+                let p = self.by_place(
+                    b,
+                    Situation {
+                        rotation: r,
+                        rtl: false,
+                    },
+                );
+                (if reverse { p.other() } else { p }) == Page::Next
+            });
+            out.push(Preview {
+                edge: b.place.edge,
+                at: b.place.at,
+                seen,
+                next,
+            });
+        }
+        out
+    }
+
+    /// What the person chose.
+    pub fn chosen(&self) -> &Chosen {
+        &self.chosen
     }
 
     /// Whether the device has page buttons of its own (Settings shows the page then).
@@ -577,6 +639,27 @@ mod tests {
 
     const UPPER: u32 = 1;
     const LOWER: u32 = 2;
+
+    #[test]
+    fn the_preview_agrees_with_the_buttons() {
+        let b = right_pair();
+        let preview = b.preview();
+        assert_eq!(preview.len(), 2);
+        for (i, deg) in [0, 90, 180, 270].into_iter().enumerate() {
+            for p in &preview {
+                let code = if same(p.at, 0.4) { UPPER } else { LOWER };
+                assert_eq!(
+                    p.next[i],
+                    page(&b, code, turned(deg)) == Page::Next,
+                    "{deg} {code}"
+                );
+            }
+        }
+        // Upright, the lower one is next and seen on the right edge.
+        let lower = preview.iter().find(|p| same(p.at, 0.6)).unwrap();
+        assert!(lower.next[0]);
+        assert!(same(lower.seen[0].0, 1.0));
+    }
 
     fn page(b: &Buttons, code: u32, s: Situation) -> Page {
         match b.meaning("keys", code, s) {

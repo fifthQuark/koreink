@@ -1,0 +1,580 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Sleep, the sleep screen and the cover (docs/04, "Sleep, cover and battery"; docs/10, "Sleep
+//! screen settings").
+//!
+//! The compositor asks the shell to sleep when the power key is pressed (`sleep`) or after the
+//! time in Settings without input (`idle-sleep`), and reports the cover in its state. The shell
+//! shows the sleep picture over everything, then asks logind to suspend. Where there is no
+//! logind, as in the simulator, the picture stays until the power key or the cover wakes it.
+
+use std::cell::{Cell, RefCell};
+use std::path::Path;
+use std::rc::Rc;
+
+use gtk4::prelude::*;
+use gtk4::{gio, glib};
+use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+use koreink_text::{Text, tr};
+
+use crate::ui::Ui;
+
+/// What the sleep screen shows (docs/10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Picture {
+    /// The cover of the book being read.
+    #[default]
+    Cover,
+    /// The screen as it was, under the extra information.
+    Page,
+    /// A white screen.
+    Blank,
+}
+
+impl Picture {
+    /// Every choice, in the order offered.
+    pub const ALL: [Picture; 3] = [Picture::Cover, Picture::Page, Picture::Blank];
+
+    fn word(self) -> &'static str {
+        match self {
+            Picture::Cover => "cover",
+            Picture::Page => "page",
+            Picture::Blank => "blank",
+        }
+    }
+}
+
+/// Minutes offered for Sleep after; 0 is Never.
+pub const SLEEP_AFTER: [u32; 6] = [5, 10, 15, 30, 60, 0];
+
+/// Settings > Sleep and battery and Settings > Sleep screen, kept in `shell.toml`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SleepSettings {
+    /// Minutes without input before sleeping; 0 never.
+    pub after: u32,
+    /// Closing the cover sleeps.
+    pub cover_sleeps: bool,
+    /// Opening the cover wakes, when closing it put the device to sleep.
+    pub cover_wakes: bool,
+    /// The sleep picture.
+    pub picture: Picture,
+    /// Extra information on the sleep picture.
+    pub extra: bool,
+    /// The book's title.
+    pub title: bool,
+    /// How to wake.
+    pub how_to_wake: bool,
+    /// The battery.
+    pub battery: bool,
+    /// When it went to sleep.
+    pub when: bool,
+    /// Tell about a low battery (docs/04, "Low battery").
+    pub low_on: bool,
+    /// The first notice, in percent, a multiple of 5.
+    pub low_first: u8,
+    /// The second notice, lower than the first.
+    pub low_again: u8,
+}
+
+impl Default for SleepSettings {
+    fn default() -> Self {
+        SleepSettings {
+            after: 10,
+            cover_sleeps: true,
+            cover_wakes: true,
+            picture: Picture::Cover,
+            extra: true,
+            title: true,
+            how_to_wake: true,
+            battery: false,
+            when: false,
+            low_on: true,
+            low_first: 20,
+            low_again: 10,
+        }
+    }
+}
+
+impl SleepSettings {
+    /// Read from `shell.toml`; what is missing keeps its default.
+    pub fn load(path: &Path) -> SleepSettings {
+        use crate::settings::{flag_or, text_value};
+        let d = SleepSettings::default();
+        SleepSettings {
+            after: text_value(path, "sleep_after")
+                .and_then(|v| v.parse().ok())
+                .filter(|m| SLEEP_AFTER.contains(m))
+                .unwrap_or(d.after),
+            cover_sleeps: flag_or(path, "cover_sleeps", d.cover_sleeps),
+            cover_wakes: flag_or(path, "cover_wakes", d.cover_wakes),
+            picture: text_value(path, "sleep_picture")
+                .and_then(|w| Picture::ALL.into_iter().find(|p| p.word() == w))
+                .unwrap_or(d.picture),
+            extra: flag_or(path, "sleep_extra", d.extra),
+            title: flag_or(path, "sleep_title", d.title),
+            how_to_wake: flag_or(path, "sleep_how_to_wake", d.how_to_wake),
+            battery: flag_or(path, "sleep_battery", d.battery),
+            when: flag_or(path, "sleep_when", d.when),
+            low_on: flag_or(path, "low_battery", d.low_on),
+            low_first: level(text_value(path, "low_first")).unwrap_or(d.low_first),
+            low_again: level(text_value(path, "low_again")).unwrap_or(d.low_again),
+        }
+        .low_kept_apart()
+    }
+
+    /// Again is always lower than First, both between 5 and 50 in steps of 5.
+    pub fn low_kept_apart(mut self) -> SleepSettings {
+        self.low_first = self.low_first.clamp(10, 50);
+        self.low_again = self.low_again.clamp(5, self.low_first - 5);
+        self
+    }
+
+    /// Write to `shell.toml`, keeping its other settings.
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        use crate::settings::{save_flag, save_text_value};
+        save_text_value(path, "sleep_after", &self.after.to_string())?;
+        save_flag(path, "cover_sleeps", self.cover_sleeps)?;
+        save_flag(path, "cover_wakes", self.cover_wakes)?;
+        save_text_value(path, "sleep_picture", self.picture.word())?;
+        save_flag(path, "sleep_extra", self.extra)?;
+        save_flag(path, "sleep_title", self.title)?;
+        save_flag(path, "sleep_how_to_wake", self.how_to_wake)?;
+        save_flag(path, "sleep_battery", self.battery)?;
+        save_flag(path, "sleep_when", self.when)?;
+        save_flag(path, "low_battery", self.low_on)?;
+        save_text_value(path, "low_first", &self.low_first.to_string())?;
+        save_text_value(path, "low_again", &self.low_again.to_string())
+    }
+
+    /// The command that tells the compositor when to ask for sleep.
+    pub fn command(&self) -> serde_json::Value {
+        serde_json::json!({ "cmd": "set-sleep-after", "value": self.after * 60 }) // text-check: not for people (control socket)
+    }
+}
+
+/// A percent from the settings file: a multiple of 5.
+fn level(v: Option<String>) -> Option<u8> {
+    v?.trim().parse::<u8>().ok().filter(|p| p % 5 == 0)
+}
+
+/// Why the device went to sleep, which says how it wakes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Why {
+    /// The power key, or no input for a while.
+    Power,
+    /// The cover closed.
+    Cover,
+    /// The battery is almost empty: the device turns off (docs/04, "Low battery").
+    Empty,
+}
+
+/// What is told about going to sleep and waking.
+type Changed = Rc<dyn Fn(bool)>;
+
+/// The sleep screen and its state.
+pub struct Sleep {
+    text: Rc<Text>,
+    window: gtk4::ApplicationWindow,
+    asleep: Cell<Option<Why>>,
+    /// Asks to sleep right after waking are the key that woke the device: ignored for a moment.
+    woke_at: Cell<Option<std::time::Instant>>,
+    /// logind, when the system has it.
+    logind: Option<gio::DBusConnection>,
+    /// Keeps logind from handling the power key and the cover itself while the shell runs.
+    _inhibit: Option<gio::UnixFDList>,
+    /// Restyles when the theme changes.
+    ui: RefCell<Ui>,
+    /// logind's word that the device woke, kept while the shell runs.
+    resumed: RefCell<Option<gio::SignalSubscription>>,
+    /// Told true when the device goes to sleep and false when it wakes, such as for the light.
+    changed: RefCell<Option<Changed>>,
+}
+
+impl std::fmt::Debug for Sleep {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Sleep") // text-check: not for people (debug output)
+            .field("asleep", &self.asleep.get())
+            .field("logind", &self.logind.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+/// logind on the system bus.
+const LOGIND: &str = "org.freedesktop.login1"; // text-check: not for people (a D-Bus name)
+const LOGIND_PATH: &str = "/org/freedesktop/login1"; // text-check: not for people (a D-Bus path)
+const MANAGER: &str = "org.freedesktop.login1.Manager"; // text-check: not for people (a D-Bus name)
+
+impl Sleep {
+    /// The sleep screen, hidden, for `app`.
+    pub fn new(app: &gtk4::Application, text: Rc<Text>, ui: Ui) -> Rc<Sleep> {
+        let window = gtk4::ApplicationWindow::builder()
+            .application(app)
+            .title(tr!(text, "shell-sleep-title"))
+            .decorated(false)
+            .build();
+        window.add_css_class("koreink");
+        window.init_layer_shell();
+        window.set_layer(Layer::Overlay);
+        window.set_namespace(Some("koreink-sleep"));
+        for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
+            window.set_anchor(edge, true);
+        }
+        window.set_exclusive_zone(-1);
+        window.set_keyboard_mode(KeyboardMode::Exclusive);
+        let logind = gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE)
+            .ok()
+            .filter(can_suspend);
+        let inhibit = logind.as_ref().and_then(inhibit);
+        let sleep = Rc::new(Sleep {
+            text,
+            window,
+            asleep: Cell::new(None),
+            woke_at: Cell::new(None),
+            logind,
+            _inhibit: inhibit,
+            ui: RefCell::new(ui),
+            resumed: RefCell::new(None),
+            changed: RefCell::new(None),
+        });
+        if let Some(c) = &sleep.logind {
+            let weak = Rc::downgrade(&sleep);
+            let sub = c.subscribe_to_signal(
+                Some(LOGIND),
+                Some(MANAGER),
+                Some("PrepareForSleep"),
+                Some(LOGIND_PATH),
+                None,
+                gio::DBusSignalFlags::NONE,
+                move |signal| {
+                    let going = signal.parameters.get::<(bool,)>().is_some_and(|(g,)| g);
+                    if !going && let Some(s) = weak.upgrade() {
+                        s.wake();
+                    }
+                },
+            );
+            sleep.resumed.replace(Some(sub));
+        }
+        sleep
+    }
+
+    /// Use these components from now on.
+    pub fn set_ui(&self, ui: Ui) {
+        *self.ui.borrow_mut() = ui;
+    }
+
+    /// Call `f` with true on going to sleep and false on waking.
+    pub fn on_change(&self, f: Rc<dyn Fn(bool)>) {
+        self.changed.replace(Some(f));
+    }
+
+    fn tell(&self, asleep: bool) {
+        let f = self.changed.borrow().clone();
+        if let Some(f) = f {
+            f(asleep);
+        }
+    }
+
+    /// True while the sleep screen shows.
+    pub fn asleep(&self) -> bool {
+        self.asleep.get().is_some()
+    }
+
+    /// The power key: sleep, or wake when asleep.
+    pub fn power(self: &Rc<Self>) {
+        if self.asleep.get() == Some(Why::Empty) {
+            // Turning off; nothing to wake.
+            return;
+        }
+        if self.asleep() {
+            self.wake();
+        } else if self
+            .woke_at
+            .get()
+            .is_none_or(|t| t.elapsed() > std::time::Duration::from_secs(2))
+        {
+            self.sleep(Why::Power);
+        }
+    }
+
+    /// No input for the time in Settings: sleep, unless asleep already.
+    pub fn idle(self: &Rc<Self>) {
+        if !self.asleep() {
+            self.sleep(Why::Power);
+        }
+    }
+
+    /// The cover closed or opened, as the settings say.
+    pub fn cover(self: &Rc<Self>, closed: bool) {
+        let s = settings();
+        if closed && s.cover_sleeps && !self.asleep() {
+            self.sleep(Why::Cover);
+        } else if !closed && s.cover_wakes && self.asleep.get() == Some(Why::Cover) {
+            self.wake();
+        }
+    }
+
+    /// Show the sleep picture, then suspend when the system can.
+    pub fn sleep(self: &Rc<Self>, why: Why) {
+        let s = settings();
+        self.asleep.set(Some(why));
+        let ui = self.ui.borrow().clone();
+        let (w, h) = screen_size(&self.window);
+        let content = picture(&ui, &self.text, &s, why, w, h);
+        if s.picture == Picture::Page {
+            self.window.add_css_class("ki-see-through");
+        } else {
+            self.window.remove_css_class("ki-see-through");
+        }
+        self.window.set_child(Some(&content));
+        self.window.present();
+        self.tell(true);
+        // The picture is drawn once, cleanly, before the device stops.
+        crate::shell::send(&self.text, &serde_json::json!({ "cmd": "refresh" })); // text-check: not for people (control socket)
+        if let Some(c) = self.logind.clone() {
+            let weak = Rc::downgrade(self);
+            glib::timeout_add_local_once(
+                std::time::Duration::from_millis(1500),
+                move || match weak.upgrade().and_then(|s| s.asleep.get()) {
+                    Some(Why::Empty) => power_off(&c),
+                    Some(_) => suspend(&c),
+                    None => {}
+                },
+            );
+        }
+    }
+
+    /// Hide the sleep picture.
+    pub fn wake(&self) {
+        if self.asleep.take().is_some() {
+            self.woke_at.set(Some(std::time::Instant::now()));
+            self.window.set_visible(false);
+            self.window.set_child(None::<&gtk4::Widget>);
+            self.tell(false);
+        }
+    }
+}
+
+/// The saved sleep settings.
+pub fn settings() -> SleepSettings {
+    crate::settings::path()
+        .as_deref()
+        .map(SleepSettings::load)
+        .unwrap_or_default()
+}
+
+fn screen_size(w: &impl IsA<gtk4::Widget>) -> (i32, i32) {
+    let display = w.display();
+    display
+        .monitors()
+        .item(0)
+        .and_then(|m| m.downcast::<gtk4::gdk::Monitor>().ok())
+        .map(|m| (m.geometry().width(), m.geometry().height()))
+        .filter(|(w, h)| *w > 0 && *h > 0)
+        .unwrap_or((600, 800))
+}
+
+/// The sleep picture for a screen `width` by `height`, as it shows when sleeping, or smaller as
+/// the preview on the Sleep screen page.
+pub fn picture(
+    ui: &Ui,
+    text: &Text,
+    s: &SleepSettings,
+    why: Why,
+    width: i32,
+    height: i32,
+) -> gtk4::Widget {
+    let book = koreink_library::Library::open_default()
+        .ok()
+        .and_then(|l| l.current().ok().flatten());
+    let page = gtk4::Overlay::new();
+    page.set_size_request(width, height);
+    let back = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    back.set_hexpand(true);
+    back.set_vexpand(true);
+    if s.picture != Picture::Page {
+        back.add_css_class("ki-page");
+    }
+    if s.picture == Picture::Cover
+        && let Some(b) = &book
+    {
+        let pic = b
+            .cover
+            .as_deref()
+            .and_then(|p| gtk4::gdk::Texture::from_filename(p).ok());
+        match pic {
+            Some(t) => {
+                let p = gtk4::Picture::for_paintable(&t);
+                p.set_content_fit(gtk4::ContentFit::Cover);
+                p.set_hexpand(true);
+                p.set_vexpand(true);
+                back.append(&p);
+            }
+            None => {
+                let tile = ui.cover_tile(&b.title, &b.authors.join(", "), false, width * 3 / 5);
+                tile.set_halign(gtk4::Align::Center);
+                tile.set_valign(gtk4::Align::Center);
+                tile.set_vexpand(true);
+                tile.set_can_target(false);
+                back.append(&tile);
+            }
+        }
+    }
+    page.set_child(Some(&back));
+    if s.extra || why == Why::Empty {
+        let mut lines: Vec<(String, bool)> = Vec::new();
+        if why == Why::Empty {
+            lines.push((tr!(text, "shell-battery-charge"), true));
+        }
+        if s.extra
+            && s.title
+            && let Some(b) = &book
+        {
+            lines.push((b.title.clone(), true));
+        }
+        if s.extra && s.how_to_wake && why != Why::Empty {
+            lines.push((
+                match why {
+                    Why::Cover if s.cover_wakes => tr!(text, "shell-sleep-wake-cover"),
+                    _ => tr!(text, "shell-sleep-wake-power"),
+                },
+                false,
+            ));
+        }
+        if s.extra
+            && s.battery
+            && let Some(b) = crate::power::battery(&crate::power::supply_dir())
+        {
+            lines.push((
+                tr!(text, "shell-sleep-battery", percent = u32::from(b.percent)),
+                false,
+            ));
+        }
+        if s.extra
+            && s.when
+            && let Some(now) = glib::DateTime::now_local().ok()
+        {
+            let time = tr!(
+                text,
+                "shell-clock",
+                hours = format!("{:02}", now.hour()),
+                minutes = format!("{:02}", now.minute())
+            );
+            lines.push((tr!(text, "shell-sleep-since", time = time), false));
+        }
+        if !lines.is_empty() {
+            let info = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            info.add_css_class("ki-sleep-info");
+            for (line, bold) in lines {
+                let l = ui.paragraph(&line);
+                if bold {
+                    l.add_css_class("ki-heading");
+                }
+                info.append(&l);
+            }
+            info.set_valign(gtk4::Align::End);
+            info.set_margin_start(ui.tokens.margin as i32);
+            info.set_margin_end(ui.tokens.margin as i32);
+            info.set_margin_bottom(ui.tokens.margin as i32);
+            page.add_overlay(&info);
+        }
+    }
+    page.upcast()
+}
+
+fn can_suspend(c: &gio::DBusConnection) -> bool {
+    c.call_sync(
+        Some(LOGIND),
+        LOGIND_PATH,
+        MANAGER,
+        "CanSuspend",
+        None,
+        Some(glib::VariantTy::new("(s)").unwrap_or(glib::VariantTy::ANY)),
+        gio::DBusCallFlags::NONE,
+        2000,
+        gio::Cancellable::NONE,
+    )
+    .ok()
+    .and_then(|v| v.get::<(String,)>())
+    .is_some_and(|(answer,)| answer == "yes")
+}
+
+/// Take the power key, the sleep key and the cover from logind, so only the shell acts on them.
+fn inhibit(c: &gio::DBusConnection) -> Option<gio::UnixFDList> {
+    let args = (
+        "handle-power-key:handle-suspend-key:handle-lid-switch",
+        "Kore Ink",
+        "Kore Ink shows the sleep picture first", // text-check: not for people (logind's log)
+        "block",
+    );
+    c.call_with_unix_fd_list_sync(
+        Some(LOGIND),
+        LOGIND_PATH,
+        MANAGER,
+        "Inhibit",
+        Some(&args.to_variant()),
+        None,
+        gio::DBusCallFlags::NONE,
+        2000,
+        gio::UnixFDList::NONE,
+        gio::Cancellable::NONE,
+    )
+    .ok()
+    .and_then(|(_, fds)| fds)
+}
+
+fn power_off(c: &gio::DBusConnection) {
+    c.call(
+        Some(LOGIND),
+        LOGIND_PATH,
+        MANAGER,
+        "PowerOff",
+        Some(&(false,).to_variant()),
+        None,
+        gio::DBusCallFlags::NONE,
+        -1,
+        gio::Cancellable::NONE,
+        |_| {},
+    );
+}
+
+fn suspend(c: &gio::DBusConnection) {
+    c.call(
+        Some(LOGIND),
+        LOGIND_PATH,
+        MANAGER,
+        "Suspend",
+        Some(&(false,).to_variant()),
+        None,
+        gio::DBusCallFlags::NONE,
+        -1,
+        gio::Cancellable::NONE,
+        |_| {},
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    #[test]
+    fn sleep_settings_are_kept() {
+        let d = std::env::temp_dir().join(format!("koreink-sleep-set-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let p = d.join("shell.toml");
+        assert_eq!(SleepSettings::load(&p), SleepSettings::default());
+        let s = SleepSettings {
+            after: 30,
+            cover_sleeps: false,
+            picture: Picture::Page,
+            battery: true,
+            ..SleepSettings::default()
+        };
+        s.save(&p).unwrap();
+        assert_eq!(SleepSettings::load(&p), s);
+        assert_eq!(s.command()["value"], 1800);
+        // Only the offered times are used.
+        crate::settings::save_text_value(&p, "sleep_after", "7").unwrap();
+        assert_eq!(SleepSettings::load(&p).after, 10);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

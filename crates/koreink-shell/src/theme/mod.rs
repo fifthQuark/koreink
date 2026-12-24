@@ -113,6 +113,29 @@ fn base_of(text: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// Write the tokens to `~/.cache/koreink/theme.json` and the stylesheet to
+/// `~/.cache/koreink/koreink.css`, so the built-in reader can match the shell (docs/11). Written
+/// beside the old files and renamed over them, so a reader never reads half a file. Failing to
+/// write only means the reader keeps its own plain look.
+pub fn publish(tokens: &Tokens) {
+    let Some(dir) = std::env::var_os("XDG_CACHE_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".cache")))
+        .map(|c| c.join("koreink"))
+    else {
+        return;
+    };
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    for (name, body) in [("theme.json", json(tokens)), ("koreink.css", css(tokens))] {
+        let tmp = dir.join(format!(".{name}.tmp")); // text-check: not for people (a file name)
+        if std::fs::write(&tmp, body).is_ok() {
+            let _ = std::fs::rename(&tmp, dir.join(name));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]

@@ -87,7 +87,7 @@ How it works:
 
 - StarDict format, looked up by `sdcv`, a separate program. Files live in `~/.local/share/stardict/dic`, its usual place, so other programs find them too. Try pointing KOReader at the
   same folder.
-- Settings are in `~/.config/koreink/dictionaries.toml`. The page belongs to the shell; the reader only reads the file. No dictionary code in the shell beyond the list and downloads.
+- Settings are in `~/.config/koreink/dictionaries.toml` (keys in D71). The page belongs to the shell; the reader only reads the file. No dictionary code in the shell beyond the list and downloads.
 - **The download list is ours**, a data file. Include only dictionaries whose license clearly allows sharing, and show the license. Do not copy KOReader's list: some entries in it have an unknown
   license. Check size and checksum, and unpack safely.
 - Word forms: try the word, then its base form with the language's Hunspell data if installed, then similar words.

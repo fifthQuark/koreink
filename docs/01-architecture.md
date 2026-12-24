@@ -99,14 +99,24 @@ Later: session-lock, image copy capture, XWayland for X11-only apps.
 
 | Request | Effect |
 |---|---|
-| `{"cmd":"get-state"}` | Panel, real gray levels, color on or off, mode, rotation, windows |
-| `{"cmd":"subscribe"}` | The same state again whenever it changes |
+| `{"cmd":"get-state"}` | Panel, real gray levels, color on or off, mode, rotation, windows, and `idle`: true after 5 minutes without touch, keys or pen |
+| `{"cmd":"subscribe"}` | The same state again whenever it changes, plus `{"event":"ask","action":"quick-settings"}` when a gesture asks the shell for something (`docs/04` "Actions") |
 | `{"cmd":"refresh"}` | Full clean refresh |
 | `{"cmd":"set-color","value":"auto\|off"}` | `off` treats a color panel as grayscale |
 | `{"cmd":"set-mode","value":"auto\|quality\|fast\|fastest","app_id":"..."}` | Refresh mode, for one app if `app_id` is given |
 | `{"cmd":"set-tone","value":"natural\|vivid\|gray","strength":50,"contrast":50,"app_id":"..."}` | Color mode (`docs/02`) |
 | `{"cmd":"set-app-mode","app_id":"...","value":"..."}` | Remembered per app |
 | `{"cmd":"home"}`, `focus`, `close`, `rotate` | Window control |
+| `{"cmd":"set-size","value":"small\|normal\|large\|larger\|largest"}` | Size of everything: the output's fractional scale, 90% to 150% (`docs/10`) |
+| `{"cmd":"set-sleep-after","value":600}` | Ask the shell to sleep after this many seconds without input; 0 never (`docs/04`) |
+| `{"cmd":"set-clean-every","value":12}` | Clean the screen fully every this many page turns in readers, 0 off (`docs/10`, Screen panel). The state reports it as `clean_every` |
+| `{"cmd":"key","device":"gpio-keys","code":109}` | A pretend key press and release from an input device, for the simulator and tests. It goes through page button translation like a real one |
+| `{"cmd":"reload-buttons"}` | Read the page buttons' data files and `buttons.toml` again, after the shell changes it (`docs/04`) |
+| `{"cmd":"set-keyboard-layout","value":"us,il"}` | Use these XKB layouts for real keyboards now, switched with Alt and Shift when there are several (`docs/15`). At start the compositor reads `hardware_layout` from `~/.config/koreink/keyboard.toml` |
+| `{"cmd":"learn-buttons","value":true}` | For "Set up by pressing": the next two key presses go to subscribers as `{"event":"button","device":…,"code":…}` and not to apps. Stops by itself after two presses or a minute; `false` stops it sooner. The state reports page buttons as `page_buttons`: `built_in` and `devices` (names), `follow`, `chosen` and `learning` |
+| `{"cmd":"sleep"}` | As if the power key were pressed: the shell sleeps or wakes |
+| `{"cmd":"cover","value":"open\|closed"}` | A pretend cover, for the simulator and tests. A real cover reaches the state the same way, as `"cover"` |
+| `{"cmd":"reading","path":"/abs/book.epub"}` | A reader says which book it shows. Subscribers get `{"event":"reading","path":"...","app_id":"<app in front>"}` (`docs/10`, Reading stats) |
 
 Replies are `{"ok":true,...}` or `{"ok":false,"error":"text"}`. Unknown fields are ignored.
 A bad or very long line gets an error reply and never crashes the compositor. A slow

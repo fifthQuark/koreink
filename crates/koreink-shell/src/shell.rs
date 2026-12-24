@@ -1,0 +1,788 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! The running shell: the top bar and quick settings, each a layer-shell surface (docs/04).
+//!
+//! The bar sits on the top edge and keeps its height for itself, so apps get the rest of the
+//! screen. Tapping it, or the `quick-settings` gesture, opens quick settings under it. Only what
+//! already works is shown (docs/20): Wi-Fi, airplane mode, sleep, the screen panel and the light
+//! sliders arrive with the parts of version 1 that drive them.
+//!
+//! The clock changes once a minute, on the minute, and the battery is read at the same moment,
+//! so the shell wakes once a minute and never polls (docs/08).
+
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use gtk4::prelude::*;
+use gtk4::{gdk, gio, glib};
+use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+use koreink_text::{Text, tr};
+use serde_json::json;
+
+use crate::control::{self, Event, State};
+use crate::home::Home;
+use crate::osk;
+use crate::power;
+use crate::settings::{self, Settings};
+use crate::theme::{self, Control};
+use crate::ui::{Tile, Ui};
+
+/// The shell's own app id.
+pub const SHELL_APP_ID: &str = "org.koreink.Shell";
+
+/// How the shell sees the screen, fixed at start.
+#[derive(Debug, Clone)]
+pub struct Start {
+    /// Pixels per millimetre.
+    pub px_per_mm: f64,
+    /// Black-and-white tokens, as on a mono panel.
+    pub mono: bool,
+    /// Dark mode at start, overriding the saved setting.
+    pub dark: Option<bool>,
+}
+
+/// The shell while it runs.
+#[derive(Debug)]
+pub struct Shell {
+    app: gtk4::Application,
+    text: Rc<Text>,
+    display: gdk::Display,
+    start: Start,
+    css: RefCell<Option<gtk4::CssProvider>>,
+    ui: RefCell<Ui>,
+    bar: gtk4::ApplicationWindow,
+    quick: gtk4::ApplicationWindow,
+    home: Rc<Home>,
+    sleep: Rc<crate::sleep::Sleep>,
+    low: Rc<crate::battery::LowBattery>,
+    /// The light's level before the light gesture turned it off.
+    light_before: Cell<u8>,
+    /// Starts the on-screen keyboard app and keeps it running (docs/15).
+    keyboard: Rc<crate::keyboards::Runner>,
+    /// The Screen panel (docs/10).
+    screen: Rc<crate::screen_panel::ScreenPanel>,
+    /// Recents (docs/04).
+    recents: Rc<crate::recents::Recents>,
+    state: RefCell<State>,
+    settings: Cell<Settings>,
+    settings_path: Option<PathBuf>,
+    open: Cell<bool>,
+    /// The front light, when the device has one.
+    light: Option<crate::light::Lights>,
+    level: Cell<crate::light::Level>,
+    logind: Option<gio::DBusConnection>,
+    /// Saving the light waits until the finger stops for a moment.
+    light_save: RefCell<Option<glib::SourceId>>,
+}
+
+impl Shell {
+    /// Start the shell: connect to the compositor, then show the bar.
+    pub fn run(
+        app: &gtk4::Application,
+        text: Rc<Text>,
+        display: gdk::Display,
+        start: Start,
+    ) -> Result<Rc<Shell>, String> {
+        if !gtk4_layer_shell::is_supported() {
+            return Err(tr!(text, "shell-no-compositor"));
+        }
+        let settings_path = settings::path();
+        let mut saved = settings_path
+            .as_deref()
+            .map(settings::load)
+            .unwrap_or_default();
+        if let Some(dark) = start.dark {
+            saved.dark = dark;
+        }
+        let ui = Ui::new(
+            text.clone(),
+            Rc::new(tokens(
+                &start,
+                saved.dark,
+                &settings_path
+                    .as_deref()
+                    .map(crate::fonts::Fonts::load)
+                    .unwrap_or_default(),
+            )),
+            start.px_per_mm,
+        );
+        let bar = layer_window(app, &tr!(text, "shell-bar-title"), "koreink-bar");
+        bar.auto_exclusive_zone_enable();
+        bar.set_keyboard_mode(KeyboardMode::None);
+        let quick = layer_window(
+            app,
+            &tr!(text, "shell-quick-title"),
+            "koreink-quick-settings",
+        );
+        quick.set_keyboard_mode(KeyboardMode::OnDemand);
+        let warm = settings_path
+            .as_deref()
+            .and_then(|p| settings::text_value(p, "warm_light"));
+        let light = crate::light::lights(&crate::light::backlight_dir(), warm.as_deref());
+        let logind = light
+            .as_ref()
+            .and_then(|_| gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE).ok());
+        let level = light.as_ref().map_or(
+            crate::light::Level {
+                light: 0,
+                warmth: 50,
+            },
+            crate::light::Lights::level,
+        );
+        let home = Home::new(app, ui.clone());
+        let sleep = crate::sleep::Sleep::new(app, text.clone(), ui.clone());
+        let low = crate::battery::LowBattery::new(app, text.clone(), ui.clone());
+        let screen = crate::screen_panel::ScreenPanel::new(app, text.clone(), ui.clone());
+        let recents = crate::recents::Recents::new(app, text.clone(), ui.clone());
+        let shell = Rc::new(Shell {
+            app: app.clone(),
+            text,
+            display,
+            start,
+            css: RefCell::new(None),
+            ui: RefCell::new(ui),
+            bar,
+            quick,
+            home,
+            sleep,
+            low,
+            light_before: Cell::new(40),
+            keyboard: crate::keyboards::Runner::new(),
+            screen,
+            recents,
+            state: RefCell::new(State::default()),
+            settings: Cell::new(saved),
+            settings_path,
+            open: Cell::new(false),
+            light,
+            level: Cell::new(level),
+            logind,
+            light_save: RefCell::new(None),
+        });
+        shell.restore_light();
+        let weak = Rc::downgrade(&shell);
+        shell.low.on_change(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                s.set_open(false);
+                s.home.show_sleep_battery();
+                send(&s.text, &json!({"cmd": "focus", "app_id": SHELL_APP_ID}));
+            }
+        }));
+        // The front light goes off while the device sleeps, and comes back as it was.
+        let weak = Rc::downgrade(&shell);
+        shell.sleep.on_change(Rc::new(move |asleep| {
+            if !asleep && let Some(s) = weak.upgrade() {
+                s.check_battery();
+            }
+            if let Some(s) = weak.upgrade()
+                && let Some(lights) = &s.light
+            {
+                let level = s.level.get();
+                let shown = if asleep {
+                    crate::light::Level { light: 0, ..level }
+                } else {
+                    level
+                };
+                lights.set(shown, s.logind.as_ref());
+            }
+        }));
+        shell.restyle();
+        // The on-screen keyboard app (docs/15).
+        shell
+            .home
+            .settings()
+            .set_keyboard_runner(shell.keyboard.clone());
+        crate::keyboards::first_settings(shell.text.language().language.as_str());
+        shell.keyboard.apply();
+        // The compositor asks to sleep after the time in Settings; it keeps no settings.
+        send(&shell.text, &crate::sleep::settings().command());
+        // The size of everything is the compositor's scale, which it does not keep.
+        if let Some(p) = shell.settings_path.as_deref() {
+            let size = crate::fonts::Everything::load(p);
+            if size != crate::fonts::Everything::Normal {
+                send(&shell.text, &size.command());
+            }
+        }
+        // Settings > Fonts changes the look.
+        let weak = Rc::downgrade(&shell);
+        shell.home.settings().on_look_changed(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                s.restyle();
+            }
+        }));
+        // Settings > Dark mode is the same switch as the quick settings tile.
+        let now = Rc::downgrade(&shell);
+        let set = Rc::downgrade(&shell);
+        shell.home.settings().set_dark(
+            Rc::new(move || now.upgrade().is_some_and(|s| s.settings.get().dark)),
+            Rc::new(move |want| {
+                if let Some(s) = set.upgrade() {
+                    let dark = s.settings.get().dark;
+                    if dark != want {
+                        s.flip(Control::Dark, dark);
+                    }
+                }
+            }),
+        );
+        let keys = gtk4::EventControllerKey::new();
+        let weak = Rc::downgrade(&shell);
+        keys.connect_key_pressed(move |_, key, _, _| {
+            if key == gdk::Key::Escape {
+                if let Some(s) = weak.upgrade() {
+                    s.set_open(false);
+                }
+                return glib::Propagation::Stop;
+            }
+            glib::Propagation::Proceed
+        });
+        shell.quick.add_controller(keys);
+
+        let on_event = Rc::downgrade(&shell);
+        let on_closed = Rc::downgrade(&shell);
+        control::subscribe(
+            move |e| {
+                if let Some(s) = on_event.upgrade() {
+                    s.event(e);
+                }
+            },
+            move || {
+                if let Some(s) = on_closed.upgrade() {
+                    eprintln!("{}", tr!(s.text, "shell-compositor-gone"));
+                    s.app.quit();
+                }
+            },
+        )
+        .map_err(|_| tr!(shell.text, "shell-no-compositor"))?;
+
+        shell.draw_bar();
+        shell.bar.present();
+        shell.home.show();
+        Shell::tick(&shell);
+        shell.check_battery();
+        // Callbacks hold the shell weakly; the application keeps it until it quits.
+        let keep = shell.clone();
+        app.connect_shutdown(move |_| {
+            crate::reading::stop();
+            keep.quick.set_visible(false);
+        });
+        Ok(shell)
+    }
+
+    /// The bar, for checks.
+    pub fn bar_window(&self) -> &gtk4::ApplicationWindow {
+        &self.bar
+    }
+
+    /// Quick settings, for checks.
+    pub fn quick_window(&self) -> &gtk4::ApplicationWindow {
+        &self.quick
+    }
+
+    /// Home, for checks.
+    pub fn home_window(&self) -> &gtk4::ApplicationWindow {
+        self.home.window()
+    }
+
+    /// Do what a gesture's action asks, as if the compositor had sent it (for the simulator).
+    pub fn ask(self: &Rc<Self>, action: &str) {
+        self.event(Event::Ask(action.to_owned()));
+    }
+
+    /// The components context, for checks.
+    pub fn ui(&self) -> Ui {
+        self.ui.borrow().clone()
+    }
+
+    /// Redraw the clock on the next minute, then every minute after.
+    fn tick(shell: &Rc<Shell>) {
+        let now = glib::DateTime::now_local().ok();
+        let wait = now.map_or(60, |n| 60 - n.second().clamp(0, 59));
+        let weak = Rc::downgrade(shell);
+        glib::timeout_add_seconds_local_once(u32::try_from(wait).unwrap_or(60), move || {
+            if let Some(s) = weak.upgrade() {
+                s.draw_bar();
+                s.check_battery();
+                Shell::tick(&s);
+            }
+        });
+    }
+
+    fn event(self: &Rc<Self>, e: Event) {
+        match e {
+            Event::State(s) => {
+                let s = *s;
+                crate::reading::state(s.focused_app.as_deref(), s.idle);
+                let cover_was = self.state.borrow().cover;
+                if let Some(closed) = s.cover
+                    && cover_was != Some(closed)
+                {
+                    self.home.settings().set_has_cover(true);
+                    // A first report of "open" is how the cover is, not a change; a first
+                    // "closed" is the cover closing, since the sensor speaks only on a change.
+                    if cover_was.is_some() || closed {
+                        self.sleep.cover(closed);
+                    }
+                }
+                self.screen.update(&s);
+                self.recents.update(&s);
+                self.home.settings().set_page_buttons(&s.buttons);
+                self.keyboard
+                    .set_devices(&s.buttons.devices, &s.buttons.built_in);
+                let changed = *self.state.borrow() != s;
+                if changed {
+                    *self.state.borrow_mut() = s;
+                    if self.open.get() {
+                        self.draw_quick();
+                    }
+                }
+            }
+            Event::Reading { path, app_id } => crate::reading::reported(path, app_id),
+            Event::Button { device, code } => self.home.settings().button_pressed(&device, code),
+            Event::Ask(action) => match action.as_str() {
+                "quick-settings" => self.set_open(!self.open.get()),
+                "recents" => {
+                    self.set_open(false);
+                    self.recents.toggle();
+                }
+                "screen-panel" => {
+                    self.set_open(false);
+                    self.screen.toggle();
+                }
+                // The light and dark gestures (docs/04).
+                "light" => self.toggle_light(),
+                "dark" => self.flip(Control::Dark, self.settings.get().dark),
+                "home" => self.go_home(),
+                "sleep" => self.sleep.power(),
+                "idle-sleep" => self.sleep.idle(),
+                _ => {}
+            },
+        }
+    }
+
+    /// Work the tokens out again and apply them, after a change of dark mode or fonts.
+    fn restyle(&self) {
+        let fonts = self
+            .settings_path
+            .as_deref()
+            .map(crate::fonts::Fonts::load)
+            .unwrap_or_default();
+        let tokens = Rc::new(tokens(&self.start, self.settings.get().dark, &fonts));
+        let old = self.css.borrow_mut().take();
+        let css = crate::ui::apply_theme(&self.display, &tokens, old.as_ref());
+        *self.css.borrow_mut() = Some(css);
+        crate::theme::publish(&tokens);
+        crate::keyboards::style(
+            tokens.colors.text.0,
+            tokens.colors.background.0,
+            tokens.border,
+        );
+        let ui = self.ui.borrow().with_tokens(tokens);
+        *self.ui.borrow_mut() = ui.clone();
+        self.sleep.set_ui(ui.clone());
+        self.low.set_ui(ui.clone());
+        self.screen.set_ui(ui.clone());
+        self.recents.set_ui(ui.clone());
+        self.home.set_ui(ui);
+    }
+
+    fn draw_bar(self: &Rc<Self>) {
+        let ui = self.ui.borrow().clone();
+        let time = glib::DateTime::now_local().ok().map(|n| {
+            tr!(
+                self.text,
+                "shell-clock",
+                hours = format!("{:02}", n.hour()),
+                minutes = format!("{:02}", n.minute())
+            )
+        });
+        let battery = power::battery(&power::supply_dir()).map(|b| b.percent);
+        // The front light shows when it is on (docs/10, "Top bar settings": When on).
+        // Wi-Fi and the front light show when they are on (docs/10, "Top bar settings": When on).
+        let mut icons: Vec<&str> = Vec::new();
+        if crate::wifi::Wifi::find().is_some_and(|w| w.connected().is_some()) {
+            icons.push("wifi-high");
+        }
+        if self.light.is_some() && self.level.get().light > 0 {
+            icons.push("sun");
+        }
+        let button = ui.bar(time.as_deref(), &icons, battery, self.open.get());
+        let weak = Rc::downgrade(self);
+        button.connect_clicked(move |_| {
+            if let Some(s) = weak.upgrade() {
+                s.set_open(!s.open.get());
+            }
+        });
+        self.bar.set_child(Some(&button));
+    }
+
+    /// Show Home over the apps, and close quick settings.
+    fn go_home(self: &Rc<Self>) {
+        self.set_open(false);
+        self.home.show();
+        send(&self.text, &json!({"cmd": "focus", "app_id": SHELL_APP_ID}));
+    }
+
+    /// Open or close quick settings.
+    pub fn set_open(self: &Rc<Self>, open: bool) {
+        if self.open.replace(open) == open {
+            return;
+        }
+        if open {
+            self.draw_quick();
+            self.quick.present();
+        } else {
+            self.quick.set_visible(false);
+        }
+        self.draw_bar();
+    }
+
+    fn draw_quick(self: &Rc<Self>) {
+        let ui = self.ui.borrow().clone();
+        let state = self.state.borrow().clone();
+        let t = &self.text;
+        let col = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
+        col.add_css_class("ki-page");
+        if let Some(row) = self.app_row(&ui, &state) {
+            col.append(&row);
+        }
+        let tiles = gtk4::Grid::new();
+        tiles.set_row_spacing(ui.tokens.gap);
+        tiles.set_column_spacing(ui.tokens.gap);
+        tiles.set_column_homogeneous(true);
+        let mut shown: Vec<(Control, bool)> = Vec::new();
+        // Wi-Fi first, as in the design; only when the device has it (docs/10).
+        let wifi = crate::wifi::Wifi::find();
+        if let Some(w) = &wifi {
+            shown.push((Control::Wifi, w.enabled()));
+        }
+        if state.has_color() {
+            shown.push((Control::Color, state.color == "auto"));
+        }
+        shown.push((Control::Dark, self.settings.get().dark));
+        shown.push((
+            Control::Fast,
+            matches!(state.mode.as_str(), "fast" | "fastest"),
+        ));
+        // Three across, as in the design, unless the screen is narrower than 85 mm.
+        let width = self.bar.width();
+        let columns = if width > 0 && width < ui.px(85.0) {
+            2
+        } else {
+            3
+        };
+        for (i, (control, on)) in shown.into_iter().enumerate() {
+            let tile = ui.tile(Tile { control, on });
+            let weak = Rc::downgrade(self);
+            tile.connect_clicked(move |_| {
+                if let Some(s) = weak.upgrade() {
+                    s.flip(control, on);
+                }
+            });
+            let i = i32::try_from(i).unwrap_or(0);
+            tiles.attach(&tile, i % columns, i / columns, 1, 1);
+        }
+        col.append(&tiles);
+        let actions = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+        actions.set_homogeneous(true);
+        for (icon, name, cmd) in [
+            ("broom", tr!(t, "shell-action-clean"), "refresh"),
+            ("device-rotate", tr!(t, "shell-action-rotate"), "rotate"),
+        ] {
+            let b = ui.action(icon, &name);
+            let text = self.text.clone();
+            b.connect_clicked(move |_| send(&text, &control::command(cmd)));
+            actions.append(&b);
+        }
+        // Screen opens the Screen panel (docs/10, "Quick settings panel").
+        let b = ui.action("faders", &tr!(t, "shell-action-screen"));
+        let weak = Rc::downgrade(self);
+        b.connect_clicked(move |_| {
+            if let Some(s) = weak.upgrade() {
+                s.set_open(false);
+                s.screen.toggle();
+            }
+        });
+        actions.append(&b);
+        col.append(&actions);
+        if let Some(lights) = &self.light {
+            // At the bottom, near the thumb (docs/10, "Quick settings panel").
+            let level = self.level.get();
+            let sliders = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            sliders.add_css_class("ki-group");
+            let weak = Rc::downgrade(self);
+            sliders.append(&ui.live_slider_row(
+                "sun",
+                &tr!(t, "shell-front-light"),
+                level.light,
+                move |p| {
+                    if let Some(s) = weak.upgrade() {
+                        let l = s.level.get();
+                        s.set_light(crate::light::Level { light: p, ..l });
+                    }
+                },
+            ));
+            if lights.warm.is_some() {
+                let weak = Rc::downgrade(self);
+                sliders.append(&ui.live_slider_row(
+                    "sun-horizon",
+                    &tr!(t, "shell-warmth"),
+                    level.warmth,
+                    move |p| {
+                        if let Some(s) = weak.upgrade() {
+                            let l = s.level.get();
+                            s.set_light(crate::light::Level { warmth: p, ..l });
+                        }
+                    },
+                ));
+            }
+            col.append(&sliders);
+        }
+        let sheet = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        sheet.add_css_class("ki-sheet");
+        sheet.append(&col);
+        self.quick.set_child(Some(&sheet));
+    }
+
+    /// The app in front, with Home and Close, and the keyboard button. These show only in
+    /// quick settings, never on the bar (the owner, 2026-12-24).
+    fn app_row(self: &Rc<Self>, ui: &Ui, state: &State) -> Option<gtk4::Box> {
+        let t = &self.text;
+        let app = state
+            .focused_app
+            .as_deref()
+            .filter(|a| *a != crate::shell::SHELL_APP_ID);
+        let keyboard = osk::available();
+        if app.is_none() && !keyboard {
+            return None;
+        }
+        let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+        if let Some(app) = app {
+            let title = state.focused_title.as_deref().unwrap_or(app);
+            let l = ui.heading(title);
+            l.set_hexpand(true);
+            l.set_xalign(0.0);
+            l.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+            row.append(&l);
+            let home = ui.button(&tr!(t, "shell-home"), false);
+            let weak = Rc::downgrade(self);
+            home.connect_clicked(move |_| {
+                if let Some(s) = weak.upgrade() {
+                    s.go_home();
+                }
+            });
+            row.append(&home);
+            let close = ui.button(&tr!(t, "shell-close-app"), false);
+            let text = self.text.clone();
+            let app = app.to_owned();
+            close.connect_clicked(move |_| {
+                send(&text, &json!({"cmd": "close", "app_id": app}));
+            });
+            row.append(&close);
+        } else {
+            let spacer = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+            spacer.set_hexpand(true);
+            row.append(&spacer);
+        }
+        if keyboard {
+            let b = ui.button(&tr!(t, "shell-keyboard"), false);
+            let text = self.text.clone();
+            b.connect_clicked(move |_| {
+                if let Err(e) = osk::show() {
+                    eprintln!(
+                        "{}",
+                        tr!(text, "shell-action-failed", reason = e.to_string())
+                    );
+                }
+            });
+            row.append(&b);
+        }
+        Some(row)
+    }
+
+    /// Read the battery: a low battery notice, or turning off at 3% (docs/04).
+    fn check_battery(self: &Rc<Self>) {
+        let Some(b) = power::battery(&power::supply_dir()) else {
+            return;
+        };
+        if self.sleep.asleep() {
+            return;
+        }
+        if let Some(crate::battery::Act::TurnOff) = self.low.check(b, &crate::sleep::settings()) {
+            self.sleep.sleep(crate::sleep::Why::Empty);
+        }
+    }
+
+    /// Set the front light, then save it once the finger stops for a moment.
+    /// The light gesture: the front light off, or back on at the level it had.
+    fn toggle_light(self: &Rc<Self>) {
+        if self.light.is_none() {
+            return;
+        }
+        let l = self.level.get();
+        if l.light > 0 {
+            self.light_before.set(l.light);
+            self.set_light(crate::light::Level { light: 0, ..l });
+        } else {
+            let back = self.light_before.get().max(1);
+            self.set_light(crate::light::Level { light: back, ..l });
+        }
+        if self.open.get() {
+            self.draw_quick();
+        }
+    }
+
+    fn set_light(self: &Rc<Self>, level: crate::light::Level) {
+        let Some(lights) = &self.light else { return };
+        let was_on = self.level.get().light > 0;
+        self.level.set(level);
+        lights.set(level, self.logind.as_ref());
+        if was_on != (level.light > 0) {
+            self.draw_bar();
+        }
+        if let Some(id) = self.light_save.borrow_mut().take() {
+            id.remove();
+        }
+        let weak = Rc::downgrade(self);
+        let id = glib::timeout_add_local_once(std::time::Duration::from_millis(800), move || {
+            if let Some(s) = weak.upgrade() {
+                s.light_save.borrow_mut().take();
+                s.save_light();
+            }
+        });
+        self.light_save.replace(Some(id));
+    }
+
+    fn save_light(&self) {
+        let Some(p) = &self.settings_path else { return };
+        let l = self.level.get();
+        for (key, v) in [("light", l.light), ("warmth", l.warmth)] {
+            if let Err(e) = settings::save_text_value(p, key, &v.to_string()) {
+                eprintln!(
+                    "{}",
+                    tr!(self.text, "shell-not-saved", reason = e.to_string())
+                );
+            }
+        }
+    }
+
+    /// The light as it was last chosen, since the device may start with it off or full.
+    fn restore_light(self: &Rc<Self>) {
+        let (Some(lights), Some(p)) = (&self.light, &self.settings_path) else {
+            return;
+        };
+        let number = |key: &str| {
+            settings::text_value(p, key)
+                .and_then(|v| v.trim().parse::<u8>().ok())
+                .map(|v| v.min(100))
+        };
+        let now = self.level.get();
+        let level = crate::light::Level {
+            light: number("light").unwrap_or(now.light),
+            warmth: number("warmth").unwrap_or(now.warmth),
+        };
+        if level != now {
+            self.level.set(level);
+            lights.set(level, self.logind.as_ref());
+        }
+    }
+
+    /// A tile was tapped: it was `on` when drawn.
+    fn flip(self: &Rc<Self>, control: Control, on: bool) {
+        match control {
+            Control::Color => send(
+                &self.text,
+                &json!({"cmd": "set-color", "value": if on { "off" } else { "auto" }}),
+            ),
+            Control::Wifi => {
+                if let Some(w) = crate::wifi::Wifi::find() {
+                    w.set_enabled(!on);
+                }
+                let weak = Rc::downgrade(self);
+                glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || {
+                    if let Some(s) = weak.upgrade() {
+                        s.draw_bar();
+                        if s.open.get() {
+                            s.draw_quick();
+                        }
+                    }
+                });
+            }
+            Control::Fast => send(
+                &self.text,
+                &json!({"cmd": "set-mode", "value": if on { "auto" } else { "fast" }}),
+            ),
+            Control::Dark => {
+                let s = Settings { dark: !on };
+                self.settings.set(s);
+                if let Some(p) = &self.settings_path
+                    && let Err(e) = settings::save(p, s)
+                {
+                    eprintln!(
+                        "{}",
+                        tr!(self.text, "shell-not-saved", reason = e.to_string())
+                    );
+                }
+                self.restyle();
+                self.draw_bar();
+                self.draw_quick();
+                // Changing dark mode causes one full refresh (docs/11).
+                send(&self.text, &control::command("refresh"));
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Start the shell again in the same process, as after a change of language, so the compositor
+/// keeps it as its shell. Returns only if that fails.
+pub fn start_again() -> std::io::Error {
+    use std::os::unix::process::CommandExt as _;
+    match std::env::current_exe() {
+        Ok(exe) => std::process::Command::new(exe)
+            .args(std::env::args_os().skip(1))
+            .exec(),
+        Err(e) => e,
+    }
+}
+
+/// Send a command; a failure is logged, since the tile shows the state the compositor reports.
+pub(crate) fn send(text: &Text, cmd: &serde_json::Value) {
+    if let Err(e) = control::send(cmd) {
+        let reason = match e {
+            control::Failure::NoCompositor => "no-compositor".to_owned(), // text-check: not for people (code)
+            control::Failure::BadReply => "bad-reply".to_owned(), // text-check: not for people (code)
+            control::Failure::Refused(code) => code,
+        };
+        eprintln!("{}", tr!(text, "shell-action-failed", reason = reason));
+    }
+}
+
+fn tokens(start: &Start, dark: bool, fonts: &crate::fonts::Fonts) -> theme::Tokens {
+    let screen = theme::Screen {
+        px_per_mm: start.px_per_mm,
+        text_scale: fonts.text_size.scale(),
+        dark,
+        mono: start.mono,
+        two_levels: false,
+    };
+    let mut t = theme::tokens(&theme::Theme::plain(), &screen, &theme::Monitor);
+    fonts.apply(&mut t);
+    t
+}
+
+/// A window made into a layer surface across the top edge.
+fn layer_window(app: &gtk4::Application, title: &str, namespace: &str) -> gtk4::ApplicationWindow {
+    let w = gtk4::ApplicationWindow::builder()
+        .application(app)
+        .title(title)
+        .decorated(false)
+        .build();
+    w.add_css_class("koreink");
+    w.init_layer_shell();
+    w.set_layer(Layer::Top);
+    w.set_namespace(Some(namespace));
+    for edge in [Edge::Top, Edge::Left, Edge::Right] {
+        w.set_anchor(edge, true);
+    }
+    w
+}

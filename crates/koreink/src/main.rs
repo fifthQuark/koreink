@@ -3,9 +3,10 @@
 //!
 //! ```text
 //! koreink [--backend headless|nested|kms|bridge] [--panel NAME] [--size WxH] [--simulate] [--socket NAME]
-//!         [--shell PROGRAM] [--] [COMMAND ARGS...]
+//!         [--shell PROGRAM] [--adapter PROGRAM]... [--] [COMMAND ARGS...]
 //! ```
-//! PROGRAM, usually `koreink-shell`, is started and started again whenever it ends. COMMAND is
+//! The shell, usually `koreink-shell`, and each refresh adapter are started and started again
+//! whenever they end (docs/01 "Failure behavior"). COMMAND is
 //! started once with `WAYLAND_DISPLAY` set, for trying apps.
 
 use std::process::ExitCode;
@@ -28,6 +29,7 @@ struct Options {
     simulate: bool,
     socket: Option<String>,
     shell: Option<String>,
+    adapters: Vec<String>,
     command: Vec<String>,
 }
 
@@ -50,6 +52,7 @@ fn parse_args(text: &Text) -> Result<Option<Options>, String> {
         simulate: false,
         socket: None,
         shell: None,
+        adapters: Vec::new(),
         command: Vec::new(),
     };
     let mut args = std::env::args().skip(1);
@@ -75,6 +78,7 @@ fn parse_args(text: &Text) -> Result<Option<Options>, String> {
             "--simulate" => o.simulate = true,
             "--socket" => o.socket = Some(value("--socket")?),
             "--shell" => o.shell = Some(value("--shell")?),
+            "--adapter" => o.adapters.push(value("--adapter")?),
             "--size" => {
                 let v = value("--size")?;
                 o.size =
@@ -314,9 +318,9 @@ fn run(text: &Text) -> Result<(), String> {
     if let Some(path) = &control {
         env.push(("KOREINK_SOCKET".to_owned(), path.display().to_string()));
     }
-    if let Some(shell) = &o.shell {
+    for kept in o.shell.iter().chain(o.adapters.iter()) {
         let program = koreink::keep::Program {
-            program: shell.into(),
+            program: kept.into(),
             args: Vec::new(),
             env: env.clone(),
         };

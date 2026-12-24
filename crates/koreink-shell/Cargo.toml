@@ -10,10 +10,17 @@ publish.workspace = true
 
 [dependencies]
 gtk4.workspace = true
+gtk4-layer-shell.workspace = true
 inkmap.workspace = true
 koreink-text.workspace = true
+koreink-library = { path = "../koreink-library" }
+koreink-plugin = { path = "../koreink-plugin" }
 serde_json.workspace = true
-toml_edit.workspace = true
+toml_edit = { workspace = true, features = ["display"] }
+koreink-opds = { path = "../koreink-opds" }
+sha2.workspace = true
+tar.workspace = true
+lzma-rs.workspace = true
 
 [lints]
 workspace = true

@@ -52,7 +52,11 @@ use smithay::wayland::input_method::{
 use smithay::wayland::shell::wlr_layer::{
     Layer, LayerSurface as WlrLayerSurface, WlrLayerShellHandler, WlrLayerShellState,
 };
+use smithay::wayland::fractional_scale::{
+    FractionalScaleHandler, FractionalScaleManagerState, with_fractional_scale,
+};
 use smithay::wayland::text_input::TextInputManagerState;
+use smithay::wayland::viewporter::ViewporterState;
 use smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState;
 
 use inkmap::{ColorMode, Lut, Quality, Rect, Tone};
@@ -71,6 +75,12 @@ use smithay::wayland::tablet_manager::{
     TabletDescriptor, TabletHandle, TabletManagerState, TabletSeatHandler, TabletSeatTrait,
     TabletToolHandle,
 };
+
+/// How long "Set up by pressing" listens for keys at most.
+const LEARN_FOR: Duration = Duration::from_secs(60);
+/// After this long without touch, keys or pen the person counts as away, and reading time stops
+/// (docs/10, Reading stats: 5 minutes).
+pub const IDLE_AFTER: Duration = Duration::from_secs(5 * 60);
 
 /// Most commits kept in [`CommitLog`].
 const COMMIT_LOG_LIMIT: usize = 100_000;
@@ -165,6 +175,8 @@ pub struct Koreink {
     _text_input: TextInputManagerState,
     _input_method: InputMethodManagerState,
     _virtual_keyboard: VirtualKeyboardManagerState,
+    _fractional_scale: FractionalScaleManagerState,
+    _viewporter: ViewporterState,
     layer_shell: WlrLayerShellState,
     /// On-screen keyboard keys and the input method's keyboard grab (docs/15).
     pub(crate) typing: crate::typing::Typing,
@@ -197,6 +209,17 @@ pub struct Koreink {
     focused_app: Option<String>,
     /// How far the picture is turned.
     pub rotation: Rotation,
+    /// Size of everything: how many panel pixels each pixel of the layout takes (docs/10).
+    pub size: crate::size::Size,
+    /// Settings > Sleep after: no input for this long asks the shell to sleep (docs/04).
+    pub sleep_after: Option<Duration>,
+    /// The shell was asked to sleep since the last input.
+    sleep_asked: bool,
+    /// The cover: `Some(true)` when closed, `None` when the device has shown no cover sensor.
+    pub cover: Option<bool>,
+    /// Surfaces whose layer surface was destroyed, until they get a new one. See
+    /// [`Koreink::new_surface`].
+    dead_layers: Vec<WlSurface>,
     /// Touch points down now, by slot, and whether each goes to an app.
     touches: HashMap<i32, bool>,
     /// The gestures settings file (docs/04).
@@ -205,8 +228,25 @@ pub struct Koreink {
     matcher: Matcher,
     /// Touches were given to the app since the last touch frame.
     frame_wanted: bool,
-    /// Gesture actions for the shell, oldest first. The shell takes them (M4).
+    /// Gesture actions for the shell, oldest first, sent to subscribers as `ask` events.
     pub shell_asks: Vec<Action>,
+    /// "Set up by pressing" listens: key presses go to the shell (docs/04). When it started, and
+    /// how many presses it took. It stops by itself after two presses or a minute, so keys can
+    /// never stay taken.
+    pub learning: Option<(Duration, u8)>,
+    /// Keys pressed while listening, waiting to go to the shell.
+    pub learned: Vec<(String, u32)>,
+    /// Keys taken while listening and still held, so their release is taken too.
+    learned_held: std::collections::HashSet<(String, u32)>,
+    /// Input devices with keys that are connected now, by name.
+    pub key_devices: std::collections::BTreeSet<String>,
+    /// Books readers said they opened, with the app in front then, sent to subscribers as
+    /// `reading` events (docs/10, Reading stats).
+    pub reading_reports: Vec<(String, Option<String>)>,
+    /// When the person last touched, pressed or drew.
+    last_input: Duration,
+    /// No input for [`IDLE_AFTER`]; reading time stops counting (docs/10).
+    pub idle: bool,
     /// Page turn buttons (docs/04).
     pub buttons: Buttons,
     /// Page buttons held down.
@@ -258,8 +298,23 @@ impl Koreink {
         let input_method = InputMethodManagerState::new::<Koreink, _>(dh, |_| true);
         let virtual_keyboard = VirtualKeyboardManagerState::new::<Koreink, _>(dh, |_| true);
         let layer_shell = WlrLayerShellState::new::<Koreink>(dh);
+        // Size of everything (docs/10): apps draw at the output's fractional scale, so their
+        // buffers match the panel's pixels and nothing is stretched.
+        let fractional_scale = FractionalScaleManagerState::new::<Koreink>(dh);
+        let viewporter = ViewporterState::new::<Koreink>(dh);
         let mut seat = seat_state.new_wl_seat(dh, "seat0");
-        seat.add_keyboard(Default::default(), 600, 25)
+        // The layout for real keyboards, as Settings > Keyboard chose it (docs/15).
+        let layout = crate::tables::keyboard_layout();
+        let xkb = smithay::input::keyboard::XkbConfig {
+            layout: layout.as_deref().unwrap_or(""),
+            options: layout
+                .as_deref()
+                .filter(|l| l.contains(','))
+                .map(|_| "grp:alt_shift_toggle".to_owned()),
+            ..Default::default()
+        };
+        seat.add_keyboard(xkb, 600, 25)
+            .or_else(|_| seat.add_keyboard(Default::default(), 600, 25))
             .map_err(|e| StateError::Keyboard(e.to_string()))?;
         seat.add_pointer();
         seat.add_touch();
@@ -316,6 +371,8 @@ impl Koreink {
             _text_input: text_input,
             _input_method: input_method,
             _virtual_keyboard: virtual_keyboard,
+            _fractional_scale: fractional_scale,
+            _viewporter: viewporter,
             layer_shell,
             typing: Default::default(),
             window_zone: Rectangle::from_size((size.0, size.1).into()),
@@ -334,11 +391,23 @@ impl Koreink {
             fast_rects: Vec::new(),
             focused_app: None,
             rotation: Rotation::R0,
+            size: crate::size::Size::Normal,
+            sleep_after: None,
+            sleep_asked: false,
+            cover: None,
+            dead_layers: Vec::new(),
             touches: HashMap::new(),
             gestures,
             matcher,
             frame_wanted: false,
             shell_asks: Vec::new(),
+            learning: None,
+            learned: Vec::new(),
+            learned_held: std::collections::HashSet::new(),
+            key_devices: std::collections::BTreeSet::new(),
+            reading_reports: Vec::new(),
+            last_input: Duration::ZERO,
+            idle: false,
             buttons: Buttons::default(),
             presses: Presses::default(),
             rtl_book: false,
@@ -364,6 +433,10 @@ impl Koreink {
             self.policy.settle_due(now),
             self.matcher.deadline(),
             self.presses.deadline(),
+            (!self.idle).then(|| self.last_input + IDLE_AFTER),
+            self.sleep_after
+                .filter(|_| !self.sleep_asked)
+                .map(|d| self.last_input + d),
         ]
         .into_iter()
         .flatten()
@@ -382,6 +455,17 @@ impl Koreink {
 
     /// Redraw if changes are waiting and the scheduler says it is time.
     pub fn tick(&mut self, now: Duration) {
+        if !self.idle && now >= self.last_input + IDLE_AFTER {
+            self.idle = true;
+            self.state_changed = true;
+        }
+        if let Some(after) = self.sleep_after
+            && !self.sleep_asked
+            && now >= self.last_input + after
+        {
+            self.sleep_asked = true;
+            self.gesture_action(Action::IdleSleep);
+        }
         let outs = self.matcher.tick(now);
         if !outs.is_empty() {
             self.gesture_outs(outs);
@@ -401,6 +485,20 @@ impl Koreink {
         match self.clock {
             Clock::Real(start) => start.elapsed(),
             Clock::Manual(t) => t,
+        }
+    }
+
+    /// The app id of the window with keyboard focus.
+    pub fn focused_app_id(&self) -> Option<String> {
+        self.focused_app.clone()
+    }
+
+    /// The person touched, pressed or drew: no longer idle.
+    pub fn activity(&mut self) {
+        self.last_input = self.now();
+        self.sleep_asked = false;
+        if std::mem::take(&mut self.idle) {
+            self.state_changed = true;
         }
     }
 
@@ -497,20 +595,79 @@ impl Koreink {
                 Some(output.clone())
             });
         }
+        // Layer surfaces (the shell's bar, panels and sheets) wait for frames too, or they
+        // never draw again after their first picture.
+        for layer in layer_map_for_output(&output).layers() {
+            layer.send_frame(&output, now, Some(Duration::ZERO), |_, _| {
+                Some(output.clone())
+            });
+        }
         self.space.refresh();
         self.popups.cleanup();
     }
 
-    /// Size of the turned picture, in which windows are laid out.
+    /// Size of the turned and scaled picture, in which windows are laid out.
     pub fn logical_size(&self) -> (f64, f64) {
         let (w, h) = self.screen.size();
-        self.rotation.logical_size((w as f64, h as f64))
+        let (w, h) = self.rotation.logical_size((w as f64, h as f64));
+        let s = self.size.scale();
+        (w / s, h / s)
     }
 
-    /// The point of the turned picture shown at a panel point.
+    /// The point of the turned and scaled picture shown at a panel point.
     pub fn panel_to_logical(&self, p: (f64, f64)) -> Point<f64, Logical> {
         let (w, h) = self.screen.size();
-        self.rotation.to_logical(p, (w as f64, h as f64)).into()
+        let (x, y) = self.rotation.to_logical(p, (w as f64, h as f64));
+        let s = self.size.scale();
+        (x / s, y / s).into()
+    }
+
+    /// The cover closed (`true`) or opened. The shell decides whether that sleeps or wakes
+    /// (docs/04, "Sleep, cover and battery").
+    pub fn set_cover(&mut self, closed: bool) {
+        if self.cover != Some(closed) {
+            self.cover = Some(closed);
+            self.state_changed = true;
+        }
+    }
+
+    /// Make everything larger or smaller together. Windows get the new size; everything is drawn
+    /// again with a clean refresh.
+    pub fn set_size(&mut self, size: crate::size::Size) {
+        if size == self.size {
+            return;
+        }
+        self.size = size;
+        let scale = size.scale();
+        self.output.change_current_state(
+            None,
+            None,
+            Some(smithay::output::Scale::Fractional(scale)),
+            None,
+        );
+        let transform = self.output.current_transform();
+        let mut surfaces: Vec<WlSurface> = self
+            .space
+            .elements()
+            .filter_map(|w| w.toplevel().map(|t| t.wl_surface().clone()))
+            .collect();
+        surfaces.extend(
+            layer_map_for_output(&self.output)
+                .layers()
+                .map(|l| l.wl_surface().clone()),
+        );
+        for surface in surfaces {
+            tell_scale(&surface, scale, transform);
+        }
+        self.window_zone = Rectangle::default();
+        self.layout_changed();
+        if let Some(touch) = self.seat.get_touch() {
+            touch.cancel(self);
+        }
+        self.touches.clear();
+        self.matcher.set_geometry(self.gesture_geometry());
+        self.full_refresh();
+        self.state_changed = true;
     }
 
     /// Turn the picture. Windows get the new size; everything is drawn again with a clean
@@ -537,7 +694,8 @@ impl Koreink {
     fn gesture_geometry(&self) -> Geometry {
         Geometry {
             size: self.logical_size(),
-            px_per_mm: PX_PER_MM,
+            // Gestures are matched in layout pixels, which are larger at larger sizes.
+            px_per_mm: PX_PER_MM / self.size.scale(),
         }
     }
 
@@ -597,6 +755,28 @@ impl Koreink {
     /// A key from input device `device` (a Linux key code). Returns `true` when it was a page
     /// button and has been dealt with, so it must not reach the app as it is.
     pub fn page_key(&mut self, device: &str, code: u32, pressed: bool) -> bool {
+        let key = (device.to_owned(), code);
+        if !pressed && self.learned_held.remove(&key) {
+            return true;
+        }
+        if pressed && let Some((since, taken)) = self.learning {
+            let now = self.now();
+            if now.saturating_sub(since) > LEARN_FOR || taken >= 2 {
+                self.learning = None;
+                self.state_changed = true;
+            } else {
+                self.learning = Some((since, taken + 1));
+                if taken + 1 >= 2 {
+                    self.learning = None;
+                    self.state_changed = true;
+                }
+                if self.learned.len() < 16 {
+                    self.learned.push(key.clone());
+                }
+                self.learned_held.insert(key);
+                return true;
+            }
+        }
         if !pressed {
             return self.presses.release(device, code);
         }
@@ -637,7 +817,7 @@ impl Koreink {
     }
 
     /// Press and release one key (a Linux key code) for the focused app.
-    fn tap_key(&mut self, code: u32) {
+    pub fn tap_key(&mut self, code: u32) {
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
         };
@@ -1119,11 +1299,53 @@ impl Koreink {
             "tone".into(),
             json!({"value": tone_mode, "strength": tone.strength, "contrast": tone.contrast}),
         );
+        m.insert(
+            "clean_every".into(),
+            json!(self.policy.config().full_every_pages),
+        );
+        let chosen = self.buttons.chosen();
+        let chosen_json: serde_json::Map<String, Value> = chosen
+            .devices
+            .iter()
+            .map(|(name, c)| {
+                (
+                    name.clone(),
+                    json!({"next": c.next, "previous": c.previous, "reverse": c.reverse}),
+                )
+            })
+            .collect();
+        m.insert(
+            "page_buttons".into(),
+            json!({
+                "built_in": self.buttons.built_in_devices(),
+                "preview": self
+                    .buttons
+                    .preview()
+                    .iter()
+                    .map(|p| json!({
+                        "seen": p.seen.iter().map(|(x, y)| json!([x, y])).collect::<Vec<_>>(),
+                        "next": p.next,
+                    }))
+                    .collect::<Vec<_>>(),
+                "devices": self.key_devices,
+                "follow": chosen.follow,
+                "chosen": chosen_json,
+                "learning": self.learning.is_some(),
+            }),
+        );
         m.insert("rotation".into(), json!(self.rotation.degrees()));
+        m.insert("size".into(), json!(self.size.word()));
+        if let Some(closed) = self.cover {
+            m.insert(
+                "cover".into(),
+                json!(if closed { "closed" } else { "open" }),
+            );
+        }
         m.insert("size".into(), json!([w, h]));
         m.insert("simulate".into(), json!(self.simulate));
         m.insert("commits".into(), json!(self.commits.total));
         m.insert("windows".into(), Value::Array(windows));
+        m.insert("idle".into(), json!(self.idle));
         m
     }
 
@@ -1226,6 +1448,27 @@ pub fn client_data() -> Arc<ClientState> {
 impl CompositorHandler for Koreink {
     fn compositor_state(&mut self) -> &mut CompositorState {
         &mut self.compositor
+    }
+
+    /// Smithay 0.7.1 resets a destroyed layer surface's state to no anchors and no size, but
+    /// keeps checking that state on each commit, so the commit a client makes to unmap the
+    /// surface (as GTK does when hiding a layer window) ends the client with an error. This hook
+    /// runs before Smithay's and anchors such a surface on all sides, which the check accepts.
+    fn new_surface(&mut self, surface: &WlSurface) {
+        smithay::wayland::compositor::add_pre_commit_hook::<Self, _>(
+            surface,
+            |state, _, surface| {
+                if state.dead_layers.contains(surface) {
+                    with_states(surface, |states| {
+                        states
+                            .cached_state
+                            .get::<smithay::wayland::shell::wlr_layer::LayerSurfaceCachedState>()
+                            .pending()
+                            .anchor = smithay::wayland::shell::wlr_layer::Anchor::all();
+                    });
+                }
+            },
+        );
     }
 
     fn client_compositor_state<'a>(&self, client: &'a Client) -> &'a CompositorClientState {
@@ -1456,6 +1699,31 @@ smithay::reexports::wayland_server::delegate_dispatch!(Koreink: [
     smithay::reexports::wayland_protocols_misc::zwp_virtual_keyboard_v1::server::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1: ()
 ] => VirtualKeyboardManagerState);
 delegate_layer_shell!(Koreink);
+smithay::delegate_fractional_scale!(Koreink);
+smithay::delegate_viewporter!(Koreink);
+
+impl FractionalScaleHandler for Koreink {
+    fn new_fractional_scale(&mut self, surface: WlSurface) {
+        tell_scale(&surface, self.size.scale(), self.output.current_transform());
+    }
+}
+
+/// Tell `surface` and its subsurfaces the scale to draw at: the fractional scale where the app
+/// asked for it, and the whole-number buffer scale otherwise.
+fn tell_scale(surface: &WlSurface, scale: f64, transform: Transform) {
+    #[expect(clippy::cast_possible_truncation, reason = "a scale between 1 and 2")]
+    let whole = scale.ceil() as i32;
+    smithay::wayland::compositor::with_surface_tree_downward(
+        surface,
+        (),
+        |_, _, ()| smithay::wayland::compositor::TraversalAction::DoChildren(()),
+        |s, states, ()| {
+            with_fractional_scale(states, |f| f.set_preferred_scale(scale));
+            smithay::wayland::compositor::send_surface_state(s, states, whole, transform);
+        },
+        |_, _, ()| true,
+    );
+}
 
 impl InputMethodHandler for Koreink {
     /// Candidate windows (fcitx5) sit next to the text being typed; Smithay places them.
@@ -1498,6 +1766,8 @@ impl WlrLayerShellHandler for Koreink {
         _layer: Layer,
         namespace: String,
     ) {
+        let wl = surface.wl_surface().clone();
+        self.dead_layers.retain(|s| s != &wl && s.is_alive());
         let mapped =
             layer_map_for_output(&self.output).map_layer(&LayerSurface::new(surface, namespace));
         if mapped.is_ok() {
@@ -1506,6 +1776,10 @@ impl WlrLayerShellHandler for Koreink {
     }
 
     fn layer_destroyed(&mut self, surface: WlrLayerSurface) {
+        self.dead_layers.retain(WlSurface::is_alive);
+        if self.dead_layers.len() < 256 {
+            self.dead_layers.push(surface.wl_surface().clone());
+        }
         let found = {
             let map = layer_map_for_output(&self.output);
             map.layers()

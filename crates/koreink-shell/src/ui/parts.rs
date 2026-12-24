@@ -21,6 +21,21 @@ pub struct Choice {
     pub note: String,
 }
 
+/// A Home tab (docs/10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tab {
+    /// Books, the home page.
+    Books,
+    /// Library.
+    Library,
+    /// Catalog.
+    Catalog,
+    /// Apps.
+    Apps,
+    /// The settings icon at the end.
+    Settings,
+}
+
 /// A quick settings tile.
 #[derive(Debug, Clone, Copy)]
 pub struct Tile {
@@ -37,6 +52,14 @@ fn label(text: &str, classes: &[&str]) -> gtk4::Label {
     for c in classes {
         l.add_css_class(c);
     }
+    l
+}
+
+/// The title under a cover. It asks for no more width than the cover, so a long title is
+/// shortened at the cover's edge and never widens the cover's column past the cover.
+fn cover_caption(title: &str) -> gtk4::Label {
+    let l = label(title, &[]);
+    l.set_max_width_chars(1);
     l
 }
 
@@ -110,47 +133,90 @@ impl Ui {
     /// counts from 0; 4 is Settings. When the names do not fit in `width` pixels, the tabs show
     /// their icons, with the name under the selected one (docs/10, "Page frame").
     pub fn home_tabs(&self, selected: usize, width: i32) -> gtk4::Box {
+        let all = [
+            Tab::Books,
+            Tab::Library,
+            Tab::Catalog,
+            Tab::Apps,
+            Tab::Settings,
+        ];
+        self.tabs(
+            &all,
+            all.get(selected).copied().unwrap_or(Tab::Books),
+            width,
+        )
+        .0
+    }
+
+    /// The Home tabs in `shown`, in that order, with `selected` marked. Only tabs whose pages
+    /// work are shown (docs/20). Returns the row and each tab's button, in order.
+    pub fn tabs(&self, shown: &[Tab], selected: Tab, width: i32) -> (gtk4::Box, Vec<gtk4::Button>) {
         let t = &self.text;
         let row = hbox(0);
         row.add_css_class("ki-title-row");
         row.set_homogeneous(true);
-        let tabs = [
-            ("book-open", tr!(t, "shell-tab-books")),
-            ("books", tr!(t, "shell-tab-library")),
-            ("globe", tr!(t, "shell-tab-catalog")),
-            ("squares-four", tr!(t, "shell-tab-apps")),
-        ];
+        let named: Vec<(Tab, &str, String)> = shown
+            .iter()
+            .map(|&tab| {
+                let (icon, name) = match tab {
+                    Tab::Books => ("book-open", tr!(t, "shell-tab-books")),
+                    Tab::Library => ("books", tr!(t, "shell-tab-library")),
+                    Tab::Catalog => ("globe", tr!(t, "shell-tab-catalog")),
+                    Tab::Apps => ("squares-four", tr!(t, "shell-tab-apps")),
+                    Tab::Settings => ("gear-six", tr!(t, "shell-tab-settings")),
+                };
+                (tab, icon, name)
+            })
+            .collect();
         // Homogeneous: every tab is as wide as the widest name needs, the settings tab too.
         let pad = self.tokens.gap as i32 * 2 + self.tokens.border as i32;
-        let widest = tabs
+        let widest = named
             .iter()
-            .map(|(_, n)| self.text_width(n, self.tokens.text_title, true) + pad)
+            .filter(|(tab, _, _)| *tab != Tab::Settings)
+            .map(|(_, _, n)| self.text_width(n, self.tokens.text_title, true) + pad)
             .max()
             .unwrap_or(0);
-        let icons_only = widest.max(self.tokens.touch as i32) * 5 > width;
-        for (i, (icon, name)) in tabs.iter().enumerate() {
+        let count = i32::try_from(named.len()).unwrap_or(1).max(1);
+        let touch = self.tokens.touch as i32;
+        let same = widest.max(touch) * count <= width;
+        // When equal tabs do not fit but each name at its own width does, as with a long name
+        // in one language, the tabs share the row by their names instead of turning into icons.
+        let total: i32 = named
+            .iter()
+            .map(|(tab, _, n)| {
+                if *tab == Tab::Settings {
+                    touch
+                } else {
+                    (self.text_width(n, self.tokens.text_title, true) + pad).max(touch)
+                }
+            })
+            .sum();
+        let icons_only = !same && total > width;
+        if !same && !icons_only {
+            row.set_homogeneous(false);
+        }
+        let mut buttons = Vec::new();
+        for (tab, icon, name) in &named {
             let b = gtk4::Button::new();
-            if icons_only {
+            if *tab == Tab::Settings {
+                b.set_child(Some(&self.icon(icon, ICON_MM)));
+            } else if icons_only {
                 let col = vbox(0);
                 col.set_valign(gtk4::Align::Center);
                 col.append(&self.icon(icon, ICON_MM));
-                if i == selected {
+                if *tab == selected {
                     col.append(&centered(name, &["ki-note"]));
                 }
                 b.set_child(Some(&col));
             } else {
                 b.set_child(Some(&centered(name, &[])));
             }
-            row.append(&self.tab(b, name, i == selected));
+            let b = self.tab(b, name, *tab == selected);
+            b.set_hexpand(true);
+            row.append(&b);
+            buttons.push(b);
         }
-        let settings = gtk4::Button::new();
-        settings.set_child(Some(&self.icon("gear-six", ICON_MM)));
-        row.append(&self.tab(
-            settings,
-            &tr!(t, "shell-tab-settings"),
-            selected == tabs.len(),
-        ));
-        row
+        (row, buttons)
     }
 
     /// Width in pixels of `text` in the interface font at `px` pixels.
@@ -298,6 +364,46 @@ impl Ui {
         row
     }
 
+    /// [`Ui::slider_row`] that calls `changed` with the new percent as the finger moves, and
+    /// keeps its number beside it up to date.
+    pub fn live_slider_row(
+        &self,
+        icon: &str,
+        name: &str,
+        percent: u8,
+        changed: impl Fn(u8) + 'static,
+    ) -> gtk4::Box {
+        let row = self.slider_row(icon, name, percent);
+        let mut scale = None;
+        let mut value = None;
+        let mut c = row.first_child();
+        while let Some(w) = c {
+            if let Some(s) = w.downcast_ref::<gtk4::Scale>() {
+                scale = Some(s.clone());
+            } else if let Some(l) = w.downcast_ref::<gtk4::Label>() {
+                value = Some(l.clone());
+            }
+            c = w.next_sibling();
+        }
+        if let Some(s) = scale {
+            let text = self.text.clone();
+            s.connect_value_changed(move |s| {
+                // The range is 0 to 100.
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "0 to 100"
+                )]
+                let p = s.value().round().clamp(0.0, 100.0) as u8;
+                if let Some(v) = &value {
+                    v.set_text(&tr!(text, "shell-percent", value = p));
+                }
+                changed(p);
+            });
+        }
+        row
+    }
+
     /// A stepper row: name, minus, value, plus.
     pub fn stepper_row(&self, name: &str, value: &str) -> gtk4::Box {
         let row = hbox(self.tokens.gap as i32);
@@ -312,6 +418,10 @@ impl Ui {
         let more = self.icon_button("plus", &tr!(self.text, "shell-more", name = name));
         let v = label(value, &[]);
         v.set_accessible_role(gtk4::AccessibleRole::Status);
+        // Room for a short value such as 20%, centered, so steppers in rows one under another
+        // line up whatever their values; a longer value still gets the room it needs.
+        v.set_width_chars(4);
+        v.set_xalign(0.5);
         stepper.append(&less);
         stepper.append(&v);
         stepper.append(&more);
@@ -355,6 +465,7 @@ impl Ui {
         self.decorative(&mark);
         inner.append(&mark);
         let words = vbox(0);
+        words.set_valign(gtk4::Align::Center);
         words.append(&label(&option.name, &["ki-choice-name"]));
         if !option.note.is_empty() {
             words.append(&label(&option.note, &[]));
@@ -365,6 +476,37 @@ impl Ui {
         b.set_active(selected);
         self.named(&b, &option.name);
         if !option.note.is_empty() {
+            b.update_property(&[gtk4::accessible::Property::Description(&option.note)]);
+        }
+        b
+    }
+
+    /// One option on a Choice page with its note at the end of the line rather than under it, for
+    /// short lists that must fit with more below them, as on Sort and filter.
+    pub fn choice_beside(
+        &self,
+        option: &Choice,
+        selected: bool,
+        group: Option<&gtk4::CheckButton>,
+    ) -> gtk4::CheckButton {
+        let b = self.choice(
+            &Choice {
+                name: option.name.clone(),
+                note: String::new(),
+            },
+            selected,
+            group,
+        );
+        if !option.note.is_empty()
+            && let Some(inner) = b.child().and_then(|c| c.downcast::<gtk4::Box>().ok())
+        {
+            if let Some(words) = inner.last_child() {
+                words.set_hexpand(true);
+            }
+            let n = label(&option.note, &["ki-note"]);
+            n.set_xalign(1.0);
+            n.set_valign(gtk4::Align::Center);
+            inner.append(&n);
             b.update_property(&[gtk4::accessible::Property::Description(&option.note)]);
         }
         b
@@ -436,13 +578,32 @@ impl Ui {
     /// An app tile: icon in a box, name below. `caption` replaces the name while something
     /// happens, such as "Installing, 40%".
     pub fn app_tile(&self, icon: &str, name: &str, caption: Option<&str>) -> gtk4::Button {
+        self.app_tile_with(self.icon(icon, 10.0), name, caption)
+    }
+
+    /// An app tile with the app's own icon (docs/08), or a plain one when the icon theme has
+    /// none. Colored icons are never inverted.
+    pub fn app_tile_for(&self, icon: Option<&gtk4::gio::Icon>, name: &str) -> gtk4::Button {
+        let theme = gtk4::gdk::Display::default().map(|d| gtk4::IconTheme::for_display(&d));
+        let image = match (icon, theme) {
+            (Some(i), Some(theme)) if theme.has_gicon(i) => {
+                let image = gtk4::Image::from_gicon(i);
+                image.set_pixel_size(self.px(10.0));
+                self.decorative(&image);
+                image
+            }
+            _ => self.icon("squares-four", 10.0),
+        };
+        self.app_tile_with(image, name, None)
+    }
+
+    fn app_tile_with(&self, i: gtk4::Image, name: &str, caption: Option<&str>) -> gtk4::Button {
         let b = gtk4::Button::new();
         b.add_css_class("ki-app");
         let col = vbox(self.tokens.gap as i32);
         let frame = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         frame.add_css_class("ki-app-icon");
         frame.set_halign(gtk4::Align::Center);
-        let i = self.icon(icon, 10.0);
         i.set_vexpand(true);
         // Stops the icon's expanding from stretching the grid's rows.
         frame.set_vexpand(false);
@@ -452,6 +613,7 @@ impl Ui {
         let shown = caption.unwrap_or(name);
         let l = label(shown, &[]);
         l.set_xalign(0.5);
+        l.set_ellipsize(gtk4::pango::EllipsizeMode::End);
         col.append(&l);
         b.set_child(Some(&col));
         self.named(&b, name);
@@ -478,16 +640,21 @@ impl Ui {
         t.set_lines(4);
         t.set_vexpand(true);
         t.set_valign(gtk4::Align::Start);
+        // Neither line asks for more width than the cover, which is set below: otherwise a long
+        // title widens the drawn cover past a picture cover's width.
+        t.set_max_width_chars(1);
         art.append(&t);
-        art.append(&label(author, &["ki-note"]));
+        let a = label(author, &["ki-note"]);
+        a.set_max_width_chars(1);
+        art.append(&a);
         // Covers keep the shape of a book. Sized here: GtkAspectFrame aborts with wrapped text
         // inside on GTK 4.24.
-        // The request leaves out the box's own border and padding, so take them off first.
-        let inside = (width - 2 * (self.tokens.gap + self.tokens.border) as i32).max(1);
-        art.set_size_request(inside, width * 4 / 3);
+        // The request is the whole box, border included, and a picture cover is drawn to the same
+        // size (see `book_cover`), so the two kinds line up exactly.
+        art.set_size_request(width.max(1), width * 4 / 3);
         col.append(&art);
         if caption {
-            col.append(&label(title, &[]));
+            col.append(&cover_caption(title));
         }
         b.set_child(Some(&col));
         self.named(
@@ -497,25 +664,346 @@ impl Ui {
         b
     }
 
+    /// A book's cover as a button: the picture at `picture` when it can be shown, otherwise the
+    /// drawn tile of [`Ui::cover_tile`]. Covers are never recolored, also in dark mode (docs/11).
+    /// `caption` shows the title under it; `width` is in pixels and the height follows the book
+    /// shape. Its name is the title and author.
+    pub fn book_cover(
+        &self,
+        picture: Option<&std::path::Path>,
+        title: &str,
+        author: &str,
+        caption: bool,
+        width: i32,
+    ) -> gtk4::Button {
+        // The picture sits inside its border, so the whole cover, border included, is `width`
+        // wide: as large as a drawn cover of the same width.
+        let edge = 2 * self.tokens.border as i32;
+        let Some(texture) = picture
+            .and_then(|p| gtk4::gdk::Texture::from_filename(p).ok())
+            .and_then(|t| scaled_cover(&t, (width - edge).max(1), (width * 4 / 3 - edge).max(1)))
+        else {
+            return self.cover_tile(title, author, caption, width);
+        };
+        let b = gtk4::Button::new();
+        b.add_css_class("ki-app");
+        b.add_css_class("ki-cover");
+        let col = vbox(self.tokens.gap as i32 / 2);
+        let pic = gtk4::Picture::for_paintable(&texture);
+        pic.set_content_fit(gtk4::ContentFit::Fill);
+        pic.add_css_class("ki-cover-picture");
+        pic.set_overflow(gtk4::Overflow::Hidden);
+        pic.set_halign(gtk4::Align::Start);
+        self.decorative(&pic);
+        col.append(&pic);
+        if caption {
+            col.append(&cover_caption(title));
+        }
+        b.set_child(Some(&col));
+        self.named(
+            &b,
+            &tr!(self.text, "shell-book-by", title = title, author = author),
+        );
+        b
+    }
+
+    /// One cover, `width` pixels wide, as a picture and not a button: the book's own cover, or
+    /// an empty bordered box. For a row that is itself the button, such as Continue Reading.
+    pub fn cover(&self, picture: Option<&std::path::Path>, width: i32) -> gtk4::Widget {
+        let height = width * 4 / 3;
+        let w: gtk4::Widget = match picture
+            .and_then(|p| gtk4::gdk::Texture::from_filename(p).ok())
+            .and_then(|t| scaled_cover(&t, width, height))
+        {
+            Some(t) => {
+                let p = gtk4::Picture::for_paintable(&t);
+                p.set_content_fit(gtk4::ContentFit::Fill);
+                p.add_css_class("ki-cover-picture");
+                p.set_overflow(gtk4::Overflow::Hidden);
+                p.upcast()
+            }
+            None => {
+                let b = vbox(0);
+                b.add_css_class("ki-cover-art");
+                b.add_css_class("ki-cover-small");
+                b.upcast()
+            }
+        };
+        w.set_size_request(width, height);
+        w.set_halign(gtk4::Align::Start);
+        w.set_valign(gtk4::Align::Start);
+        self.decorative(&w);
+        w
+    }
+
+    /// Up to two small covers, the second peeking out behind the first, for a row that stands for
+    /// several books, such as a series. `width` is one cover's width in pixels.
+    pub fn cover_stack(&self, pictures: &[Option<&std::path::Path>], width: i32) -> gtk4::Widget {
+        let height = width * 4 / 3;
+        let shift = width / 4;
+        let small = |picture: Option<&std::path::Path>| -> gtk4::Widget {
+            let w: gtk4::Widget = match picture
+                .and_then(|p| gtk4::gdk::Texture::from_filename(p).ok())
+                .and_then(|t| scaled_cover(&t, width, height))
+            {
+                Some(t) => {
+                    let p = gtk4::Picture::for_paintable(&t);
+                    p.set_content_fit(gtk4::ContentFit::Fill);
+                    p.add_css_class("ki-cover-picture");
+                    p.set_overflow(gtk4::Overflow::Hidden);
+                    p.upcast()
+                }
+                None => {
+                    let b = vbox(0);
+                    b.add_css_class("ki-cover-art");
+                    b.add_css_class("ki-cover-small");
+                    b.upcast()
+                }
+            };
+            w.set_size_request(width, height);
+            w.set_halign(gtk4::Align::Start);
+            w.set_valign(gtk4::Align::Start);
+            w
+        };
+        // The one behind is pushed toward the end, then the first is laid over it.
+        let shown: Vec<Option<&std::path::Path>> = pictures.iter().take(2).copied().collect();
+        let base = vbox(0);
+        base.set_size_request(width + shift, height);
+        let o = gtk4::Overlay::new();
+        o.set_child(Some(&base));
+        if shown.len() > 1 {
+            let back = small(shown[1]);
+            back.set_margin_start(shift);
+            o.add_overlay(&back);
+        }
+        if let Some(first) = shown.first() {
+            o.add_overlay(&small(*first));
+        }
+        self.decorative(&o);
+        o.upcast()
+    }
+
+    /// A list row for a group or a book: an optional number, a picture, a bold name with a line
+    /// under it, a value at the end and an arrow. Named by its name and line.
+    pub fn group_row(
+        &self,
+        number: Option<&str>,
+        picture: &gtk4::Widget,
+        name: &str,
+        line: &str,
+        value: &str,
+    ) -> gtk4::Button {
+        let b = gtk4::Button::new();
+        b.add_css_class("ki-row");
+        let inner = hbox(self.tokens.gap as i32 * 2);
+        if let Some(n) = number {
+            let l = label(n, &["ki-big-title"]);
+            l.set_width_chars(2);
+            l.set_ellipsize(gtk4::pango::EllipsizeMode::None);
+            inner.append(&l);
+        }
+        picture.set_valign(gtk4::Align::Center);
+        picture.set_margin_top(self.tokens.gap as i32);
+        picture.set_margin_bottom(self.tokens.gap as i32);
+        inner.append(picture);
+        let words = vbox(0);
+        words.set_hexpand(true);
+        words.set_valign(gtk4::Align::Center);
+        words.append(&label(name, &["ki-heading"]));
+        if !line.is_empty() {
+            words.append(&label(line, &[]));
+        }
+        inner.append(&words);
+        if !value.is_empty() {
+            let v = label(value, &[]);
+            v.set_ellipsize(gtk4::pango::EllipsizeMode::None);
+            inner.append(&v);
+        }
+        inner.append(&self.icon("caret-right", ICON_MM));
+        b.set_child(Some(&inner));
+        let full = if line.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{name}, {line}")
+        }; // text-check: not for people (joins two shown texts)
+        self.named(&b, &full);
+        if !value.is_empty() {
+            b.update_property(&[gtk4::accessible::Property::Description(value)]);
+        }
+        b
+    }
+
+    /// A row with a square tick box, for choosing several, such as a book's collections.
+    pub fn check_row(&self, name: &str, value: &str, on: bool) -> gtk4::ToggleButton {
+        let b = gtk4::ToggleButton::new();
+        b.add_css_class("ki-row");
+        b.add_css_class("ki-check-row");
+        let inner = hbox(self.tokens.gap as i32 * 2);
+        let mark = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+        mark.set_css_classes(if on {
+            &["ki-check", "selected"]
+        } else {
+            &["ki-check"]
+        });
+        mark.set_valign(gtk4::Align::Center);
+        if on {
+            let tick = self.icon("check", ICON_MM * 0.8);
+            tick.set_halign(gtk4::Align::Center);
+            mark.append(&tick);
+        }
+        self.decorative(&mark);
+        inner.append(&mark);
+        let n = label(name, &[]);
+        n.set_hexpand(true);
+        inner.append(&n);
+        if !value.is_empty() {
+            inner.append(&label(value, &["ki-note"]));
+        }
+        b.set_child(Some(&inner));
+        b.set_active(on);
+        let ui = self.clone();
+        b.connect_toggled(move |b| {
+            let on = b.is_active();
+            mark.set_css_classes(if on {
+                &["ki-check", "selected"]
+            } else {
+                &["ki-check"]
+            });
+            while let Some(c) = mark.first_child() {
+                mark.remove(&c);
+            }
+            if on {
+                let tick = ui.icon("check", ICON_MM * 0.8);
+                tick.set_halign(gtk4::Align::Center);
+                mark.append(&tick);
+            }
+        });
+        self.named(&b, name);
+        b
+    }
+
     /// The top bar: time on one side, state icons and battery on the other. Tapping it opens
-    /// quick settings (docs/10, "Top bar settings").
-    pub fn bar(&self, time: &str, battery: u8, open: bool) -> gtk4::Button {
+    /// quick settings (docs/10, "Top bar settings"). Parts given as `None` or left out of
+    /// `icons` are not shown; the bar keeps its height.
+    pub fn bar(
+        &self,
+        time: Option<&str>,
+        icons: &[&str],
+        battery: Option<u8>,
+        open: bool,
+    ) -> gtk4::Button {
         let b = gtk4::Button::new();
         b.add_css_class("ki-bar");
         let row = gtk4::CenterBox::new();
-        row.set_start_widget(Some(&label(time, &[])));
-        let icons = hbox(self.tokens.gap as i32 * 2);
-        for i in ["airplane", "bluetooth", "wifi-high", "sun"] {
-            icons.append(&self.icon(i, 4.0));
+        if let Some(time) = time {
+            row.set_start_widget(Some(&label(time, &[])));
         }
-        icons.append(&label(
-            &tr!(self.text, "shell-percent", value = battery),
-            &[],
-        ));
-        icons.append(&self.icon(if open { "caret-up" } else { "caret-down" }, 4.0));
-        row.set_end_widget(Some(&icons));
+        let end = hbox(self.tokens.gap as i32 * 2);
+        for i in icons {
+            end.append(&self.icon(i, 4.0));
+        }
+        if let Some(battery) = battery {
+            end.append(&label(
+                &tr!(self.text, "shell-percent", value = battery),
+                &[],
+            ));
+        }
+        end.append(&self.icon(if open { "caret-up" } else { "caret-down" }, 4.0));
+        row.set_end_widget(Some(&end));
         b.set_child(Some(&row));
         self.named(&b, &tr!(self.text, "shell-quick-settings"));
         b
+    }
+}
+
+/// `texture` made exactly `width` by `height` pixels: scaled to cover the box, centered and cut,
+/// with each new pixel the average of the pixels under it, so text on covers stays readable.
+fn scaled_cover(
+    texture: &gtk4::gdk::Texture,
+    width: i32,
+    height: i32,
+) -> Option<gtk4::gdk::MemoryTexture> {
+    let (sw, sh) = (
+        usize::try_from(texture.width()).ok()?,
+        usize::try_from(texture.height()).ok()?,
+    );
+    let (dw, dh) = (usize::try_from(width).ok()?, usize::try_from(height).ok()?);
+    if sw == 0 || sh == 0 || dw == 0 || dh == 0 {
+        return None;
+    }
+    let mut src = vec![0u8; sw * sh * 4];
+    texture.download(&mut src, sw * 4);
+    let out = cover_crop(&src, sw, sh, dw, dh);
+    let bytes = gtk4::glib::Bytes::from_owned(out);
+    Some(gtk4::gdk::MemoryTexture::new(
+        width,
+        height,
+        gtk4::gdk::MemoryFormat::B8g8r8a8Premultiplied,
+        &bytes,
+        dw * 4,
+    ))
+}
+
+/// Scale 4-byte pixels `src` (`sw` by `sh`) to cover `dw` by `dh`, centered, by averaging.
+pub fn cover_crop(src: &[u8], sw: usize, sh: usize, dw: usize, dh: usize) -> Vec<u8> {
+    // The part of the source that is shown, in source pixels, with the box's shape.
+    let (cw, ch) = if sw * dh > sh * dw {
+        (sh * dw / dh, sh)
+    } else {
+        (sw, sw * dh / dw)
+    };
+    let (cw, ch) = (cw.max(1), ch.max(1));
+    let (x0, y0) = ((sw - cw) / 2, (sh - ch) / 2);
+    let mut out = vec![0u8; dw * dh * 4];
+    for y in 0..dh {
+        let ya = y0 + y * ch / dh;
+        let yb = (y0 + (y + 1) * ch / dh).max(ya + 1).min(sh);
+        for x in 0..dw {
+            let xa = x0 + x * cw / dw;
+            let xb = (x0 + (x + 1) * cw / dw).max(xa + 1).min(sw);
+            let mut sum = [0u32; 4];
+            for sy in ya..yb {
+                let row = &src[(sy * sw + xa) * 4..(sy * sw + xb) * 4];
+                for px in row.as_chunks::<4>().0 {
+                    for (s, v) in sum.iter_mut().zip(px) {
+                        *s += u32::from(*v);
+                    }
+                }
+            }
+            let n = u32::try_from((yb - ya) * (xb - xa)).unwrap_or(1).max(1);
+            let at = (y * dw + x) * 4;
+            for (o, s) in out[at..at + 4].iter_mut().zip(sum) {
+                *o = u8::try_from(s / n).unwrap_or(u8::MAX);
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod cover_tests {
+    use super::cover_crop;
+
+    #[test]
+    fn crops_the_middle_and_averages() {
+        // 4 by 2, left half black, right half white, shown in a 1 by 1 box: the middle 2 by 2.
+        let mut src = Vec::new();
+        for _ in 0..2 {
+            for x in 0..4 {
+                let v = if x < 2 { 0 } else { 255 };
+                src.extend_from_slice(&[v, v, v, 255]);
+            }
+        }
+        assert_eq!(cover_crop(&src, 4, 2, 1, 1), vec![127, 127, 127, 255]);
+        // The same in a 2 by 1 box keeps both halves.
+        assert_eq!(
+            cover_crop(&src, 4, 2, 2, 1),
+            vec![0, 0, 0, 255, 255, 255, 255, 255]
+        );
+        // Growing a picture repeats its pixels.
+        assert_eq!(
+            cover_crop(&[9, 9, 9, 255], 1, 1, 2, 2),
+            [9, 9, 9, 255].repeat(4)
+        );
     }
 }

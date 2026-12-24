@@ -91,6 +91,9 @@ pub enum Action {
     Dark,
     Rotate,
     Sleep,
+    /// No input for the time in Settings > Sleep after. Not a gesture: the compositor asks this
+    /// itself, and the shell sleeps unless it already is asleep.
+    IdleSleep,
     App(String),
     /// Slides only: follows the finger.
     LightLevel,
@@ -143,6 +146,7 @@ impl Action {
             Action::Dark => "dark".into(),
             Action::Rotate => "rotate".into(),
             Action::Sleep => "sleep".into(),
+            Action::IdleSleep => "idle-sleep".into(),
             Action::App(id) => format!("app:{id}"), // text-check: not for people (settings file key)
             Action::LightLevel => "light-level".into(),
             Action::WarmthLevel => "warmth-level".into(),

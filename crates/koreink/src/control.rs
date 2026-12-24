@@ -265,13 +265,82 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             state.settings_changed();
             Ok(none)
         }
-        Request::Home => Err(ErrorCode::NoShell),
+        // The shell shows Home; without a subscribed shell there is nothing to show.
+        Request::Home => {
+            if state.control.conns.values().any(|c| c.subscribed) {
+                state.gesture_action(crate::gesture::Action::Home);
+                Ok(none)
+            } else {
+                Err(ErrorCode::NoShell)
+            }
+        }
         Request::Rotate(deg) => {
             let r = match deg {
                 Some(d) => crate::rotation::Rotation::from_degrees(d).ok_or(ErrorCode::BadValue)?,
                 None => state.rotation.next(),
             };
             state.set_rotation(r);
+            Ok(none)
+        }
+        Request::SetSleepAfter(seconds) => {
+            state.sleep_after =
+                (seconds > 0).then(|| std::time::Duration::from_secs(u64::from(seconds)));
+            Ok(none)
+        }
+        Request::SetCleanEvery(pages) => {
+            let mut cfg = state.policy.config().clone();
+            cfg.full_every_pages = pages;
+            state.policy.set_config(cfg);
+            state.state_changed = true;
+            Ok(none)
+        }
+        // Like the power key: the shell sleeps or wakes, so it must be there.
+        Request::Sleep => {
+            if state.control.conns.values().any(|c| c.subscribed) {
+                state.gesture_action(crate::gesture::Action::Sleep);
+                Ok(none)
+            } else {
+                Err(ErrorCode::NoShell)
+            }
+        }
+        Request::Cover(closed) => {
+            state.set_cover(closed);
+            Ok(none)
+        }
+        Request::Key { device, code } => {
+            for pressed in [true, false] {
+                if !state.page_key(&device, code, pressed) && pressed {
+                    state.tap_key(code);
+                }
+            }
+            Ok(none)
+        }
+        Request::ReloadButtons => {
+            state.buttons = crate::tables::page_buttons().0;
+            state.state_changed = true;
+            Ok(none)
+        }
+        Request::SetKeyboardLayout(layout) => {
+            let keyboard = state.seat.get_keyboard().ok_or(ErrorCode::Failed)?;
+            let xkb = smithay::input::keyboard::XkbConfig {
+                layout: &layout,
+                options: layout
+                    .contains(',')
+                    .then(|| "grp:alt_shift_toggle".to_owned()),
+                ..Default::default()
+            };
+            keyboard
+                .set_xkb_config(state, xkb)
+                .map_err(|_| ErrorCode::BadValue)?;
+            Ok(none)
+        }
+        Request::LearnButtons(on) => {
+            state.learning = on.then(|| (state.now(), 0));
+            state.state_changed = true;
+            Ok(none)
+        }
+        Request::SetSize(size) => {
+            state.set_size(size);
             Ok(none)
         }
         Request::Focus { app_id } => {
@@ -287,6 +356,15 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
                 .ok_or(ErrorCode::NoWindow)?;
             if let Some(t) = w.toplevel() {
                 t.send_close();
+            }
+            Ok(none)
+        }
+        // Passed on to the shell, which knows the book; the reader in front is the one reading.
+        Request::Reading { path } => {
+            let path = path.to_str().ok_or(ErrorCode::BadValue)?.to_owned();
+            let focused = state.focused_app_id();
+            if state.reading_reports.len() < 64 {
+                state.reading_reports.push((path, focused));
             }
             Ok(none)
         }
@@ -312,6 +390,65 @@ pub fn after_dispatch(handle: &LoopHandle<'static, Koreink>, state: &mut Koreink
             .collect();
         for id in ids {
             state.control.send(id, &text);
+        }
+    }
+    // Gestures that belong to the shell go to everyone subscribed, as `ask` events. They wait
+    // while nobody is subscribed, such as while the shell restarts.
+    if !state.shell_asks.is_empty() && state.control.conns.values().any(|c| c.subscribed) {
+        let ids: Vec<u64> = state
+            .control
+            .conns
+            .iter()
+            .filter(|(_, c)| c.subscribed)
+            .map(|(&id, _)| id)
+            .collect();
+        for action in std::mem::take(&mut state.shell_asks) {
+            let mut fields = Map::new();
+            fields.insert("event".into(), Value::String("ask".into()));
+            fields.insert("action".into(), Value::String(action.name()));
+            let text = ipc::ok_reply(fields);
+            for &id in &ids {
+                state.control.send(id, &text);
+            }
+        }
+    }
+    // Buttons pressed while "Set up by pressing" listens.
+    if !state.learned.is_empty() && state.control.conns.values().any(|c| c.subscribed) {
+        let ids: Vec<u64> = state
+            .control
+            .conns
+            .iter()
+            .filter(|(_, c)| c.subscribed)
+            .map(|(&id, _)| id)
+            .collect();
+        for (device, code) in std::mem::take(&mut state.learned) {
+            let mut fields = Map::new();
+            fields.insert("event".into(), Value::String("button".into()));
+            fields.insert("device".into(), Value::String(device));
+            fields.insert("code".into(), Value::from(code));
+            let text = ipc::ok_reply(fields);
+            for &id in &ids {
+                state.control.send(id, &text);
+            }
+        }
+    }
+    if !state.reading_reports.is_empty() && state.control.conns.values().any(|c| c.subscribed) {
+        let ids: Vec<u64> = state
+            .control
+            .conns
+            .iter()
+            .filter(|(_, c)| c.subscribed)
+            .map(|(&id, _)| id)
+            .collect();
+        for (path, app) in std::mem::take(&mut state.reading_reports) {
+            let mut fields = Map::new();
+            fields.insert("event".into(), Value::String("reading".into()));
+            fields.insert("path".into(), Value::String(path));
+            fields.insert("app_id".into(), app.map_or(Value::Null, Value::String));
+            let text = ipc::ok_reply(fields);
+            for &id in &ids {
+                state.control.send(id, &text);
+            }
         }
     }
     for token in state.control.flush() {

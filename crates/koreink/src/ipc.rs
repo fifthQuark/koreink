@@ -57,6 +57,35 @@ pub enum Request {
     },
     /// Turn the picture to this many degrees clockwise, or a further quarter turn.
     Rotate(Option<u32>),
+    /// Size of everything (docs/10).
+    SetSize(crate::size::Size),
+    /// Settings > Sleep after, in seconds; 0 never sleeps.
+    SetSleepAfter(u32),
+    /// The Screen panel's "Full clean every N pages" for readers (docs/10); 0 turns it off.
+    SetCleanEvery(u32),
+    /// As if the power key were pressed: the shell sleeps or wakes.
+    Sleep,
+    /// A pretend cover, for the simulator and tests: closed or open.
+    Cover(bool),
+    /// A pretend key press and release from input device `device`, for the simulator and tests.
+    Key {
+        /// The input device's name.
+        device: String,
+        /// A Linux key code.
+        code: u32,
+    },
+    /// Read the page buttons' data files and `buttons.toml` again (docs/04).
+    ReloadButtons,
+    /// Use these layouts for real keyboards, such as `us,il` (docs/15).
+    SetKeyboardLayout(String),
+    /// While on, every key press goes to the shell as a `button` event instead of to an app, for
+    /// "Set up by pressing" (docs/04).
+    LearnButtons(bool),
+    /// A reader says which book it shows, a file at an absolute `path` (docs/10).
+    Reading {
+        /// The book file.
+        path: PathBuf,
+    },
     /// Save a PNG of the screen at `path`, which must be absolute.
     Shot {
         /// Where to write.
@@ -240,6 +269,17 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
             mode: mode(text("value"))?,
         },
         "home" => Request::Home,
+        "reading" => {
+            let path = PathBuf::from(
+                text("path")
+                    .filter(|p| p.len() <= 4096)
+                    .ok_or(ErrorCode::BadValue)?,
+            );
+            if !path.is_absolute() {
+                return Err(ErrorCode::BadValue);
+            }
+            Request::Reading { path }
+        }
         "focus" => Request::Focus { app_id: app_id()? },
         "close" => Request::Close { app_id: app_id()? },
         "rotate" => match obj.get("value") {
@@ -251,6 +291,55 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                     .ok_or(ErrorCode::BadValue)?,
             )),
         },
+        "set-sleep-after" => Request::SetSleepAfter(
+            obj.get("value")
+                .and_then(Value::as_u64)
+                .and_then(|v| u32::try_from(v).ok())
+                .filter(|v| *v <= 24 * 60 * 60)
+                .ok_or(ErrorCode::BadValue)?,
+        ),
+        "set-clean-every" => Request::SetCleanEvery(
+            obj.get("value")
+                .and_then(Value::as_u64)
+                .and_then(|v| u32::try_from(v).ok())
+                .filter(|v| *v <= 1000)
+                .ok_or(ErrorCode::BadValue)?,
+        ),
+        "sleep" => Request::Sleep,
+        "key" => Request::Key {
+            device: text("device")
+                .filter(|d| !d.is_empty() && d.len() <= 256)
+                .ok_or(ErrorCode::BadValue)?
+                .to_owned(),
+            code: obj
+                .get("code")
+                .and_then(Value::as_u64)
+                .and_then(|v| u32::try_from(v).ok())
+                .filter(|v| (1..0x300).contains(v))
+                .ok_or(ErrorCode::BadValue)?,
+        },
+        "reload-buttons" => Request::ReloadButtons,
+        "set-keyboard-layout" => Request::SetKeyboardLayout(
+            text("value")
+                .filter(|l| crate::tables::valid_layout(l))
+                .ok_or(ErrorCode::BadValue)?
+                .to_owned(),
+        ),
+        "learn-buttons" => Request::LearnButtons(
+            obj.get("value")
+                .and_then(Value::as_bool)
+                .ok_or(ErrorCode::BadValue)?,
+        ),
+        "cover" => Request::Cover(match text("value") {
+            Some("closed") => true,
+            Some("open") => false,
+            _ => return Err(ErrorCode::BadValue),
+        }),
+        "set-size" => Request::SetSize(
+            text("value")
+                .and_then(crate::size::Size::from_word)
+                .ok_or(ErrorCode::BadValue)?,
+        ),
         "shot" => {
             let path = PathBuf::from(text("path").ok_or(ErrorCode::BadValue)?);
             if !path.is_absolute() {
@@ -324,6 +413,35 @@ mod tests {
             Ok(Request::SetColor(ColorSetting::Off))
         );
         assert_eq!(
+            parse(br#"{"cmd":"set-clean-every","value":12}"#),
+            Ok(Request::SetCleanEvery(12))
+        );
+        assert!(parse(br#"{"cmd":"set-clean-every","value":-1}"#).is_err());
+        assert_eq!(
+            parse(br#"{"cmd":"key","device":"gpio-keys","code":109}"#),
+            Ok(Request::Key {
+                device: "gpio-keys".into(),
+                code: 109
+            })
+        );
+        assert!(parse(br#"{"cmd":"key","device":"","code":109}"#).is_err());
+        assert!(parse(br#"{"cmd":"key","device":"x","code":9999}"#).is_err());
+        assert_eq!(
+            parse(br#"{"cmd":"learn-buttons","value":true}"#),
+            Ok(Request::LearnButtons(true))
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"reload-buttons"}"#),
+            Ok(Request::ReloadButtons)
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"set-keyboard-layout","value":"us,il"}"#),
+            Ok(Request::SetKeyboardLayout("us,il".into()))
+        );
+        assert!(parse(br#"{"cmd":"set-keyboard-layout","value":"us;rm -rf"}"#).is_err());
+        assert!(parse(br#"{"cmd":"set-keyboard-layout","value":""}"#).is_err());
+        assert!(parse(br#"{"cmd":"set-clean-every","value":5000}"#).is_err());
+        assert_eq!(
             parse(br#"{"cmd":"set-tone","value":"vivid","strength":70}"#),
             Ok(Request::SetTone {
                 tone: inkmap::Tone {
@@ -342,6 +460,17 @@ mod tests {
             parse(br#"{"cmd":"shot","path":"rel.png"}"#),
             Err(ErrorCode::BadValue)
         );
+        assert_eq!(
+            parse(br#"{"cmd":"reading","path":"/home/a/Books/b.epub"}"#),
+            Ok(Request::Reading {
+                path: PathBuf::from("/home/a/Books/b.epub")
+            })
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"reading","path":"b.epub"}"#),
+            Err(ErrorCode::BadValue)
+        );
+        assert_eq!(parse(br#"{"cmd":"reading"}"#), Err(ErrorCode::BadValue));
         assert_eq!(parse(b"[1]"), Err(ErrorCode::NotAnObject));
         assert_eq!(parse(b"{"), Err(ErrorCode::BadJson));
         assert_eq!(parse(br#"{"cmd":"dance"}"#), Err(ErrorCode::UnknownCommand));

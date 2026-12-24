@@ -21,8 +21,16 @@ ctl-help =
       focus [ID]                        Bring an app to the front
       close [ID]                        Ask an app to close
       home                              Show Home
+      set-size small|normal|large|larger|largest
+                                        Make everything larger or smaller together
+      sleep                             Sleep or wake, as the power key does
+      cover open|closed                 Pretend the cover opened or closed
+      key DEVICE CODE                   Pretend a key was pressed on an input device
+      reload-buttons                    Read the page buttons' files again
+      set-sleep-after MINUTES           Sleep after this long without a touch; 0 never
       rotate [0|90|180|270]             Turn the picture clockwise, or a further quarter turn
       shot FILE [--source|--simulated]  Save the screen as a PNG picture
+      reading FILE                      Tell Kore Ink which book the reader in front shows
     Options:
       --help     Show this text
       --version  Show the version
@@ -112,6 +120,9 @@ compositor-help =
       --socket NAME    Name of the Wayland socket for apps
       --shell PROGRAM  The shell to start, such as koreink-shell. It is started
                        again whenever it stops
+      --adapter PROGRAM  A refresh adapter to start, such as
+                       koreink-adapter-epdd, kept running the same way. Can be
+                       given more than once
       --help           Show this text
       --version        Show the version
 
@@ -216,8 +227,32 @@ adapter-lost = The connection to Kore Ink was lost: { $reason }
 
 ## koreink-shell
 
-# Shown when the shell is started before its pages have been built (development only).
-shell-not-built = The Kore Ink shell is not built yet. Try “koreink-shell --sample list”.
+# Shown when the shell cannot reach the compositor's control socket.
+shell-no-compositor = Cannot reach Kore Ink. Is Kore Ink running?
+
+# Shown when the compositor stops while the shell is running.
+shell-compositor-gone = Kore Ink has stopped, so the shell stops too.
+
+# Shown when a quick settings button could not do its job. { $reason } is a technical detail in English.
+shell-action-failed = That did not work: { $reason }
+
+# Shown when Dark mode could not be saved for next time. { $reason } is a technical detail in English.
+shell-not-saved = The setting could not be saved: { $reason }
+
+# Window title of the top bar, read by screen readers.
+shell-bar-title = Top Bar
+
+# Window title of Home, read by screen readers.
+shell-home-title = Home
+
+# Shown on the Apps tab when no app is installed.
+shell-no-apps = No apps are installed yet.
+
+# Shown when an app could not be started. { $app } is its name, { $reason } a technical detail in English.
+shell-app-cannot-start = { $app } could not be started: { $reason }
+
+# Window title of the quick settings panel, read by screen readers.
+shell-quick-title = Quick Settings
 
 # Shown for an option the shell does not know. { $option } is what was typed.
 shell-unknown-option = Unknown option: { $option }
@@ -266,6 +301,24 @@ shell-page-of = { $page } of { $pages }
 # Name of the back arrow at the start of a page's title row.
 shell-back = Back
 
+# The clock in the top bar. { $hours } and { $minutes } are two digits each, such as 09 and 05.
+shell-clock = { $hours }:{ $minutes }
+
+# Quick settings button that shows Home over the app in front.
+shell-home = Home
+
+# Quick settings button that closes the app in front.
+shell-close-app = Close
+
+# Quick settings button that opens the on-screen keyboard.
+shell-keyboard = Keyboard
+
+# Quick settings action: a full clean refresh of the screen, to remove ghosting.
+shell-action-clean = Clean
+
+# Quick settings action: turn the screen a quarter turn.
+shell-action-rotate = Rotate
+
 # A percentage, such as battery or front light. { $value } is a number from 0 to 100.
 shell-percent = { $value }%
 
@@ -279,7 +332,7 @@ shell-more = More: { $name }
 shell-book-by = { $title }, by { $author }
 
 # Name of the top bar, which opens quick settings when tapped.
-shell-quick-settings = Quick settings
+shell-quick-settings = Quick Settings
 
 # Home tab with recent books.
 shell-tab-books = Books
@@ -309,13 +362,13 @@ shell-tile-airplane = Airplane
 shell-tile-color = Color
 
 # Quick settings tile and settings row.
-shell-tile-dark = Dark mode
+shell-tile-dark = Dark Mode
 
 # Quick settings tile; quicker, rougher screen updates.
-shell-tile-fast = Fast mode
+shell-tile-fast = Fast Mode
 
 # Slider for the screen's light.
-shell-front-light = Front light
+shell-front-light = Front Light
 
 # Slider for the light's color.
 shell-warmth = Warmth
@@ -323,25 +376,25 @@ shell-warmth = Warmth
 ## The sample page (docs/05, M4). Books, names and numbers are samples, like the design pictures.
 
 # Settings group heading.
-sample-group-home = Home and reading
+sample-group-home = Home and Reading
 
 # Settings group heading.
 sample-group-screen = Screen
 
 # Settings row.
-sample-row-home-page = Home page
+sample-row-home-page = Home Page
 
 # Sample value of the Home page row.
-sample-value-book-list = Book list
+sample-value-book-list = Book List
 
 # Settings row, and the title of its page.
-sample-default-reader = Default reader
+sample-default-reader = Default Reader
 
 # The reader that comes with Kore Ink.
-sample-reader-built-in = Built-in reader
+sample-reader-built-in = Built-in Reader
 
 # Settings row.
-sample-row-book-folders = Book folders
+sample-row-book-folders = Book Folders
 
 # Sample value of the Book folders row.
 sample-value-folders = { $count ->
@@ -350,13 +403,13 @@ sample-value-folders = { $count ->
 }
 
 # Settings row.
-sample-row-screen-modes = Screen modes
+sample-row-screen-modes = Screen Modes
 
 # Sample value of the Screen modes row: refresh mode and color mode.
 sample-value-modes = Balanced, Natural
 
 # Settings row: how often the whole screen is cleaned while reading.
-sample-row-clean-every = Full clean every
+sample-row-clean-every = Full Clean Every
 
 # Sample value of the Full clean every row.
 sample-value-pages = { $count ->
@@ -407,7 +460,7 @@ sample-author-1 = Tomas Vey
 sample-book-author = Ines Calloway
 
 # Heading on the Apps tab.
-sample-all-apps = All apps
+sample-all-apps = All Apps
 
 # Shown under an app that is being installed. { $percent } is a number from 0 to 100.
 sample-installing = Installing, { $percent }%
@@ -425,7 +478,7 @@ sample-app-dictionary = Dictionary
 sample-app-files = Files
 
 # Sample app name.
-sample-app-stats = Reading stats
+sample-app-stats = Reading Stats
 
 # Sample app name.
 sample-app-drawing = Drawing
@@ -437,7 +490,7 @@ sample-app-search = Search
 sample-app-weather = Weather
 
 # Title of a book's page.
-sample-book-details = Book details
+sample-book-details = Book Details
 
 # Sample file facts of a book.
 sample-book-file = EPUB, 1.4 MB
@@ -449,7 +502,7 @@ sample-book-added = Added 18 December 2026
 sample-read = Read
 
 # Button on a book's page.
-sample-open-with = Open with another reader
+sample-open-with = Open with Another Reader
 
 # Book details row.
 sample-row-series = Series
@@ -470,7 +523,7 @@ sample-row-status = Status
 sample-value-finished = Finished
 
 # Button at the bottom of a book's page.
-sample-remove = Remove from device
+sample-remove = Remove from Device
 
 # File format choice on the Default reader page.
 sample-format-epub = EPUB
@@ -491,16 +544,16 @@ sample-reader-built-in-note = Simple and fast, for EPUB books
 sample-reader-koreader-note = Many formats and detailed controls
 
 # Default reader choice.
-sample-ask-each-time = Ask each time
+sample-ask-each-time = Ask Each Time
 
 # Under the Ask each time choice.
 sample-ask-each-time-note = Choose whenever a book is opened
 
 # Button under the reader choices.
-sample-find-readers = Find more readers
+sample-find-readers = Find More Readers
 
 # Title of the message for making a collection.
-sample-new-collection = New collection
+sample-new-collection = New Collection
 
 # Words in the message for making a collection.
 sample-new-collection-words = Books you add to a collection are shown together in the Library.
@@ -595,17 +648,17 @@ profile-singular = The red, green and blue colors are too similar to work with.
 ## OPDS catalogs (crates/koreink-opds). Shown by the shell on its pages for sources.
 
 # Add catalog page: the field for the catalog's web address.
-opds-field-url = Catalog address
+opds-field-url = Catalog Address
 # Add catalog page: an optional name for the catalog.
-opds-field-title = Name (optional)
+opds-field-title = Name (Optional)
 # Add catalog page: user name, for catalogs that need a sign-in.
-opds-field-user = User name, if needed
+opds-field-user = User Name, If Needed
 # Add catalog page: password, for catalogs that need a sign-in.
 opds-field-password = Password
 # Add catalog page: a switch shown only for a catalog on the home network without encryption.
 opds-field-plain = Send the password without encryption. Only do this on your own network.
 # A command on a catalog in the list of catalogs.
-opds-action-remove = Remove catalog
+opds-action-remove = Remove Catalog
 # Shown while a catalog page loads.
 opds-progress-reading = Reading the catalog
 # Shown while a book or cover downloads.
@@ -632,6 +685,8 @@ opds-error-not-feed = This address is not an OPDS catalog.
 opds-error-address = Type a web address, such as https://books.example.org/opds.
 # Error: a password would go to a catalog on the internet without encryption.
 opds-error-plain-password = This catalog does not use encryption, so the password would be sent openly. Use an address that starts with https://.
+# Error: the catalog was added before.
+opds-error-already = This catalog is already added.
 # Error: the limit of catalogs is reached.
 opds-error-too-many = No more catalogs can be added. Remove one first.
 # Error: a file could not be saved on the device.
@@ -648,3 +703,1028 @@ opds-error-no-file = This book has no file that can be read here.
 opds-error-not-book = The catalog sent something that is not this book.
 # Error: anything else went wrong.
 opds-error-other = Something went wrong with the catalog.
+
+## The Catalog tab (crates/koreink-shell/src/catalog.rs).
+
+# Catalog tab: the search field across every source.
+shell-catalog-search = Search every source
+# Catalog tab: heading above the list of sources.
+shell-catalog-sources = Sources
+# Catalog tab: button that opens the page for adding a source.
+shell-catalog-add-source = Add Source
+# Catalog tab: the second line of a source in the list.
+shell-catalog-kind-opds = OPDS Catalog
+# Catalog tab: shown when no source was added yet.
+shell-catalog-none = No catalogs yet. Add one to get books.
+# Catalog pages: shown while a source answers.
+shell-catalog-wait = One moment…
+# Catalog pages: the source's program crashed or stopped answering (docs/12).
+shell-catalog-stopped = This source stopped working.
+# Catalog tab: button to try loading the sources again after an error.
+shell-catalog-again = Try Again
+# A folder of a source with nothing in it.
+shell-catalog-empty = Nothing here.
+# Search results with nothing in them. { $query } is what the person searched for.
+shell-catalog-not-found = Nothing found for “{ $query }”.
+# Title of the page for adding a catalog.
+shell-catalog-add-title = Add Catalog
+# Button that adds the catalog with the answers given.
+shell-catalog-add = Add
+# Add catalog page, when bubblewrap is not installed (docs/12).
+shell-catalog-unfenced = Catalogs run without a fence on this device, so they could read your files. The network a catalog says it uses is not checked.
+# Add catalog page, for a source that signs in on another device. { $url } is a web address, { $code } a code.
+shell-catalog-code = On another device, go to { $url } and type { $code }.
+# Book page: button that downloads the book into the book folder.
+shell-catalog-download = Download
+# Book page: the line shown once the book is in the book folder.
+shell-catalog-saved = Saved in your books.
+# Book page: button that opens the downloaded book in the chosen reader.
+shell-catalog-open = Open
+# Book page: the book could not be put in the book folder. { $reason } is the system's reason.
+shell-catalog-cannot-save = The book could not be saved: { $reason }
+# Book page: the downloaded file is not a book file.
+shell-catalog-not-book = The source sent something that is not a book.
+# Book page: heading above the choice of file formats.
+shell-catalog-format = Format
+# Book page: a book's series and its number in it.
+shell-catalog-series = { $series }, book { $number }
+# Book page: the file's size. { $megabytes } is a number such as 1.4.
+shell-catalog-size = { $megabytes } MB
+# Developer option --press: no control with this name is shown. { $name } is the name given.
+shell-no-control = No control named “{ $name }” is shown.
+
+# Books tab: the button beside the book being read, which opens it where it was left.
+shell-books-continue = Continue
+# Books tab: the name of the Continue button for screen readers, with the book's title.
+shell-books-continue-book = Continue { $title }
+# Books tab: heading above the books opened lately.
+shell-books-recent = Recent
+# Books tab: heading above the newest books, when no book has been opened yet.
+shell-books-newest = New Books
+# Book list home page: the words above the last opened book's title, on the row that opens it.
+shell-books-continue-reading = Continue Reading
+# Book list home page: heading above the grid of books opened lately; also a section in Settings > Home Page.
+shell-books-recent-books = Recent Books
+# Books tab when the book folder has no books.
+shell-books-empty = No books yet. Copy books into the Books folder in your home folder, or get them from Catalog.
+# Log line when the library could not be read. $reason is the system's own words.
+shell-books-cannot-read = Could not read the books: { $reason }
+# Log line when a book could not be opened. $reason is the system's own words.
+shell-books-cannot-open = Could not open { $title }: { $reason }
+# Books tab: the row at the bottom that opens the Library tab. { $count } is how many books there are.
+shell-books-library = { $count ->
+    [one] 1 book
+   *[other] { $count } books
+}
+
+## Library tab (docs/19)
+
+# The five views of the Library tab, in the row of choices under the tabs.
+shell-library-view-title = Title
+# Library view: books by author.
+shell-library-view-author = Author
+# Library view: books by series.
+shell-library-view-series = Series
+# Library view: the person's own collections.
+shell-library-view-collections = Collections
+# Library view: books by when they were last opened.
+shell-library-view-opened = Opened
+# Heading of the Title view and of a group of books: how many books.
+shell-library-books = { $count ->
+    [one] 1 book
+   *[other] { $count } books
+}
+# Heading of the Author view.
+shell-library-authors = { $count ->
+    [one] 1 author
+   *[other] { $count } authors
+}
+# Heading of the Series view.
+shell-library-series-count = { $count ->
+    [one] 1 series
+   *[other] { $count } series
+}
+# Heading of the Collections view.
+shell-library-collections-count = { $count ->
+    [one] 1 collection
+   *[other] { $count } collections
+}
+# Heading of the Opened view.
+shell-library-last-opened = Last Opened
+# Button beside the heading that opens search.
+shell-library-search = Search
+# Search page: the field, also its title.
+shell-library-search-field = Search title, author, series or collection
+# Search page when nothing matches.
+shell-library-search-none = No books match.
+# The last group in the Author view, for books with no author.
+shell-library-no-author = No Author
+# The last group in the Series view.
+shell-library-no-series = Not in a Series
+# Series row: how many of its books are Finished.
+shell-library-read-of = { $read } of { $count } read
+# Series page: the line under the title, when the series has an author.
+shell-library-series-about-by = Series by { $author }. { $count ->
+    [one] 1 book
+   *[other] { $count } books
+}, { $read } read.
+# Series page: the line under the title, when the series has no author.
+shell-library-series-about = { $count ->
+    [one] 1 book
+   *[other] { $count } books
+}, { $read } read.
+# Series page: note at the bottom.
+shell-library-series-note = Series come from the details in each book.
+# Button at the end of the Collections view and on a book's collections page.
+shell-library-new-collection = New Collection
+# Words in the message for making a collection.
+shell-library-new-collection-words = Books you add to a collection are shown together in the Library.
+# Name of the text field for a collection's name.
+shell-library-collection-name = Name
+# Hint inside the empty collection name field.
+shell-library-collection-hint = Such as Summer reading
+# Main button of the message: makes the collection.
+shell-library-create = Create
+# Button that closes a message without doing anything.
+shell-library-cancel = Cancel
+# A book's collections page: the line at the top. { $title } is the book's title.
+shell-library-in-collections = { $title } is in these collections.
+# A book's collections page, when there are no collections yet.
+shell-library-no-collections = There are no collections yet.
+# A book's collections page: note at the bottom.
+shell-library-collections-note = Collections are your own groups. A book can be in many. They do not change its series.
+# Title of the Book details page.
+shell-library-book-details = Book Details
+# Book details: main button, opens the book.
+shell-library-read = Read
+# Book details: button that opens the book in a reader chosen next.
+shell-library-open-with = Open with Another Reader
+# Title of the page that lists readers for a book.
+shell-library-readers = Readers
+# Readers page, when no installed app opens this kind of file.
+shell-library-no-readers = No installed app opens this kind of file.
+# Book details: the file's format and size, such as "EPUB, 1.4 MB".
+shell-library-format-size = { $format }, { $megabytes } MB
+# Book details: when the book was found on the device. { $date } is a date such as 18 December 2026.
+shell-library-added = Added { $date }
+# Book details: the Series row.
+shell-library-row-series = Series
+# Book details: the Series row's value, with the book's number.
+shell-library-series-book = { $series }, book { $number }
+# Book details: the Collections row.
+shell-library-row-collections = Collections
+# Book details: the Collections row's value when the book is in none.
+shell-library-in-none = None
+# Book details: the Status row, also the title of the status page.
+shell-library-row-status = Status
+# A book's status (docs/10, Book status).
+shell-status-not-started = Not Started
+# A book's status.
+shell-status-reading = Reading
+# A book's status.
+shell-status-paused = Paused
+# A book's status.
+shell-status-finished = Finished
+# A book's status.
+shell-status-did-not-finish = Did Not Finish
+# Log line when the library could not be changed. $reason is the system's own words.
+shell-library-cannot-change = Could not change the library: { $reason }
+# Library: button beside Search, and the title of its page.
+shell-library-sort-filter = Sort and Filter
+# Sort and filter: heading above the sort choices.
+shell-library-sort-by = Sort By
+# Sort choice.
+shell-library-sort-title = Title
+# Sort choice.
+shell-library-sort-author = Author
+# Under the Author sort choice.
+shell-library-sort-author-note = Last name first
+# Sort choice.
+shell-library-sort-series = Series
+# Under the Series sort choice.
+shell-library-sort-series-note = Then book number
+# Sort choice.
+shell-library-sort-opened = Last Opened
+# Sort choice.
+shell-library-sort-added = Date Added
+# Sort choice.
+shell-library-sort-year = Year Published
+# Sort and filter: the Order row.
+shell-library-order = Order
+# Order choice for names: the usual order.
+shell-library-a-to-z = A to Z
+# Order choice for names: reversed.
+shell-library-z-to-a = Z to A
+# Order choice for dates and years: the usual order.
+shell-library-newest-first = Newest First
+# Order choice for dates and years: reversed.
+shell-library-oldest-first = Oldest First
+# Sort and filter: the Look row.
+shell-library-look = Look
+# Look choice: a grid of covers.
+shell-library-covers = Covers
+# Look choice: a list with small covers.
+shell-library-list = List
+# Sort and filter: heading above the filters.
+shell-library-show-only = Show Only
+# Show only: the Status row.
+shell-library-filter-status = Status
+# Show only: the Format row.
+shell-library-filter-format = Format
+# Show only: the Language row.
+shell-library-filter-language = Language
+# Show only: the value when nothing is left out.
+shell-library-all = All
+# Show only > Status: books removed from the device, kept for 30 days.
+shell-library-removed = Removed
+# Under the view heading while a filter is on. { $what } lists what is shown, such as Reading, EPUB.
+shell-library-showing = Showing: { $what }
+# Book details: the last button.
+shell-library-remove = Remove from Device
+# Title of the message before removing a book. { $title } is the book's title.
+shell-library-remove-title = Remove { $title }?
+# Words in that message.
+shell-library-remove-words = It is kept for 30 days, so you can bring it back. Its notes, place and status are kept.
+# Main button of that message.
+shell-library-remove-button = Remove
+# Line shown after a book is removed. { $title } is the book's title.
+shell-library-removed-note = Removed { $title }.
+# Button beside that line, which brings the book back.
+shell-library-undo = Undo
+# Removed books list: when the book was removed. { $date } is a date such as 24 December 2026.
+shell-library-removed-on = Removed { $date }
+# Removed books list: button that puts the book back where it was.
+shell-library-bring-back = Bring Back
+# Removed books list: button that deletes the book now.
+shell-library-delete-now = Delete Now
+# Title of the message before deleting a removed book. { $title } is the book's title.
+shell-library-delete-title = Delete { $title } now?
+# Words in that message.
+shell-library-delete-words = The file is deleted and cannot be brought back. Its status and collections are kept.
+# Main button of that message.
+shell-library-delete-button = Delete
+# Tick box in that message, shown only when KOReader has notes for the book. Off unless ticked.
+shell-library-delete-notes = Also Delete KOReader's Notes and Highlights
+# Tick box in that message, shown only when the reader is signed in to CrossPoint Sync. Off unless ticked.
+shell-library-delete-sync = Also Remove from CrossPoint Sync
+# Removed books page, when CrossPoint Sync could not be reached; the book was kept.
+shell-library-sync-failed = CrossPoint Sync could not be reached, so the book was not deleted. Try again when Wi-Fi is on.
+# Removed books list when there are none.
+shell-library-none-removed = No books are removed.
+# Heading of the removed books list.
+shell-library-removed-count = { $count ->
+    [one] 1 removed book
+   *[other] { $count } removed books
+}
+
+## Settings tab (docs/10 "Home: Settings tab", docs/20 "Settings in version 1", Settings.png)
+
+# The language's own name, as listed on Settings > Language. Translators: the name of your language, in your language.
+shell-language-name = English
+# Settings group heading.
+shell-settings-home-reading = Home and Reading
+# Settings group heading.
+shell-settings-screen = Screen
+# Settings group heading.
+shell-settings-device = This Device
+# Settings list: heading of the group with Wi-Fi.
+shell-settings-connections = Connections
+# Wi-Fi page: shown when the device has no Wi-Fi that Kore Ink can use.
+shell-wifi-none = No Wi-Fi was found on this device.
+# Wi-Fi page: shown while Wi-Fi is on and no network has been found yet.
+shell-wifi-looking = Looking for networks.
+# Wi-Fi page: heading above the networks in range.
+shell-wifi-networks = Networks
+# Wi-Fi page: button that looks for networks again.
+shell-wifi-look-again = Look Again
+# Wi-Fi page: beside the network in use.
+shell-wifi-connected = Connected
+# Wi-Fi page: beside a network joined before, whose password is kept.
+shell-wifi-saved = Saved
+# Wi-Fi page: beside a network that needs no password.
+shell-wifi-open = No Password
+# Joining a network: the password field.
+shell-wifi-password = Password
+# Joining a network: the main button.
+shell-wifi-join = Join
+# Title of the message for joining a network. { $network } is its name.
+shell-wifi-join-title = Join { $network }?
+# Words in that message.
+shell-wifi-join-words = The password is kept, so the device joins this network by itself next time.
+# Title of the message for forgetting the network in use. { $network } is its name.
+shell-wifi-forget-title = Forget { $network }?
+# Words in that message.
+shell-wifi-forget-words = The device leaves this network and forgets its password.
+# Main button of that message.
+shell-wifi-forget = Forget
+# Wi-Fi page, while joining. { $network } is the network's name.
+shell-wifi-joining = Joining { $network }…
+# Wi-Fi page, after joining.
+shell-wifi-joined = Connected to { $network }.
+# Wi-Fi page, when joining did not work after a few seconds.
+shell-wifi-not-joined = Could not join { $network }. Check the password and try again.
+# Wi-Fi page, when the system refused at once. { $reason } is a technical detail in English.
+shell-wifi-failed = Could not join { $network }: { $reason }
+# Settings row and page title: which app opens each kind of book.
+shell-settings-default-reader = Default Reader
+# Settings row and page title: what the Books tab shows.
+shell-settings-home-page = Home Page
+# Settings > Home Page: the page with Continue Reading and a grid of recent books.
+shell-home-book-list = Book List
+# Settings > Home Page: the page with the book being read, large, and four recent books.
+shell-home-current-book = Current Book
+# Settings > Home Page: under a page's name, where the page comes from.
+shell-home-built-in = Built In
+# Settings > Home Page: heading above the switches for each part of the home page.
+shell-home-sections = Sections
+# Settings > Home Page: row and page title for putting the sections in another order.
+shell-home-order = Change the Order
+# Change the Order: name of the button that moves a section one place up.
+shell-home-move-up = Move { $section } Up
+# Change the Order: name of the button that moves a section one place down.
+shell-home-move-down = Move { $section } Down
+# Settings > Home Page, when the choice could not be saved.
+shell-home-not-saved = Could not save the home page. Try again.
+# Settings row and page title: the folders books are found in.
+shell-settings-book-folders = Book Folders
+# Settings > Book folders row value: how many folders. { $count } is a number.
+shell-settings-folders-count = { $count ->
+    [one] 1 folder
+   *[other] { $count } folders
+}
+# Settings row: dark mode, a switch.
+shell-settings-dark = Dark Mode
+# Settings row and page title: the interface language.
+shell-settings-language = Language
+# Settings list: the group with fonts and the size of everything.
+shell-settings-text-size = Text and Size
+# Settings list: the row that opens the Fonts page. Its value is Kore Ink's font.
+shell-settings-fonts = Fonts
+# Settings list and page title: makes everything larger or smaller together (docs/10).
+shell-settings-everything = Size of Everything
+# Size of everything: the words under the title.
+shell-size-words = Makes buttons, icons and text larger together, here and in apps. Easier to tap, with less on each page.
+# Size of everything: the largest size, 150%.
+shell-size-largest = Largest
+# Size of everything: shown when Small is chosen.
+shell-size-small-note = At this size some buttons are smaller than is easy to tap.
+# Size of everything: row that opens Fonts, for making only the text larger.
+shell-size-text-only = Text Size Only
+# Size of everything: note at the bottom.
+shell-size-books-note = Books keep their own text size, set in the reading menu.
+# Settings list and page title: sleep, the cover and the battery.
+shell-settings-sleep-battery = Sleep and Battery
+# Title of the sleep screen window, for screen readers.
+shell-sleep-title = Asleep
+# Sleep and battery: heading of the sleep group.
+shell-sleep-group = Sleep
+# Sleep and battery: row and page title for how long without a touch before sleeping.
+shell-sleep-after = Sleep After
+# Sleep after: never sleep by itself.
+shell-sleep-never = Never
+# Sleep after: a number of minutes.
+shell-sleep-minutes = { $minutes ->
+    [one] 1 minute
+   *[other] { $minutes } minutes
+}
+# Sleep after: one hour.
+shell-sleep-hour = 1 Hour
+# Sleep and battery: switch, shown only on devices with a cover.
+shell-sleep-cover-sleeps = Sleep When the Cover Closes
+# Sleep and battery: switch, shown only on devices with a cover.
+shell-sleep-cover-wakes = Wake When the Cover Opens
+# Sleep and battery: heading of the battery group.
+shell-sleep-battery-group = Battery
+# Sleep and battery: the battery's charge now.
+shell-sleep-battery-now = Now
+# Window title of the low battery notice, read by screen readers.
+shell-battery-title-window = Low Battery
+# Low battery notice: its title. { $percent } is the battery's charge, such as 20.
+shell-battery-title = Battery { $percent }%
+# Low battery notice, the first time. { $again } is when the next notice comes, such as 10.
+shell-battery-soon-again = Charge soon. You will be told again at { $again }%.
+# Low battery notice, the last time.
+shell-battery-soon = Charge soon. The device turns off by itself at 3%.
+# Low battery notice: button that opens Settings > Sleep and Battery.
+shell-battery-change = Change This
+# Low battery notice: button that closes the notice.
+shell-battery-keep = Keep Reading
+# On the sleep picture when the battery is empty and the device turns off.
+shell-battery-charge = Charge to continue
+# Sleep and battery: heading of the low battery group.
+shell-battery-low-group = Low Battery
+# Sleep and battery: switch for the low battery notices.
+shell-battery-notices = Low Battery Notices
+# Sleep and battery: when the first notice comes, in percent.
+shell-battery-first = First At
+# Sleep and battery: when the second notice comes, in percent; always lower than First At.
+shell-battery-again = Again At
+# Settings list and page title: what the screen shows while asleep.
+shell-sleep-screen = Sleep Screen
+# Sleep screen: the cover of the book being read.
+shell-sleep-picture-cover = Book Cover
+# Sleep screen: the screen stays as it was.
+shell-sleep-picture-page = The Page I Was On
+# Sleep screen: note under The page I was on.
+shell-sleep-picture-page-note = Anyone nearby can read it.
+# Sleep screen: a white screen.
+shell-sleep-picture-blank = Blank
+# Sleep screen: switch for the box of information on the picture.
+shell-sleep-extra = Extra Information
+# Sleep screen: show the book's title.
+shell-sleep-extra-title = Book Title
+# Sleep screen: show how to wake the device.
+shell-sleep-extra-wake = How to Wake
+# Sleep screen: show the battery.
+shell-sleep-extra-battery = Battery
+# Sleep screen: show when it went to sleep.
+shell-sleep-extra-time = When It Went to Sleep
+# On the sleep picture: how to wake.
+shell-sleep-wake-power = Press power to wake
+# On the sleep picture, after the cover closed: how to wake.
+shell-sleep-wake-cover = Open the cover to wake
+# On the sleep picture: the battery.
+shell-sleep-battery = Battery { $percent }%
+# On the sleep picture: when it went to sleep, such as 22:40.
+shell-sleep-since = Asleep since { $time }
+# Fonts page: title.
+shell-fonts-title = Fonts
+# Fonts page: heading of the group for Kore Ink's own text.
+shell-fonts-koreink = Kore Ink
+# Fonts page: the row that opens a list of fonts.
+shell-fonts-font = Font
+# Fonts page: switch that makes text bold.
+shell-fonts-bold = Bold Text
+# Fonts page: the bold switch for books, named for screen readers.
+shell-fonts-book-bold = Bold Text for Books
+# Fonts page: row with the sizes of Kore Ink's text.
+shell-fonts-text-size = Text Size
+# Fonts page: a text size, 90%.
+shell-fonts-small = Small
+# Fonts page: the usual text size.
+shell-fonts-normal = Normal
+# Fonts page: a text size, 115%.
+shell-fonts-large = Large
+# Fonts page: a text size, 130%.
+shell-fonts-larger = Larger
+# Fonts page: heading of the group for the font of books and articles.
+shell-fonts-books = Books and Articles
+# Fonts page: switch that tells readers which font to use for books.
+shell-fonts-offer = Offer This Font to Readers
+# Fonts page: heading of the list of installed readers.
+shell-fonts-readers = Readers
+# Fonts page: beside a reader that uses the font chosen here.
+shell-fonts-uses-this = Uses this font
+# Fonts page: beside a reader that has its own font setting.
+shell-fonts-uses-own = Uses its own setting
+# Title of the list of fonts for Kore Ink.
+shell-fonts-ui-title = Font for Kore Ink
+# Font list for Kore Ink: a sample line in the chosen font, using tab names.
+shell-fonts-ui-sample = Books, Library, Settings
+# Font list for Kore Ink: letters and digits that some fonts make look alike. Keep as it is unless your script has its own lookalikes.
+shell-fonts-ui-letters = 0O 1lI 5S 8B
+# Title of the list of fonts for books and articles.
+shell-fonts-book-title = Font for Books and Articles
+# Note beside Atkinson Hyperlegible.
+shell-fonts-note-clear = Clear letters
+# Note beside OpenDyslexic. A choice, not a treatment (docs/15).
+shell-fonts-note-dyslexia = Made for dyslexia
+# Note beside Lexend.
+shell-fonts-note-easier = Easier to read
+# Note beside Noto Sans.
+shell-fonts-note-languages = Most languages
+# Settings row and page title: free space, and the date and time.
+shell-settings-storage = Storage and Time
+# Settings row and page title: the Kore Ink version.
+shell-settings-about = About
+# Settings > About: the version, as in "Version 0.1.0". { $version } is the version.
+shell-settings-version = Version { $version }
+# Settings > Default reader: a segment for EPUB books.
+shell-settings-format-epub = EPUB
+# Settings > Default reader: a segment for PDF files.
+shell-settings-format-pdf = PDF
+# Settings > Default reader: a segment for comic books (CBZ).
+shell-settings-format-comics = Comics
+# Settings > Default reader: a segment for other book formats, such as FB2, MOBI and DjVu.
+shell-settings-format-other = Other
+# Settings > Book folders: under the main folder, where downloads go.
+shell-settings-folder-main = Downloaded books go here
+# Settings > Book folders: under a folder that is not there now, such as a card taken out.
+shell-settings-folder-missing = Not found now
+# Settings > Book folders: the button that stops using a folder. The files stay.
+shell-settings-folder-remove = Remove
+# Settings > Book folders: the Remove button's name for screen readers. { $folder } is the folder.
+shell-settings-folder-remove-named = Remove { $folder }
+# Settings > Book folders: the button that adds a folder, and the title of the page that chooses it.
+shell-settings-folder-add = Add a Folder
+# Settings > Book folders: the note under the list.
+shell-settings-folders-note = Books in these folders and the folders inside them show in Books and Library. Removing a folder here leaves its files where they are.
+# Add a folder: the first choice, the person's own folder.
+shell-settings-folder-home = Home Folder
+# Add a folder: the button that adds the folder shown.
+shell-settings-folder-use = Use This Folder
+# Add a folder: when the folder shown has no folders inside.
+shell-settings-folder-none-inside = There are no folders inside this one.
+# Settings > Language: the note under the list.
+shell-settings-language-note = Kore Ink starts again in the language you choose. Apps use it the next time they open.
+# Settings > Storage and time: group heading.
+shell-settings-storage-heading = Storage
+# Settings > Storage and time: free space.
+shell-settings-free = Free
+# Settings > Storage and time: the size of the storage.
+shell-settings-size = Size
+# Settings > Storage and time: group heading.
+shell-settings-time-heading = Time
+# Settings > Storage and time: the date and time now.
+shell-settings-time = Date and Time
+# Settings > Storage and time: the time zone, such as Asia/Jerusalem.
+shell-settings-zone = Time Zone
+# Settings > Storage and time: the note under the list.
+shell-settings-time-note = The time is set by the system. It changes by itself when the device connects to the internet.
+# A size in gigabytes, as in "21 GB". { $size } is a number.
+shell-settings-gb = { $size } GB
+# A size in gigabytes with one decimal, as in "2.5 GB". { $whole } and { $tenths } are numbers.
+shell-settings-gb-tenths = { $whole }.{ $tenths } GB
+# A size in megabytes, as in "800 MB". { $size } is a number.
+shell-settings-mb = { $size } MB
+# Settings > About: the first row, Kore Ink's name; its value is the version.
+shell-settings-about-name = Kore Ink
+
+## Licenses and credits (docs/14, Licenses.png, LicenseText.png)
+
+# Settings > About row, and the title of its page.
+shell-credits-title = Licenses and Credits
+# Licenses and credits: the words above the list.
+shell-credits-intro = Kore Ink is free software, under the MIT or Apache 2.0 license. It stands on the work of these projects. Thank you.
+# Licenses and credits: the button that writes every license into one text file.
+shell-credits-save = Save All as a File
+# Licenses and credits: shown after saving. { $file } is where the file is.
+shell-credits-saved = Saved as { $file }.
+# Licenses and credits: Kore Ink's license, in short.
+shell-credits-mit-apache = MIT or Apache 2.0
+# One project's page: its version.
+shell-credits-version = Version
+# One project's page: its website.
+shell-credits-website = Website
+# What Kore Ink is used for, under its name in the list.
+shell-credits-koreink = This interface
+# What Smithay is used for.
+shell-credits-smithay = Draws and manages the screen
+# What GTK is used for.
+shell-credits-gtk = Buttons, lists and text
+# What gtk4-layer-shell is used for.
+shell-credits-layer-shell = The top bar and quick settings over apps
+# What Phosphor Icons are used for.
+shell-credits-phosphor = All icons
+# What the Atkinson Hyperlegible font is used for.
+shell-credits-atkinson = Kore Ink's font
+# What the Literata font is used for.
+shell-credits-literata = Font for books
+# What the Noto Sans CJK font is used for.
+shell-credits-noto-cjk = Chinese, Japanese and Korean text
+# What the built-in reader is used for.
+shell-credits-reader = Book pages in the built-in reader
+# What KOReader is used for.
+shell-credits-koreader = Many formats and detailed controls
+# What Squeekboard is used for.
+shell-credits-squeekboard = On-screen keyboard
+
+## First start (docs/18, SetupLanguage.png, SetupCatalogs.png, SetupReading.png, Tour.png)
+
+# Top of each first start step. { $step } and { $steps } are numbers.
+shell-setup-step-count = Step { $step } of { $steps }
+# Top of each tour slide. { $slide } and { $slides } are numbers.
+shell-setup-tour-count = Tour, { $slide } of { $slides }
+# The button that skips this step.
+shell-setup-skip = Skip
+# Said by screen readers about Skip.
+shell-setup-skip-hold = Hold to skip everything.
+# The button to the step before.
+shell-setup-back = Back
+# The button to the next step.
+shell-setup-next = Next
+# The last button of the tour, which ends first start.
+shell-setup-start-reading = Start Reading
+# Step: language, title.
+shell-setup-language-title = Choose Your Language
+# Step: language, under the title.
+shell-setup-language-words = You can change everything here later in Settings.
+# Step: Wi-Fi, title.
+shell-setup-wifi-title = Connect to Wi-Fi
+# Step: Wi-Fi, the button shown while Wi-Fi is off.
+shell-setup-wifi-on = Turn On Wi-Fi
+# Step: catalogs, title.
+shell-setup-catalogs-title = Where do your books come from?
+# Step: catalogs, under the title.
+shell-setup-catalogs-words = Turn on what you use. More can be added in Catalog.
+# Step: catalogs, a row: free books.
+shell-setup-free-books = Free Books
+# Step: catalogs, under Free books.
+shell-setup-free-books-note = Public domain, no account
+# Step: catalogs, a row: the person's own OPDS server.
+shell-setup-own-server = My Own Server
+# Step: catalogs, under My own server.
+shell-setup-own-server-note = OPDS address
+# Step: reading comfort, title.
+shell-setup-comfort-title = Make It Comfortable
+# Step: reading comfort, under the title.
+shell-setup-comfort-words = This is how your books will look.
+# Step: reading comfort, the sample text, in the font and size chosen.
+shell-setup-sample = The clock over the harbor office had been wrong for eleven years, and nobody in the town would hear of mending it. Boats left by it. Children were called home by it. When the new harbormaster climbed the stair with a key in her hand, the whole quay came out to watch.
+# Step: reading comfort, a row: text size of books.
+shell-setup-text-size = Text Size
+# Step: reading comfort, a text size, as in "12 pt". { $size } is a number.
+shell-setup-points = { $size } pt
+# Step: reading comfort, a row: the font of books.
+shell-setup-font = Font
+# Step: reading comfort, a row: light or dark.
+shell-setup-look = Look
+# Step: reading comfort, black text on white.
+shell-setup-light = Light
+# Step: reading comfort, white text on black.
+shell-setup-dark = Dark
+# Tour slide title: Home.
+shell-tour-home = Home
+# Tour slide words: Home.
+shell-tour-home-words = Books shows what you read now. Library has all your books, sorted your way.
+# Tour slide title: Settings.
+shell-tour-settings = Settings
+# Tour slide words: Settings.
+shell-tour-settings-words = The gear at the end of the tabs opens Settings.
+# Tour slide title: quick settings.
+shell-tour-quick = Quick Settings
+# Tour slide words: quick settings.
+shell-tour-quick-words = Tap the top bar. Dark mode and the screen's settings are there.
+# Tour slide title: the reading menu.
+shell-tour-reading = The Reading Menu
+# Tour slide words: the reading menu.
+shell-tour-reading-words = Tap the middle of a page. Getting around is at the top. How the page looks is at the bottom.
+
+# Settings row and page title: dictionaries for looking up words in books (docs/17).
+shell-dict-title = Dictionaries
+# Value of that row: how many are installed.
+shell-dict-count = { $count ->
+    [0] None
+    [one] 1 dictionary
+   *[other] { $count } dictionaries
+}
+# Dictionaries page heading over the installed ones.
+shell-dict-on-device = On This Device
+# Dictionaries page button: add one.
+shell-dict-add = Add
+# Dictionaries page when none is installed.
+shell-dict-none = No dictionaries yet. Add one to look up words by holding them in a book.
+# Under a dictionary's name: how many words it has.
+shell-dict-words = { $count ->
+    [one] 1 word
+   *[other] { $count } words
+}
+# Button on a dictionary, for screen readers. { $name } is the dictionary's name.
+shell-dict-move-up = Move { $name } Up
+# Dictionaries page heading.
+shell-dict-looking-up = Looking Up Words
+# Row and page title: the first dictionary for books in a language. { $language } is that language's name.
+shell-dict-first-for = First for Books in { $language }
+# Language name for that row.
+shell-dict-lang-en = English
+# Language name for that row.
+shell-dict-lang-he = Hebrew
+# Value and choice when no dictionary comes first.
+shell-dict-first-none = None
+# Switch: show similar words when the word itself is not found.
+shell-dict-similar = Similar Words Too
+# Switch: keep a list of words looked up.
+shell-dict-history = Keep a List of Words I Look Up
+# Button: delete that list.
+shell-dict-clear-history = Clear the List of Words
+# After clearing it.
+shell-dict-history-cleared = The list of words looked up is cleared.
+# When the settings file could not be written.
+shell-dict-not-saved = The dictionary settings could not be saved.
+# Page title: adding a dictionary.
+shell-dict-add-title = Add a Dictionary
+# Row, and the folder picker's title: add a dictionary from files on this device.
+shell-dict-from-file = Add from a File
+# Value of that row: the file format.
+shell-dict-stardict = StarDict
+# Folder picker's button. { $name } is the dictionary in the folder shown.
+shell-dict-add-this = Add { $name }
+# Folder picker's button when the folder holds no dictionary.
+shell-dict-add-none-here = No Dictionary in This Folder
+# After adding one. { $name } is its name.
+shell-dict-added = { $name } is added.
+# When one with the same name is already installed.
+shell-dict-already = That dictionary is already on this device.
+# When the files could not be copied.
+shell-dict-not-copied = The dictionary's files could not be copied.
+
+# Quick settings action: opens the Screen panel.
+shell-action-screen = Screen
+# Screen panel title, and its window's name.
+shell-screen-title = Screen
+# Screen panel close button, for screen readers.
+shell-screen-close = Close the Screen Panel
+# Screen panel heading: the refresh mode.
+shell-screen-refresh = Refresh
+# Refresh modes: best quality, the usual one, faster with some ghosting, fastest for scrolling and drawing.
+shell-screen-crisp = Crisp
+# Refresh modes: best quality, the usual one, faster with some ghosting, fastest for scrolling and drawing.
+shell-screen-balanced = Balanced
+# Refresh modes: best quality, the usual one, faster with some ghosting, fastest for scrolling and drawing.
+shell-screen-fast = Fast
+# Refresh modes: best quality, the usual one, faster with some ghosting, fastest for scrolling and drawing.
+shell-screen-fastest = Fastest
+# What each refresh mode is for, beside the heading.
+shell-screen-crisp-about = For pictures
+# What each refresh mode is for, beside the heading.
+shell-screen-balanced-about = For reading
+# What each refresh mode is for, beside the heading.
+shell-screen-fast-about = For scrolling
+# What each refresh mode is for, beside the heading.
+shell-screen-fastest-about = For drawing and video
+# Screen panel heading: how color is shown, on color panels.
+shell-screen-color = Color
+# Color modes.
+shell-screen-natural = Natural
+# Color modes.
+shell-screen-vivid = Vivid
+# Color modes.
+shell-screen-gray = Gray
+# What each color mode does, beside the heading.
+shell-screen-natural-about = Close to the original
+# What each color mode does, beside the heading.
+shell-screen-vivid-about = Stronger, less exact
+# What each color mode does, beside the heading.
+shell-screen-gray-about = No color
+# Screen panel sliders.
+shell-screen-contrast = Contrast
+# Screen panel sliders.
+shell-screen-strength = Color Strength
+# Screen panel row: a full clean of the screen every few page turns in readers.
+shell-screen-clean-every = Full Clean Every
+# Its value. { $count } is a number of page turns.
+shell-screen-pages = { $count ->
+    [one] 1 page
+   *[other] { $count } pages
+}
+# Screen panel: changes apply to the app in front, or to all apps.
+shell-screen-this-app = Only This App
+# Screen panel: changes apply to the app in front, or to all apps.
+shell-screen-all-apps = All Apps
+
+# Dictionary download list: the one choice, a language; the list shows every dictionary with it on either side. { $language } is a language, or Any.
+shell-dict-language = Language: { $language }
+# Title of the page that chooses that language.
+shell-dict-language-title = Dictionary Language
+# Dictionary download list: any language.
+shell-dict-any = Any
+# A dictionary on the download list, such as "English to French".
+shell-dict-pair = { $from } to { $to }
+# Under a dictionary on the download list: its licence and size, such as "GNU GPL 2.0 or Later, 1 MB".
+shell-dict-licence-size = { $licence }, { $size }
+# Licence names. { $version } is a number such as 2.0.
+shell-licence-gpl = GNU GPL { $version }
+# Licence names. { $version } is a number such as 1.2.
+shell-licence-fdl = GNU FDL { $version }
+# Licence names. { $version } is a number such as 3.0.
+shell-licence-by-sa = CC BY-SA { $version }
+# A licence that also allows its later versions.
+shell-licence-or-later = { $licence } or Later
+# Two licences that both apply.
+shell-licence-and = { $first } and { $second }
+# Dictionary download list: a dictionary already on this device.
+shell-dict-on-device-short = On Device
+# Dictionary download list: a dictionary being downloaded.
+shell-dict-downloading = Downloading…
+# Dictionary download list: the button.
+shell-dict-download = Download
+# Name of a Download button, for screen readers. { $name } is a dictionary such as English to French.
+shell-dict-download-this = Download { $name }
+# Dictionary download list: no dictionary for the languages chosen.
+shell-dict-none-to-download = No dictionary to download for these languages.
+# A download failed for lack of a network.
+shell-dict-offline = { $name } could not be downloaded. Check that Wi-Fi is on and try again.
+# A download failed at the server.
+shell-dict-server = { $name } could not be downloaded right now. Try again later.
+# A download was not the file listed, so it was not added.
+shell-dict-not-the-file = The download of { $name } was not the file expected, so it was not added.
+# Language name, on the dictionary download list.
+shell-lang-afr = Afrikaans
+# Language name, on the dictionary download list.
+shell-lang-ara = Arabic
+# Language name, on the dictionary download list.
+shell-lang-ast = Asturian
+# Language name, on the dictionary download list.
+shell-lang-bre = Breton
+# Language name, on the dictionary download list.
+shell-lang-bul = Bulgarian
+# Language name, on the dictionary download list.
+shell-lang-cat = Catalan
+# Language name, on the dictionary download list.
+shell-lang-ces = Czech
+# Language name, on the dictionary download list.
+shell-lang-ckb = Sorani Kurdish
+# Language name, on the dictionary download list.
+shell-lang-cym = Welsh
+# Language name, on the dictionary download list.
+shell-lang-dan = Danish
+# Language name, on the dictionary download list.
+shell-lang-deu = German
+# Language name, on the dictionary download list.
+shell-lang-ell = Greek
+# Language name, on the dictionary download list.
+shell-lang-eng = English
+# Language name, on the dictionary download list.
+shell-lang-fra = French
+# Language name, on the dictionary download list.
+shell-lang-gla = Scottish Gaelic
+# Language name, on the dictionary download list.
+shell-lang-gle = Irish
+# Language name, on the dictionary download list.
+shell-lang-hin = Hindi
+# Language name, on the dictionary download list.
+shell-lang-hrv = Croatian
+# Language name, on the dictionary download list.
+shell-lang-hun = Hungarian
+# Language name, on the dictionary download list.
+shell-lang-isl = Icelandic
+# Language name, on the dictionary download list.
+shell-lang-ita = Italian
+# Language name, on the dictionary download list.
+shell-lang-jpn = Japanese
+# Language name, on the dictionary download list.
+shell-lang-kha = Khasi
+# Language name, on the dictionary download list.
+shell-lang-kmr = Kurmanji Kurdish
+# Language name, on the dictionary download list.
+shell-lang-kur = Kurdish
+# Language name, on the dictionary download list.
+shell-lang-lat = Latin
+# Language name, on the dictionary download list.
+shell-lang-lit = Lithuanian
+# Language name, on the dictionary download list.
+shell-lang-mkd = Macedonian
+# Language name, on the dictionary download list.
+shell-lang-nld = Dutch
+# Language name, on the dictionary download list.
+shell-lang-nno = Norwegian Nynorsk
+# Language name, on the dictionary download list.
+shell-lang-nob = Norwegian Bokmål
+# Language name, on the dictionary download list.
+shell-lang-oci = Occitan
+# Language name, on the dictionary download list.
+shell-lang-pol = Polish
+# Language name, on the dictionary download list.
+shell-lang-por = Portuguese
+# Language name, on the dictionary download list.
+shell-lang-rom = Romanian
+# Language name, on the dictionary download list.
+shell-lang-rus = Russian
+# Language name, on the dictionary download list.
+shell-lang-san = Sanskrit
+# Language name, on the dictionary download list.
+shell-lang-slk = Slovak
+# Language name, on the dictionary download list.
+shell-lang-slv = Slovenian
+# Language name, on the dictionary download list.
+shell-lang-spa = Spanish
+# Language name, on the dictionary download list.
+shell-lang-srp = Serbian
+# Language name, on the dictionary download list.
+shell-lang-swe = Swedish
+# Language name, on the dictionary download list.
+shell-lang-swh = Swahili
+# Language name, on the dictionary download list.
+shell-lang-tur = Turkish
+# Language name, on the dictionary download list.
+shell-lang-wol = Wolof
+
+# Settings row and page title.
+shell-buttons-title = Page Turn Buttons
+# Settings row value: the buttons are reversed.
+shell-buttons-reversed = Reversed
+# Settings row value: the buttons are as they come.
+shell-buttons-standard = Standard
+# Page Turn Buttons: the group for the device's own buttons.
+shell-buttons-this-device = This Device
+# Page Turn Buttons switch: next page becomes the upper or left button.
+shell-buttons-reverse = Reverse the Buttons
+# Page Turn Buttons switch: the buttons change roles when the screen turns.
+shell-buttons-follow = Follow How I Hold It
+# Page Turn Buttons row, and the title of its page.
+shell-buttons-setup = Set Up by Pressing
+# Page Turn Buttons page, about remotes.
+shell-buttons-remote-about = For a page turner or another device with keys, use Set Up by Pressing. It is remembered when it connects again.
+# Set Up by Pressing: the first step.
+shell-buttons-press-next = Press the button for next page
+# Set Up by Pressing: the second step.
+shell-buttons-press-previous = Now press the button for previous page
+# Set Up by Pressing: which device the first button was on. { $device } is its name.
+shell-buttons-got-next = Next page is set, on { $device }.
+# Set Up by Pressing: finished.
+shell-buttons-done = The buttons are set up
+# Set Up by Pressing: where they were saved. { $device } is the device's name.
+shell-buttons-saved = They are saved for { $device }, and used from now on.
+# Set Up by Pressing: the second button came from another device, or was the same one.
+shell-buttons-same-device = Press a different button on the same device.
+# Page turn button settings could not be saved.
+shell-buttons-not-saved = The button settings could not be saved.
+# Page Turn Buttons: the tab for page turners and other devices with keys.
+shell-buttons-remote = Remote
+# Page Turn Buttons picture key: the filled button.
+shell-buttons-next-page = Next Page
+# Page Turn Buttons picture key: the outlined button.
+shell-buttons-previous-page = Previous Page
+# Page Turn Buttons: turns the picture of the device a quarter turn.
+shell-buttons-turn = Turn the Device
+# Title of the page that sets up buttons by pressing them.
+shell-buttons-setup-title = Set Up Buttons
+# Set Up Buttons: which step. { $step } is 1 or 2.
+shell-buttons-step = Step { $step } of 2
+# Set Up Buttons: leave without saving.
+shell-buttons-cancel = Cancel
+# Set Up Buttons: leave once finished.
+shell-buttons-finished = Done
+# Settings row and page title.
+shell-keyboard-title = Keyboard
+# Keyboard page heading.
+shell-keyboard-on-screen = On-Screen Keyboard
+# Keyboard row, and the title of the page that chooses it.
+shell-keyboard-app = Keyboard App
+# Keyboard app choice: no on-screen keyboard.
+shell-keyboard-none = None
+# Under the Squeekboard choice.
+shell-keyboard-about-squeekboard = Standard. Many languages, and its size and languages are set here.
+# Under the wvkbd choice.
+shell-keyboard-about-wvkbd = Small and simple. Uses its own settings.
+# Under the None choice.
+shell-keyboard-about-none = For a real keyboard. Without one, Squeekboard opens.
+# Keyboard App page, under the choices.
+shell-keyboard-app-about = Size, languages and layouts are set on the Keyboard page.
+# Keyboard switch: the keyboard opens by itself.
+shell-keyboard-open-on-tap = Open When I Tap a Text Field
+# Keyboard row: the keyboard's height.
+shell-keyboard-size = Size
+# Keyboard size choices.
+shell-keyboard-small = Small
+# Keyboard size choices.
+shell-keyboard-normal = Normal
+# Keyboard size choices.
+shell-keyboard-large = Large
+# Keyboard page, when the app has its own settings.
+shell-keyboard-own-settings = This keyboard app has its own settings for size and languages.
+# Keyboard page, after the chosen app failed three times.
+shell-keyboard-fell-back = The chosen keyboard app stopped working three times, so Squeekboard is used instead.
+# Keyboard page heading: the on-screen keyboard's languages.
+shell-keyboard-languages = Languages
+# Keyboard page: adds a language.
+shell-keyboard-add = Add
+# Keyboard page, with no languages chosen.
+shell-keyboard-languages-none = The keyboard uses the system's language. Add one to choose.
+# Keyboard language row value: the layout as it comes.
+shell-keyboard-standard = Standard
+# Title of the page that adds a keyboard language.
+shell-keyboard-add-title = Add a Language
+# Keyboard language page: move it up the list.
+shell-keyboard-move-up = Move Up
+# Keyboard language page: remove it.
+shell-keyboard-remove = Remove
+# Keyboard language page, under its rows.
+shell-keyboard-edit-later = Editing the keys of a layout comes in a later version.
+# Keyboard page heading.
+shell-keyboard-other = Other Keyboards
+# Keyboard row, and the title of its page.
+shell-keyboard-real = Bluetooth and USB Keyboards
+# Real keyboard layout choice: the system's own.
+shell-keyboard-system = System Standard
+# Two keyboard languages together, such as "English and Hebrew".
+shell-keyboard-and = { $first } and { $second }
+# Under the choice with several languages.
+shell-keyboard-switch = Switch with Alt and Shift
+# Keyboard row, and the title of its page.
+shell-keyboard-try = Try It
+# Try It page: the field's label.
+shell-keyboard-try-field = Type Here
+# Try It page: the hint in the empty field.
+shell-keyboard-try-hint = Anything you like
+# Keyboard settings could not be saved.
+shell-keyboard-not-saved = The keyboard settings could not be saved.
+# Language name, on the dictionary download list and keyboard languages.
+shell-lang-heb = Hebrew
+# Language name, on the dictionary download list and keyboard languages.
+shell-lang-ukr = Ukrainian
+# Recents: its title.
+shell-recents-title = Open Apps
+# Recents: close the list, for screen readers.
+shell-recents-close = Close the List of Open Apps
+# Recents with no app open.
+shell-recents-none = No apps are open.
+# Recents: apps left off the list. { $count } is a number.
+shell-recents-more = { $count ->
+    [one] And 1 more
+   *[other] And { $count } more
+}
+# Recents row, for screen readers. { $name } is the window's title.
+shell-recents-open = Go to { $name }
+# Recents close button, for screen readers. { $name } is the window's title.
+shell-recents-close-app = Close { $name }

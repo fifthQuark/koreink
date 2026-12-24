@@ -82,6 +82,28 @@ pub fn page_buttons() -> (crate::buttons::Buttons, Vec<PathBuf>) {
     (Buttons::new(&files, &device_compatible(), chosen), bad)
 }
 
+/// The layouts for real keyboards from `~/.config/koreink/keyboard.toml`, such as `us,il`:
+/// `hardware_layout = "us,il"`. Only plain layout names are taken.
+pub fn keyboard_layout() -> Option<String> {
+    let path = crate::gesture::settings_path()?.with_file_name("keyboard.toml");
+    let text = read_small(&path, 4096)?;
+    let doc = text.parse::<toml_edit::DocumentMut>().ok()?;
+    let layout = doc.get("hardware_layout")?.as_str()?.to_owned();
+    valid_layout(&layout).then_some(layout)
+}
+
+/// Layout names are letters, digits, `_` and `-`, up to four separated by commas.
+pub fn valid_layout(layout: &str) -> bool {
+    !layout.is_empty()
+        && layout.len() <= 64
+        && layout.split(',').count() <= 4
+        && layout.split(',').all(|l| {
+            !l.is_empty()
+                && l.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        })
+}
+
 /// Where a profile was found, by path or by name (`mono16` also finds `generic-mono16.ini`).
 pub fn find_panel(name: &str) -> Option<PathBuf> {
     let direct = Path::new(name);
@@ -123,6 +145,14 @@ pub const FALLBACK_PANEL: &str = "generic-mono16";
 /// The device-tree `compatible` strings of this machine, most specific first. Empty without a
 /// device tree, as on PCs and virtual machines.
 pub fn device_compatible() -> Vec<String> {
+    // For the simulator: pretend to be a device, such as `onyx,gocolor7-gen2`.
+    if (cfg!(debug_assertions) || std::env::var_os("KOREINK_DEV").is_some())
+        && let Some(c) = std::env::var("KOREINK_COMPATIBLE")
+            .ok()
+            .filter(|c| !c.is_empty())
+    {
+        return vec![c];
+    }
     std::fs::read("/proc/device-tree/compatible")
         .map(|b| {
             b.split(|&c| c == 0)

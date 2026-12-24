@@ -23,7 +23,11 @@ inkmap = { path = "crates/inkmap" }
 png = "=0.18.1"
 serde_json = "=1.0.157"
 toml_edit = { version = "=0.25.22", default-features = false, features = ["parse"] }
+sha2 = { version = "=0.10.9", default-features = false }
+tar = { version = "=0.4.44", default-features = false }
+lzma-rs = { version = "=0.3.0", default-features = false }
 gtk4 = { version = "=0.11.5", features = ["v4_22"] }
+gtk4-layer-shell = "=0.9.0"
 rustix = { version = "=1.1.7", features = ["fs", "net", "std"] }
 
 [workspace.lints.rust]

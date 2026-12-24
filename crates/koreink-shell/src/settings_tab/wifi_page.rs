@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Settings > Wi-Fi (docs/10, "Home: Settings tab"; docs/20, "Buttons and connections"): Wi-Fi
+//! on or off, the networks in range, joining one with its password, and forgetting a saved one.
+//! NetworkManager keeps the passwords and joins saved networks by itself.
+
+use std::rc::Rc;
+use std::time::Duration;
+
+use gtk4::glib;
+use gtk4::prelude::*;
+use koreink_text::tr;
+
+use super::{Screen, SettingsTab};
+use crate::ui::{Group, Ui};
+use crate::wifi::{Network, Wifi};
+
+/// Networks shown in one box, so a long list can go on to the next page a box at a time.
+const ROWS_PER_GROUP: usize = 4;
+
+impl SettingsTab {
+    /// "Connected to Harbor Office", "On" or "Off", for the Wi-Fi row.
+    pub(super) fn wifi_words(&self, w: &Wifi) -> String {
+        let t = &self.text;
+        if !w.enabled() {
+            tr!(t, "shell-off")
+        } else if let Some(n) = w.connected() {
+            n
+        } else {
+            tr!(t, "shell-on")
+        }
+    }
+
+    pub(super) fn wifi_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, height: i32) {
+        let t = &self.text;
+        page.append(&self.title_row(ui, &tr!(t, "shell-tile-wifi")));
+        let Some(w) = self.wifi.clone() else {
+            page.append(&self.para(ui, &tr!(t, "shell-wifi-none")));
+            return;
+        };
+        let on = w.enabled();
+        let switch = ui.switch_row(&tr!(t, "shell-tile-wifi"), on);
+        if let Some(sw) = switch.last_child().and_downcast::<gtk4::ToggleButton>() {
+            let me = Rc::clone(self);
+            let w = w.clone();
+            sw.connect_toggled(move |b| {
+                w.set_enabled(b.is_active());
+                me.note.replace(None);
+                me.redraw_soon(Duration::from_millis(600));
+            });
+        }
+        let mut parts: Vec<gtk4::Widget> = vec![
+            ui.list(vec![Group {
+                heading: None,
+                rows: vec![switch.upcast()],
+            }])
+            .upcast(),
+        ];
+        if on {
+            let networks = w.networks();
+            if networks.is_empty() {
+                parts.push(self.para(ui, &tr!(t, "shell-wifi-looking")).upcast());
+            }
+            for (i, chunk) in networks.chunks(ROWS_PER_GROUP).enumerate() {
+                let rows = chunk
+                    .iter()
+                    .map(|n| self.network_row(ui, n).upcast())
+                    .collect();
+                parts.push(
+                    ui.list(vec![Group {
+                        heading: (i == 0).then(|| tr!(t, "shell-wifi-networks")),
+                        rows,
+                    }])
+                    .upcast(),
+                );
+            }
+            let again = ui.button(&tr!(t, "shell-wifi-look-again"), false);
+            let me = Rc::clone(self);
+            let w2 = w.clone();
+            again.connect_clicked(move |_| {
+                w2.scan();
+                me.redraw_soon(Duration::from_secs(3));
+            });
+            again.set_halign(gtk4::Align::Start);
+            parts.push(again.upcast());
+        }
+        let me = Rc::clone(self);
+        let go: Rc<dyn Fn(u32)> = Rc::new(move |n| {
+            me.sub_page.set(n);
+            me.redraw();
+        });
+        self.paged(ui, page, parts, height, &self.sub_page, go);
+    }
+
+    fn network_row(self: &Rc<Self>, ui: &Ui, n: &Network) -> gtk4::Button {
+        let t = &self.text;
+        let state = if n.active {
+            tr!(t, "shell-wifi-connected")
+        } else if n.saved.is_some() {
+            tr!(t, "shell-wifi-saved")
+        } else if !n.secured {
+            tr!(t, "shell-wifi-open")
+        } else {
+            String::new()
+        };
+        let row = ui.row(&n.ssid, &state, !n.active);
+        let me = Rc::clone(self);
+        let n = n.clone();
+        row.connect_clicked(move |_| {
+            if n.active {
+                me.open(Screen::WifiForget {
+                    ssid: n.ssid.clone(),
+                });
+            } else if n.saved.is_some() || !n.secured {
+                me.join(&n, None);
+            } else {
+                me.open(Screen::WifiJoin {
+                    ssid: n.ssid.clone(),
+                });
+            }
+        });
+        row
+    }
+
+    /// The password message over the Wi-Fi page.
+    pub(super) fn wifi_join_page(
+        self: &Rc<Self>,
+        ui: &Ui,
+        page: &gtk4::Box,
+        ssid: &str,
+        height: i32,
+    ) {
+        let _ = height;
+        let t = &self.text;
+        page.append(&self.title_row(ui, &tr!(t, "shell-tile-wifi")));
+        let field = ui.text_field(&tr!(t, "shell-wifi-password"), "");
+        let entry = field.last_child().and_downcast::<gtk4::Entry>();
+        if let Some(e) = &entry {
+            e.set_visibility(false);
+            e.set_input_purpose(gtk4::InputPurpose::Password);
+        }
+        let cancel = ui.button(&tr!(t, "shell-library-cancel"), false);
+        let join = ui.button(&tr!(t, "shell-wifi-join"), true);
+        let me = Rc::clone(self);
+        cancel.connect_clicked(move |_| me.back());
+        let me = Rc::clone(self);
+        let name = ssid.to_owned();
+        let typed = entry.clone();
+        let go = Rc::new(move || {
+            let pw = typed
+                .as_ref()
+                .map(|e| e.text().to_string())
+                .unwrap_or_default();
+            let network = me
+                .wifi
+                .as_ref()
+                .and_then(|w| w.networks().into_iter().find(|n| n.ssid == name));
+            me.stack.borrow_mut().pop();
+            if let Some(n) = network {
+                me.join(&n, Some(&pw));
+            } else {
+                me.redraw();
+            }
+        });
+        let g = go.clone();
+        join.connect_clicked(move |_| g());
+        if let Some(e) = &entry {
+            e.connect_activate(move |_| go());
+        }
+        let m = ui.message(
+            &tr!(t, "shell-wifi-join-title", network = ssid),
+            &tr!(t, "shell-wifi-join-words"),
+            Some(&field),
+            Some(&cancel),
+            &join,
+        );
+        self.overlay(page, &m);
+        if let Some(e) = entry {
+            e.grab_focus();
+        }
+    }
+
+    /// The question before forgetting the network in use.
+    pub(super) fn wifi_forget_page(
+        self: &Rc<Self>,
+        ui: &Ui,
+        page: &gtk4::Box,
+        ssid: &str,
+        height: i32,
+    ) {
+        let _ = height;
+        let t = &self.text;
+        page.append(&self.title_row(ui, &tr!(t, "shell-tile-wifi")));
+        let cancel = ui.button(&tr!(t, "shell-library-cancel"), false);
+        let forget = ui.button(&tr!(t, "shell-wifi-forget"), true);
+        let me = Rc::clone(self);
+        cancel.connect_clicked(move |_| me.back());
+        let me = Rc::clone(self);
+        let name = ssid.to_owned();
+        forget.connect_clicked(move |_| {
+            if let Some(w) = &me.wifi
+                && let Some(n) = w.networks().into_iter().find(|n| n.ssid == name)
+            {
+                w.forget(&n);
+            }
+            me.stack.borrow_mut().pop();
+            me.redraw_soon(Duration::from_millis(600));
+        });
+        let m = ui.message(
+            &tr!(t, "shell-wifi-forget-title", network = ssid),
+            &tr!(t, "shell-wifi-forget-words"),
+            None,
+            Some(&cancel),
+            &forget,
+        );
+        self.overlay(page, &m);
+    }
+
+    /// Join `n`, then say whether it worked once NetworkManager has had a moment.
+    fn join(self: &Rc<Self>, n: &Network, password: Option<&str>) {
+        let Some(w) = self.wifi.clone() else { return };
+        let t = &self.text;
+        let note = match w.join(n, password) {
+            Ok(()) => tr!(t, "shell-wifi-joining", network = n.ssid.as_str()),
+            Err(e) => tr!(
+                t,
+                "shell-wifi-failed",
+                network = n.ssid.as_str(),
+                reason = e
+            ),
+        };
+        self.note.replace(Some(note));
+        self.redraw();
+        let me = Rc::clone(self);
+        let name = n.ssid.clone();
+        glib::timeout_add_local_once(Duration::from_secs(5), move || {
+            let joined = me.wifi.as_ref().and_then(Wifi::connected);
+            let t = &me.text;
+            me.note
+                .replace(Some(if joined.as_deref() == Some(name.as_str()) {
+                    tr!(t, "shell-wifi-joined", network = name.as_str())
+                } else {
+                    tr!(t, "shell-wifi-not-joined", network = name.as_str())
+                }));
+            me.redraw();
+        });
+    }
+
+    /// Redraw after NetworkManager has had `wait` to change.
+    fn redraw_soon(self: &Rc<Self>, wait: Duration) {
+        let me = Rc::clone(self);
+        glib::timeout_add_local_once(wait, move || me.redraw());
+    }
+
+    /// A message at the bottom, over the page.
+    fn overlay(&self, page: &gtk4::Box, m: &gtk4::Box) {
+        m.set_valign(gtk4::Align::End);
+        m.set_vexpand(true);
+        page.append(m);
+    }
+}

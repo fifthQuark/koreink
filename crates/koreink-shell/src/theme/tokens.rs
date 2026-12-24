@@ -210,6 +210,12 @@ pub struct Tokens {
     pub font: Option<String>,
     /// Bold headings.
     pub bold_headings: bool,
+    /// All of Kore Ink's text in bold, from Settings > Fonts (docs/15).
+    pub bold_text: bool,
+    /// The font offered to readers for books and articles, or `None` when it is not offered.
+    pub reading_font: Option<String>,
+    /// Books in bold, for readers that follow the offered font.
+    pub reading_bold: bool,
     /// Icon theme.
     pub icons: String,
     /// Cover width in pixels, for picking the grid's columns.
@@ -322,6 +328,9 @@ pub fn tokens(theme: &Theme, screen: &Screen, seen: &dyn Seen) -> Tokens {
         text_caption: px(8.0 * MM_PER_PT * text_scale),
         font: theme.font.clone(),
         bold_headings: theme.bold_headings,
+        bold_text: false,
+        reading_font: None,
+        reading_bold: false,
         icons: theme.icons.clone(),
         cover_width: px(28.0),
         corrected,

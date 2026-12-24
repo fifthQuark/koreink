@@ -82,6 +82,10 @@ fn kavita_keys_and_page_streams() {
     let f = feed::parse(&fixture("kavita-series.xml"), &b, Some("application/xml")).unwrap();
     assert_eq!(f.entries.len(), 2);
     let v = &f.entries[0];
+    assert_eq!(
+        v.title, "Volume 1",
+        "Kavita's unread mark is not part of the title"
+    );
     assert_eq!(v.files.len(), 1, "the page stream is not a file");
     assert_eq!(
         v.files[0].url.to_string(),

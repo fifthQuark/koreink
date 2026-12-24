@@ -155,7 +155,7 @@ fn build(text: &Text, command: &str, rest: &[String]) -> Result<Option<Value>, E
             println!("{}", tr!(text, "ctl-version", version = koreink::VERSION));
             return Ok(None);
         }
-        "get-state" | "subscribe" | "refresh" | "home" => {
+        "get-state" | "subscribe" | "refresh" | "home" | "sleep" | "reload-buttons" => {
             none()?;
             json!({"cmd": command})
         }
@@ -167,6 +167,32 @@ fn build(text: &Text, command: &str, rest: &[String]) -> Result<Option<Value>, E
             }
         },
         "set-color" => json!({"cmd": command, "value": one(&["auto", "off"])?}),
+        "cover" => json!({"cmd": command, "value": one(&["open", "closed"])?}),
+        "key" => match free.as_slice() {
+            [device, code] => {
+                let code: u32 = code
+                    .parse()
+                    .map_err(|_| Exit::Usage(tr!(text, "ctl-bad-arguments", command = command)))?;
+                json!({"cmd": command, "device": device, "code": code})
+            }
+            _ => {
+                return Err(Exit::Usage(tr!(
+                    text,
+                    "ctl-bad-arguments",
+                    command = command
+                )));
+            }
+        },
+        "set-sleep-after" => {
+            let minutes: u32 = one(&[])?
+                .parse()
+                .map_err(|_| Exit::Usage(tr!(text, "ctl-bad-arguments", command = command)))?;
+            json!({"cmd": command, "value": minutes.saturating_mul(60)})
+        }
+        "set-size" => json!({
+            "cmd": command,
+            "value": one(&["small", "normal", "large", "larger", "largest"])?,
+        }),
         "set-mode" => json!({
             "cmd": command,
             "value": one(&["auto", "quality", "fast", "fastest"])?,
@@ -192,6 +218,12 @@ fn build(text: &Text, command: &str, rest: &[String]) -> Result<Option<Value>, E
                 }
             };
             json!({"cmd": command, "app_id": target})
+        }
+        "reading" => {
+            let file = PathBuf::from(one(&[])?);
+            // The shell finds the book by its full path.
+            let file = std::path::absolute(&file).unwrap_or(file);
+            json!({"cmd": command, "path": file})
         }
         "shot" => {
             let file = PathBuf::from(one(&[])?);

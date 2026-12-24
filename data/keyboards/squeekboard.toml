@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A keyboard app for Settings > Keyboard (docs/15, "Choosing the app"). Installed to
+# /usr/share/koreink/keyboards/. `supports` names the Keyboard page's rows it follows.
+name = "Squeekboard"
+command = ["squeekboard"]
+supports = ["open-on-tap", "size", "languages"]

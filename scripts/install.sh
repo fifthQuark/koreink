@@ -1,0 +1,45 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Installs what Kore Ink ships, for the packages (docs/09 "Packages"):
+#
+#   scripts/install.sh DESTDIR [PREFIX] [BUILD_DIR]
+#
+# DESTDIR is the staging folder, PREFIX defaults to /usr, BUILD_DIR to target/release. Programs
+# go in PREFIX/bin, data in PREFIX/share/koreink. POSIX sh and BusyBox install only (docs/09).
+set -eu
+
+dest=$1
+prefix=${2:-/usr}
+build=${3:-target/release}
+root=$(cd "$(dirname "$0")/.." && pwd)
+bin=$dest$prefix/bin
+share=$dest$prefix/share
+
+install -d "$bin"
+for p in koreink koreinkctl koreink-shell koreink-opds koreink-adapter-epdd; do
+    install -m 755 "$build/$p" "$bin/$p"
+done
+install -m 755 "$root/session/koreink-session" "$bin/koreink-session"
+install -D -m 644 "$root/session/koreink.desktop" "$share/wayland-sessions/koreink.desktop"
+
+for d in panels buttons themes; do
+    install -d "$share/koreink/$d"
+    for f in "$root/$d"/*; do
+        install -m 644 "$f" "$share/koreink/$d/"
+    done
+done
+install -d "$share/koreink/keyboards"
+for f in "$root"/data/keyboards/*.toml; do
+    install -m 644 "$f" "$share/koreink/keyboards/"
+done
+# Only the languages that ship (docs/15).
+for l in en he; do
+    install -D -m 644 "$root/locales/$l/koreink.ftl" "$share/koreink/locales/$l/koreink.ftl"
+done
+install -D -m 644 "$root/crates/koreink-opds/plugin.toml" \
+    "$share/koreink/plugins/org.koreink.opds/plugin.toml"
+
+install -d "$share/doc/koreink"
+for f in README.md THIRD-PARTY.md LICENSE-MIT LICENSE-APACHE; do
+    install -m 644 "$root/$f" "$share/doc/koreink/"
+done

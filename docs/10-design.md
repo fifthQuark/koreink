@@ -296,6 +296,10 @@ settings, even when every item is hidden.
   "Looking for networks" and redraw once.
 - Every action can be done by touch alone, and by keyboard.
 - Text is plain and short. No page has more than one bold main action.
+- In English, names of things are in Title Case: tabs, page titles, group headings, rows, buttons, tiles and choices,
+  such as Default Reader and Sort and Filter. Small words (a, and, of, the, to and the like) stay lower case in the
+  middle. Sentences, notes under a choice, hints in an empty field and messages stay in sentence case (the owner,
+  2026-12-24).
 
 ## Acceptance checks
 

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Kore Ink
+Name[he]=Kore Ink
+Comment=A reading session for e-ink devices
+Comment[he]=הפעלה לקריאה במכשירי דיו אלקטרוני
+Exec=koreink-session
+Type=Application
+DesktopNames=KoreInk

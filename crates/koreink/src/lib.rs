@@ -25,6 +25,7 @@ pub mod rotation;
 pub mod run;
 pub mod screen;
 pub mod shot;
+pub mod size;
 pub mod state;
 pub mod sys;
 pub mod tables;

@@ -340,6 +340,12 @@ fn setup<W: Write>(ctx: &mut Ctx, id: u64, msg: &Value, out: &mut W) -> Answer {
         }
     }
     let (store, text) = state(ctx)?;
+    if store.catalogs.iter().any(|c| c.url == url) {
+        return Err(Fail {
+            kind: "other",
+            message: tr!(text, "opds-error-already"),
+        });
+    }
     if store.catalogs.len() >= crate::store::MAX_CATALOGS {
         return Err(Fail {
             kind: "limit",

@@ -20,15 +20,16 @@ pub const PAGES: [(&str, &str); 6] = [
 
 const TIME: &str = "10:42";
 const BATTERY: u8 = 78;
+const ICONS: [&str; 4] = ["airplane", "bluetooth", "wifi-high", "sun"];
 
 /// Build the sample page `name` for a screen `width` pixels wide, or `None` for an unknown name.
 pub fn page(ui: &Ui, name: &str, width: i32) -> Option<gtk4::Widget> {
-    let bar = ui.bar(TIME, BATTERY, false);
+    let bar = ui.bar(Some(TIME), &ICONS, Some(BATTERY), false);
     let t = &ui.text;
     let w: gtk4::Widget = match name {
         "list" => ui
             .frame(
-                &bar,
+                Some(&bar),
                 &ui.home_tabs(4, width - 2 * ui.tokens.margin as i32),
                 &list(ui),
                 Some(Footer { page: 1, pages: 3 }),
@@ -36,14 +37,14 @@ pub fn page(ui: &Ui, name: &str, width: i32) -> Option<gtk4::Widget> {
             .upcast(),
         "panel" => {
             let below = ui.frame(
-                &bar,
+                Some(&bar),
                 &ui.home_tabs(0, width - 2 * ui.tokens.margin as i32),
                 &books(ui, width),
                 Some(Footer { page: 1, pages: 2 }),
             );
             let sheet = quick_settings(ui, width);
             let top = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-            top.append(&ui.bar(TIME, BATTERY, true));
+            top.append(&ui.bar(Some(TIME), &ICONS, Some(BATTERY), true));
             sheet.add_css_class("ki-page");
             top.append(&sheet);
             ui.panel(&top, &below).upcast()
@@ -53,7 +54,7 @@ pub fn page(ui: &Ui, name: &str, width: i32) -> Option<gtk4::Widget> {
             body.append(&ui.heading(&tr!(t, "sample-all-apps")));
             body.append(&apps(ui, width));
             ui.frame(
-                &bar,
+                Some(&bar),
                 &ui.home_tabs(3, width - 2 * ui.tokens.margin as i32),
                 &body,
                 Some(Footer { page: 1, pages: 2 }),
@@ -62,7 +63,7 @@ pub fn page(ui: &Ui, name: &str, width: i32) -> Option<gtk4::Widget> {
         }
         "detail" => ui
             .frame(
-                &bar,
+                Some(&bar),
                 &ui.title_row(&tr!(t, "sample-book-details")),
                 &detail(ui),
                 None,
@@ -70,7 +71,7 @@ pub fn page(ui: &Ui, name: &str, width: i32) -> Option<gtk4::Widget> {
             .upcast(),
         "choice" => ui
             .frame(
-                &bar,
+                Some(&bar),
                 &ui.title_row(&tr!(t, "sample-default-reader")),
                 &choice(ui),
                 None,
@@ -78,7 +79,7 @@ pub fn page(ui: &Ui, name: &str, width: i32) -> Option<gtk4::Widget> {
             .upcast(),
         "message" => ui
             .frame(
-                &bar,
+                Some(&bar),
                 &ui.title_row(&tr!(t, "sample-collections")),
                 &message(ui),
                 None,

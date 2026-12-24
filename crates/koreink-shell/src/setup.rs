@@ -1,0 +1,924 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! First start (docs/18 "First start", docs/20 "First start", `SetupLanguage.png`,
+//! `SetupCatalogs.png`, `SetupReading.png`, `Tour.png`). On a system that already has its user,
+//! each person gets the steps the first time Kore Ink starts. Each step has Back, Next and Skip;
+//! holding Skip skips everything. Choices apply at once. Only steps that work on this device are
+//! shown (docs/20): keyboards, Wi-Fi and turning pages come with their pages, and light sliders
+//! with a front light. The place is kept in `shell.toml`, so a restart, such as after choosing a
+//! language, comes back to the same step.
+
+use std::cell::{Cell, RefCell};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use gtk4::glib;
+use gtk4::prelude::*;
+use koreink_text::{Text, tr};
+
+use crate::settings_tab::{SettingsTab, offered_languages};
+use crate::ui::{Choice, Ui};
+
+/// A step of first start.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    /// The interface language.
+    Language,
+    /// Joining a Wi-Fi network, on a device that has Wi-Fi.
+    Wifi,
+    /// Where books come from.
+    Catalogs,
+    /// How books look.
+    Comfort,
+    /// A few slides about Home and the reader.
+    Tour,
+}
+
+impl Step {
+    fn key(self) -> &'static str {
+        match self {
+            Step::Language => "language",
+            Step::Wifi => "wifi",
+            Step::Catalogs => "catalogs",
+            Step::Comfort => "comfort",
+            Step::Tour => "tour",
+        }
+    }
+}
+
+/// What to do once first start is over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Done {
+    /// Add the free books catalog.
+    pub free_books: bool,
+    /// Open Catalog's Add source page.
+    pub own_server: bool,
+}
+
+/// The free books catalog offered at first start: Project Gutenberg's OPDS feed (D61).
+pub const FREE_BOOKS: &str = "https://www.gutenberg.org/ebooks.opds/";
+
+/// Text sizes for books, in points, as the built-in reader has them.
+const SIZES: std::ops::RangeInclusive<u32> = 6..=40;
+
+/// The fonts for books offered, when installed (docs/15).
+const BOOK_FONTS: [&str; 3] = ["Literata", "Bitter", "Atkinson Hyperlegible"];
+
+/// The tour's slides, in order: icon, then title and words.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Slide {
+    Home,
+    Settings,
+    Quick,
+    Reading,
+}
+
+const SLIDES: [Slide; 4] = [Slide::Home, Slide::Settings, Slide::Quick, Slide::Reading];
+
+/// What runs when first start is over.
+type OnDone = Rc<dyn Fn(Done)>;
+
+/// First start.
+pub struct Setup {
+    text: Rc<Text>,
+    settings: Rc<SettingsTab>,
+    steps: Vec<Step>,
+    at: Cell<usize>,
+    slide: Cell<usize>,
+    free: Cell<bool>,
+    own: Cell<bool>,
+    redraw: RefCell<Option<Rc<dyn Fn()>>>,
+    finished: RefCell<Option<OnDone>>,
+    note: RefCell<Option<String>>,
+    /// The Wi-Fi device, when there is one.
+    wifi: Option<crate::wifi::Wifi>,
+    /// The network whose password is being typed.
+    picked: RefCell<Option<String>>,
+}
+
+impl std::fmt::Debug for Setup {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Setup") // text-check: not for people (debug output)
+            .field("steps", &self.steps)
+            .field("at", &self.at.get())
+            .finish_non_exhaustive()
+    }
+}
+
+/// True when first start has not been finished or skipped.
+pub fn needed(path: &Path) -> bool {
+    !crate::settings::flag(path, "setup_done")
+}
+
+impl Setup {
+    /// First start, with the steps that work here. `catalog` says whether a catalog plugin is
+    /// installed.
+    pub fn new(text: Rc<Text>, settings: Rc<SettingsTab>, catalog: bool) -> Rc<Setup> {
+        let mut steps = Vec::new();
+        if offered_languages(&koreink_text::locale_dirs()).len() > 1 {
+            steps.push(Step::Language);
+        }
+        let wifi = crate::wifi::Wifi::find();
+        if wifi.is_some() {
+            steps.push(Step::Wifi);
+        }
+        if catalog {
+            steps.push(Step::Catalogs);
+        }
+        steps.push(Step::Comfort);
+        steps.push(Step::Tour);
+        // Back where it was, after a restart.
+        let at = crate::settings::path()
+            .and_then(|p| crate::settings::text_value(&p, "setup_step"))
+            .and_then(|k| steps.iter().position(|s| s.key() == k))
+            .unwrap_or(0);
+        Rc::new(Setup {
+            text,
+            settings,
+            steps,
+            at: Cell::new(at),
+            slide: Cell::new(0),
+            free: Cell::new(true),
+            own: Cell::new(false),
+            redraw: RefCell::new(None),
+            finished: RefCell::new(None),
+            note: RefCell::new(None),
+            wifi,
+            picked: RefCell::new(None),
+        })
+    }
+
+    /// `f` runs when first start is over, with what to do next.
+    pub fn on_finished(&self, f: Rc<dyn Fn(Done)>) {
+        self.finished.replace(Some(f));
+    }
+
+    fn redraw(&self) {
+        let r = self.redraw.borrow().clone();
+        if let Some(r) = r {
+            r();
+        }
+    }
+
+    fn go(self: &Rc<Self>, at: usize) {
+        self.at.set(at.min(self.steps.len().saturating_sub(1)));
+        self.slide.set(0);
+        self.note.replace(None);
+        if let (Some(p), Some(step)) = (crate::settings::path(), self.steps.get(self.at.get())) {
+            let _ = crate::settings::save_text_value(&p, "setup_step", step.key());
+        }
+        self.redraw();
+    }
+
+    fn next(self: &Rc<Self>) {
+        let at = self.at.get();
+        if at + 1 >= self.steps.len() {
+            self.finish(false);
+        } else {
+            self.go(at + 1);
+        }
+    }
+
+    /// End first start. Skipping everything adds no catalog.
+    fn finish(self: &Rc<Self>, everything_skipped: bool) {
+        if let Some(p) = crate::settings::path()
+            && let Err(e) = crate::settings::save_flag(&p, "setup_done", true)
+        {
+            self.note.replace(Some(tr!(
+                self.text,
+                "shell-not-saved",
+                reason = e.to_string()
+            )));
+            self.redraw();
+            return;
+        }
+        let done = if everything_skipped {
+            Done::default()
+        } else {
+            Done {
+                free_books: self.free.get(),
+                own_server: self.own.get(),
+            }
+        };
+        let f = self.finished.borrow().clone();
+        if let Some(f) = f {
+            f(done);
+        }
+    }
+
+    /// The page, filling the screen below the bar.
+    pub fn body(self: &Rc<Self>, ui: &Ui, width: i32, redraw: Rc<dyn Fn()>) -> gtk4::Widget {
+        self.redraw.replace(Some(redraw));
+        let t = &self.text;
+        let gap = ui.tokens.gap as i32;
+        let page = gtk4::Box::new(gtk4::Orientation::Vertical, gap * 2);
+        page.add_css_class("ki-page");
+        page.set_vexpand(true);
+        let Some(step) = self.steps.get(self.at.get()).copied() else {
+            return page.upcast();
+        };
+        let in_tour = step == Step::Tour;
+
+        // Step 2 of 4, and Skip; hold Skip to skip everything.
+        let top = gtk4::Box::new(gtk4::Orientation::Horizontal, gap);
+        let count = if in_tour {
+            tr!(
+                t,
+                "shell-setup-tour-count",
+                slide = self.slide.get() + 1,
+                slides = SLIDES.len()
+            )
+        } else {
+            tr!(
+                t,
+                "shell-setup-step-count",
+                step = self.at.get() + 1,
+                steps = self.steps.len()
+            )
+        };
+        let where_ = ui.text_label(&count);
+        where_.set_hexpand(true);
+        top.append(&where_);
+        let skip = ui.button(&tr!(t, "shell-setup-skip"), false);
+        {
+            let me = Rc::clone(self);
+            skip.connect_clicked(move |_| me.next());
+        }
+        {
+            let me = Rc::clone(self);
+            ui.on_hold(
+                &skip,
+                &tr!(t, "shell-setup-skip"),
+                Rc::new(move || me.finish(true)),
+            );
+        }
+        skip.update_property(&[gtk4::accessible::Property::Description(&tr!(
+            t,
+            "shell-setup-skip-hold"
+        ))]);
+        top.append(&skip);
+        page.append(&top);
+        if !in_tour {
+            page.append(&self.progress());
+        }
+
+        let (title, words) = match step {
+            Step::Language => (
+                tr!(t, "shell-setup-language-title"),
+                tr!(t, "shell-setup-language-words"),
+            ),
+            // The Wi-Fi step needs no words under its title (the owner, 2026-12-24).
+            Step::Wifi => (tr!(t, "shell-setup-wifi-title"), String::new()),
+            Step::Catalogs => (
+                tr!(t, "shell-setup-catalogs-title"),
+                tr!(t, "shell-setup-catalogs-words"),
+            ),
+            Step::Comfort => (
+                tr!(t, "shell-setup-comfort-title"),
+                tr!(t, "shell-setup-comfort-words"),
+            ),
+            Step::Tour => self.slide_words(),
+        };
+        let heading = ui.text_label(&title);
+        heading.add_css_class("ki-big-title");
+        heading.set_accessible_role(gtk4::AccessibleRole::Heading);
+        heading.set_wrap(true);
+        heading.set_size_request(width, -1);
+        if in_tour {
+            heading.set_xalign(0.5);
+        }
+        let sub = ui.paragraph(&words);
+        sub.set_size_request(width, -1);
+        if in_tour {
+            sub.set_xalign(0.5);
+            sub.set_justify(gtk4::Justification::Center);
+        }
+        let head = gtk4::Box::new(gtk4::Orientation::Vertical, gap / 2);
+        head.append(&heading);
+        if !words.is_empty() {
+            head.append(&sub);
+        }
+        page.append(&head);
+
+        let content = gtk4::Box::new(gtk4::Orientation::Vertical, gap * 2);
+        content.set_vexpand(true);
+        match step {
+            Step::Language => self.language(ui, &content),
+            Step::Wifi => self.wifi_step(ui, &content),
+            Step::Catalogs => self.catalogs(ui, &content),
+            Step::Comfort => self.comfort(ui, &content, width),
+            Step::Tour => self.tour(ui, &content),
+        }
+        page.append(&content);
+        if let Some(n) = self.note.borrow().as_ref() {
+            let l = ui.paragraph(n);
+            l.set_size_request(width, -1);
+            page.append(&l);
+        }
+
+        // Back and Next, Next twice as wide (SetupCatalogs.png).
+        let bottom = gtk4::Grid::new();
+        bottom.set_column_homogeneous(true);
+        bottom.set_column_spacing(u32::try_from(gap * 2).unwrap_or(16));
+        let first = self.at.get() == 0 && self.slide.get() == 0;
+        if !first {
+            let back = ui.button(&tr!(t, "shell-setup-back"), false);
+            let me = Rc::clone(self);
+            back.connect_clicked(move |_| {
+                if in_tour && me.slide.get() > 0 {
+                    me.slide.set(me.slide.get() - 1);
+                    me.redraw();
+                } else {
+                    let at = me.at.get().saturating_sub(1);
+                    me.go(at);
+                }
+            });
+            bottom.attach(&back, 0, 0, 1, 1);
+        }
+        let last_slide = in_tour && self.slide.get() + 1 >= SLIDES.len();
+        let next_words = if last_slide {
+            tr!(t, "shell-setup-start-reading")
+        } else {
+            tr!(t, "shell-setup-next")
+        };
+        let next = ui.button(&next_words, true);
+        {
+            let me = Rc::clone(self);
+            next.connect_clicked(move |_| {
+                if in_tour && me.slide.get() + 1 < SLIDES.len() {
+                    me.slide.set(me.slide.get() + 1);
+                    me.redraw();
+                } else {
+                    me.next();
+                }
+            });
+        }
+        if first {
+            bottom.attach(&next, 0, 0, 3, 1);
+        } else {
+            bottom.attach(&next, 1, 0, 2, 1);
+        }
+        page.append(&bottom);
+        page.upcast()
+    }
+
+    /// How far through: one part filled for each step done.
+    fn progress(&self) -> gtk4::Box {
+        let bar = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+        bar.add_css_class("ki-progress");
+        bar.set_homogeneous(true);
+        bar.set_overflow(gtk4::Overflow::Hidden);
+        for i in 0..self.steps.len() {
+            let part = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+            if i <= self.at.get() {
+                part.add_css_class("done");
+            }
+            bar.append(&part);
+        }
+        bar.set_accessible_role(gtk4::AccessibleRole::Presentation);
+        bar
+    }
+
+    // ----- 1 Language -----
+
+    fn language(self: &Rc<Self>, ui: &Ui, content: &gtk4::Box) {
+        let now = self.text.language();
+        let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        panel.add_css_class("ki-group");
+        let mut first: Option<gtk4::CheckButton> = None;
+        for l in offered_languages(&koreink_text::locale_dirs()) {
+            let chosen = l.tag == now.to_string() || l.tag == now.language.as_str();
+            let b = ui.choice(
+                &Choice {
+                    name: l.name.clone(),
+                    note: String::new(),
+                },
+                chosen,
+                first.as_ref(),
+            );
+            b.add_css_class("ki-row");
+            first.get_or_insert_with(|| b.clone());
+            let me = Rc::clone(self);
+            b.connect_toggled(move |b| {
+                if !b.is_active() || chosen {
+                    return;
+                }
+                let Some(path) = crate::settings::path() else {
+                    return;
+                };
+                // The rest of first start is in the new language at once (docs/18).
+                let saved = crate::settings::save_language(&path, Some(&l.tag)).and_then(|()| {
+                    crate::settings::save_text_value(&path, "setup_step", Step::Language.key())
+                });
+                let e = match saved {
+                    Ok(()) => crate::shell::start_again(),
+                    Err(e) => e,
+                };
+                me.note.replace(Some(tr!(
+                    me.text,
+                    "shell-not-saved",
+                    reason = e.to_string()
+                )));
+                me.redraw();
+            });
+            panel.append(&b);
+        }
+        content.append(&panel);
+    }
+
+    // ----- 2 Catalogs -----
+
+    // ----- Wi-Fi -----
+
+    /// The five strongest networks; a tap joins one, or asks for its password below the list.
+    fn wifi_step(self: &Rc<Self>, ui: &Ui, content: &gtk4::Box) {
+        let t = &self.text;
+        let Some(w) = self.wifi.clone() else { return };
+        if !w.enabled() {
+            let on = ui.button(&tr!(t, "shell-setup-wifi-on"), true);
+            let me = Rc::clone(self);
+            on.connect_clicked(move |_| {
+                w.set_enabled(true);
+                me.redraw_in(std::time::Duration::from_secs(2));
+            });
+            on.set_halign(gtk4::Align::Start);
+            content.append(&on);
+            return;
+        }
+        let networks: Vec<crate::wifi::Network> = w.networks().into_iter().take(5).collect();
+        if networks.is_empty() {
+            content.append(&ui.paragraph(&tr!(t, "shell-wifi-looking")));
+            w.scan();
+            self.redraw_in(std::time::Duration::from_secs(3));
+            return;
+        }
+        let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        panel.add_css_class("ki-group");
+        let picked = self.picked.borrow().clone();
+        for n in networks {
+            let state = if n.active {
+                tr!(t, "shell-wifi-connected")
+            } else if n.saved.is_some() {
+                tr!(t, "shell-wifi-saved")
+            } else if !n.secured {
+                tr!(t, "shell-wifi-open")
+            } else {
+                String::new()
+            };
+            let row = ui.row(&n.ssid, &state, false);
+            if picked.as_deref() == Some(n.ssid.as_str()) {
+                row.add_css_class("selected");
+            }
+            let me = Rc::clone(self);
+            row.connect_clicked(move |_| {
+                if n.active {
+                    return;
+                }
+                if n.saved.is_some() || !n.secured {
+                    me.picked.replace(None);
+                    me.join_wifi(&n, None);
+                } else {
+                    me.note.replace(None);
+                    me.picked.replace(Some(n.ssid.clone()));
+                    me.redraw();
+                }
+            });
+            panel.append(&row);
+        }
+        content.append(&panel);
+        if let Some(name) = picked {
+            let field = ui.text_field(&tr!(t, "shell-wifi-password"), "");
+            let entry = field.last_child().and_downcast::<gtk4::Entry>();
+            if let Some(e) = &entry {
+                e.set_visibility(false);
+                e.set_input_purpose(gtk4::InputPurpose::Password);
+            }
+            content.append(&field);
+            let join = ui.button(&tr!(t, "shell-wifi-join"), true);
+            join.set_halign(gtk4::Align::End);
+            let me = Rc::clone(self);
+            let typed = entry.clone();
+            let go = Rc::new(move || {
+                let pw = typed
+                    .as_ref()
+                    .map(|e| e.text().to_string())
+                    .unwrap_or_default();
+                let n = me
+                    .wifi
+                    .as_ref()
+                    .and_then(|w| w.networks().into_iter().find(|n| n.ssid == name));
+                me.picked.replace(None);
+                if let Some(n) = n {
+                    me.join_wifi(&n, Some(&pw));
+                }
+            });
+            let g = go.clone();
+            join.connect_clicked(move |_| g());
+            if let Some(e) = &entry {
+                e.connect_activate(move |_| go());
+                e.grab_focus();
+            }
+            content.append(&join);
+        }
+    }
+
+    fn join_wifi(self: &Rc<Self>, n: &crate::wifi::Network, password: Option<&str>) {
+        let Some(w) = self.wifi.clone() else { return };
+        let t = &self.text;
+        let note = match w.join(n, password) {
+            Ok(()) => tr!(t, "shell-wifi-joining", network = n.ssid.as_str()),
+            Err(e) => tr!(
+                t,
+                "shell-wifi-failed",
+                network = n.ssid.as_str(),
+                reason = e
+            ),
+        };
+        self.note.replace(Some(note));
+        self.redraw();
+        let me = Rc::clone(self);
+        let name = n.ssid.clone();
+        glib::timeout_add_local_once(std::time::Duration::from_secs(5), move || {
+            let joined = me.wifi.as_ref().and_then(crate::wifi::Wifi::connected);
+            let t = &me.text;
+            me.note
+                .replace(Some(if joined.as_deref() == Some(name.as_str()) {
+                    tr!(t, "shell-wifi-joined", network = name.as_str())
+                } else {
+                    tr!(t, "shell-wifi-not-joined", network = name.as_str())
+                }));
+            me.redraw();
+        });
+    }
+
+    fn redraw_in(self: &Rc<Self>, wait: std::time::Duration) {
+        let me = Rc::clone(self);
+        glib::timeout_add_local_once(wait, move || me.redraw());
+    }
+
+    fn catalogs(self: &Rc<Self>, ui: &Ui, content: &gtk4::Box) {
+        let t = &self.text;
+        let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        panel.add_css_class("ki-group");
+        let rows: [(&str, String, String, &Cell<bool>); 2] = [
+            (
+                "books",
+                tr!(t, "shell-setup-free-books"),
+                tr!(t, "shell-setup-free-books-note"),
+                &self.free,
+            ),
+            (
+                "globe",
+                tr!(t, "shell-setup-own-server"),
+                tr!(t, "shell-setup-own-server-note"),
+                &self.own,
+            ),
+        ];
+        for (icon, name, note, cell) in rows {
+            let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32 * 2);
+            row.add_css_class("ki-row");
+            row.append(&ui.icon(icon, 6.0));
+            let words = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            words.set_valign(gtk4::Align::Center);
+            words.set_hexpand(true);
+            let n = ui.text_label(&name);
+            n.add_css_class("ki-heading");
+            words.append(&n);
+            words.append(&ui.text_label(&note));
+            row.append(&words);
+            let sw = ui.switch(&name, cell.get());
+            sw.set_valign(gtk4::Align::Center);
+            let me = Rc::clone(self);
+            let is_free = icon == "books";
+            sw.connect_toggled(move |b| {
+                if is_free {
+                    me.free.set(b.is_active());
+                } else {
+                    me.own.set(b.is_active());
+                }
+            });
+            row.append(&sw);
+            panel.append(&row);
+        }
+        content.append(&panel);
+    }
+
+    // ----- 3 Reading comfort -----
+
+    fn comfort(self: &Rc<Self>, ui: &Ui, content: &gtk4::Box, width: i32) {
+        let t = &self.text;
+        let conf = reader_conf();
+        let mut look = conf.as_deref().map(ReaderLook::read).unwrap_or_default();
+        // The font is Settings > Fonts' font for books, which the built-in reader follows.
+        look.font = self.settings.fonts().book_font;
+        // The sample, as the built-in reader would set it on this screen.
+        let sample = ui.paragraph(&tr!(t, "shell-setup-sample"));
+        sample.set_size_request(width - ui.tokens.row_padding as i32 * 2, -1);
+        let attrs = gtk4::pango::AttrList::new();
+        attrs.insert(gtk4::pango::AttrString::new_family(&look.font));
+        let screen_h = content
+            .root()
+            .map(|r| r.height())
+            .filter(|h| *h > 0)
+            .unwrap_or(800);
+        let px = f64::from(screen_h) / 34.0 * f64::from(look.size) / 12.0;
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a font size in Pango units"
+        )]
+        attrs.insert(gtk4::pango::AttrSize::new_size_absolute(
+            (px * f64::from(gtk4::pango::SCALE)) as i32,
+        ));
+        sample.set_attributes(Some(&attrs));
+        sample.set_lines(5);
+        sample.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        let frame = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        frame.add_css_class("ki-group");
+        let pad = ui.tokens.row_padding as i32;
+        sample.set_margin_start(pad);
+        sample.set_margin_end(pad);
+        sample.set_margin_top(pad);
+        sample.set_margin_bottom(pad);
+        frame.append(&sample);
+        content.append(&frame);
+
+        let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        panel.add_css_class("ki-group");
+        // Text size.
+        let size_row = ui.stepper_row(
+            &tr!(t, "shell-setup-text-size"),
+            &tr!(t, "shell-setup-points", size = look.size),
+        );
+        let mut buttons = Vec::new();
+        let mut c = size_row.first_child();
+        while let Some(w) = c {
+            c = w.next_sibling();
+            collect_buttons(&w, &mut buttons);
+        }
+        if let [minus, plus] = buttons.as_slice() {
+            for (b, d, can) in [
+                (minus, -1i32, look.size > *SIZES.start()),
+                (plus, 1, look.size < *SIZES.end()),
+            ] {
+                b.set_sensitive(can);
+                let me = Rc::clone(self);
+                b.connect_clicked(move |_| {
+                    me.change_look(|l| {
+                        l.size = l
+                            .size
+                            .saturating_add_signed(d)
+                            .clamp(*SIZES.start(), *SIZES.end())
+                    });
+                });
+            }
+        }
+        panel.append(&size_row);
+        // Font, among those installed.
+        let installed = installed_fonts(content);
+        if installed.len() > 1 {
+            let names: Vec<String> = installed
+                .iter()
+                .map(|f| f.split_whitespace().next().unwrap_or(f).to_owned())
+                .collect();
+            let at = installed.iter().position(|f| *f == look.font).unwrap_or(0);
+            let seg = ui.segments(&names, at);
+            let mut c = seg.first_child();
+            for f in installed {
+                let Some(w) = c else { break };
+                c = w.next_sibling();
+                if let Ok(b) = w.downcast::<gtk4::Button>() {
+                    let me = Rc::clone(self);
+                    b.connect_clicked(move |_| {
+                        let f = f.clone();
+                        me.change_look(move |l| l.font = f);
+                    });
+                }
+            }
+            panel.append(&self.setting(ui, &tr!(t, "shell-setup-font"), &seg));
+        }
+        // Light or dark.
+        if let Some(dark) = self.settings.dark_now() {
+            let seg = ui.segments(
+                &[tr!(t, "shell-setup-light"), tr!(t, "shell-setup-dark")],
+                usize::from(dark),
+            );
+            let mut c = seg.first_child();
+            for want in [false, true] {
+                let Some(w) = c else { break };
+                c = w.next_sibling();
+                if let Ok(b) = w.downcast::<gtk4::Button>() {
+                    let me = Rc::clone(self);
+                    b.connect_clicked(move |_| {
+                        me.settings.set_dark_mode(want);
+                        me.redraw();
+                    });
+                }
+            }
+            panel.append(&self.setting(ui, &tr!(t, "shell-setup-look"), &seg));
+        }
+        content.append(&panel);
+    }
+
+    fn setting(&self, ui: &Ui, name: &str, control: &gtk4::Box) -> gtk4::Box {
+        let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+        row.add_css_class("ki-row");
+        let n = ui.text_label(name);
+        n.set_hexpand(true);
+        row.append(&n);
+        control.set_valign(gtk4::Align::Center);
+        control.set_size_request(ui.tokens.touch as i32 * 5, -1);
+        row.append(control);
+        row
+    }
+
+    /// Change the look of books for all books: the size in the built-in reader's file, the font
+    /// in Settings > Fonts.
+    fn change_look(self: &Rc<Self>, f: impl FnOnce(&mut ReaderLook)) {
+        let Some(file) = reader_conf() else { return };
+        let mut look = ReaderLook::read(&file);
+        look.font = self.settings.fonts().book_font;
+        let before = look.font.clone();
+        f(&mut look);
+        let mut saved = look.write(&file);
+        if look.font != before
+            && let Some(path) = crate::settings::path()
+        {
+            let mut fonts = crate::fonts::Fonts::load(&path);
+            fonts.book_font = look.font.clone();
+            saved = saved.and(fonts.save(&path));
+            // Readers that follow the offered font see the new one.
+            self.settings.fonts_changed();
+        }
+        if let Err(e) = saved {
+            self.note.replace(Some(tr!(
+                self.text,
+                "shell-not-saved",
+                reason = e.to_string()
+            )));
+        }
+        self.redraw();
+    }
+
+    // ----- 4 Tour -----
+
+    fn slide_words(&self) -> (String, String) {
+        let t = &self.text;
+        match SLIDES.get(self.slide.get()).copied().unwrap_or(Slide::Home) {
+            Slide::Home => (tr!(t, "shell-tour-home"), tr!(t, "shell-tour-home-words")),
+            Slide::Settings => (
+                tr!(t, "shell-tour-settings"),
+                tr!(t, "shell-tour-settings-words"),
+            ),
+            Slide::Quick => (tr!(t, "shell-tour-quick"), tr!(t, "shell-tour-quick-words")),
+            Slide::Reading => (
+                tr!(t, "shell-tour-reading"),
+                tr!(t, "shell-tour-reading-words"),
+            ),
+        }
+    }
+
+    fn tour(&self, ui: &Ui, content: &gtk4::Box) {
+        let icon = match SLIDES.get(self.slide.get()).copied().unwrap_or(Slide::Home) {
+            Slide::Home => "books",
+            Slide::Settings => "gear-six",
+            Slide::Quick => "sun",
+            Slide::Reading => "book-open",
+        };
+        let i = ui.icon(icon, 30.0);
+        i.set_vexpand(true);
+        i.set_valign(gtk4::Align::Center);
+        content.append(&i);
+    }
+}
+
+fn collect_buttons(w: &gtk4::Widget, out: &mut Vec<gtk4::Button>) {
+    if let Ok(b) = w.clone().downcast::<gtk4::Button>() {
+        out.push(b);
+        return;
+    }
+    let mut c = w.first_child();
+    while let Some(ch) = c {
+        c = ch.next_sibling();
+        collect_buttons(&ch, out);
+    }
+}
+
+/// The fonts for books that are installed, in the order offered.
+fn installed_fonts(w: &impl IsA<gtk4::Widget>) -> Vec<String> {
+    let families: Vec<String> = w
+        .pango_context()
+        .list_families()
+        .iter()
+        .map(|f| f.name().to_string())
+        .collect();
+    BOOK_FONTS
+        .iter()
+        .filter(|f| families.iter().any(|n| n == *f))
+        .map(|f| (*f).to_owned())
+        .collect()
+}
+
+/// The built-in reader's settings for all books: `~/.config/koreink/reader.conf`.
+fn reader_conf() -> Option<PathBuf> {
+    crate::settings::path().and_then(|p| p.parent().map(|d| d.join("reader.conf")))
+}
+
+/// The part of the built-in reader's look that first start sets.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReaderLook {
+    /// Text size in points.
+    pub size: u32,
+    /// Font for books, kept in Settings > Fonts rather than the reader's file.
+    pub font: String,
+}
+
+impl Default for ReaderLook {
+    fn default() -> Self {
+        ReaderLook {
+            size: 12,
+            font: BOOK_FONTS[0].to_owned(),
+        }
+    }
+}
+
+impl ReaderLook {
+    /// Read `file`, in the reader's `key = value` form; what is missing keeps its default.
+    pub fn read(file: &Path) -> ReaderLook {
+        let mut look = ReaderLook::default();
+        let Ok(text) = std::fs::read_to_string(file) else {
+            return look;
+        };
+        for line in text.lines() {
+            let Some((k, v)) = line.split_once('=') else {
+                continue;
+            };
+            let v = v.trim();
+            if k.trim() == "copt_font_size"
+                && let Some(n) = v.parse::<f64>().ok().filter(|n| n.is_finite())
+            {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "clamped"
+                )]
+                let n = n
+                    .round()
+                    .clamp(f64::from(*SIZES.start()), f64::from(*SIZES.end()))
+                    as u32;
+                look.size = n;
+            }
+        }
+        look
+    }
+
+    /// Write the size into `file`, keeping its other lines. A font for all books from an earlier
+    /// first start is taken out, so the reader follows Settings > Fonts.
+    pub fn write(&self, file: &Path) -> std::io::Result<()> {
+        let old = std::fs::read_to_string(file).unwrap_or_default();
+        let mut lines: Vec<String> = old
+            .lines()
+            .filter(|l| {
+                let k = l.split_once('=').map(|(k, _)| k.trim());
+                !matches!(k, Some("copt_font_size" | "font_face"))
+            })
+            .map(str::to_owned)
+            .collect();
+        lines.push(format!("copt_font_size = {}", self.size)); // text-check: not for people (a settings file)
+        if let Some(dir) = file.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let tmp = file.with_extension("conf.new");
+        std::fs::write(&tmp, lines.join("\n") + "\n")?;
+        std::fs::rename(&tmp, file)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    #[test]
+    fn reader_look_keeps_the_readers_other_settings() {
+        let d = std::env::temp_dir().join(format!("koreink-setup-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let f = d.join("reader.conf");
+        assert_eq!(ReaderLook::read(&f), ReaderLook::default());
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            &f,
+            "# by the reader\ncopt_line_spacing = 120\ncopt_font_size = 99\n",
+        )
+        .unwrap();
+        assert_eq!(ReaderLook::read(&f).size, 40, "clamped");
+        let look = ReaderLook {
+            size: 14,
+            font: "Bitter".into(),
+        };
+        look.write(&f).unwrap();
+        assert_eq!(ReaderLook::read(&f).size, 14);
+        let text = std::fs::read_to_string(&f).unwrap();
+        assert!(text.contains("copt_line_spacing = 120") && text.contains("# by the reader"));
+        assert_eq!(text.matches("copt_font_size").count(), 1);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
