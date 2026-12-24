@@ -136,7 +136,7 @@ enum Screen {
     DictFirst { lang: String },
     /// Adding a dictionary: the download list at `page`, and Add from a File.
     DictAdd { page: u32 },
-    /// Choosing the language the download list shows, of its words (`from`) or definitions.
+    /// Choosing the language the download list shows dictionaries for.
     DictLang { page: u32 },
     /// Fonts.
     Fonts,
@@ -204,7 +204,7 @@ pub struct SettingsTab {
     list_page: Cell<u32>,
     /// The page of a page under the list, from 1, for pages that may not fit.
     sub_page: Cell<u32>,
-    /// The download list's languages, of words and of definitions; None is any.
+    /// The download list's language; None is any.
     dict_filter: RefCell<Option<Option<String>>>,
     /// Dictionaries being downloaded, by name.
     dict_busy: RefCell<std::collections::HashSet<String>>,
