@@ -128,6 +128,59 @@ fn on_path(name: &str) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
+/// Folders the sandbox shares with the plugin, read only.
+const BOUND: &[&str] = &["/usr", "/etc", "/opt", "/lib", "/lib64", "/bin", "/sbin"];
+
+/// Files a plugin needs to reach the network: names, hosts and certificates.
+const NETWORK_FILES: &[&str] = &[
+    "/etc/resolv.conf",
+    "/etc/hosts",
+    "/etc/nsswitch.conf",
+    "/etc/gai.conf",
+    "/etc/ssl/certs/ca-certificates.crt",
+    "/etc/ssl/cert.pem",
+    "/etc/pki/tls/certs/ca-bundle.crt",
+];
+
+/// Where links among `files` lead outside the `bound` folders, each step of a chain of links.
+fn outside_targets(files: &[&str], bound: &[&str]) -> Vec<PathBuf> {
+    let inside = |p: &Path| bound.iter().any(|b| p.starts_with(b));
+    let mut out = Vec::new();
+    for file in files {
+        let mut at = PathBuf::from(file);
+        for _ in 0..8 {
+            let Ok(next) = std::fs::read_link(&at) else {
+                break;
+            };
+            let next = plain(&match at.parent() {
+                Some(dir) if next.is_relative() => dir.join(next),
+                _ => next,
+            });
+            if !inside(&next) && !out.contains(&next) {
+                out.push(next.clone());
+            }
+            at = next;
+        }
+    }
+    out
+}
+
+/// `path` with `.` and `..` worked out by name, as a link's target is read.
+fn plain(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let mut out = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::ParentDir => {
+                out.pop();
+            }
+            Component::CurDir => {}
+            other => out.push(other),
+        }
+    }
+    out
+}
+
 /// The command that runs `manifest`'s program from `folder` inside `sandbox`.
 pub fn command(manifest: &Manifest, folder: &Path, dirs: &Dirs, sandbox: &Sandbox) -> Command {
     let program = if manifest.exec.contains('/') {
@@ -153,6 +206,11 @@ pub fn command(manifest: &Manifest, folder: &Path, dirs: &Dirs, sandbox: &Sandbo
             // Distributions differ: some have /lib and /bin as folders, some as links into /usr.
             for dir in ["/lib", "/lib64", "/bin", "/sbin"] {
                 c.args(["--ro-bind-try", dir, dir]);
+            }
+            // A file in /etc can be a link into /run, such as resolv.conf when NetworkManager or
+            // resolvconf keeps it there; without its target the plugin cannot look up any name.
+            for target in outside_targets(NETWORK_FILES, BOUND) {
+                c.arg("--ro-bind-try").arg(&target).arg(&target);
             }
             c.args(["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]);
             c.arg("--ro-bind").arg(folder).arg(folder);
@@ -384,4 +442,39 @@ fn read_lines(stdout: impl Read, to_host: &Sender<Line>) {
         }
     }
     let _ = to_host.send(Line::Closed);
+}
+
+#[cfg(test)]
+mod links {
+    use super::*;
+
+    #[test]
+    fn a_link_out_of_the_shared_folders_is_followed_to_its_target() {
+        let root = std::env::temp_dir().join(format!("koreink-links-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let etc = root.join("etc");
+        let run = root.join("run/nm");
+        std::fs::create_dir_all(&etc).unwrap();
+        std::fs::create_dir_all(&run).unwrap();
+        std::fs::write(run.join("resolv.conf"), "nameserver 192.0.2.1\n").unwrap();
+        std::os::unix::fs::symlink("../run/nm/resolv.conf", etc.join("resolv.conf")).unwrap();
+        std::fs::write(etc.join("hosts"), "").unwrap();
+        std::os::unix::fs::symlink("hosts", etc.join("hosts.link")).unwrap();
+
+        let files = [
+            etc.join("resolv.conf"),
+            etc.join("hosts"),
+            etc.join("hosts.link"),
+        ];
+        let files: Vec<&str> = files.iter().map(|p| p.to_str().unwrap()).collect();
+        let bound = [etc.to_str().unwrap()];
+        let got = outside_targets(&files, &bound);
+        assert_eq!(got, vec![run.join("resolv.conf")]);
+        assert!(
+            std::fs::read_to_string(&got[0])
+                .unwrap()
+                .contains("nameserver")
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
