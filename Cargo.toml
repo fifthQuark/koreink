@@ -21,7 +21,7 @@ smithay = { version = "=0.7.1", default-features = false }
 koreink-text = { path = "crates/koreink-text" }
 inkmap = { path = "crates/inkmap" }
 png = "=0.18.1"
-serde_json = "=1.0.145"
+serde_json = "=1.0.157"
 toml_edit = { version = "=0.25.22", default-features = false, features = ["parse"] }
 gtk4 = { version = "=0.11.5", features = ["v4_22"] }
 rustix = { version = "=1.1.7", features = ["fs", "net", "std"] }
