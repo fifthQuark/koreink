@@ -132,7 +132,7 @@ In its own repository. It can run beside M5 and later, because KOReader covers r
 
 ## M5 First real device
 
-- [ ] **Needs Q1.** Read "Test devices" in `docs/03`. A Boox Palma 2 is the easiest start
+- [ ] **Needs Q1.** Read "Test devices" in `docs/03`. A Boox Palma 2 is the easiest start. The owner chose the Go Color 7 Gen 2 on Nura; the steps to run on it are in `docs/plans/m5.md`
 - [ ] Follow "Adding a device"
 - [ ] Cover: sleep and wake, 50 times, and folded behind the device
 - [ ] Low battery notices, and turning off at 3% without losing the place
