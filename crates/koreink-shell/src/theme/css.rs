@@ -119,7 +119,7 @@ window.koreink button, window.koreink entry {{ color: {fg}; font-weight: 400; }}
 .ki-switch {{ padding: 0; background: none; }}
 .ki-switch-part {{ padding: 0 {gap}px; min-height: {touch}px; }}
 .ki-switch-part.selected {{ background-color: {fg}; color: {bg}; font-weight: 700; }}
-.ki-slider trough {{ min-height: {divider_px}px; background-color: {fg}; border: none; border-radius: 0; }}
+.ki-slider trough {{ min-height: {slider_line}px; background-color: {fg}; box-shadow: inset 0 {slider_cover}px {bg}, inset 0 -{slider_cover}px {bg}; border: none; border-radius: 0; }}
 .ki-slider highlight {{ min-height: {slider_line}px; margin: 0; background-color: {fg}; border: none; border-radius: 0; }}
 .ki-slider slider {{ min-width: {knob}px; min-height: {knob}px; margin: -{knob_margin}px 0; border: {border}px solid {fg}; border-radius: 50%; background-color: {bg}; }}
 .ki-stepper > button {{ min-width: {touch}px; }}
@@ -153,8 +153,8 @@ window.koreink button, window.koreink entry {{ color: {fg}; font-weight: 400; }}
         switch = t.touch * 2,
         underline = t.border * 2,
         border = t.border,
-        slider_line = t.border * 2,
-        divider_px = t.divider,
+        slider_line = t.border * 3,
+        slider_cover = (t.border * 3).saturating_sub(t.divider) / 2,
         knob = t.touch / 2,
         knob_margin = t.touch / 4,
         app = t.touch * 2,
