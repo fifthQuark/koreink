@@ -169,7 +169,24 @@ impl Ui {
             .max()
             .unwrap_or(0);
         let count = i32::try_from(named.len()).unwrap_or(1).max(1);
-        let icons_only = widest.max(self.tokens.touch as i32) * count > width;
+        let touch = self.tokens.touch as i32;
+        let same = widest.max(touch) * count <= width;
+        // When equal tabs do not fit but each name at its own width does, as with a long name
+        // in one language, the tabs share the row by their names instead of turning into icons.
+        let total: i32 = named
+            .iter()
+            .map(|(tab, _, n)| {
+                if *tab == Tab::Settings {
+                    touch
+                } else {
+                    (self.text_width(n, self.tokens.text_title, true) + pad).max(touch)
+                }
+            })
+            .sum();
+        let icons_only = !same && total > width;
+        if !same && !icons_only {
+            row.set_homogeneous(false);
+        }
         let mut buttons = Vec::new();
         for (tab, icon, name) in &named {
             let b = gtk4::Button::new();
@@ -187,6 +204,7 @@ impl Ui {
                 b.set_child(Some(&centered(name, &[])));
             }
             let b = self.tab(b, name, *tab == selected);
+            b.set_hexpand(true);
             row.append(&b);
             buttons.push(b);
         }

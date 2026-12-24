@@ -67,6 +67,12 @@ pub struct SleepSettings {
     pub battery: bool,
     /// When it went to sleep.
     pub when: bool,
+    /// Tell about a low battery (docs/04, "Low battery").
+    pub low_on: bool,
+    /// The first notice, in percent, a multiple of 5.
+    pub low_first: u8,
+    /// The second notice, lower than the first.
+    pub low_again: u8,
 }
 
 impl Default for SleepSettings {
@@ -81,6 +87,9 @@ impl Default for SleepSettings {
             how_to_wake: true,
             battery: false,
             when: false,
+            low_on: true,
+            low_first: 20,
+            low_again: 10,
         }
     }
 }
@@ -105,7 +114,18 @@ impl SleepSettings {
             how_to_wake: flag_or(path, "sleep_how_to_wake", d.how_to_wake),
             battery: flag_or(path, "sleep_battery", d.battery),
             when: flag_or(path, "sleep_when", d.when),
+            low_on: flag_or(path, "low_battery", d.low_on),
+            low_first: level(text_value(path, "low_first")).unwrap_or(d.low_first),
+            low_again: level(text_value(path, "low_again")).unwrap_or(d.low_again),
         }
+        .low_kept_apart()
+    }
+
+    /// Again is always lower than First, both between 5 and 50 in steps of 5.
+    pub fn low_kept_apart(mut self) -> SleepSettings {
+        self.low_first = self.low_first.clamp(10, 50);
+        self.low_again = self.low_again.clamp(5, self.low_first - 5);
+        self
     }
 
     /// Write to `shell.toml`, keeping its other settings.
@@ -119,13 +139,21 @@ impl SleepSettings {
         save_flag(path, "sleep_title", self.title)?;
         save_flag(path, "sleep_how_to_wake", self.how_to_wake)?;
         save_flag(path, "sleep_battery", self.battery)?;
-        save_flag(path, "sleep_when", self.when)
+        save_flag(path, "sleep_when", self.when)?;
+        save_flag(path, "low_battery", self.low_on)?;
+        save_text_value(path, "low_first", &self.low_first.to_string())?;
+        save_text_value(path, "low_again", &self.low_again.to_string())
     }
 
     /// The command that tells the compositor when to ask for sleep.
     pub fn command(&self) -> serde_json::Value {
         serde_json::json!({ "cmd": "set-sleep-after", "value": self.after * 60 }) // text-check: not for people (control socket)
     }
+}
+
+/// A percent from the settings file: a multiple of 5.
+fn level(v: Option<String>) -> Option<u8> {
+    v?.trim().parse::<u8>().ok().filter(|p| p % 5 == 0)
 }
 
 /// Why the device went to sleep, which says how it wakes.
@@ -135,6 +163,8 @@ pub enum Why {
     Power,
     /// The cover closed.
     Cover,
+    /// The battery is almost empty: the device turns off (docs/04, "Low battery").
+    Empty,
 }
 
 /// What is told about going to sleep and waking.
@@ -250,6 +280,10 @@ impl Sleep {
 
     /// The power key: sleep, or wake when asleep.
     pub fn power(self: &Rc<Self>) {
+        if self.asleep.get() == Some(Why::Empty) {
+            // Turning off; nothing to wake.
+            return;
+        }
         if self.asleep() {
             self.wake();
         } else if self
@@ -297,11 +331,14 @@ impl Sleep {
         crate::shell::send(&self.text, &serde_json::json!({ "cmd": "refresh" })); // text-check: not for people (control socket)
         if let Some(c) = self.logind.clone() {
             let weak = Rc::downgrade(self);
-            glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || {
-                if weak.upgrade().is_some_and(|s| s.asleep()) {
-                    suspend(&c);
-                }
-            });
+            glib::timeout_add_local_once(
+                std::time::Duration::from_millis(1500),
+                move || match weak.upgrade().and_then(|s| s.asleep.get()) {
+                    Some(Why::Empty) => power_off(&c),
+                    Some(_) => suspend(&c),
+                    None => {}
+                },
+            );
         }
     }
 
@@ -382,14 +419,18 @@ pub fn picture(
         }
     }
     page.set_child(Some(&back));
-    if s.extra {
+    if s.extra || why == Why::Empty {
         let mut lines: Vec<(String, bool)> = Vec::new();
-        if s.title
+        if why == Why::Empty {
+            lines.push((tr!(text, "shell-battery-charge"), true));
+        }
+        if s.extra
+            && s.title
             && let Some(b) = &book
         {
             lines.push((b.title.clone(), true));
         }
-        if s.how_to_wake {
+        if s.extra && s.how_to_wake && why != Why::Empty {
             lines.push((
                 match why {
                     Why::Cover if s.cover_wakes => tr!(text, "shell-sleep-wake-cover"),
@@ -398,7 +439,8 @@ pub fn picture(
                 false,
             ));
         }
-        if s.battery
+        if s.extra
+            && s.battery
             && let Some(b) = crate::power::battery(&crate::power::supply_dir())
         {
             lines.push((
@@ -406,7 +448,8 @@ pub fn picture(
                 false,
             ));
         }
-        if s.when
+        if s.extra
+            && s.when
             && let Some(now) = glib::DateTime::now_local().ok()
         {
             let time = tr!(
@@ -476,6 +519,21 @@ fn inhibit(c: &gio::DBusConnection) -> Option<gio::UnixFDList> {
     )
     .ok()
     .and_then(|(_, fds)| fds)
+}
+
+fn power_off(c: &gio::DBusConnection) {
+    c.call(
+        Some(LOGIND),
+        LOGIND_PATH,
+        MANAGER,
+        "PowerOff",
+        Some(&(false,).to_variant()),
+        None,
+        gio::DBusCallFlags::NONE,
+        -1,
+        gio::Cancellable::NONE,
+        |_| {},
+    );
 }
 
 fn suspend(c: &gio::DBusConnection) {

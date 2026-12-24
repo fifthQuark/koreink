@@ -178,6 +178,17 @@ impl Home {
     }
 
     /// Show Home on top, with the tab shown last at its top page.
+    /// Show Settings > Sleep and Battery.
+    pub fn show_sleep_battery(self: &Rc<Self>) {
+        self.catalog.go_home();
+        self.library.go_home();
+        self.settings.open_sleep_battery();
+        self.tab.set(Tab::Settings);
+        self.draw();
+        self.window.present();
+    }
+
+    /// Show Home.
     pub fn show(self: &Rc<Self>) {
         if self.catalog.deep() || self.library.deep() || self.settings.deep() {
             self.catalog.go_home();

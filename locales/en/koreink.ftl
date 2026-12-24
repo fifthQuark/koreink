@@ -1020,6 +1020,28 @@ shell-sleep-cover-wakes = Wake When the Cover Opens
 shell-sleep-battery-group = Battery
 # Sleep and battery: the battery's charge now.
 shell-sleep-battery-now = Now
+# Window title of the low battery notice, read by screen readers.
+shell-battery-title-window = Low Battery
+# Low battery notice: its title. { $percent } is the battery's charge, such as 20.
+shell-battery-title = Battery { $percent }%
+# Low battery notice, the first time. { $again } is when the next notice comes, such as 10.
+shell-battery-soon-again = Charge soon. You will be told again at { $again }%.
+# Low battery notice, the last time.
+shell-battery-soon = Charge soon. The device turns off by itself at 3%.
+# Low battery notice: button that opens Settings > Sleep and Battery.
+shell-battery-change = Change This
+# Low battery notice: button that closes the notice.
+shell-battery-keep = Keep Reading
+# On the sleep picture when the battery is empty and the device turns off.
+shell-battery-charge = Charge to continue
+# Sleep and battery: heading of the low battery group.
+shell-battery-low-group = Low Battery
+# Sleep and battery: switch for the low battery notices.
+shell-battery-notices = Low Battery Notices
+# Sleep and battery: when the first notice comes, in percent.
+shell-battery-first = First At
+# Sleep and battery: when the second notice comes, in percent; always lower than First At.
+shell-battery-again = Again At
 # Settings list and page title: what the screen shows while asleep.
 shell-sleep-screen = Sleep Screen
 # Sleep screen: the cover of the book being read.

@@ -258,6 +258,13 @@ impl SettingsTab {
         !self.stack.borrow().is_empty()
     }
 
+    /// Open Settings > Sleep and Battery, as the low battery notice's Change This does.
+    pub fn open_sleep_battery(&self) {
+        self.go_home();
+        self.stack.borrow_mut().push(Screen::SleepBattery);
+        self.redraw();
+    }
+
     /// Back to the list.
     pub fn go_home(&self) {
         self.stack.borrow_mut().clear();

@@ -54,6 +54,7 @@ pub struct Shell {
     quick: gtk4::ApplicationWindow,
     home: Rc<Home>,
     sleep: Rc<crate::sleep::Sleep>,
+    low: Rc<crate::battery::LowBattery>,
     state: RefCell<State>,
     settings: Cell<Settings>,
     settings_path: Option<PathBuf>,
@@ -122,6 +123,7 @@ impl Shell {
         );
         let home = Home::new(app, ui.clone());
         let sleep = crate::sleep::Sleep::new(app, text.clone(), ui.clone());
+        let low = crate::battery::LowBattery::new(app, text.clone(), ui.clone());
         let shell = Rc::new(Shell {
             app: app.clone(),
             text,
@@ -133,6 +135,7 @@ impl Shell {
             quick,
             home,
             sleep,
+            low,
             state: RefCell::new(State::default()),
             settings: Cell::new(saved),
             settings_path,
@@ -143,9 +146,20 @@ impl Shell {
             light_save: RefCell::new(None),
         });
         shell.restore_light();
+        let weak = Rc::downgrade(&shell);
+        shell.low.on_change(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                s.set_open(false);
+                s.home.show_sleep_battery();
+                send(&s.text, &json!({"cmd": "focus", "app_id": SHELL_APP_ID}));
+            }
+        }));
         // The front light goes off while the device sleeps, and comes back as it was.
         let weak = Rc::downgrade(&shell);
         shell.sleep.on_change(Rc::new(move |asleep| {
+            if !asleep && let Some(s) = weak.upgrade() {
+                s.check_battery();
+            }
             if let Some(s) = weak.upgrade()
                 && let Some(lights) = &s.light
             {
@@ -223,6 +237,7 @@ impl Shell {
         shell.bar.present();
         shell.home.show();
         Shell::tick(&shell);
+        shell.check_battery();
         // Callbacks hold the shell weakly; the application keeps it until it quits.
         let keep = shell.clone();
         app.connect_shutdown(move |_| {
@@ -260,6 +275,7 @@ impl Shell {
         glib::timeout_add_seconds_local_once(u32::try_from(wait).unwrap_or(60), move || {
             if let Some(s) = weak.upgrade() {
                 s.draw_bar();
+                s.check_battery();
                 Shell::tick(&s);
             }
         });
@@ -315,6 +331,7 @@ impl Shell {
         let ui = self.ui.borrow().with_tokens(tokens);
         *self.ui.borrow_mut() = ui.clone();
         self.sleep.set_ui(ui.clone());
+        self.low.set_ui(ui.clone());
         self.home.set_ui(ui);
     }
 
@@ -512,6 +529,19 @@ impl Shell {
             row.append(&b);
         }
         Some(row)
+    }
+
+    /// Read the battery: a low battery notice, or turning off at 3% (docs/04).
+    fn check_battery(self: &Rc<Self>) {
+        let Some(b) = power::battery(&power::supply_dir()) else {
+            return;
+        };
+        if self.sleep.asleep() {
+            return;
+        }
+        if let Some(crate::battery::Act::TurnOff) = self.low.check(b, &crate::sleep::settings()) {
+            self.sleep.sleep(crate::sleep::Why::Empty);
+        }
     }
 
     /// Set the front light, then save it once the finger stops for a moment.

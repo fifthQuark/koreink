@@ -74,6 +74,39 @@ impl SettingsTab {
         row
     }
 
+    /// A stepper row for a low battery level, in steps of 5.
+    fn percent_stepper(
+        self: &Rc<Self>,
+        ui: &Ui,
+        name: &str,
+        value: u8,
+        set: fn(&mut SleepSettings, u8),
+    ) -> gtk4::Box {
+        let row = ui.stepper_row(
+            name,
+            &tr!(self.text, "shell-percent", value = u32::from(value)),
+        );
+        let Some(stepper) = row.last_child() else {
+            return row;
+        };
+        for (button, step) in [(stepper.first_child(), -5_i16), (stepper.last_child(), 5)] {
+            let Some(b) = button.and_downcast::<gtk4::Button>() else {
+                continue;
+            };
+            let me = Rc::clone(self);
+            b.connect_clicked(move |_| {
+                let v = i16::from(value) + step;
+                if let Ok(v) = u8::try_from(v.clamp(5, 50)) {
+                    me.change_sleep(|s| {
+                        set(s, v);
+                        *s = s.low_kept_apart();
+                    });
+                }
+            });
+        }
+        row
+    }
+
     pub(super) fn sleep_battery_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, height: i32) {
         let t = &self.text;
         let s = crate::sleep::settings();
@@ -118,6 +151,48 @@ impl SettingsTab {
         });
 
         if let Some(b) = crate::power::battery(&crate::power::supply_dir()) {
+            // Low battery (docs/04): On or Off, First at and Again at in steps of 5, Again
+            // always lower. Turning off at 3% cannot be switched off.
+            let mut low: Vec<gtk4::Widget> = vec![
+                self.sleep_switch(ui, &tr!(t, "shell-battery-notices"), s.low_on, |s, on| {
+                    s.low_on = on;
+                })
+                .upcast(),
+            ];
+            if s.low_on {
+                low.push(
+                    self.percent_stepper(
+                        ui,
+                        &tr!(t, "shell-battery-first"),
+                        s.low_first,
+                        |s, v| {
+                            s.low_first = v;
+                            if s.low_again >= v {
+                                s.low_again = v - 5;
+                            }
+                        },
+                    )
+                    .upcast(),
+                );
+                low.push(
+                    self.percent_stepper(
+                        ui,
+                        &tr!(t, "shell-battery-again"),
+                        s.low_again,
+                        |s, v| {
+                            s.low_again = v;
+                            if s.low_first <= v {
+                                s.low_first = v + 5;
+                            }
+                        },
+                    )
+                    .upcast(),
+                );
+            }
+            groups.push(Group {
+                heading: Some(tr!(t, "shell-battery-low-group")),
+                rows: low,
+            });
             let now = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
             let n = ui.text_label(&tr!(t, "shell-sleep-battery-now"));
             n.set_hexpand(true);
