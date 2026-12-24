@@ -668,13 +668,9 @@ shell-screen-pages = { $count ->
 shell-screen-this-app = רק לאפליקציה הזו
 shell-screen-all-apps = לכל האפליקציות
 
-shell-dict-from = שפת המילים: { $language }
-shell-dict-to = שפת ההגדרות: { $language }
+shell-dict-language = שפה: { $language }
+shell-dict-language-title = שפת המילון
 shell-dict-any = כל שפה
-shell-dict-from-title = חיפוש מילים בשפה
-shell-dict-from-words = מילונים לשפת המילים שמחפשים, בדרך כלל שפת הספרים.
-shell-dict-to-title = הסבר מילים בשפה
-shell-dict-to-words = מילונים שמסבירים מילים בשפה הזאת.
 shell-dict-pair = { $from }–{ $to }
 shell-dict-licence-size = { $licence }, { $size }
 shell-licence-gpl = GNU GPL { $version }
