@@ -33,6 +33,7 @@
 //! | `ki-row.filled` | The chosen row on a panel, filled |
 //! | `ki-message` | Message box |
 //! | `ki-button.main` | The page's one main action |
+//! | `ki-progress`, `ki-progress > .done` | How far through first start |
 
 use std::fmt::Write as _;
 
@@ -149,6 +150,8 @@ window.koreink button, window.koreink entry {{ color: {fg}; font-weight: 400; }}
 .ki-check {{ min-width: {radio}px; min-height: {radio}px; border: {border}px solid {fg}; border-radius: {radius}px; background-color: {bg}; }}
 .ki-check.selected {{ background-color: {fg}; color: {bg}; }}
 .ki-check-row, .ki-check-row:checked {{ background-color: {bg}; color: {fg}; }}
+.ki-progress {{ border: {border}px solid {line}; border-radius: {gap}px; min-height: {gap}px; }}
+.ki-progress > .done {{ background-color: {fg}; }}
 ",
         name = t.name.replace("*/", ""),
         focus = t.border,

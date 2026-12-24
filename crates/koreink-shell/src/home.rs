@@ -17,6 +17,7 @@ use crate::catalog::Catalog;
 use crate::launch;
 use crate::library::LibraryTab;
 use crate::settings_tab::SettingsTab;
+use crate::setup::Setup;
 use crate::sources::{self, Source};
 use crate::ui::{Footer, Tab, Ui};
 
@@ -38,6 +39,8 @@ pub struct Home {
     books: Rc<Books>,
     library: Rc<LibraryTab>,
     settings: Rc<SettingsTab>,
+    /// First start, until it is finished or skipped.
+    setup: RefCell<Option<Rc<Setup>>>,
 }
 
 /// Installed apps to list: those meant to be shown, by name in the person's language order.
@@ -100,7 +103,31 @@ impl Home {
             books,
             library,
             settings,
+            setup: RefCell::new(None),
         });
+        if crate::settings::path().is_some_and(|p| crate::setup::needed(&p)) {
+            let setup = Setup::new(
+                home.text.clone(),
+                Rc::clone(&home.settings),
+                home.catalog.available(),
+            );
+            let weak = Rc::downgrade(&home);
+            setup.on_finished(Rc::new(move |done| {
+                if let Some(home) = weak.upgrade() {
+                    home.setup.replace(None);
+                    home.tab.set(Tab::Books);
+                    if done.free_books {
+                        home.catalog.add_source(crate::setup::FREE_BOOKS);
+                    }
+                    if done.own_server {
+                        home.tab.set(Tab::Catalog);
+                        home.catalog.open_add();
+                    }
+                    glib_idle_draw(&home);
+                }
+            }));
+            home.setup.replace(Some(setup));
+        }
         let weak = Rc::downgrade(&home);
         home.settings.on_folders_changed(Rc::new(move || {
             if let Some(home) = weak.upgrade() {
@@ -213,7 +240,6 @@ impl Home {
         let margin = ui.tokens.margin as i32;
         let inner_width = (width - 2 * margin).max(1);
 
-        let tabs = self.tabs_row(&ui, inner_width);
         let weak = Rc::downgrade(self);
         let redraw: Rc<dyn Fn()> = Rc::new(move || {
             if let Some(home) = weak.upgrade() {
@@ -221,6 +247,13 @@ impl Home {
                 glib_idle_draw(&home);
             }
         });
+        let setup = self.setup.borrow().clone();
+        if let Some(setup) = setup {
+            let body = setup.body(&ui, inner_width, redraw);
+            self.set_body(&body);
+            return;
+        }
+        let tabs = self.tabs_row(&ui, inner_width);
         match self.tab.get() {
             Tab::Catalog => {
                 let body = self

@@ -178,6 +178,19 @@ impl SettingsTab {
         self.dark.replace(Some((now, set)));
     }
 
+    /// Dark mode now, when the shell has connected it.
+    pub fn dark_now(&self) -> Option<bool> {
+        self.dark.borrow().as_ref().map(|(now, _)| now())
+    }
+
+    /// Turn dark mode on or off, as the Dark mode row does.
+    pub fn set_dark_mode(&self, on: bool) {
+        let set = self.dark.borrow().as_ref().map(|(_, set)| Rc::clone(set));
+        if let Some(set) = set {
+            set(on);
+        }
+    }
+
     /// `f` runs after the book folders change.
     pub fn on_folders_changed(&self, f: Rc<dyn Fn()>) {
         self.folders_changed.replace(Some(f));

@@ -110,6 +110,32 @@ pub fn save_book_folders(path: &Path, folders: &[PathBuf]) -> std::io::Result<()
     })
 }
 
+/// A true or false setting, false when missing.
+pub fn flag(path: &Path, key: &str) -> bool {
+    read(path)
+        .and_then(|d| d.get(key).and_then(toml_edit::Item::as_bool))
+        .unwrap_or(false)
+}
+
+/// Save a true or false setting.
+pub fn save_flag(path: &Path, key: &str, value: bool) -> std::io::Result<()> {
+    change(path, |doc| doc[key] = toml_edit::value(value))
+}
+
+/// A short text setting, such as where first start was.
+pub fn text_value(path: &Path, key: &str) -> Option<String> {
+    read(path)?
+        .get(key)
+        .and_then(toml_edit::Item::as_str)
+        .filter(|s| s.len() < 100)
+        .map(str::to_owned)
+}
+
+/// Save a short text setting.
+pub fn save_text_value(path: &Path, key: &str, value: &str) -> std::io::Result<()> {
+    change(path, |doc| doc[key] = toml_edit::value(value))
+}
+
 /// Change the file at `path` with `f`, keeping the rest, through a new file and a rename.
 fn change(path: &Path, f: impl FnOnce(&mut toml_edit::DocumentMut)) -> std::io::Result<()> {
     let mut doc = read(path).unwrap_or_default();

@@ -137,6 +137,26 @@ impl Catalog {
         }
     }
 
+    /// Open the Add source page, as after first start with My own server turned on.
+    pub fn open_add(self: &Rc<Self>) {
+        self.stack.borrow_mut().truncate(1);
+        self.push(Screen::Add {
+            fields: None,
+            code: None,
+        });
+    }
+
+    /// Add the catalog at `url` without asking anything, as the free books chosen at first
+    /// start. A failure shows on the tab, as for Add source.
+    pub fn add_source(self: &Rc<Self>, url: &str) {
+        let mut answers = Map::new();
+        answers.insert("url".to_owned(), Value::String(url.to_owned())); // text-check: not for people (a field id)
+        self.ask(protocol::setup(Some(&answers)), |me, r| match r {
+            Ok(v) => me.setup_answer(&v),
+            Err(e) => me.fail(e),
+        });
+    }
+
     fn push(&self, s: Screen) {
         self.serial.set(self.serial.get() + 1);
         self.note.replace(None);

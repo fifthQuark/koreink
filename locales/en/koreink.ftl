@@ -1067,3 +1067,70 @@ shell-credits-reader = Book pages in the built-in reader
 shell-credits-koreader = Many formats and detailed controls
 # What Squeekboard is used for.
 shell-credits-squeekboard = On-screen keyboard
+
+## First start (docs/18, SetupLanguage.png, SetupCatalogs.png, SetupReading.png, Tour.png)
+
+# Top of each first start step. { $step } and { $steps } are numbers.
+shell-setup-step-count = Step { $step } of { $steps }
+# Top of each tour slide. { $slide } and { $slides } are numbers.
+shell-setup-tour-count = Tour, { $slide } of { $slides }
+# The button that skips this step.
+shell-setup-skip = Skip
+# Said by screen readers about Skip.
+shell-setup-skip-hold = Hold to skip everything.
+# The button to the step before.
+shell-setup-back = Back
+# The button to the next step.
+shell-setup-next = Next
+# The last button of the tour, which ends first start.
+shell-setup-start-reading = Start reading
+# Step: language, title.
+shell-setup-language-title = Choose your language
+# Step: language, under the title.
+shell-setup-language-words = You can change everything here later in Settings.
+# Step: catalogs, title.
+shell-setup-catalogs-title = Where do your books come from?
+# Step: catalogs, under the title.
+shell-setup-catalogs-words = Turn on what you use. More can be added in Catalog.
+# Step: catalogs, a row: free books.
+shell-setup-free-books = Free books
+# Step: catalogs, under Free books.
+shell-setup-free-books-note = Public domain, no account
+# Step: catalogs, a row: the person's own OPDS server.
+shell-setup-own-server = My own server
+# Step: catalogs, under My own server.
+shell-setup-own-server-note = OPDS address
+# Step: reading comfort, title.
+shell-setup-comfort-title = Make it comfortable
+# Step: reading comfort, under the title.
+shell-setup-comfort-words = This is how your books will look.
+# Step: reading comfort, the sample text, in the font and size chosen.
+shell-setup-sample = The clock over the harbor office had been wrong for eleven years, and nobody in the town would hear of mending it. Boats left by it. Children were called home by it. When the new harbormaster climbed the stair with a key in her hand, the whole quay came out to watch.
+# Step: reading comfort, a row: text size of books.
+shell-setup-text-size = Text size
+# Step: reading comfort, a text size, as in "12 pt". { $size } is a number.
+shell-setup-points = { $size } pt
+# Step: reading comfort, a row: the font of books.
+shell-setup-font = Font
+# Step: reading comfort, a row: light or dark.
+shell-setup-look = Look
+# Step: reading comfort, black text on white.
+shell-setup-light = Light
+# Step: reading comfort, white text on black.
+shell-setup-dark = Dark
+# Tour slide title: Home.
+shell-tour-home = Home
+# Tour slide words: Home.
+shell-tour-home-words = Books shows what you read now. Library has all your books, sorted your way.
+# Tour slide title: Settings.
+shell-tour-settings = Settings
+# Tour slide words: Settings.
+shell-tour-settings-words = The gear at the end of the tabs opens Settings.
+# Tour slide title: quick settings.
+shell-tour-quick = Quick settings
+# Tour slide words: quick settings.
+shell-tour-quick-words = Tap the top bar. Dark mode and the screen's settings are there.
+# Tour slide title: the reading menu.
+shell-tour-reading = The reading menu
+# Tour slide words: the reading menu.
+shell-tour-reading-words = Tap the middle of a page. Getting around is at the top. How the page looks is at the bottom.

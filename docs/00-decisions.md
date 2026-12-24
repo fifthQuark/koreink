@@ -152,6 +152,13 @@ See `docs/07`.
 - Order: Kore Ink, Smithay, GTK, Phosphor Icons, the other packages above, then every crate by name. A crate's "used for" is its own description, in English.
 - Save all as a file writes `~/kore-ink-licenses.txt`. Contributors are not listed yet: there is no contributors file. Where to get the source of GPL programs is said in their own copyright files on Debian; a line for it on Alpine comes with packaging.
 
+**D61. First start, first part, 2026-12-24.** Choices made without the owner, so they can be changed.
+- First start shows over Home until it is finished or skipped (`setup_done` in `shell.toml`), for each person the first time Kore Ink starts on a system that already has its user (docs/18). The step it is on is kept as `setup_step`, so choosing a language, which starts the shell again, comes back to the same step.
+- Steps shown now: Language (when more than one is offered), Catalogs (when the OPDS plugin is installed), Reading comfort, Tour. Keyboards, Wi-Fi and Turning pages come with their pages; light sliders with a front light.
+- Catalogs: "Free books" adds Project Gutenberg's OPDS feed (`https://www.gutenberg.org/ebooks.opds/`) when first start ends; "My own server" opens Catalog's Add source page. Cloud storage and feeds are version 2.
+- Reading comfort sets the built-in reader's text size and font for all books in `~/.config/koreink/reader.conf`, under KOReader's names, and dark mode. Fonts are offered only when installed: Literata, Bitter, Atkinson Hyperlegible.
+- The tour has four slides about what works now (Home, Settings, quick settings, the reading menu), each with an icon. Pictures of the real pages with the part marked, as in `Tour.png`, come later; the slides about gestures, screen modes and words wait for those features.
+
 **D57. Sort and filter, status panel, removing with undo, 2026-12-24.** Choices made without the owner, so they can be changed.
 - **Sort and filter** follows `LibrarySort.png` and is kept in the library database (table `prefs`), so each user has their own. The sort applies to the Title view and to collection pages; Opened keeps last opened first, author pages keep titles and series pages keep book numbers. Filters apply to every view, and "Showing: Reading" sits under the heading while one is on. For date and year sorts the two orders read Newest first and Oldest first instead of A to Z and Z to A, which would mean nothing there. **For your check:** the picture shows only A to Z and Z to A.
 - Sort and filter's rows are as short as a touch target (9 mm) and its notes sit at the end of the line, as in the picture, so the whole page fits at 600 by 800. Choice rows everywhere now have padding only at the sides, with their words centered, like the pictures' rows.
