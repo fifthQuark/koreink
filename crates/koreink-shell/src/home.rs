@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Home (docs/04, docs/10): an ordinary window below the bar, with the Home tabs. Only tabs whose
-//! pages work are shown (docs/20). For now those are Books, the home page (`books`), Catalog, when
+//! pages work are shown (docs/20). For now those are Books, the home page (`books`), Library
+//! (`library`), Catalog, when
 //! a catalog plugin is installed (`catalog`), and Apps: every installed app with a desktop file,
 //! in pages that fit the screen without scrolling. Tapping one starts it full-screen (docs/08).
 
@@ -14,6 +15,7 @@ use koreink_text::{Text, tr};
 use crate::books::Books;
 use crate::catalog::Catalog;
 use crate::launch;
+use crate::library::LibraryTab;
 use crate::sources::{self, Source};
 use crate::ui::{Footer, Tab, Ui};
 
@@ -33,6 +35,7 @@ pub struct Home {
     tab: Cell<Tab>,
     catalog: Rc<Catalog>,
     books: Rc<Books>,
+    library: Rc<LibraryTab>,
 }
 
 /// Installed apps to list: those meant to be shown, by name in the person's language order.
@@ -80,6 +83,7 @@ impl Home {
         let langs = vec![text.language().to_string()];
         let catalog = Catalog::new(Source::open(sources::OPDS, langs, false), text.clone());
         let books = Books::new(text.clone());
+        let library = LibraryTab::new(text.clone());
         let home = Rc::new(Home {
             window,
             holder,
@@ -91,7 +95,16 @@ impl Home {
             tab: Cell::new(Tab::Books),
             catalog,
             books,
+            library,
         });
+        let weak = Rc::downgrade(&home);
+        home.books.set_library(Rc::new(move || {
+            if let Some(home) = weak.upgrade() {
+                home.tab.set(Tab::Library);
+                home.library.go_home();
+                glib_idle_draw(&home);
+            }
+        }));
         let weak = Rc::downgrade(&home);
         sizer.connect_resize(move |_, w, h| {
             if let Some(home) = weak.upgrade()
@@ -123,21 +136,23 @@ impl Home {
 
     /// Show Home on top, with the tab shown last at its top page.
     pub fn show(self: &Rc<Self>) {
-        if self.catalog.deep() {
+        if self.catalog.deep() || self.library.deep() {
             self.catalog.go_home();
+            self.library.go_home();
             self.draw();
         }
         // A book may have been opened, or added, since Home was last seen.
         self.books.refresh();
+        self.library.refresh();
         self.window.present();
     }
 
     /// The tabs to show: only those whose pages work (docs/20).
     fn shown_tabs(&self) -> Vec<Tab> {
         if self.catalog.available() {
-            vec![Tab::Books, Tab::Catalog, Tab::Apps]
+            vec![Tab::Books, Tab::Library, Tab::Catalog, Tab::Apps]
         } else {
-            vec![Tab::Books, Tab::Apps]
+            vec![Tab::Books, Tab::Library, Tab::Apps]
         }
     }
 
@@ -187,6 +202,13 @@ impl Home {
             Tab::Catalog => {
                 let body = self
                     .catalog
+                    .body(&ui, tabs, inner_width, height - margin, redraw);
+                self.set_body(&body);
+                return;
+            }
+            Tab::Library => {
+                let body = self
+                    .library
                     .body(&ui, tabs, inner_width, height - margin, redraw);
                 self.set_body(&body);
                 return;

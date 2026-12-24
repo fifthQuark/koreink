@@ -748,3 +748,121 @@ shell-books-empty = No books yet. Copy books into the Books folder in your home 
 shell-books-cannot-read = Could not read the books: { $reason }
 # Log line when a book could not be opened. $reason is the system's own words.
 shell-books-cannot-open = Could not open { $title }: { $reason }
+# Books tab: the row at the bottom that opens the Library tab. { $count } is how many books there are.
+shell-books-library = { $count ->
+    [one] 1 book
+   *[other] { $count } books
+}
+
+## Library tab (docs/19)
+
+# The five views of the Library tab, in the row of choices under the tabs.
+shell-library-view-title = Title
+# Library view: books by author.
+shell-library-view-author = Author
+# Library view: books by series.
+shell-library-view-series = Series
+# Library view: the person's own collections.
+shell-library-view-collections = Collections
+# Library view: books by when they were last opened.
+shell-library-view-opened = Opened
+# Heading of the Title view and of a group of books: how many books.
+shell-library-books = { $count ->
+    [one] 1 book
+   *[other] { $count } books
+}
+# Heading of the Author view.
+shell-library-authors = { $count ->
+    [one] 1 author
+   *[other] { $count } authors
+}
+# Heading of the Series view.
+shell-library-series-count = { $count ->
+    [one] 1 series
+   *[other] { $count } series
+}
+# Heading of the Collections view.
+shell-library-collections-count = { $count ->
+    [one] 1 collection
+   *[other] { $count } collections
+}
+# Heading of the Opened view.
+shell-library-last-opened = Last opened
+# Button beside the heading that opens search.
+shell-library-search = Search
+# Search page: the field, also its title.
+shell-library-search-field = Search title, author, series or collection
+# Search page when nothing matches.
+shell-library-search-none = No books match.
+# The last group in the Author view, for books with no author.
+shell-library-no-author = No author
+# The last group in the Series view.
+shell-library-no-series = Not in a series
+# Series row: how many of its books are Finished.
+shell-library-read-of = { $read } of { $count } read
+# Series page: the line under the title, when the series has an author.
+shell-library-series-about-by = Series by { $author }. { $count ->
+    [one] 1 book
+   *[other] { $count } books
+}, { $read } read.
+# Series page: the line under the title, when the series has no author.
+shell-library-series-about = { $count ->
+    [one] 1 book
+   *[other] { $count } books
+}, { $read } read.
+# Series page: note at the bottom.
+shell-library-series-note = Series come from the details in each book.
+# Button at the end of the Collections view and on a book's collections page.
+shell-library-new-collection = New collection
+# Words in the message for making a collection.
+shell-library-new-collection-words = Books you add to a collection are shown together in the Library.
+# Name of the text field for a collection's name.
+shell-library-collection-name = Name
+# Hint inside the empty collection name field.
+shell-library-collection-hint = Such as Summer reading
+# Main button of the message: makes the collection.
+shell-library-create = Create
+# Button that closes a message without doing anything.
+shell-library-cancel = Cancel
+# A book's collections page: the line at the top. { $title } is the book's title.
+shell-library-in-collections = { $title } is in these collections.
+# A book's collections page, when there are no collections yet.
+shell-library-no-collections = There are no collections yet.
+# A book's collections page: note at the bottom.
+shell-library-collections-note = Collections are your own groups. A book can be in many. They do not change its series.
+# Title of the Book details page.
+shell-library-book-details = Book details
+# Book details: main button, opens the book.
+shell-library-read = Read
+# Book details: button that opens the book in a reader chosen next.
+shell-library-open-with = Open with another reader
+# Title of the page that lists readers for a book.
+shell-library-readers = Readers
+# Readers page, when no installed app opens this kind of file.
+shell-library-no-readers = No installed app opens this kind of file.
+# Book details: the file's format and size, such as "EPUB, 1.4 MB".
+shell-library-format-size = { $format }, { $megabytes } MB
+# Book details: when the book was found on the device. { $date } is a date such as 18 December 2026.
+shell-library-added = Added { $date }
+# Book details: the Series row.
+shell-library-row-series = Series
+# Book details: the Series row's value, with the book's number.
+shell-library-series-book = { $series }, book { $number }
+# Book details: the Collections row.
+shell-library-row-collections = Collections
+# Book details: the Collections row's value when the book is in none.
+shell-library-in-none = None
+# Book details: the Status row, also the title of the status page.
+shell-library-row-status = Status
+# A book's status (docs/10, Book status).
+shell-status-not-started = Not started
+# A book's status.
+shell-status-reading = Reading
+# A book's status.
+shell-status-paused = Paused
+# A book's status.
+shell-status-finished = Finished
+# A book's status.
+shell-status-did-not-finish = Did not finish
+# Log line when the library could not be changed. $reason is the system's own words.
+shell-library-cannot-change = Could not change the library: { $reason }

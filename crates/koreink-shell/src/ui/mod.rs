@@ -57,6 +57,16 @@ pub fn apply_theme(
 /// A control and the name it was given, kept for the label check.
 type Named = (glib::WeakRef<gtk4::Widget>, String);
 
+/// What to do on a long press, kept so `--press` can do it too.
+#[derive(Clone)]
+struct Hold(glib::WeakRef<gtk4::Widget>, String, Rc<dyn Fn()>);
+
+impl std::fmt::Debug for Hold {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Hold").field(&self.1).finish_non_exhaustive()
+    }
+}
+
 /// What every component needs: the person's text, the theme tokens, and the list of names given.
 #[derive(Debug, Clone)]
 pub struct Ui {
@@ -67,6 +77,7 @@ pub struct Ui {
     /// Pixels per millimetre, as the tokens were made with.
     pub px_per_mm: f64,
     names: Rc<RefCell<Vec<Named>>>,
+    holds: Rc<RefCell<Vec<Hold>>>,
 }
 
 impl Ui {
@@ -77,6 +88,7 @@ impl Ui {
             tokens,
             px_per_mm,
             names: Rc::default(),
+            holds: Rc::default(),
         }
     }
 
@@ -126,16 +138,54 @@ impl Ui {
         image
     }
 
+    /// Do `action` when `widget`, named `name`, is pressed and held, as for a book's details
+    /// (docs/10). The press then does not count as a tap.
+    pub fn on_hold<W: IsA<gtk4::Widget>>(&self, widget: &W, name: &str, action: Rc<dyn Fn()>) {
+        let g = gtk4::GestureLongPress::new();
+        g.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        let a = action.clone();
+        g.connect_pressed(move |g, _, _| {
+            g.set_state(gtk4::EventSequenceState::Claimed);
+            a();
+        });
+        widget.add_controller(g);
+        self.holds.borrow_mut().push(Hold(
+            widget.upcast_ref::<gtk4::Widget>().downgrade(),
+            name.to_owned(),
+            action,
+        ));
+    }
+
     /// Act on the shown control named `name`, as a tap would, for screenshots of a path through
-    /// the pages (`--press`). With `typed`, the field named `name` gets the text and is sent.
-    /// The newest control with that name wins. False when none is shown.
+    /// the pages (`--press`). `hold:NAME` presses and holds it. With `typed`, the field named
+    /// `name` gets the text and is sent. The newest control with that name wins. False when none
+    /// is shown.
     pub fn press(&self, name: &str, typed: Option<&str>) -> bool {
+        // Names made with Fluent hold invisible marks around each value; a typed name has none.
+        let plain = |s: &str| s.replace(['\u{2068}', '\u{2069}'], "");
+        let name = &plain(name);
+        if let Some(held) = name.strip_prefix("hold:") {
+            let found = self
+                .holds
+                .borrow()
+                .iter()
+                .rev()
+                .find(|h| plain(&h.1) == held && h.0.upgrade().is_some_and(|w| w.is_mapped()))
+                .map(|h| h.2.clone());
+            return match found {
+                Some(action) => {
+                    action();
+                    true
+                }
+                None => false,
+            };
+        }
         let found = self
             .names
             .borrow()
             .iter()
             .rev()
-            .filter(|(_, n)| n == name)
+            .filter(|(_, n)| plain(n) == *name)
             .filter_map(|(w, _)| w.upgrade())
             .find(|w| w.is_mapped());
         let Some(w) = found else { return false };

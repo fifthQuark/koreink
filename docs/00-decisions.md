@@ -130,6 +130,14 @@ crash the shell, and can be written in any language.
 **D22. No reading-progress sync in Kore Ink.** It depends on the reader, and the owner asked for it only if it did not.
 See `docs/07`.
 
+**D56. The Library tab, first part, 2026-12-24.** Choices made without the owner, so they can be changed.
+- Built from `Library*.png`, `SeriesBooks.png`, `BookDetails.png` and `AddToCollection.png`: the five views, author, series and collection pages, Book details with Read, Open with another reader, Series, Collections and Status, a book's collections with New collection, and Search over title, author, series and collection names.
+- **Left for the next parts:** Sort and filter, removing a book with undo, the series page's Add books, Change the order and Rename (they are edits, v2 in docs/05), Time read until reading times are recorded, and Edit details (v2). The design's Sort and filter button is not shown until it works (docs/20).
+- A tap on a cover opens the book; pressing and holding it opens Book details (docs/10). A series page row opens the book's details, as its arrow says. `--press hold:NAME` does the long press for screenshots, and `--press` ignores Fluent's invisible marks in names.
+- Sorting uses GLib's collation keys for the person's language, with leading articles skipped by the book's language for English, French, German, Spanish, Italian, Dutch and Portuguese. Authors sort by their sort name, as in the picture ("Calloway, Ines"). Series numbers sort as numbers, so 1, 1.5, 2, 10.
+- Collections are kept in `collections` and `collection_books` in the library database; a book's series is never changed by them. Making a collection uses the Message template over the page, as in the sample.
+- The view names take the width they need rather than equal widths, so "Collections" is not cut short at 600 pixels.
+
 **D55. The library and the Books tab, 2026-12-24.** Choices made without the owner, so they can be changed.
 - **Library database:** `crates/koreink-library`, SQLite through `rusqlite` 0.38.0 on the system's SQLite (Alpine `sqlite-dev`, Debian `libsqlite3-dev` in the check containers), at `~/.local/share/koreink/library.db`. One row per book: details from the file, status, when it was added and last opened, and whether its file is there. A book whose file goes away keeps its row, so its status returns with it.
 - **Fingerprint:** KOReader's own, `util.partialMD5` (MD5 of 1 KiB samples at 0, 1 KiB, 4 KiB and so on), so a book is the same book in KOReader, in KOSync and here. MD5 is a small module of its own, checked with RFC 1321's examples; it is not used for security.

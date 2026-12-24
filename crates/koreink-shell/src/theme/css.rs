@@ -23,6 +23,7 @@
 //! | `ki-slider` | Front light and warmth sliders |
 //! | `ki-stepper` | Minus, value, plus |
 //! | `ki-choice`, `ki-choice.chosen` | One option on a Choice page |
+//! | `ki-check`, `ki-check.selected`, `ki-check-row` | Square tick box on rows that choose several |
 //! | `ki-action` | Quick settings action without a box |
 //! | `ki-app`, `ki-app-icon` | App tile and its icon box |
 //! | `ki-heading`, `ki-big-title`, `ki-note` | Section heading, a Detail page's title, secondary text |
@@ -112,6 +113,7 @@ window.koreink button, window.koreink entry {{ color: {fg}; font-weight: 400; }}
 .ki-caption {{ font-size: {caption}px; }}
 .ki-cover-art {{ border: {border}px solid {line}; border-radius: {radius}px; padding: {gap}px; background-color: {bg}; }}
 .ki-cover-picture {{ border: {border}px solid {line}; border-radius: {radius}px; }}
+.ki-cover-small {{ padding: 0; }}
 .ki-bar {{ min-height: {touch}px; padding: 0 {margin}px; background-color: {bg}; color: {fg}; border: none; border-radius: 0; }}
 .ki-segments {{ border: {border}px solid {line}; border-radius: {radius}px; }}
 .ki-segment {{ min-height: {touch}px; border: none; border-radius: 0; background: none; color: {fg}; }}
@@ -138,6 +140,9 @@ window.koreink button, window.koreink entry {{ color: {fg}; font-weight: 400; }}
 .ki-message-title {{ font-size: {title}px; font-weight: 700; }}
 .ki-radio {{ min-width: {radio}px; min-height: {radio}px; border: {border}px solid {fg}; border-radius: 50%; background-color: {bg}; }}
 .ki-radio.selected {{ background-color: {fg}; box-shadow: inset 0 0 0 {radio_ring}px {bg}; }}
+.ki-check {{ min-width: {radio}px; min-height: {radio}px; border: {border}px solid {fg}; border-radius: {radius}px; background-color: {bg}; }}
+.ki-check.selected {{ background-color: {fg}; color: {bg}; }}
+.ki-check-row, .ki-check-row:checked {{ background-color: {bg}; color: {fg}; }}
 ",
         name = t.name.replace("*/", ""),
         focus = t.border,

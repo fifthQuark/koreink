@@ -35,6 +35,7 @@ pub struct Books {
     busy: Cell<bool>,
     again: Cell<bool>,
     redraw: RefCell<Option<Rc<dyn Fn()>>>,
+    to_library: RefCell<Option<Rc<dyn Fn()>>>,
     monitors: RefCell<Vec<gio::FileMonitor>>,
 }
 
@@ -67,6 +68,41 @@ fn author_line(book: &Book) -> String {
     book.authors.join(", ")
 }
 
+/// Open `book` with `app`, or the default reader, and note when it was opened. `then` runs once
+/// that is saved. Nothing is noted when the book could not be opened.
+pub fn open_book(
+    text: &Rc<Text>,
+    book: &Book,
+    app: Option<&gio::AppInfo>,
+    then: impl FnOnce() + 'static,
+) {
+    let file = gio::File::for_path(&book.path);
+    let started = match app {
+        Some(app) => app.launch(&[file], None::<&gio::AppLaunchContext>),
+        None => gio::AppInfo::launch_default_for_uri(&file.uri(), None::<&gio::AppLaunchContext>),
+    };
+    if let Err(e) = started {
+        eprintln!(
+            "{}",
+            tr!(
+                text,
+                "shell-books-cannot-open",
+                title = book.title.as_str(),
+                reason = e.to_string()
+            )
+        );
+        return;
+    }
+    let fp = book.fingerprint.clone();
+    gtk4::glib::spawn_future_local(async move {
+        let _ = gio::spawn_blocking(move || {
+            Library::open_default().and_then(|mut l| l.opened(&fp, now()))
+        })
+        .await;
+        then();
+    });
+}
+
 impl Books {
     /// The tab, for the book folder.
     pub fn new(text: Rc<Text>) -> Rc<Books> {
@@ -78,10 +114,16 @@ impl Books {
             busy: Cell::new(false),
             again: Cell::new(false),
             redraw: RefCell::new(None),
+            to_library: RefCell::new(None),
             monitors: RefCell::new(Vec::new()),
         });
         books.watch();
         books
+    }
+
+    /// Show the Library row, which runs `go` (docs/19: Library is its own tab).
+    pub fn set_library(&self, go: Rc<dyn Fn()>) {
+        self.to_library.replace(Some(go));
     }
 
     /// Watch the book folders, so a new book shows up after one redraw.
@@ -144,30 +186,8 @@ impl Books {
 
     /// Open `book` in the default reader, and note that it was opened.
     fn open(self: &Rc<Self>, book: &Book) {
-        let file = gio::File::for_path(&book.path);
-        if let Err(e) =
-            gio::AppInfo::launch_default_for_uri(&file.uri(), None::<&gio::AppLaunchContext>)
-        {
-            eprintln!(
-                "{}",
-                tr!(
-                    self.text,
-                    "shell-books-cannot-open",
-                    title = book.title.as_str(),
-                    reason = e.to_string()
-                )
-            );
-            return;
-        }
-        let fp = book.fingerprint.clone();
         let me = Rc::clone(self);
-        gtk4::glib::spawn_future_local(async move {
-            let _ = gio::spawn_blocking(move || {
-                Library::open_default().and_then(|mut l| l.opened(&fp, now()))
-            })
-            .await;
-            me.refresh();
-        });
+        open_book(&self.text, book, None, move || me.refresh());
     }
 
     fn cover(self: &Rc<Self>, ui: &Ui, book: &Book, caption: bool, width: i32) -> gtk4::Button {
@@ -235,6 +255,22 @@ impl Books {
                 row.append(&c);
             }
             lower.push(row.upcast());
+        }
+        let to_library = self.to_library.borrow().clone();
+        if let Some(go) = to_library {
+            let row = ui.row(
+                &tr!(t, "shell-tab-library"),
+                &tr!(t, "shell-books-library", count = shelf.count),
+                true,
+            );
+            row.connect_clicked(move |_| go());
+            let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            panel.add_css_class("ki-group");
+            panel.append(&row);
+            let spacer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            spacer.set_vexpand(true);
+            lower.push(spacer.upcast());
+            lower.push(panel.upcast());
         }
         let tabs_h = tabs.measure(gtk4::Orientation::Vertical, width).1;
         let lower_h: i32 = lower

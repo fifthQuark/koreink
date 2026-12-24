@@ -42,7 +42,18 @@ CREATE TABLE IF NOT EXISTS books (
 );
 CREATE INDEX IF NOT EXISTS books_opened ON books (opened);
 CREATE INDEX IF NOT EXISTS books_path ON books (path);
-PRAGMA user_version = 1;
+CREATE TABLE IF NOT EXISTS collections (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    created INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS collection_books (
+    collection INTEGER NOT NULL REFERENCES collections (id) ON DELETE CASCADE,
+    fingerprint TEXT NOT NULL,
+    added INTEGER NOT NULL,
+    PRIMARY KEY (collection, fingerprint)
+);
+PRAGMA user_version = 2;
 ";
 
 /// A book's status (docs/10, Book status).
@@ -96,6 +107,8 @@ pub struct Book {
     pub title: String,
     /// Authors.
     pub authors: Vec<String>,
+    /// How each author sorts, such as "Marlowe, Adela", one for each of `authors`.
+    pub author_sort: Vec<String>,
     /// Series and number.
     pub series: Option<(String, Option<f64>)>,
     /// The cover picture, when the book has one.
@@ -104,6 +117,23 @@ pub struct Book {
     pub status: Status,
     /// When it was last opened, in seconds since 1970.
     pub opened: Option<i64>,
+    /// When it was first found, in seconds since 1970.
+    pub added: i64,
+    /// File size in bytes.
+    pub size: u64,
+    /// Language code from the file, such as `en`.
+    pub language: Option<String>,
+}
+
+/// A collection: a group the person makes (docs/19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Collection {
+    /// Its number in the database.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// How many of its books are on the device.
+    pub count: u64,
 }
 
 /// What a scan found.
@@ -176,7 +206,7 @@ pub struct Library {
 macro_rules! select_books {
     ($rest:literal) => {
         concat!(
-            "SELECT fingerprint, path, format, title, authors, series, series_number, cover, status, opened FROM books ",
+            "SELECT fingerprint, path, format, title, authors, series, series_number, cover, status, opened, author_sort, added, size, language FROM books ",
             $rest
         )
     };
@@ -190,7 +220,7 @@ impl Library {
         }
         let conn = Connection::open(db)?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
-        conn.execute_batch("PRAGMA journal_mode = WAL;")?;
+        conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")?;
         conn.execute_batch(SCHEMA)?;
         Ok(Library {
             db: conn,
@@ -218,6 +248,7 @@ impl Library {
         let series: Option<String> = r.get(5)?;
         let cover: Option<String> = r.get(7)?;
         let status: String = r.get(8)?;
+        let author_sort: String = r.get(10)?;
         Ok(Book {
             fingerprint: r.get(0)?,
             path: PathBuf::from(r.get::<_, String>(1)?),
@@ -232,6 +263,14 @@ impl Library {
             cover: cover.map(|c| self.covers.join(c)),
             status: Status::from_key(&status),
             opened: r.get(9)?,
+            author_sort: author_sort
+                .lines()
+                .filter(|l| !l.is_empty())
+                .map(str::to_owned)
+                .collect(),
+            added: r.get(11)?,
+            size: u64::try_from(r.get::<_, i64>(12)?).unwrap_or(0),
+            language: r.get(13)?,
         })
     }
 
@@ -425,6 +464,111 @@ impl Library {
             "UPDATE books SET status = ?2 WHERE fingerprint = ?1",
             params![fingerprint, status.key()],
         )?;
+        Ok(())
+    }
+}
+
+impl Library {
+    /// Every book on the device, in no set order.
+    pub fn all(&self) -> Result<Vec<Book>, LibraryError> {
+        self.query(select_books!("WHERE present = 1"), [])
+    }
+
+    /// The collections, by name, with how many of their books are on the device.
+    pub fn collections(&self) -> Result<Vec<Collection>, LibraryError> {
+        let mut st = self.db.prepare(
+            "SELECT c.id, c.name, count(b.id) FROM collections c
+             LEFT JOIN collection_books cb ON cb.collection = c.id
+             LEFT JOIN books b ON b.fingerprint = cb.fingerprint AND b.present = 1
+             GROUP BY c.id ORDER BY c.name",
+        )?;
+        let rows = st.query_map([], |r| {
+            Ok(Collection {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                count: u64::try_from(r.get::<_, i64>(2)?).unwrap_or(0),
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    /// The books of a collection that are on the device, last added first.
+    pub fn collection_books(&self, collection: i64) -> Result<Vec<Book>, LibraryError> {
+        self.query(
+            select_books!(
+                "WHERE present = 1 AND fingerprint IN (SELECT fingerprint FROM collection_books WHERE collection = ?1)
+                 ORDER BY (SELECT added FROM collection_books c WHERE c.collection = ?1 AND c.fingerprint = books.fingerprint) DESC"
+            ),
+            [collection],
+        )
+    }
+
+    /// The collections a book is in.
+    pub fn book_collections(&self, fingerprint: &str) -> Result<Vec<i64>, LibraryError> {
+        let mut st = self
+            .db
+            .prepare("SELECT collection FROM collection_books WHERE fingerprint = ?1")?;
+        let rows = st.query_map([fingerprint], |r| r.get(0))?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    /// Every book's collections, by fingerprint.
+    pub fn memberships(&self) -> Result<std::collections::HashMap<String, Vec<i64>>, LibraryError> {
+        let mut st = self
+            .db
+            .prepare("SELECT fingerprint, collection FROM collection_books ORDER BY collection")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+        let mut out: std::collections::HashMap<String, Vec<i64>> = std::collections::HashMap::new();
+        for row in rows {
+            let (fp, c) = row?;
+            out.entry(fp).or_default().push(c);
+        }
+        Ok(out)
+    }
+
+    /// Make a collection, or find the one with that name. Names are trimmed; an empty one is refused.
+    pub fn new_collection(&mut self, name: &str) -> Result<Option<i64>, LibraryError> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Ok(None);
+        }
+        self.db.execute(
+            "INSERT INTO collections (name, created) VALUES (?1, ?2) ON CONFLICT (name) DO NOTHING",
+            params![name, now()],
+        )?;
+        Ok(Some(self.db.query_row(
+            "SELECT id FROM collections WHERE name = ?1",
+            [name],
+            |r| r.get(0),
+        )?))
+    }
+
+    /// Put a book in a collection, or take it out. A series is never changed by this (docs/19).
+    pub fn set_in_collection(
+        &mut self,
+        collection: i64,
+        fingerprint: &str,
+        inside: bool,
+    ) -> Result<(), LibraryError> {
+        if inside {
+            self.db.execute(
+                "INSERT INTO collection_books (collection, fingerprint, added) VALUES (?1, ?2, ?3)
+                 ON CONFLICT DO NOTHING",
+                params![collection, fingerprint, now()],
+            )?;
+        } else {
+            self.db.execute(
+                "DELETE FROM collection_books WHERE collection = ?1 AND fingerprint = ?2",
+                params![collection, fingerprint],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Remove a collection. Its books stay.
+    pub fn delete_collection(&mut self, collection: i64) -> Result<(), LibraryError> {
+        self.db
+            .execute("DELETE FROM collections WHERE id = ?1", [collection])?;
         Ok(())
     }
 }
@@ -623,6 +767,42 @@ mod tests {
             cover.map(|c| std::fs::read(c).ok()),
             Some(Some(b"PNGDATA".to_vec()))
         );
+        Ok(())
+    }
+
+    #[test]
+    fn collections_hold_books_and_leave_series_alone() -> Result<(), LibraryError> {
+        let t = temp("collections");
+        let books = t.0.join("Books");
+        std::fs::create_dir_all(&books)?;
+        std::fs::write(books.join("a.pdf"), b"a")?;
+        std::fs::write(books.join("b.pdf"), b"b")?;
+        let mut lib = Library::open(&t.0.join("library.db"), &t.0.join("covers"))?;
+        lib.scan(std::slice::from_ref(&books))?;
+        let a = fingerprint(&books.join("a.pdf"))?;
+        let summer = lib.new_collection(" Summer ")?.unwrap_or_default();
+        let sea = lib.new_collection("Sea")?.unwrap_or_default();
+        assert_eq!(lib.new_collection("Summer")?, Some(summer));
+        assert_eq!(lib.new_collection("  ")?, None);
+        lib.set_in_collection(summer, &a, true)?;
+        lib.set_in_collection(sea, &a, true)?;
+        lib.set_in_collection(sea, &a, true)?;
+        let names: Vec<(String, u64)> = lib
+            .collections()?
+            .into_iter()
+            .map(|c| (c.name, c.count))
+            .collect();
+        assert_eq!(names, vec![("Sea".to_owned(), 1), ("Summer".to_owned(), 1)]);
+        assert_eq!(lib.collection_books(sea)?.len(), 1);
+        let mut inside = lib.book_collections(&a)?;
+        inside.sort_unstable();
+        assert_eq!(inside, vec![summer, sea]);
+        assert_eq!(lib.book(&a)?.and_then(|b| b.series), None);
+        lib.set_in_collection(sea, &a, false)?;
+        assert_eq!(lib.collection_books(sea)?.len(), 0);
+        lib.delete_collection(summer)?;
+        assert_eq!(lib.all()?.len(), 2);
+        assert_eq!(lib.book_collections(&a)?, Vec::<i64>::new());
         Ok(())
     }
 

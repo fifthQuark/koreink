@@ -600,6 +600,135 @@ impl Ui {
         b
     }
 
+    /// Up to two small covers, the second peeking out behind the first, for a row that stands for
+    /// several books, such as a series. `width` is one cover's width in pixels.
+    pub fn cover_stack(&self, pictures: &[Option<&std::path::Path>], width: i32) -> gtk4::Widget {
+        let height = width * 4 / 3;
+        let shift = width / 4;
+        let small = |picture: Option<&std::path::Path>| -> gtk4::Widget {
+            let w: gtk4::Widget = match picture
+                .and_then(|p| gtk4::gdk::Texture::from_filename(p).ok())
+                .and_then(|t| scaled_cover(&t, width, height))
+            {
+                Some(t) => {
+                    let p = gtk4::Picture::for_paintable(&t);
+                    p.set_content_fit(gtk4::ContentFit::Fill);
+                    p.add_css_class("ki-cover-picture");
+                    p.set_overflow(gtk4::Overflow::Hidden);
+                    p.upcast()
+                }
+                None => {
+                    let b = vbox(0);
+                    b.add_css_class("ki-cover-art");
+                    b.add_css_class("ki-cover-small");
+                    b.upcast()
+                }
+            };
+            w.set_size_request(width, height);
+            w.set_halign(gtk4::Align::Start);
+            w.set_valign(gtk4::Align::Start);
+            w
+        };
+        // The one behind is pushed toward the end, then the first is laid over it.
+        let shown: Vec<Option<&std::path::Path>> = pictures.iter().take(2).copied().collect();
+        let base = vbox(0);
+        base.set_size_request(width + shift, height);
+        let o = gtk4::Overlay::new();
+        o.set_child(Some(&base));
+        if shown.len() > 1 {
+            let back = small(shown[1]);
+            back.set_margin_start(shift);
+            o.add_overlay(&back);
+        }
+        if let Some(first) = shown.first() {
+            o.add_overlay(&small(*first));
+        }
+        self.decorative(&o);
+        o.upcast()
+    }
+
+    /// A list row for a group or a book: an optional number, a picture, a bold name with a line
+    /// under it, a value at the end and an arrow. Named by its name and line.
+    pub fn group_row(
+        &self,
+        number: Option<&str>,
+        picture: &gtk4::Widget,
+        name: &str,
+        line: &str,
+        value: &str,
+    ) -> gtk4::Button {
+        let b = gtk4::Button::new();
+        b.add_css_class("ki-row");
+        let inner = hbox(self.tokens.gap as i32 * 2);
+        if let Some(n) = number {
+            let l = label(n, &["ki-big-title"]);
+            l.set_width_chars(2);
+            l.set_ellipsize(gtk4::pango::EllipsizeMode::None);
+            inner.append(&l);
+        }
+        picture.set_valign(gtk4::Align::Center);
+        picture.set_margin_top(self.tokens.gap as i32);
+        picture.set_margin_bottom(self.tokens.gap as i32);
+        inner.append(picture);
+        let words = vbox(0);
+        words.set_hexpand(true);
+        words.set_valign(gtk4::Align::Center);
+        words.append(&label(name, &["ki-heading"]));
+        if !line.is_empty() {
+            words.append(&label(line, &[]));
+        }
+        inner.append(&words);
+        if !value.is_empty() {
+            let v = label(value, &[]);
+            v.set_ellipsize(gtk4::pango::EllipsizeMode::None);
+            inner.append(&v);
+        }
+        inner.append(&self.icon("caret-right", ICON_MM));
+        b.set_child(Some(&inner));
+        let full = if line.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{name}, {line}")
+        }; // text-check: not for people (joins two shown texts)
+        self.named(&b, &full);
+        if !value.is_empty() {
+            b.update_property(&[gtk4::accessible::Property::Description(value)]);
+        }
+        b
+    }
+
+    /// A row with a square tick box, for choosing several, such as a book's collections.
+    pub fn check_row(&self, name: &str, value: &str, on: bool) -> gtk4::ToggleButton {
+        let b = gtk4::ToggleButton::new();
+        b.add_css_class("ki-row");
+        b.add_css_class("ki-check-row");
+        let inner = hbox(self.tokens.gap as i32 * 2);
+        let mark = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+        mark.set_css_classes(if on {
+            &["ki-check", "selected"]
+        } else {
+            &["ki-check"]
+        });
+        mark.set_valign(gtk4::Align::Center);
+        if on {
+            let tick = self.icon("check", ICON_MM * 0.8);
+            tick.set_halign(gtk4::Align::Center);
+            mark.append(&tick);
+        }
+        self.decorative(&mark);
+        inner.append(&mark);
+        let n = label(name, &[]);
+        n.set_hexpand(true);
+        inner.append(&n);
+        if !value.is_empty() {
+            inner.append(&label(value, &["ki-note"]));
+        }
+        b.set_child(Some(&inner));
+        b.set_active(on);
+        self.named(&b, name);
+        b
+    }
+
     /// The top bar: time on one side, state icons and battery on the other. Tapping it opens
     /// quick settings (docs/10, "Top bar settings"). Parts given as `None` or left out of
     /// `icons` are not shown; the bar keeps its height.

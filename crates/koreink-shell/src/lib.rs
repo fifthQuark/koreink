@@ -8,6 +8,7 @@ pub mod catalog;
 pub mod control;
 pub mod home;
 pub mod launch;
+pub mod library;
 pub mod osk;
 pub mod power;
 pub mod sample;
