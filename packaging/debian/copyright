@@ -1,0 +1,14 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: koreink
+Source: https://github.com/fifthQuark/koreink
+
+Files: *
+Copyright: Kore Ink contributors
+License: MIT or Apache-2.0
+ Kore Ink is offered under either the MIT license or the Apache License 2.0,
+ at your choice. The texts are in /usr/share/doc/koreink/LICENSE-MIT and
+ /usr/share/doc/koreink/LICENSE-APACHE.
+ .
+ Rust crates built into the programs are listed with their licenses in
+ Settings > About > Licenses and Credits; icons and other material are listed
+ in /usr/share/doc/koreink/THIRD-PARTY.md.

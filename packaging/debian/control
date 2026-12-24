@@ -1,0 +1,56 @@
+Source: koreink
+Section: x11
+Priority: optional
+Maintainer: Kore Ink <koreink@invalid>
+Build-Depends: debhelper-compat (= 13),
+               cargo,
+               rustc (>= 1.96),
+               pkgconf,
+               libpixman-1-dev,
+               libxkbcommon-dev,
+               libinput-dev,
+               libudev-dev,
+               libseat-dev,
+               libgtk-4-dev,
+               libgtk4-layer-shell-dev,
+               libcurl4-openssl-dev,
+               libsqlite3-dev,
+               zlib1g-dev
+Standards-Version: 4.7.2
+Homepage: https://github.com/fifthQuark/koreink
+Rules-Requires-Root: no
+
+Package: koreink
+Architecture: linux-any
+Depends: ${shlibs:Depends}, ${misc:Depends}, koreink-shell (= ${binary:Version})
+Recommends: koreink-reader | koreader, squeekboard | wvkbd, greetd
+Description: Wayland session for e-ink devices: compositor
+ Kore Ink is a Wayland compositor and shell for e-ink tablets and readers. It
+ maps colors and refreshes the panel for e-ink, and runs ordinary Linux apps.
+ .
+ This package has the compositor, koreinkctl, the panel profiles, the page
+ button files, and the session for login managers.
+
+Package: koreink-shell
+Architecture: linux-any
+Depends: ${shlibs:Depends}, ${misc:Depends},
+         dconf-gsettings-backend | gsettings-backend,
+         gsettings-desktop-schemas,
+         fonts-atkinson-hyperlegible,
+         fonts-noto-core,
+         fonts-dejavu-core
+Recommends: sdcv, bubblewrap, squeekboard | wvkbd
+Description: Wayland session for e-ink devices: shell
+ Kore Ink is a Wayland compositor and shell for e-ink tablets and readers.
+ .
+ This package has the shell: Books, Library, Catalog, Apps and Settings, the
+ OPDS catalog plugin, and the English and Hebrew text.
+
+Package: koreink-adapter-epdd
+Architecture: linux-any
+Depends: ${shlibs:Depends}, ${misc:Depends}, koreink (= ${binary:Version})
+Description: Wayland session for e-ink devices: epdd refresh adapter
+ Kore Ink is a Wayland compositor and shell for e-ink tablets and readers.
+ .
+ This package sends refresh hints to epdd, the panel daemon of some devices.
+ Install it only on a device that runs epdd.

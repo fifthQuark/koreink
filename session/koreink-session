@@ -1,0 +1,44 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Starts a Kore Ink session (docs/09 "Session start"): the compositor on the real screen, with the
+# shell inside it. A login manager runs this through koreink.desktop; it can also be run by hand
+# from a text console.
+#
+#   koreink-session            the whole session
+#   koreink-session --shell    the shell, started again after it stops, waiting longer after each
+#                              crash (docs/01 "Failure behavior"); the compositor runs this part
+#
+# POSIX sh only (docs/09).
+set -u
+
+if [ "${1:-}" = "--shell" ]; then
+    wait_s=1
+    child=
+    trap 'if [ -n "$child" ]; then kill "$child" 2>/dev/null; fi; exit 0' TERM INT HUP
+    while :; do
+        started=$(date +%s)
+        koreink-shell &
+        child=$!
+        wait "$child"
+        status=$?
+        child=
+        # Stopped on purpose, or the compositor went away: the session is over.
+        if [ "$status" -eq 0 ] || [ ! -S "${XDG_RUNTIME_DIR:-/nonexistent}/${WAYLAND_DISPLAY:-none}" ]; then
+            exit "$status"
+        fi
+        # A shell that ran for a minute counts as well again.
+        if [ $(( $(date +%s) - started )) -ge 60 ]; then
+            wait_s=1
+        fi
+        sleep "$wait_s"
+        if [ "$wait_s" -lt 30 ]; then
+            wait_s=$(( wait_s * 2 ))
+        fi
+    done
+fi
+
+# Programs started in the session find the Kore Ink desktop by this name.
+XDG_CURRENT_DESKTOP=KoreInk
+XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+exec koreink --backend kms -- koreink-session --shell

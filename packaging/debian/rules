@@ -1,0 +1,25 @@
+#!/usr/bin/make -f
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Builds with the system's cargo. Crates come from a vendored CARGO_HOME (docs/09: vendoring works
+# offline), so nothing is fetched during the build.
+
+export DH_VERBOSE = 1
+export CARGO_NET_OFFLINE = true
+export CARGO_TARGET_DIR = $(CURDIR)/target
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	# The compositor without the nested window, which needs GL (D42).
+	cargo build --release --locked -p koreink --no-default-features --features kms
+	cargo build --release --locked -p koreink-shell -p koreink-opds -p koreink-adapter-epdd
+
+override_dh_auto_test:
+	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library
+
+override_dh_auto_install:
+	sh scripts/install.sh $(CURDIR)/debian/tmp /usr target/release
+
+override_dh_auto_clean:
+	rm -rf target

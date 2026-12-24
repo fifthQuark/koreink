@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Kore Ink for Alpine and Nura (docs/09 "Packages"). Built from the repository it sits in:
+#   cd packaging/alpine && abuild -r
+# with a vendored CARGO_HOME, so nothing is fetched during the build.
+pkgname=koreink
+pkgver=0.1.0
+pkgrel=0
+pkgdesc="Wayland session for e-ink devices: compositor"
+url="https://github.com/fifthQuark/koreink"
+arch="all"
+license="MIT OR Apache-2.0"
+depends="koreink-shell=$pkgver-r$pkgrel"
+makedepends="
+	cargo
+	rust
+	pkgconf
+	pixman-dev
+	libxkbcommon-dev
+	libinput-dev
+	eudev-dev
+	libseat-dev
+	gtk4.0-dev
+	gtk4-layer-shell-dev
+	curl-dev
+	sqlite-dev
+	zlib-dev
+	"
+subpackages="
+	$pkgname-shell:shell
+	$pkgname-adapter-epdd:adapter_epdd
+	$pkgname-doc
+	"
+source=""
+builddir="$startdir/../.."
+
+export CARGO_NET_OFFLINE=true
+export CARGO_TARGET_DIR="$builddir/target-apk"
+# GTK and libinput are shared libraries (docs/09).
+export RUSTFLAGS="${RUSTFLAGS:-} -C target-feature=-crt-static"
+
+build() {
+	cd "$builddir"
+	# The compositor without the nested window, which needs GL (D42).
+	cargo build --release --locked -p koreink --no-default-features --features kms
+	cargo build --release --locked -p koreink-shell -p koreink-opds -p koreink-adapter-epdd
+}
+
+check() {
+	cd "$builddir"
+	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library
+}
+
+package() {
+	cd "$builddir"
+	sh scripts/install.sh "$pkgdir" /usr "$CARGO_TARGET_DIR/release"
+}
+
+shell() {
+	pkgdesc="Wayland session for e-ink devices: shell"
+	depends="
+		dconf
+		gsettings-desktop-schemas
+		font-noto
+		font-noto-hebrew
+		font-noto-arabic
+		font-dejavu
+		"
+	# Suggested, not required: sdcv for dictionaries, bubblewrap for plugins, an on-screen
+	# keyboard. Alpine has no Recommends, so the shell offers what is missing (docs/09).
+	amove usr/bin/koreink-shell
+	amove usr/bin/koreink-opds
+	amove usr/share/koreink/themes
+	amove usr/share/koreink/keyboards
+	amove usr/share/koreink/locales
+	amove usr/share/koreink/plugins
+}
+
+adapter_epdd() {
+	pkgdesc="Wayland session for e-ink devices: epdd refresh adapter"
+	depends="koreink=$pkgver-r$pkgrel"
+	amove usr/bin/koreink-adapter-epdd
+}
