@@ -15,6 +15,8 @@ ctl-help =
       focus [ID]                        הבאת אפליקציה לקדמת המסך
       close [ID]                        בקשה מאפליקציה להיסגר
       home                              הצגת הבית
+      set-size small|normal|large|larger|largest
+                                        הגדלה או הקטנה של הכול יחד
       rotate [0|90|180|270]             סיבוב התמונה עם כיוון השעון, או ברבע סיבוב נוסף
       shot FILE [--source|--simulated]  שמירת המסך כתמונת PNG
       reading FILE                      מסירה ל־Kore Ink איזה ספר מוצג בקורא שבחזית
@@ -531,3 +533,9 @@ shell-fonts-note-clear = אותיות ברורות
 shell-fonts-note-dyslexia = מיועד לדיסלקציה
 shell-fonts-note-easier = קל יותר לקריאה
 shell-fonts-note-languages = רוב השפות
+shell-settings-everything = גודל הכול
+shell-size-words = מגדיל יחד כפתורים, סמלים וטקסט, כאן ובאפליקציות. קל יותר להקיש, עם פחות בכל דף.
+shell-size-largest = הכי גדול
+shell-size-small-note = בגודל הזה חלק מהכפתורים קטנים מכדי להקיש עליהם בקלות.
+shell-size-text-only = רק גודל הטקסט
+shell-size-books-note = לספרים יש גודל טקסט משלהם, שנקבע בתפריט הקריאה.

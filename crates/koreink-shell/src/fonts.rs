@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Settings > Fonts: Kore Ink's own font, bold and text size, and the font for books and articles
-//! (docs/15, "Fonts"). Kept in `shell.toml` beside the other settings.
+//! Settings > Text and size: Kore Ink's own font, bold and text size, and the font for books and
+//! articles (docs/15, "Fonts"), and the size of everything (docs/10). Kept in `shell.toml` beside
+//! the other settings.
 
 use std::path::Path;
 
@@ -91,6 +92,62 @@ impl TextSize {
 
     fn from_word(w: &str) -> Option<TextSize> {
         TextSize::ALL.into_iter().find(|s| s.word() == w)
+    }
+}
+
+/// Size of everything: the compositor's scale, which makes buttons, icons and text larger
+/// together in Kore Ink and in apps (docs/10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Everything {
+    /// 90%. May be below the 9 mm touch minimum.
+    Small,
+    /// As designed.
+    #[default]
+    Normal,
+    /// 115%.
+    Large,
+    /// 130%.
+    Larger,
+    /// 150%.
+    Largest,
+}
+
+impl Everything {
+    /// Every size, smallest first.
+    pub const ALL: [Everything; 5] = [
+        Everything::Small,
+        Everything::Normal,
+        Everything::Large,
+        Everything::Larger,
+        Everything::Largest,
+    ];
+
+    /// The word on the control socket (`set-size`) and in `shell.toml`.
+    pub fn word(self) -> &'static str {
+        match self {
+            Everything::Small => "small",
+            Everything::Normal => "normal",
+            Everything::Large => "large",
+            Everything::Larger => "larger",
+            Everything::Largest => "largest",
+        }
+    }
+
+    /// The saved size.
+    pub fn load(path: &Path) -> Everything {
+        crate::settings::text_value(path, "size")
+            .and_then(|w| Everything::ALL.into_iter().find(|s| s.word() == w))
+            .unwrap_or_default()
+    }
+
+    /// Save this size.
+    pub fn save(self, path: &Path) -> std::io::Result<()> {
+        crate::settings::save_text_value(path, "size", self.word())
+    }
+
+    /// The command that sets it in the compositor.
+    pub fn command(self) -> serde_json::Value {
+        serde_json::json!({ "cmd": "set-size", "value": self.word() }) // text-check: not for people (control socket)
     }
 }
 
@@ -219,6 +276,18 @@ mod tests {
         // A name that could break the stylesheet is not used.
         crate::settings::save_text_value(&p, "ui_font", "x; } * { color: red").unwrap();
         assert_eq!(Fonts::load(&p).ui_font, UI_FONTS[0]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_size_of_everything_is_kept() {
+        let d = std::env::temp_dir().join(format!("koreink-size-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let p = d.join("shell.toml");
+        assert_eq!(Everything::load(&p), Everything::Normal);
+        Everything::Largest.save(&p).unwrap();
+        assert_eq!(Everything::load(&p), Everything::Largest);
+        assert_eq!(Everything::Largest.command()["value"], "largest");
         let _ = std::fs::remove_dir_all(&d);
     }
 

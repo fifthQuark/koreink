@@ -14,10 +14,26 @@ use gtk4::prelude::*;
 use koreink_text::{Text, tr};
 
 mod fonts_page;
+mod size_page;
 
 use crate::licenses::{self, Component};
 use crate::sources;
 use crate::ui::{Choice, Footer, Group, Ui};
+
+/// The natural size of `w`, which has no parent yet, across `orientation` for `for_size`. It is
+/// measured inside a window that is never shown, so the stylesheet's `window.koreink` rules apply.
+pub(crate) fn natural(w: &gtk4::Widget, orientation: gtk4::Orientation, for_size: i32) -> i32 {
+    let probe = gtk4::Window::new();
+    probe.add_css_class("koreink");
+    let holder = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    holder.add_css_class("ki-page");
+    probe.set_child(Some(&holder));
+    holder.append(w);
+    let n = w.measure(orientation, for_size).1;
+    holder.remove(w);
+    probe.destroy();
+    n
+}
 
 /// Book formats with a reader each (docs/07, "What the user sees").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,6 +126,8 @@ enum Screen {
     Fonts,
     /// One of the two font lists.
     Font(fonts_page::Which),
+    /// Size of everything.
+    Size,
     /// The interface language.
     Language,
     /// Storage and time.
@@ -154,6 +172,10 @@ pub struct SettingsTab {
     busy: Cell<bool>,
     /// The page's width, for wrapping text.
     width: Cell<i32>,
+    /// The page of the list shown, from 1, when it takes more than one at larger sizes.
+    list_page: Cell<u32>,
+    /// The page of a page under the list, from 1, for pages that may not fit.
+    sub_page: Cell<u32>,
 }
 
 impl std::fmt::Debug for SettingsTab {
@@ -179,6 +201,8 @@ impl SettingsTab {
             credits: RefCell::new(None),
             busy: Cell::new(false),
             width: Cell::new(0),
+            list_page: Cell::new(1),
+            sub_page: Cell::new(1),
         })
     }
 
@@ -218,6 +242,8 @@ impl SettingsTab {
     /// Back to the list.
     pub fn go_home(&self) {
         self.stack.borrow_mut().clear();
+        self.list_page.set(1);
+        self.sub_page.set(1);
         self.note.replace(None);
     }
 
@@ -238,12 +264,14 @@ impl SettingsTab {
 
     fn open(self: &Rc<Self>, s: Screen) {
         self.note.replace(None);
+        self.sub_page.set(1);
         self.stack.borrow_mut().push(s);
         self.redraw();
     }
 
     fn back(self: &Rc<Self>) {
         self.note.replace(None);
+        self.sub_page.set(1);
         self.stack.borrow_mut().pop();
         self.redraw();
     }
@@ -282,15 +310,16 @@ impl SettingsTab {
         match top {
             None => {
                 page.append(&tabs);
-                self.list(ui, &page);
+                self.list(ui, &page, height);
             }
             Some(Screen::Reader(f)) => self.reader_page(ui, &page, f),
             Some(Screen::Folders) => self.folders_page(ui, &page),
             Some(Screen::Pick { dir, page: n }) => {
                 self.pick_page(ui, &page, dir.as_deref(), n, width, height);
             }
-            Some(Screen::Fonts) => self.fonts_page(ui, &page),
+            Some(Screen::Fonts) => self.fonts_page(ui, &page, height),
             Some(Screen::Font(which)) => self.font_page(ui, &page, which),
+            Some(Screen::Size) => self.size_page(ui, &page, height),
             Some(Screen::Language) => self.language_page(ui, &page),
             Some(Screen::Storage) => self.storage_page(ui, &page),
             Some(Screen::About) => self.about_page(ui, &page),
@@ -305,7 +334,133 @@ impl SettingsTab {
         page.upcast()
     }
 
-    fn list(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
+    /// Show `parts` under what `page` holds, as many as fit in `height`, page `n` of them, with
+    /// Previous and Next when they take more than one (docs/10: at larger sizes pages hold fewer
+    /// items, and nothing is cut off).
+    fn paged(
+        self: &Rc<Self>,
+        ui: &Ui,
+        page: &gtk4::Box,
+        parts: Vec<gtk4::Widget>,
+        height: i32,
+        n: &Cell<u32>,
+        go: Rc<dyn Fn(u32)>,
+    ) {
+        let width = self.width.get().max(1);
+        let gap = ui.tokens.gap as i32 * 2;
+        let used = natural(page.upcast_ref(), gtk4::Orientation::Vertical, width);
+        let footer_h = natural(
+            ui.footer(Footer { page: 1, pages: 2 }).upcast_ref(),
+            gtk4::Orientation::Vertical,
+            width,
+        );
+        let heights: Vec<i32> = parts
+            .iter()
+            .map(|p| natural(p, gtk4::Orientation::Vertical, width) + gap)
+            .collect();
+        let all: i32 = heights.iter().sum();
+        let room = |footer: bool| height - used - if footer { footer_h + gap } else { 0 };
+        // Which parts go on which page.
+        let mut pages: Vec<Vec<usize>> = vec![Vec::new()];
+        if all > room(false) {
+            let mut left = room(true);
+            for (i, h) in heights.iter().enumerate() {
+                let fits = *h <= left;
+                if let Some(last) = pages.last_mut()
+                    && (fits || last.is_empty())
+                {
+                    last.push(i);
+                    left -= h;
+                } else {
+                    pages.push(vec![i]);
+                    left = room(true) - h;
+                }
+            }
+        } else {
+            pages[0] = (0..parts.len()).collect();
+        }
+        let count = u32::try_from(pages.len()).unwrap_or(1);
+        let at = n.get().clamp(1, count);
+        n.set(at);
+        let shown = pages
+            .get(usize::try_from(at - 1).unwrap_or(0))
+            .cloned()
+            .unwrap_or_default();
+        for (i, p) in parts.into_iter().enumerate() {
+            if shown.contains(&i) {
+                page.append(&p);
+            }
+        }
+        if count > 1 {
+            let spacer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            spacer.set_vexpand(true);
+            page.append(&spacer);
+            let (footer, prev, next) = ui.footer_parts(Footer {
+                page: at,
+                pages: count,
+            });
+            for (button, to) in [
+                (prev, at.saturating_sub(1).max(1)),
+                (next, (at + 1).min(count)),
+            ] {
+                let go = Rc::clone(&go);
+                button.connect_clicked(move |_| go(to));
+            }
+            page.append(&footer);
+        }
+    }
+
+    /// One choice of several: side by side when the names fit in `width`, else one under another
+    /// (docs/10: nothing is cut off at larger sizes). `pick` gets the index chosen.
+    fn pick_one(
+        &self,
+        ui: &Ui,
+        names: &[String],
+        at: usize,
+        width: i32,
+        pick: Rc<dyn Fn(usize)>,
+    ) -> gtk4::Widget {
+        let seg = ui.segments(names, at);
+        if natural(seg.upcast_ref(), gtk4::Orientation::Horizontal, -1) <= width {
+            let mut c = seg.first_child();
+            let mut i = 0;
+            while let Some(w) = c {
+                c = w.next_sibling();
+                if let Ok(b) = w.downcast::<gtk4::Button>() {
+                    let pick = Rc::clone(&pick);
+                    b.connect_clicked(move |_| pick(i));
+                }
+                i += 1;
+            }
+            return seg.upcast();
+        }
+        let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        panel.add_css_class("ki-group");
+        let mut first: Option<gtk4::CheckButton> = None;
+        for (i, name) in names.iter().enumerate() {
+            let chosen = i == at;
+            let b = ui.choice(
+                &Choice {
+                    name: name.clone(),
+                    note: String::new(),
+                },
+                chosen,
+                first.as_ref(),
+            );
+            b.add_css_class("ki-row");
+            first.get_or_insert_with(|| b.clone());
+            let pick = Rc::clone(&pick);
+            b.connect_toggled(move |b| {
+                if b.is_active() && !chosen {
+                    pick(i);
+                }
+            });
+            panel.append(&b);
+        }
+        panel.upcast()
+    }
+
+    fn list(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, height: i32) {
         let t = &self.text;
         let mut groups = Vec::new();
 
@@ -351,11 +506,17 @@ impl SettingsTab {
         }
 
         // Text and size.
-        let b = ui.row(&tr!(t, "shell-settings-fonts"), &self.fonts().ui_font, true);
-        self.opens(&b, Screen::Fonts);
+        let fonts = ui.row(&tr!(t, "shell-settings-fonts"), &self.fonts().ui_font, true);
+        self.opens(&fonts, Screen::Fonts);
+        let size = ui.row(
+            &tr!(t, "shell-settings-everything"),
+            &self.everything_name(self.everything()),
+            true,
+        );
+        self.opens(&size, Screen::Size);
         groups.push(Group {
             heading: Some(tr!(t, "shell-settings-text-size")),
-            rows: vec![b.upcast()],
+            rows: vec![fonts.upcast(), size.upcast()],
         });
 
         // This device.
@@ -395,7 +556,16 @@ impl SettingsTab {
             heading: Some(tr!(t, "shell-settings-device")),
             rows,
         });
-        page.append(&ui.list(groups));
+        let parts = groups
+            .into_iter()
+            .map(|g| ui.list(vec![g]).upcast())
+            .collect();
+        let me = Rc::clone(self);
+        let go: Rc<dyn Fn(u32)> = Rc::new(move |n| {
+            me.list_page.set(n);
+            me.redraw();
+        });
+        self.paged(ui, page, parts, height, &self.list_page, go);
     }
 
     // ----- Default reader -----

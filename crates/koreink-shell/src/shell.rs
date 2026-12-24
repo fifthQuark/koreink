@@ -116,6 +116,13 @@ impl Shell {
             open: Cell::new(false),
         });
         shell.restyle();
+        // The size of everything is the compositor's scale, which it does not keep.
+        if let Some(p) = shell.settings_path.as_deref() {
+            let size = crate::fonts::Everything::load(p);
+            if size != crate::fonts::Everything::Normal {
+                send(&shell.text, &size.command());
+            }
+        }
         // Settings > Fonts changes the look.
         let weak = Rc::downgrade(&shell);
         shell.home.settings().on_look_changed(Rc::new(move || {
@@ -455,7 +462,7 @@ pub fn start_again() -> std::io::Error {
 }
 
 /// Send a command; a failure is logged, since the tile shows the state the compositor reports.
-fn send(text: &Text, cmd: &serde_json::Value) {
+pub(crate) fn send(text: &Text, cmd: &serde_json::Value) {
     if let Err(e) = control::send(cmd) {
         let reason = match e {
             control::Failure::NoCompositor => "no-compositor".to_owned(), // text-check: not for people (code)

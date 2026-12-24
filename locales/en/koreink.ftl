@@ -21,6 +21,8 @@ ctl-help =
       focus [ID]                        Bring an app to the front
       close [ID]                        Ask an app to close
       home                              Show Home
+      set-size small|normal|large|larger|largest
+                                        Make everything larger or smaller together
       rotate [0|90|180|270]             Turn the picture clockwise, or a further quarter turn
       shot FILE [--source|--simulated]  Save the screen as a PNG picture
       reading FILE                      Tell Kore Ink which book the reader in front shows
@@ -976,6 +978,18 @@ shell-settings-language = Language
 shell-settings-text-size = Text and size
 # Settings list: the row that opens the Fonts page. Its value is Kore Ink's font.
 shell-settings-fonts = Fonts
+# Settings list and page title: makes everything larger or smaller together (docs/10).
+shell-settings-everything = Size of everything
+# Size of everything: the words under the title.
+shell-size-words = Makes buttons, icons and text larger together, here and in apps. Easier to tap, with less on each page.
+# Size of everything: the largest size, 150%.
+shell-size-largest = Largest
+# Size of everything: shown when Small is chosen.
+shell-size-small-note = At this size some buttons are smaller than is easy to tap.
+# Size of everything: row that opens Fonts, for making only the text larger.
+shell-size-text-only = Text size only
+# Size of everything: note at the bottom.
+shell-size-books-note = Books keep their own text size, set in the reading menu.
 # Fonts page: title.
 shell-fonts-title = Fonts
 # Fonts page: heading of the group for Kore Ink's own text.

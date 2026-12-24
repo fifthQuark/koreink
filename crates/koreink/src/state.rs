@@ -53,7 +53,11 @@ use smithay::wayland::input_method::{
 use smithay::wayland::shell::wlr_layer::{
     Layer, LayerSurface as WlrLayerSurface, WlrLayerShellHandler, WlrLayerShellState,
 };
+use smithay::wayland::fractional_scale::{
+    FractionalScaleHandler, FractionalScaleManagerState, with_fractional_scale,
+};
 use smithay::wayland::text_input::TextInputManagerState;
+use smithay::wayland::viewporter::ViewporterState;
 use smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState;
 
 use inkmap::{ColorMode, Lut, Quality, Rect, Tone};
@@ -170,6 +174,8 @@ pub struct Koreink {
     _text_input: TextInputManagerState,
     _input_method: InputMethodManagerState,
     _virtual_keyboard: VirtualKeyboardManagerState,
+    _fractional_scale: FractionalScaleManagerState,
+    _viewporter: ViewporterState,
     layer_shell: WlrLayerShellState,
     /// The area windows get: the panel minus what layer surfaces such as the on-screen keyboard
     /// keep for themselves.
@@ -200,6 +206,8 @@ pub struct Koreink {
     focused_app: Option<String>,
     /// How far the picture is turned.
     pub rotation: Rotation,
+    /// Size of everything: how many panel pixels each pixel of the layout takes (docs/10).
+    pub size: crate::size::Size,
     /// Touch points down now, by slot, and whether each goes to an app.
     touches: HashMap<i32, bool>,
     /// The gestures settings file (docs/04).
@@ -268,6 +276,10 @@ impl Koreink {
         let input_method = InputMethodManagerState::new::<Koreink, _>(dh, |_| true);
         let virtual_keyboard = VirtualKeyboardManagerState::new::<Koreink, _>(dh, |_| true);
         let layer_shell = WlrLayerShellState::new::<Koreink>(dh);
+        // Size of everything (docs/10): apps draw at the output's fractional scale, so their
+        // buffers match the panel's pixels and nothing is stretched.
+        let fractional_scale = FractionalScaleManagerState::new::<Koreink>(dh);
+        let viewporter = ViewporterState::new::<Koreink>(dh);
         let mut seat = seat_state.new_wl_seat(dh, "seat0");
         seat.add_keyboard(Default::default(), 600, 25)
             .map_err(|e| StateError::Keyboard(e.to_string()))?;
@@ -326,6 +338,8 @@ impl Koreink {
             _text_input: text_input,
             _input_method: input_method,
             _virtual_keyboard: virtual_keyboard,
+            _fractional_scale: fractional_scale,
+            _viewporter: viewporter,
             layer_shell,
             window_zone: Rectangle::from_size((size.0, size.1).into()),
             pen_grab: None,
@@ -343,6 +357,7 @@ impl Koreink {
             fast_rects: Vec::new(),
             focused_app: None,
             rotation: Rotation::R0,
+            size: crate::size::Size::Normal,
             touches: HashMap::new(),
             gestures,
             matcher,
@@ -531,16 +546,59 @@ impl Koreink {
         self.popups.cleanup();
     }
 
-    /// Size of the turned picture, in which windows are laid out.
+    /// Size of the turned and scaled picture, in which windows are laid out.
     pub fn logical_size(&self) -> (f64, f64) {
         let (w, h) = self.screen.size();
-        self.rotation.logical_size((w as f64, h as f64))
+        let (w, h) = self.rotation.logical_size((w as f64, h as f64));
+        let s = self.size.scale();
+        (w / s, h / s)
     }
 
-    /// The point of the turned picture shown at a panel point.
+    /// The point of the turned and scaled picture shown at a panel point.
     pub fn panel_to_logical(&self, p: (f64, f64)) -> Point<f64, Logical> {
         let (w, h) = self.screen.size();
-        self.rotation.to_logical(p, (w as f64, h as f64)).into()
+        let (x, y) = self.rotation.to_logical(p, (w as f64, h as f64));
+        let s = self.size.scale();
+        (x / s, y / s).into()
+    }
+
+    /// Make everything larger or smaller together. Windows get the new size; everything is drawn
+    /// again with a clean refresh.
+    pub fn set_size(&mut self, size: crate::size::Size) {
+        if size == self.size {
+            return;
+        }
+        self.size = size;
+        let scale = size.scale();
+        self.output.change_current_state(
+            None,
+            None,
+            Some(smithay::output::Scale::Fractional(scale)),
+            None,
+        );
+        let transform = self.output.current_transform();
+        let mut surfaces: Vec<WlSurface> = self
+            .space
+            .elements()
+            .filter_map(|w| w.toplevel().map(|t| t.wl_surface().clone()))
+            .collect();
+        surfaces.extend(
+            layer_map_for_output(&self.output)
+                .layers()
+                .map(|l| l.wl_surface().clone()),
+        );
+        for surface in surfaces {
+            tell_scale(&surface, scale, transform);
+        }
+        self.window_zone = Rectangle::default();
+        self.layout_changed();
+        if let Some(touch) = self.seat.get_touch() {
+            touch.cancel(self);
+        }
+        self.touches.clear();
+        self.matcher.set_geometry(self.gesture_geometry());
+        self.full_refresh();
+        self.state_changed = true;
     }
 
     /// Turn the picture. Windows get the new size; everything is drawn again with a clean
@@ -567,7 +625,8 @@ impl Koreink {
     fn gesture_geometry(&self) -> Geometry {
         Geometry {
             size: self.logical_size(),
-            px_per_mm: PX_PER_MM,
+            // Gestures are matched in layout pixels, which are larger at larger sizes.
+            px_per_mm: PX_PER_MM / self.size.scale(),
         }
     }
 
@@ -1150,6 +1209,7 @@ impl Koreink {
             json!({"value": tone_mode, "strength": tone.strength, "contrast": tone.contrast}),
         );
         m.insert("rotation".into(), json!(self.rotation.degrees()));
+        m.insert("size".into(), json!(self.size.word()));
         m.insert("size".into(), json!([w, h]));
         m.insert("simulate".into(), json!(self.simulate));
         m.insert("commits".into(), json!(self.commits.total));
@@ -1465,6 +1525,31 @@ delegate_text_input_manager!(Koreink);
 delegate_input_method_manager!(Koreink);
 delegate_virtual_keyboard_manager!(Koreink);
 delegate_layer_shell!(Koreink);
+smithay::delegate_fractional_scale!(Koreink);
+smithay::delegate_viewporter!(Koreink);
+
+impl FractionalScaleHandler for Koreink {
+    fn new_fractional_scale(&mut self, surface: WlSurface) {
+        tell_scale(&surface, self.size.scale(), self.output.current_transform());
+    }
+}
+
+/// Tell `surface` and its subsurfaces the scale to draw at: the fractional scale where the app
+/// asked for it, and the whole-number buffer scale otherwise.
+fn tell_scale(surface: &WlSurface, scale: f64, transform: Transform) {
+    #[expect(clippy::cast_possible_truncation, reason = "a scale between 1 and 2")]
+    let whole = scale.ceil() as i32;
+    smithay::wayland::compositor::with_surface_tree_downward(
+        surface,
+        (),
+        |_, _, ()| smithay::wayland::compositor::TraversalAction::DoChildren(()),
+        |s, states, ()| {
+            with_fractional_scale(states, |f| f.set_preferred_scale(scale));
+            smithay::wayland::compositor::send_surface_state(s, states, whole, transform);
+        },
+        |_, _, ()| true,
+    );
+}
 
 impl InputMethodHandler for Koreink {
     /// Candidate windows (fcitx5) sit next to the text being typed; Smithay places them.

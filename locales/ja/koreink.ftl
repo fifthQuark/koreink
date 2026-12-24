@@ -298,6 +298,8 @@ ctl-help =
       focus [ID]                        アプリを前面に出す
       close [ID]                        アプリに閉じるよう頼む
       home                              ホームを表示する
+      set-size small|normal|large|larger|largest
+                                        すべてをまとめて大きく、または小さくする
       rotate [0|90|180|270]             画面を時計回りに回す、または 90 度さらに回す
       shot FILE [--source|--simulated]  画面を PNG 画像として保存する
       reading FILE                      前面のリーダーが表示している本を Kore Ink に伝える
@@ -502,3 +504,9 @@ shell-fonts-note-clear = はっきりした文字
 shell-fonts-note-dyslexia = ディスレクシア向け
 shell-fonts-note-easier = 読みやすい
 shell-fonts-note-languages = 多くの言語に対応
+shell-settings-everything = すべての大きさ
+shell-size-words = ボタン、アイコン、文字をまとめて大きくします。ここでもアプリでも。タップしやすくなり、1ページに入る量は減ります。
+shell-size-largest = 最大
+shell-size-small-note = この大きさでは、タップしにくいほど小さいボタンがあります。
+shell-size-text-only = 文字の大きさだけ
+shell-size-books-note = 本の文字の大きさは、読書メニューで本ごとに設定します。

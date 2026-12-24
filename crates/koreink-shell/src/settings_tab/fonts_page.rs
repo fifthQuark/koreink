@@ -56,7 +56,7 @@ impl SettingsTab {
         look.map(|look| look()).is_some()
     }
 
-    pub(super) fn fonts_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
+    pub(super) fn fonts_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, height: i32) {
         let t = &self.text;
         let now = self.fonts();
         page.append(&self.title_row(ui, &tr!(t, "shell-fonts-title")));
@@ -82,37 +82,59 @@ impl SettingsTab {
             .iter()
             .position(|s| *s == now.text_size)
             .unwrap_or(1);
-        let seg = ui.segments(&sizes, at);
-        let mut c = seg.first_child();
-        for size in TextSize::ALL {
-            let Some(w) = c else { break };
-            c = w.next_sibling();
-            if let Ok(b) = w.downcast::<gtk4::Button>() {
-                let me = Rc::clone(self);
-                b.connect_clicked(move |_| me.change_fonts(|f| f.text_size = size));
+        let me = Rc::clone(self);
+        let pick: Rc<dyn Fn(usize)> = Rc::new(move |i| {
+            if let Some(size) = TextSize::ALL.get(i) {
+                let size = *size;
+                me.change_fonts(move |f| f.text_size = size);
             }
-        }
-        // At the larger sizes, and in the widest font, the choices need the whole width, so they go
-        // under the words.
-        let big = matches!(now.text_size, TextSize::Large | TextSize::Larger)
-            || now.ui_font == "OpenDyslexic";
-        let size = gtk4::Box::new(
-            if big {
-                gtk4::Orientation::Vertical
-            } else {
-                gtk4::Orientation::Horizontal
-            },
-            ui.tokens.gap as i32,
-        );
-        let n = ui.text_label(&tr!(t, "shell-fonts-text-size"));
-        n.set_hexpand(true);
-        size.append(&n);
-        seg.set_valign(gtk4::Align::Center);
-        size.append(&seg);
-        groups.push(Group {
-            heading: Some(tr!(t, "shell-fonts-koreink")),
-            rows: vec![font.upcast(), bold.upcast(), size.upcast()],
         });
+        // At the larger text sizes and sizes of everything, and in the widest font, the choices
+        // need the whole width, so they go under the words.
+        // At the larger text sizes and sizes of everything, and in the widest font, the choices
+        // need the whole width, so they go under the words.
+        let big = matches!(now.text_size, TextSize::Large | TextSize::Larger)
+            || !matches!(
+                self.everything(),
+                crate::fonts::Everything::Small | crate::fonts::Everything::Normal
+            )
+            || now.ui_font == "OpenDyslexic";
+        // The row's own padding and border take some of the page's width.
+        let inside =
+            self.width.get() - ui.tokens.row_padding as i32 * 2 - ui.tokens.border as i32 * 2;
+        let choose = self.pick_one(ui, &sizes, at, inside, pick);
+        let mut after: Option<gtk4::Widget> = None;
+        if choose.has_css_class("ki-segments") {
+            let size = gtk4::Box::new(
+                if big {
+                    gtk4::Orientation::Vertical
+                } else {
+                    gtk4::Orientation::Horizontal
+                },
+                ui.tokens.gap as i32,
+            );
+            let n = ui.text_label(&tr!(t, "shell-fonts-text-size"));
+            n.set_hexpand(true);
+            size.append(&n);
+            choose.set_valign(gtk4::Align::Center);
+            size.append(&choose);
+            groups.push(Group {
+                heading: Some(tr!(t, "shell-fonts-koreink")),
+                rows: vec![font.upcast(), bold.upcast(), size.upcast()],
+            });
+        } else {
+            // The sizes one under another make a group of their own, so each fits on a page.
+            groups.push(Group {
+                heading: Some(tr!(t, "shell-fonts-koreink")),
+                rows: vec![font.upcast(), bold.upcast()],
+            });
+            let part = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            let h = ui.heading(&tr!(t, "shell-fonts-text-size"));
+            h.add_css_class("ki-group-heading");
+            part.append(&h);
+            part.append(&choose);
+            after = Some(part.upcast());
+        }
 
         // Books and articles.
         let font = ui.row(&tr!(t, "shell-fonts-font"), &now.book_font, true);
@@ -164,7 +186,19 @@ impl SettingsTab {
                 rows,
             });
         }
-        page.append(&ui.list(groups));
+        let mut parts: Vec<gtk4::Widget> = groups
+            .into_iter()
+            .map(|g| ui.list(vec![g]).upcast())
+            .collect();
+        if let Some(a) = after {
+            parts.insert(1.min(parts.len()), a);
+        }
+        let me = Rc::clone(self);
+        let go: Rc<dyn Fn(u32)> = Rc::new(move |n| {
+            me.sub_page.set(n);
+            me.redraw();
+        });
+        self.paged(ui, page, parts, height, &self.sub_page, go);
     }
 
     /// A row with an On and Off switch that changes one font setting.

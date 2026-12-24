@@ -57,6 +57,8 @@ pub enum Request {
     },
     /// Turn the picture to this many degrees clockwise, or a further quarter turn.
     Rotate(Option<u32>),
+    /// Size of everything (docs/10).
+    SetSize(crate::size::Size),
     /// A reader says which book it shows, a file at an absolute `path` (docs/10).
     Reading {
         /// The book file.
@@ -267,6 +269,11 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                     .ok_or(ErrorCode::BadValue)?,
             )),
         },
+        "set-size" => Request::SetSize(
+            text("value")
+                .and_then(crate::size::Size::from_word)
+                .ok_or(ErrorCode::BadValue)?,
+        ),
         "shot" => {
             let path = PathBuf::from(text("path").ok_or(ErrorCode::BadValue)?);
             if !path.is_absolute() {

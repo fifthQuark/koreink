@@ -167,6 +167,10 @@ fn build(text: &Text, command: &str, rest: &[String]) -> Result<Option<Value>, E
             }
         },
         "set-color" => json!({"cmd": command, "value": one(&["auto", "off"])?}),
+        "set-size" => json!({
+            "cmd": command,
+            "value": one(&["small", "normal", "large", "larger", "largest"])?,
+        }),
         "set-mode" => json!({
             "cmd": command,
             "value": one(&["auto", "quality", "fast", "fastest"])?,

@@ -282,6 +282,10 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             state.set_rotation(r);
             Ok(none)
         }
+        Request::SetSize(size) => {
+            state.set_size(size);
+            Ok(none)
+        }
         Request::Focus { app_id } => {
             let w = state
                 .find_window(app_id.as_deref())
