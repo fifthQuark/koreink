@@ -266,10 +266,8 @@ impl Setup {
                 tr!(t, "shell-setup-language-title"),
                 tr!(t, "shell-setup-language-words"),
             ),
-            Step::Wifi => (
-                tr!(t, "shell-setup-wifi-title"),
-                tr!(t, "shell-setup-wifi-words"),
-            ),
+            // The Wi-Fi step needs no words under its title (the owner, 2026-12-24).
+            Step::Wifi => (tr!(t, "shell-setup-wifi-title"), String::new()),
             Step::Catalogs => (
                 tr!(t, "shell-setup-catalogs-title"),
                 tr!(t, "shell-setup-catalogs-words"),
@@ -296,7 +294,9 @@ impl Setup {
         }
         let head = gtk4::Box::new(gtk4::Orientation::Vertical, gap / 2);
         head.append(&heading);
-        head.append(&sub);
+        if !words.is_empty() {
+            head.append(&sub);
+        }
         page.append(&head);
 
         let content = gtk4::Box::new(gtk4::Orientation::Vertical, gap * 2);

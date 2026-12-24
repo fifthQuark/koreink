@@ -1451,11 +1451,18 @@ impl LibraryTab {
         n: u32,
     ) {
         let t = &self.text;
+        // Wrapping words are given the page's width: measured narrower, they ask for so much
+        // height that the rows below are squeezed and cut off.
+        let para = |text: &str| {
+            let l = ui.paragraph(text);
+            l.set_size_request(width.max(1), -1);
+            l
+        };
         if let Some(s) = self.said.borrow_mut().take() {
-            page.append(&ui.paragraph(&s));
+            page.append(&para(&s));
         }
         if data.removed.is_empty() {
-            page.append(&ui.paragraph(&tr!(t, "shell-library-none-removed")));
+            page.append(&para(&tr!(t, "shell-library-none-removed")));
             return;
         }
         let gap = ui.tokens.gap as i32;
