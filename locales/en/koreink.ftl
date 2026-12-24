@@ -1276,8 +1276,6 @@ shell-setup-language-title = Choose Your Language
 shell-setup-language-words = You can change everything here later in Settings.
 # Step: Wi-Fi, title.
 shell-setup-wifi-title = Connect to Wi-Fi
-# Step: Wi-Fi, under the title.
-shell-setup-wifi-words = Wi-Fi is used only for the time and the catalogs you choose. Skip to stay offline.
 # Step: Wi-Fi, the button shown while Wi-Fi is off.
 shell-setup-wifi-on = Turn On Wi-Fi
 # Step: catalogs, title.
