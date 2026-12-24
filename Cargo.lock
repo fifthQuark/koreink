@@ -1367,6 +1367,7 @@ dependencies = [
  "gtk4",
  "gtk4-layer-shell",
  "inkmap",
+ "koreink-plugin",
  "koreink-text",
  "serde_json",
  "toml_edit",
