@@ -566,6 +566,13 @@ impl Koreink {
                 Some(output.clone())
             });
         }
+        // Layer surfaces (the shell's bar, panels and sheets) wait for frames too, or they
+        // never draw again after their first picture.
+        for layer in layer_map_for_output(&output).layers() {
+            layer.send_frame(&output, now, Some(Duration::ZERO), |_, _| {
+                Some(output.clone())
+            });
+        }
         self.space.refresh();
         self.popups.cleanup();
     }
