@@ -584,7 +584,10 @@ fn json_publication(p: &Value, base: &Url) -> Option<Entry> {
             m.get("title").and_then(lang_text).unwrap_or_default(),
             MAX_TITLE,
         ),
-        authors: contributors(m.get("author")),
+        // Some servers (Komga) name everyone a `contributor` when the role is not known.
+        authors: Some(contributors(m.get("author")))
+            .filter(|a| !a.is_empty())
+            .unwrap_or_else(|| contributors(m.get("contributor"))),
         summary: m
             .get("description")
             .and_then(Value::as_str)

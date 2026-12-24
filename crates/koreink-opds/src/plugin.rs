@@ -862,7 +862,15 @@ fn cover<W: Write>(ctx: &mut Ctx, id: u64, msg: &Value, out: &mut W) -> Answer {
         &url,
         &dir.join(&name),
         http::MAX_COVER,
-    )?;
+    )
+    .map_err(|f| match f.kind {
+        // A missing picture is not a missing book.
+        "not_found" | "gone" => Fail {
+            kind: "not_found",
+            message: tr!(ctx.text, "opds-error-no-cover"),
+        },
+        _ => f,
+    })?;
     let start = head(&path);
     let kind = ["image/jpeg", "image/png", "image/gif", "image/webp"]
         .into_iter()

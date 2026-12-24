@@ -17,7 +17,7 @@
             "@type": "http://schema.org/Book",
             "title": {"en": "Saga 1"},
             "identifier": "urn:isbn:9781607066019",
-            "author": [{"name": "Brian K. Vaughan"}, "Fiona Staples"],
+            "contributor": [{"name": "Brian K. Vaughan"}, "Fiona Staples"],
             "language": ["en"],
             "published": "2012-10-10",
             "description": "<p>Space <b>opera</b>.</p>",
