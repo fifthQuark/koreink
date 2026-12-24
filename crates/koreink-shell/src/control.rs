@@ -72,6 +72,93 @@ pub struct State {
     pub contrast: u8,
     /// A full clean every this many page turns in readers; 0 off.
     pub clean_every: u32,
+    /// Page turn buttons (docs/04).
+    pub buttons: PageButtons,
+}
+
+/// What the compositor reports about page turn buttons.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PageButtons {
+    /// Input devices with page buttons of their own, from the device's data file.
+    pub built_in: Vec<String>,
+    /// Input devices with keys connected now.
+    pub devices: Vec<String>,
+    /// "Follow how I hold it".
+    pub follow: bool,
+    /// Buttons chosen for each device: next, previous, and "Reverse the buttons".
+    pub chosen: std::collections::BTreeMap<String, ChosenButtons>,
+    /// "Set up by pressing" is listening.
+    pub learning: bool,
+}
+
+/// Buttons chosen for one device.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ChosenButtons {
+    /// The key code for next page.
+    pub next: Option<u32>,
+    /// The key code for previous page.
+    pub previous: Option<u32>,
+    /// Reversed.
+    pub reverse: bool,
+}
+
+impl PageButtons {
+    fn from_json(v: Option<&Value>) -> PageButtons {
+        let Some(v) = v else {
+            return PageButtons::default();
+        };
+        let names = |k: &str| -> Vec<String> {
+            v.get(k)
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .take(64)
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let code = |c: &Value, k: &str| {
+            c.get(k)
+                .and_then(Value::as_u64)
+                .and_then(|n| u32::try_from(n).ok())
+        };
+        PageButtons {
+            built_in: names("built_in"),
+            devices: names("devices"),
+            follow: v.get("follow").and_then(Value::as_bool).unwrap_or(true),
+            chosen: v
+                .get("chosen")
+                .and_then(Value::as_object)
+                .map(|o| {
+                    o.iter()
+                        .take(64)
+                        .map(|(name, c)| {
+                            (
+                                name.clone(),
+                                ChosenButtons {
+                                    next: code(c, "next"),
+                                    previous: code(c, "previous"),
+                                    reverse: c
+                                        .get("reverse")
+                                        .and_then(Value::as_bool)
+                                        .unwrap_or(false),
+                                },
+                            )
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            learning: v.get("learning").and_then(Value::as_bool).unwrap_or(false),
+        }
+    }
+
+    /// Whether Settings offers the Page Turn Buttons page: the device has buttons, or a device
+    /// with keys is connected or was set up.
+    pub fn any(&self) -> bool {
+        !self.built_in.is_empty() || !self.devices.is_empty() || !self.chosen.is_empty()
+    }
 }
 
 impl State {
@@ -135,6 +222,7 @@ impl State {
                 .and_then(Value::as_u64)
                 .and_then(|n| u32::try_from(n).ok())
                 .unwrap_or(0),
+            buttons: PageButtons::from_json(v.get("page_buttons")),
         }
     }
 }
@@ -150,7 +238,7 @@ fn percent(v: Option<&Value>, default: u8) -> u8 {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     /// The state, at first and after each change.
-    State(State),
+    State(Box<State>),
     /// A gesture asked the shell for something, such as `quick-settings` or `home`
     /// (docs/04, "Actions").
     Ask(String),
@@ -161,6 +249,13 @@ pub enum Event {
         /// The app in front.
         app_id: Option<String>,
     },
+    /// While "Set up by pressing" listens: a key pressed on input device `device`.
+    Button {
+        /// The input device's name.
+        device: String,
+        /// The Linux key code.
+        code: u32,
+    },
 }
 
 /// Read one line. Replies without `event` are the state that answers `subscribe`.
@@ -170,7 +265,7 @@ pub fn parse_event(line: &[u8]) -> Option<Event> {
         return None;
     }
     match v.get("event").and_then(Value::as_str) {
-        None | Some("state") => Some(Event::State(State::from_json(&v))),
+        None | Some("state") => Some(Event::State(Box::new(State::from_json(&v)))),
         Some("ask") => v
             .get("action")
             .and_then(Value::as_str)
@@ -182,6 +277,13 @@ pub fn parse_event(line: &[u8]) -> Option<Event> {
                 path: p.to_owned(),
                 app_id: v.get("app_id").and_then(Value::as_str).map(str::to_owned),
             }),
+        Some("button") => Some(Event::Button {
+            device: v.get("device").and_then(Value::as_str)?.to_owned(),
+            code: v
+                .get("code")
+                .and_then(Value::as_u64)
+                .and_then(|n| u32::try_from(n).ok())?,
+        }),
         Some(_) => None,
     }
 }
@@ -333,6 +435,21 @@ mod tests {
         assert_eq!(s.focused_title.as_deref(), Some("Book"));
         assert_eq!((s.tone.as_str(), s.strength, s.contrast), ("vivid", 70, 40));
         assert_eq!(s.clean_every, 12);
+        assert!(!s.buttons.any());
+        let Some(Event::State(s)) = parse_event(
+            br#"{"ok":true,"page_buttons":{"built_in":["gpio-keys"],"devices":[],"follow":false,"chosen":{"Turner":{"next":109,"previous":104,"reverse":true}},"learning":true}}"#,
+        ) else {
+            panic!()
+        };
+        assert!(s.buttons.any() && s.buttons.learning && !s.buttons.follow);
+        assert_eq!(s.buttons.chosen["Turner"].next, Some(109));
+        assert_eq!(
+            parse_event(br#"{"ok":true,"event":"button","device":"Turner","code":104}"#),
+            Some(Event::Button {
+                device: "Turner".into(),
+                code: 104
+            })
+        );
     }
 
     #[test]

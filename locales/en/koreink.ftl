@@ -1569,3 +1569,42 @@ shell-lang-swh = Swahili
 shell-lang-tur = Turkish
 # Language name, on the dictionary download list.
 shell-lang-wol = Wolof
+
+# Settings row and page title.
+shell-buttons-title = Page Turn Buttons
+# Settings row value: the buttons are reversed.
+shell-buttons-reversed = Reversed
+# Settings row value: the buttons are as they come.
+shell-buttons-standard = Standard
+# Page Turn Buttons: the group for the device's own buttons.
+shell-buttons-this-device = This Device
+# Page Turn Buttons switch: next page becomes the upper or left button.
+shell-buttons-reverse = Reverse the Buttons
+# Page Turn Buttons switch: the buttons change roles when the screen turns.
+shell-buttons-follow = Follow How I Hold It
+# Page Turn Buttons row, and the title of its page.
+shell-buttons-setup = Set Up by Pressing
+# Page Turn Buttons page, under its rows.
+shell-buttons-about = With Follow How I Hold It on, the lower or right button turns to the next page, however the device is turned. In right-to-left books, side-by-side buttons change places.
+# Page Turn Buttons page, about remotes.
+shell-buttons-remote-about = For a page turner or another device with keys, use Set Up by Pressing. It is remembered when it connects again.
+# Set Up by Pressing: the first step.
+shell-buttons-press-next = Press the button for next page
+# Set Up by Pressing: under the first step.
+shell-buttons-press-about = Hold the device as you read. Any button works, on this device or on a page turner.
+# Set Up by Pressing: the second step.
+shell-buttons-press-previous = Now press the button for previous page
+# Set Up by Pressing: which device the first button was on. { $device } is its name.
+shell-buttons-got-next = Next page is set, on { $device }.
+# Set Up by Pressing: finished.
+shell-buttons-done = The buttons are set up
+# Set Up by Pressing: where they were saved. { $device } is the device's name.
+shell-buttons-saved = They are saved for { $device }, and used from now on.
+# Set Up by Pressing: the second button came from another device, or was the same one.
+shell-buttons-same-device = Press a different button on the same device.
+# Set Up by Pressing: start again.
+shell-buttons-start-over = Start Over
+# Set Up by Pressing: once finished, set up another device.
+shell-buttons-again = Set Up Another
+# Page turn button settings could not be saved.
+shell-buttons-not-saved = The button settings could not be saved.

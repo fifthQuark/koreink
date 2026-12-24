@@ -13,6 +13,7 @@ use gtk4::gio;
 use gtk4::prelude::*;
 use koreink_text::{Text, tr};
 
+mod buttons_page;
 mod dict_page;
 mod fonts_page;
 mod size_page;
@@ -136,6 +137,10 @@ enum Screen {
     DictFirst { lang: String },
     /// Adding a dictionary: the download list at `page`, and Add from a File.
     DictAdd { page: u32 },
+    /// Page turn buttons.
+    PageButtons,
+    /// Set up page turn buttons by pressing them.
+    ButtonSetup,
     /// Choosing the language the download list shows, of its words (`from`) or definitions.
     DictLang { from: bool, page: u32 },
     /// Fonts.
@@ -206,6 +211,10 @@ pub struct SettingsTab {
     sub_page: Cell<u32>,
     /// The download list's languages, of words and of definitions; None is any.
     dict_filter: RefCell<Option<(Option<String>, Option<String>)>>,
+    /// Page turn buttons, as the compositor reports them.
+    page_buttons: RefCell<crate::control::PageButtons>,
+    /// Where Set Up by Pressing is.
+    setup: RefCell<buttons_page::Setup>,
     /// Dictionaries being downloaded, by name.
     dict_busy: RefCell<std::collections::HashSet<String>>,
     /// The compositor has reported a cover sensor.
@@ -240,6 +249,8 @@ impl SettingsTab {
             list_page: Cell::new(1),
             sub_page: Cell::new(1),
             dict_filter: RefCell::new(None),
+            page_buttons: RefCell::new(crate::control::PageButtons::default()),
+            setup: RefCell::new(buttons_page::Setup::default()),
             dict_busy: RefCell::new(std::collections::HashSet::new()),
             has_cover: Cell::new(false),
             wifi: crate::wifi::Wifi::find(),
@@ -321,14 +332,22 @@ impl SettingsTab {
     fn open(self: &Rc<Self>, s: Screen) {
         self.note.replace(None);
         self.sub_page.set(1);
+        let setup = s == Screen::ButtonSetup;
         self.stack.borrow_mut().push(s);
-        self.redraw();
+        if setup {
+            self.start_setup();
+        } else {
+            self.redraw();
+        }
     }
 
     fn back(self: &Rc<Self>) {
         self.note.replace(None);
         self.sub_page.set(1);
-        self.stack.borrow_mut().pop();
+        let left = self.stack.borrow_mut().pop();
+        if left == Some(Screen::ButtonSetup) {
+            self.stop_setup();
+        }
         self.redraw();
     }
 
@@ -380,6 +399,8 @@ impl SettingsTab {
             Some(Screen::Dictionaries) => self.dict_page(ui, &page, height),
             Some(Screen::DictFirst { lang }) => self.dict_first_page(ui, &page, &lang),
             Some(Screen::DictAdd { page: n }) => self.dict_add_page(ui, &page, n, width, height),
+            Some(Screen::PageButtons) => self.buttons_page(ui, &page),
+            Some(Screen::ButtonSetup) => self.button_setup_page(ui, &page),
             Some(Screen::DictLang { from, page: n }) => {
                 self.dict_lang_page(ui, &page, from, n, width, height);
             }
@@ -628,6 +649,11 @@ impl SettingsTab {
                 .unwrap_or_default();
             let b = ui.row(&tr!(t, "shell-settings-language"), &now, true);
             self.opens(&b, Screen::Language);
+            rows.push(b.upcast());
+        }
+        if self.page_buttons.borrow().any() {
+            let b = ui.row(&tr!(t, "shell-buttons-title"), &self.buttons_words(), true);
+            self.opens(&b, Screen::PageButtons);
             rows.push(b.upcast());
         }
         let b = ui.row(

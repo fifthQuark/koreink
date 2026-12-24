@@ -291,6 +291,7 @@ impl Shell {
     fn event(self: &Rc<Self>, e: Event) {
         match e {
             Event::State(s) => {
+                let s = *s;
                 crate::reading::state(s.focused_app.as_deref(), s.idle);
                 let cover_was = self.state.borrow().cover;
                 if let Some(closed) = s.cover
@@ -304,6 +305,7 @@ impl Shell {
                     }
                 }
                 self.screen.update(&s);
+                self.home.settings().set_page_buttons(&s.buttons);
                 let changed = *self.state.borrow() != s;
                 if changed {
                     *self.state.borrow_mut() = s;
@@ -314,6 +316,7 @@ impl Shell {
             }
             // Recents is a page that comes later in M4.
             Event::Reading { path, app_id } => crate::reading::reported(path, app_id),
+            Event::Button { device, code } => self.home.settings().button_pressed(&device, code),
             Event::Ask(action) => match action.as_str() {
                 "quick-settings" => self.set_open(!self.open.get()),
                 "screen-panel" => {
