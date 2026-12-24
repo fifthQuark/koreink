@@ -1,0 +1,849 @@
+# The dictionaries Kore Ink offers to download (D73). Made by scripts/freedict-list.py;
+# do not edit by hand. Each licence was read in the dictionary's TEI header.
+
+[[dictionary]]
+name = "afr-deu"
+from = "afr"
+to = "deu"
+version = "0.3.3"
+words = 3800
+size = 85028
+url = "https://download.freedict.org/dictionaries/afr-deu/0.3.3/freedict-afr-deu-0.3.3.stardict.tar.xz"
+sha512 = "7906cc972af3da67477092d2b5b8cadf9d31895e31ca58d5677c7d78f21b04f9b253f53c946a5a8349b7d4e428f6a87e0e6ca1c9c3e2fb0d47e3bb804b7e691f"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "afr-eng"
+from = "afr"
+to = "eng"
+version = "0.2.2"
+words = 5129
+size = 102492
+url = "https://download.freedict.org/dictionaries/afr-eng/0.2.2/freedict-afr-eng-0.2.2.stardict.tar.xz"
+sha512 = "9bb6e89a72974d4913918c431718bd1431e2f67ea038fe1283b9c17ed738bc7c2d45f0eb1ec7c26adfdde89767121dd456c103992dc7662efb88a6fdb9a9f351"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "ara-eng"
+from = "ara"
+to = "eng"
+version = "0.6.3"
+words = 52996
+size = 951860
+url = "https://download.freedict.org/dictionaries/ara-eng/0.6.3/freedict-ara-eng-0.6.3.stardict.tar.xz"
+sha512 = "8566344067a25ad7c679edf7c858f86063ba780a81daf0dab2f2cddbbebf89d3154d4eed8be4ff0908f6059ce8776bebd411de6d7c24b31669ef082cdb36e9f4"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "bre-fra"
+from = "bre"
+to = "fra"
+version = "0.8.3"
+words = 27034
+size = 605844
+url = "https://download.freedict.org/dictionaries/bre-fra/0.8.3/freedict-bre-fra-0.8.3.stardict.tar.xz"
+sha512 = "cdc9df511df52a7ae6ce3055fb1c3c6f92eb4e98e1a8ebf46010f92a9d4e24e3dd202ed3d3eb79c6e517f2ef8e7ad8891840ab195f44e44bcfde95a6cd84bf34"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "ces-eng"
+from = "ces"
+to = "eng"
+version = "0.2.3"
+words = 488
+size = 16716
+url = "https://download.freedict.org/dictionaries/ces-eng/0.2.3/freedict-ces-eng-0.2.3.stardict.tar.xz"
+sha512 = "b768241f3b9d89129ecf510147831047e060186d9a97d70539a71ab8fd484555d3b57ff6316359f9a6c188bf91d97dd9001adc1b892e482c8a13a01b807bacc1"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "ckb-kmr"
+from = "ckb"
+to = "kmr"
+version = "0.2"
+words = 7845
+size = 198432
+url = "https://download.freedict.org/dictionaries/ckb-kmr/0.2/freedict-ckb-kmr-0.2.stardict.tar.xz"
+sha512 = "6417bb937333dd9aa2fdea4a63f74517c59c9c78de1ebb5b426b4e750d3b5312ba4212af1db27a7e020496c8af34b76fc9a7fbae7e96fdef6fc4ae490debe6a3"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "cym-eng"
+from = "cym"
+to = "eng"
+version = "0.2.3"
+words = 12630
+size = 183876
+url = "https://download.freedict.org/dictionaries/cym-eng/0.2.3/freedict-cym-eng-0.2.3.stardict.tar.xz"
+sha512 = "bde70f9fce4d7fb586d0cfb50c60805cec368637a4e76cee8d41a3fa7e6c4ca6d1768534c75c4595ded4bdf732610f4b2fd89ec28a8e710dafc11039c0d10b78"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "dan-eng"
+from = "dan"
+to = "eng"
+version = "0.3.1"
+words = 5097
+size = 103820
+url = "https://download.freedict.org/dictionaries/dan-eng/0.3.1/freedict-dan-eng-0.3.1.stardict.tar.xz"
+sha512 = "c2c6cfed9f3074cd3852f57ed032c8d52df866c0de56a2f3d23704d7022005cabb8107853da7a67ebca8b173bf789304488b71e429e374775402265cd03beb4c"
+licence = "GPL-3.0-or-later"
+
+[[dictionary]]
+name = "deu-ita"
+from = "deu"
+to = "ita"
+version = "0.2.1"
+words = 4443
+size = 72780
+url = "https://download.freedict.org/dictionaries/deu-ita/0.2.1/freedict-deu-ita-0.2.1.stardict.tar.xz"
+sha512 = "e0fe50c626ba8a7c1cde41542fe95b4aecba2c20922f4d9043ae896e29b368cce3100ae7dd3ac28fc54e5e171cd2699931bb38373642f94388f228d3ae42c646"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "deu-kur"
+from = "deu"
+to = "kur"
+version = "0.2.2"
+words = 22567
+size = 260168
+url = "https://download.freedict.org/dictionaries/deu-kur/0.2.2/freedict-deu-kur-0.2.2.stardict.tar.xz"
+sha512 = "f17fb8a4f6130d3f28f4b8859699ddaa55877b994d1d59a9b3fe0c24a5b6ddaefd52aad579449fab376471724a08bc67a07ac679095bfd1bc489228ad7e105b6"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "deu-nld"
+from = "deu"
+to = "nld"
+version = "0.1.5"
+words = 12784
+size = 313392
+url = "https://download.freedict.org/dictionaries/deu-nld/0.1.5/freedict-deu-nld-0.1.5.stardict.tar.xz"
+sha512 = "7ab8d1d1428be3403d473f7689286faf4657d817050d46484f4902b16da043d42a464d53c21bf69f5abd8d9307e1bafa0bdc594ecff39e389a95e341aed2c8b6"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "deu-por"
+from = "deu"
+to = "por"
+version = "0.2.3"
+words = 8722
+size = 182748
+url = "https://download.freedict.org/dictionaries/deu-por/0.2.3/freedict-deu-por-0.2.3.stardict.tar.xz"
+sha512 = "6df06c0f7cd3c6526df420ca6ffca5031d10fcc2e202f4884586a9298d7121d81f7fbc5c16e8362577d78c03cf73cf7552aab5e41866e44b00e8885bdd28b690"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "deu-tur"
+from = "deu"
+to = "tur"
+version = "0.2.2"
+words = 36219
+size = 435388
+url = "https://download.freedict.org/dictionaries/deu-tur/0.2.2/freedict-deu-tur-0.2.2.stardict.tar.xz"
+sha512 = "efd8450e854f1636c032f11419347c0c80cf21f77470434905ec625348243185f9148156ebd2840360fa8d8cf8f04c062b160765415940504731c62c2f0e9d0a"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-afr"
+from = "eng"
+to = "afr"
+version = "0.1.3"
+words = 6397
+size = 107848
+url = "https://download.freedict.org/dictionaries/eng-afr/0.1.3/freedict-eng-afr-0.1.3.stardict.tar.xz"
+sha512 = "d138eb7f48e216b46ad03d2c41693161de044372db313ef8e24756a3a3cb0970eceb04bf2020c9b0f9e6fb39853f022395ec807ac9ade37c721487e3b7578463"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-ara"
+from = "eng"
+to = "ara"
+version = "0.6.3"
+words = 87424
+size = 1160860
+url = "https://download.freedict.org/dictionaries/eng-ara/0.6.3/freedict-eng-ara-0.6.3.stardict.tar.xz"
+sha512 = "846e634c13e522a4273ddc7a595467d968274eb667394f1a19fa134155f2f05f98f512ada17a82c36109ca5b84565e9917af49d8eac877b62c84feb9c852f7cc"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-ces"
+from = "eng"
+to = "ces"
+version = "0.1.3"
+words = 150004
+size = 1989808
+url = "https://download.freedict.org/dictionaries/eng-ces/0.1.3/freedict-eng-ces-0.1.3.stardict.tar.xz"
+sha512 = "9f80d4604990465c3873d73deff02be78eae72ec27b488e7d387ff5a0ab6b666e86f4773856a0e4c8028f1bfc13b4a4c59a6c1759007da15e389c1bd19ff5b1c"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-cym"
+from = "eng"
+to = "cym"
+version = "0.2.3"
+words = 12630
+size = 184784
+url = "https://download.freedict.org/dictionaries/eng-cym/0.2.3/freedict-eng-cym-0.2.3.stardict.tar.xz"
+sha512 = "8b9924ad9c9326d4fdabfa02aace765158832237462dd68aa6771900bd1763b31f52a4e8560e99d48d1061a083077e40867500549a4cacac6036b4653c2278e9"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-dan"
+from = "eng"
+to = "dan"
+version = "0.1.0"
+words = 411
+size = 15904
+url = "https://download.freedict.org/dictionaries/eng-dan/0.1.0/freedict-eng-dan-0.1.0.stardict.tar.xz"
+sha512 = "b93a0c50e1460d3417341c9dc288646cde3a7f20cc6436320d7caededf803af36d8ee0c80298ba8e3405b7c1e51095b52196c50f74b7718cf3a4cae941fb8036"
+licence = "GPL-3.0-or-later"
+
+[[dictionary]]
+name = "eng-ell"
+from = "eng"
+to = "ell"
+version = "0.1.1"
+words = 20973
+size = 387384
+url = "https://download.freedict.org/dictionaries/eng-ell/0.1.1/freedict-eng-ell-0.1.1.stardict.tar.xz"
+sha512 = "502a817f16f06b83234a842cfeebe97f5b68d7ad563a80676252ca073e747517cb3bf7025b4b18d9c9dd1f07c39d4db1001213deda3abc24aa8e135c947afaf9"
+licence = "GPL-2.0-or-later AND CC-BY-SA-3.0"
+
+[[dictionary]]
+name = "eng-fra"
+from = "eng"
+to = "fra"
+version = "0.1.6"
+words = 8799
+size = 218960
+url = "https://download.freedict.org/dictionaries/eng-fra/0.1.6/freedict-eng-fra-0.1.6.stardict.tar.xz"
+sha512 = "abf56a59444b591deaa20f7eed8bdf2286b335f9469431bc4df744e2b3f34b1f64427356d43ed9751cf02eb9733a2058f83b05fbaa1c2a8d04c97502817c42a8"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-gle"
+from = "eng"
+to = "gle"
+version = "0.3.2"
+words = 1359
+size = 37112
+url = "https://download.freedict.org/dictionaries/eng-gle/0.3.2/freedict-eng-gle-0.3.2.stardict.tar.xz"
+sha512 = "f60a7fb6793b0905ce765728a98d38f0550ad0bed62fae9b77f10846c995098cf7ae6f3de1f9e38a47f50eb7d7cfe19d73f3979b7061eb7912f5a438fdd2c9b1"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-hin"
+from = "eng"
+to = "hin"
+version = "1.6"
+words = 25642
+size = 1391324
+url = "https://download.freedict.org/dictionaries/eng-hin/1.6/freedict-eng-hin-1.6.stardict.tar.xz"
+sha512 = "74a1aab0d1213c250f5ce4378ee1be35057eabf6c39e167da7eac999b014147ce866374e7085c26f34d96ee02dfc88163243ff8290ab7eb7d06a0bac383b1e23"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-hrv"
+from = "eng"
+to = "hrv"
+version = "0.2.2"
+words = 59194
+size = 1411672
+url = "https://download.freedict.org/dictionaries/eng-hrv/0.2.2/freedict-eng-hrv-0.2.2.stardict.tar.xz"
+sha512 = "b79a94b3dbb3f44ce819e332d9c5b84d060a3d4c633f3da0aea5620464f937108b19206d9a4f546917e3ccf635e929a9adbdb25495a392c467eb7a9c9a1d6600"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-hun"
+from = "eng"
+to = "hun"
+version = "0.2.1"
+words = 89679
+size = 2711644
+url = "https://download.freedict.org/dictionaries/eng-hun/0.2.1/freedict-eng-hun-0.2.1.stardict.tar.xz"
+sha512 = "b6f9912f198797149fdb5d9a732c59c0dc8b6961a880c382f2140a851f31d7a5ec4439c5e1eb2a211497db4cca1298c746a7cba22258ab159757ee5a2857789f"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-lat"
+from = "eng"
+to = "lat"
+version = "0.1.2"
+words = 3026
+size = 71276
+url = "https://download.freedict.org/dictionaries/eng-lat/0.1.2/freedict-eng-lat-0.1.2.stardict.tar.xz"
+sha512 = "290880c21f00243a8fcdebf4d352b228c135ef99b7a7b60514b1fdf16c24593dc74b173e069541a904685973d4f555af3eecf17cd02c77cf38d90bc447655113"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-lit"
+from = "eng"
+to = "lit"
+version = "0.7.2"
+words = 6255
+size = 293048
+url = "https://download.freedict.org/dictionaries/eng-lit/0.7.2/freedict-eng-lit-0.7.2.stardict.tar.xz"
+sha512 = "c04015490d8f9fec69da35d77603c20c966572089da723cbc193dd0c737142fb503a077c093fec55506cbec5630b32cd849010f009162608a45af3e8d2f7b95c"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-nld"
+from = "eng"
+to = "nld"
+version = "0.2"
+words = 7714
+size = 248652
+url = "https://download.freedict.org/dictionaries/eng-nld/0.2/freedict-eng-nld-0.2.stardict.tar.xz"
+sha512 = "e5cb65aec01c91585d839ca2d70c7327e80fbf55ead974069e6f1707bbbf5237c59518406c24b29b395db810e17ca2596ad81707e5a496e3f3f5475255a75a33"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-pol"
+from = "eng"
+to = "pol"
+version = "0.2.1"
+words = 16362
+size = 300976
+url = "https://download.freedict.org/dictionaries/eng-pol/0.2.1/freedict-eng-pol-0.2.1.stardict.tar.xz"
+sha512 = "99a7ed27d8b0d52e0bb7d2be4e7b6730484ec5c3debeecd15e5a01c978378b499e4abace98c2d7ec26c8970aef0b4e7cd99c1d8968accfd217303d5f20fc8d8d"
+licence = "GPL-3.0-or-later AND GFDL-1.2-or-later"
+
+[[dictionary]]
+name = "eng-por"
+from = "eng"
+to = "por"
+version = "0.3"
+words = 15766
+size = 383564
+url = "https://download.freedict.org/dictionaries/eng-por/0.3/freedict-eng-por-0.3.stardict.tar.xz"
+sha512 = "d5a1879677b4f12621ff27c1d6f5cb2fb98e6f5bfb7f2e15dd2358b1c3a8d73aeefdd990b5ea93d96e1b9827205e09690713feb3d17976f993b4f84ace3dd63b"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-rom"
+from = "eng"
+to = "rom"
+version = "0.6.3"
+words = 990
+size = 27852
+url = "https://download.freedict.org/dictionaries/eng-rom/0.6.3/freedict-eng-rom-0.6.3.stardict.tar.xz"
+sha512 = "6e1aedca406bc64e5576f46a283a77d8fc57196e3c9d37237934b326a27a23206bde78f425a09459b2f0536e4e948c61a00fdaa72e331d7806297078f97da008"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-srp"
+from = "eng"
+to = "srp"
+version = "0.1.3"
+words = 590
+size = 20464
+url = "https://download.freedict.org/dictionaries/eng-srp/0.1.3/freedict-eng-srp-0.1.3.stardict.tar.xz"
+sha512 = "6e928b7c9b25b18d2be0cf70ca74f6bb690c6c17c3992f0b95d39f0e1c5ffef8a8aec48202451c297c5ce569f2c10f312caa29fef5acfa6b327274c8b48e1846"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-swh"
+from = "eng"
+to = "swh"
+version = "0.2.2"
+words = 1450
+size = 26556
+url = "https://download.freedict.org/dictionaries/eng-swh/0.2.2/freedict-eng-swh-0.2.2.stardict.tar.xz"
+sha512 = "afa05ac3cbd5f3c0a134c1a860af0559378f6e3d2a07cc541623ad476966d42501d79dcd61a4b3c61309ad8f7b233b54aefaccc6c12862b12b1b6f198f80a71b"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "eng-tur"
+from = "eng"
+to = "tur"
+version = "0.3"
+words = 36589
+size = 2130360
+url = "https://download.freedict.org/dictionaries/eng-tur/0.3/freedict-eng-tur-0.3.stardict.tar.xz"
+sha512 = "cb1142df3f4f1c2a0467af62567918361433c48bd42eb195e4b847adb4c6011a9efcd1ac1e2c57da42751654d54334a6ee2df3a001d147f20410fe131715b98e"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "fra-bre"
+from = "fra"
+to = "bre"
+version = "0.2.7"
+words = 36017
+size = 607672
+url = "https://download.freedict.org/dictionaries/fra-bre/0.2.7/freedict-fra-bre-0.2.7.stardict.tar.xz"
+sha512 = "219182d93c1a3634c0b4ac7996f981abda3be7bddd7113423c7e37e2521fd2dabd25536b48b1ca5935795acd9f91a8af65b9958fb1d1f5061d0e57dc87cf89cf"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "fra-eng"
+from = "fra"
+to = "eng"
+version = "0.4.1"
+words = 8505
+size = 226632
+url = "https://download.freedict.org/dictionaries/fra-eng/0.4.1/freedict-fra-eng-0.4.1.stardict.tar.xz"
+sha512 = "b54c66f7d3dc064e4c02ea1467f4fcc0490c8a33a3c87bec408bd7099498642de1d56a85530ed1d43752f1b1570d8b3cbfaa3c1efc29635509f986d88c79403f"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "fra-nld"
+from = "fra"
+to = "nld"
+version = "0.2"
+words = 9604
+size = 293044
+url = "https://download.freedict.org/dictionaries/fra-nld/0.2/freedict-fra-nld-0.2.stardict.tar.xz"
+sha512 = "99bcf916c5a50347f1b23ab5bab4ee7b0ef97a1a2cb12cf5165f8055e7b0f7bfb3afa5b983452ead304c81072eaea817d55b2ffb4edcec8de15ef6aa22ea45a3"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "gla-deu"
+from = "gla"
+to = "deu"
+version = "0.2.1"
+words = 257
+size = 13544
+url = "https://download.freedict.org/dictionaries/gla-deu/0.2.1/freedict-gla-deu-0.2.1.stardict.tar.xz"
+sha512 = "5db106137cde2d2e646af23e8321e904d1248d418907a88896751f2875d128bab26f205fb32e0230432a0fc71973a650710054882e4f5baaafa589d738a149bb"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "gle-eng"
+from = "gle"
+to = "eng"
+version = "0.2"
+words = 1185
+size = 27208
+url = "https://download.freedict.org/dictionaries/gle-eng/0.2/freedict-gle-eng-0.2.stardict.tar.xz"
+sha512 = "513e43f673e12d1848dabca0686cc9533a546e67c2ab66734250a718d1c8c27bd163e68f16d642f373696075c579dae8ff9c192c22cfc3a06f30f84cfde933e1"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "gle-pol"
+from = "gle"
+to = "pol"
+version = "0.1.2"
+words = 280
+size = 13360
+url = "https://download.freedict.org/dictionaries/gle-pol/0.1.2/freedict-gle-pol-0.1.2.stardict.tar.xz"
+sha512 = "efaadd9c612e427eb7be389bbee5b2bcb9d097dc0212b5d71c5d059822ef3a4cbf33bf40d356d527bdf28861a2d9211a1f1969e6fef5de7213e3feb93eb9b6cb"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "hrv-eng"
+from = "hrv"
+to = "eng"
+version = "0.1.2"
+words = 79808
+size = 1515524
+url = "https://download.freedict.org/dictionaries/hrv-eng/0.1.2/freedict-hrv-eng-0.1.2.stardict.tar.xz"
+sha512 = "0b14a9eb684f7979e03e5048f96383675af0088cbce4388f5ceaf15c51c62cc03921288d35820ae614fb4747ca0d486f9fdf082b9135744eb15d8738553515af"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "hun-eng"
+from = "hun"
+to = "eng"
+version = "0.4.1"
+words = 139935
+size = 3002960
+url = "https://download.freedict.org/dictionaries/hun-eng/0.4.1/freedict-hun-eng-0.4.1.stardict.tar.xz"
+sha512 = "ef0148038ed0b4d0b14cf1ebf062dbb4365e42a0d16779d1a18bf84b31cee003d68fcc3b586fecec9dd2b956f53b6da15794bfc59be82075ba11e44c87b9174f"
+licence = "GPL-2.0-only"
+
+[[dictionary]]
+name = "isl-eng"
+from = "isl"
+to = "eng"
+version = "0.1.1"
+words = 11219
+size = 150228
+url = "https://download.freedict.org/dictionaries/isl-eng/0.1.1/freedict-isl-eng-0.1.1.stardict.tar.xz"
+sha512 = "7f26ef95200ca81965a23b75903bf491b8e9ffd14d2700c2e9bfa2143f28666a23226dd1c86014f90934c459749982437599c97dcb9054860bdb8d380f9d6720"
+licence = "GPL-3.0-or-later"
+
+[[dictionary]]
+name = "ita-deu"
+from = "ita"
+to = "deu"
+version = "0.2.1"
+words = 2924
+size = 66088
+url = "https://download.freedict.org/dictionaries/ita-deu/0.2.1/freedict-ita-deu-0.2.1.stardict.tar.xz"
+sha512 = "8720665d82455f290c8f724d9bb5d878761549959cc6374c440ef737a98d243ca0b77539d78700225034be8b4f8dca949b699fd93a222f6a7e27deec26ea91d1"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "jpn-deu"
+from = "jpn"
+to = "deu"
+version = "0.2.0"
+words = 109546
+size = 4587148
+url = "https://download.freedict.org/dictionaries/jpn-deu/0.2.0/freedict-jpn-deu-0.2.0.stardict.tar.xz"
+sha512 = "903a09172fd1eb37e4c8e6036c0fb170d75cf2e6423f31639235174ec076eedd0733850c03be052937ae54217ace63156c0965c3a959773d28f8c78ecabd5fe0"
+licence = "CC-BY-SA-3.0"
+
+[[dictionary]]
+name = "jpn-eng"
+from = "jpn"
+to = "eng"
+version = "0.1"
+words = 173747
+size = 6113204
+url = "https://download.freedict.org/dictionaries/jpn-eng/0.1/freedict-jpn-eng-0.1.stardict.tar.xz"
+sha512 = "d13613eb8d8f621286a0a23def7fddc6cf48a3c11143531b7dfdcad1448bc584fd85b7c4fc4332bd85462d78b68645e01ff74358dbccff93da005274f7f46ed0"
+licence = "CC-BY-SA-3.0"
+
+[[dictionary]]
+name = "jpn-fra"
+from = "jpn"
+to = "fra"
+version = "0.1"
+words = 14891
+size = 485660
+url = "https://download.freedict.org/dictionaries/jpn-fra/0.1/freedict-jpn-fra-0.1.stardict.tar.xz"
+sha512 = "a63669292616ffe311e73173151f86c085b8ab421928b66adb7104dd6bf1ca4992db9c166b2fdd4568ccfbe851ab776cc499af95839fc261cedf18fceb2f20b4"
+licence = "CC-BY-SA-3.0"
+
+[[dictionary]]
+name = "jpn-rus"
+from = "jpn"
+to = "rus"
+version = "0.1"
+words = 6742
+size = 210028
+url = "https://download.freedict.org/dictionaries/jpn-rus/0.1/freedict-jpn-rus-0.1.stardict.tar.xz"
+sha512 = "d647333c929f0bcd412023d974631c8b5365fcb2d3c330f4f0a4a3683262d8552b8e151b120362d54aa043b4164bcf31cf162815ecc1b3ee27d577c7743d02db"
+licence = "CC-BY-SA-3.0"
+
+[[dictionary]]
+name = "kha-deu"
+from = "kha"
+to = "deu"
+version = "0.1.4"
+words = 995
+size = 27444
+url = "https://download.freedict.org/dictionaries/kha-deu/0.1.4/freedict-kha-deu-0.1.4.stardict.tar.xz"
+sha512 = "d0f2a421088855edd7735e2156848200c58106ab74290f789c5e7ac6155686c8ef6edf3543ab4289a476925da3f80c784974e07a850efce4d696f1e2e198b2e7"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "kha-eng"
+from = "kha"
+to = "eng"
+version = "0.2.2"
+words = 2280
+size = 68008
+url = "https://download.freedict.org/dictionaries/kha-eng/0.2.2/freedict-kha-eng-0.2.2.stardict.tar.xz"
+sha512 = "4581ace21ca49616b2a67b421a65f4c5e1f8e9d60d3ba67d6c6d5e1296abe670a806dff0205c714f38d3ddbdd54b6dbd65969f9ffb9aa64b6f09bebbdab216ac"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "kur-deu"
+from = "kur"
+to = "deu"
+version = "0.1.2"
+words = 22035
+size = 253332
+url = "https://download.freedict.org/dictionaries/kur-deu/0.1.2/freedict-kur-deu-0.1.2.stardict.tar.xz"
+sha512 = "aa11b91c694d912578cb090b694383b67f2293bc7a9eb1d0aa6f99f87755d05227f724fe5a8ff7cf4382f27dcb369d729e239099741dc549826cea22a0a8ea99"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "kur-eng"
+from = "kur"
+to = "eng"
+version = "1.2"
+words = 5208
+size = 60888
+url = "https://download.freedict.org/dictionaries/kur-eng/1.2/freedict-kur-eng-1.2.stardict.tar.xz"
+sha512 = "f612b8fce405f77c6d8f369a608ae5f783921e75d32f676253a6edd9a83ca256a2e9fdc31d0f4924054aa148705f1430ac63cadb7fd4d10d5d0c5ef9bd656e4f"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "kur-tur"
+from = "kur"
+to = "tur"
+version = "0.1.2"
+words = 24377
+size = 292420
+url = "https://download.freedict.org/dictionaries/kur-tur/0.1.2/freedict-kur-tur-0.1.2.stardict.tar.xz"
+sha512 = "486df4bb9722274bd13d3cb58840874eaa95ac26f45de7cc41032e5b282c2132bc4a897e0cf4f6b7023c418523f83ef499da74991e4fcee79588faf6f37fbb9a"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "lat-deu"
+from = "lat"
+to = "deu"
+version = "1.0.3"
+words = 5500
+size = 142268
+url = "https://download.freedict.org/dictionaries/lat-deu/1.0.3/freedict-lat-deu-1.0.3.stardict.tar.xz"
+sha512 = "5b265da6fa759a835145faca8d1840e8c1e794e7042b2956d9177c30f9094a6c365855c2eb6d7f522f9e2cc7109fc5194c0c3ef589cfd29bcc06259f61fa2522"
+licence = "GPL-3.0-or-later"
+
+[[dictionary]]
+name = "lat-eng"
+from = "lat"
+to = "eng"
+version = "0.1.2"
+words = 2305
+size = 48972
+url = "https://download.freedict.org/dictionaries/lat-eng/0.1.2/freedict-lat-eng-0.1.2.stardict.tar.xz"
+sha512 = "e236bda5233f2f29d92f9b4e84568806a0a18e1b119b6e4132db8f24d5f983d78b0309e59d0f5faedbdcadf4d56cf8dac6a7cf8fbc143a05c36a7ddc16a00e03"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "lit-eng"
+from = "lit"
+to = "eng"
+version = "0.7.2"
+words = 7031
+size = 221424
+url = "https://download.freedict.org/dictionaries/lit-eng/0.7.2/freedict-lit-eng-0.7.2.stardict.tar.xz"
+sha512 = "881fce28f34abd95cda2cb41b04e67f8652da7a0a251574433a59a94c6e06d0fcc5899f611804c88d7096fa3c0de1283fdf6028034a714499dc1e6d8937177de"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "mkd-bul"
+from = "mkd"
+to = "bul"
+version = "0.1.1"
+words = 4546
+size = 79272
+url = "https://download.freedict.org/dictionaries/mkd-bul/0.1.1/freedict-mkd-bul-0.1.1.stardict.tar.xz"
+sha512 = "52c87ca51ec4c415840f686c3c23f8be145b2996a31ced1c0cce10e973bc978acb72182aba8d6e2dbfed7d0eaad385f39d6401a4948100668ec7ec78ab3b966d"
+licence = "GPL-3.0-or-later"
+
+[[dictionary]]
+name = "nld-deu"
+from = "nld"
+to = "deu"
+version = "0.2.1"
+words = 17224
+size = 453284
+url = "https://download.freedict.org/dictionaries/nld-deu/0.2.1/freedict-nld-deu-0.2.1.stardict.tar.xz"
+sha512 = "86bf70875c61f76358fd5c7c68495dd67746d6aae82abe21120426d91aafa07010a8e4f2d7cbe567943cd767e30b83df0df35677dad9599e1710cb2d86a1583c"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "nld-eng"
+from = "nld"
+to = "eng"
+version = "0.2"
+words = 22747
+size = 552580
+url = "https://download.freedict.org/dictionaries/nld-eng/0.2/freedict-nld-eng-0.2.stardict.tar.xz"
+sha512 = "cbf6b08280730e1021ec6c7a4e0963c21ce2203086425336b681f6041f0544a5cdb95b8894af2a8f691ca53eb4297c94976ded61843047ad6bdd44f24b53b6e8"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "nld-fra"
+from = "nld"
+to = "fra"
+version = "0.2"
+words = 16770
+size = 386372
+url = "https://download.freedict.org/dictionaries/nld-fra/0.2/freedict-nld-fra-0.2.stardict.tar.xz"
+sha512 = "96682713cff7a84adf2d99eabdb17d12bd7db5e596867aaa954362c87da297895e3124483371bcc12000882c50f682c5f5e3f3f7105602859aae14ba5b7fa9cd"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "nno-nob"
+from = "nno"
+to = "nob"
+version = "0.1.1"
+words = 67987
+size = 785740
+url = "https://download.freedict.org/dictionaries/nno-nob/0.1.1/freedict-nno-nob-0.1.1.stardict.tar.xz"
+sha512 = "0dc93dd7852611d4ade5ebad78caf8e182e1e305f6db31efa0dce9f9e50f2034a35ba594932f08cae18d24501ceea2585b057377ddf16bc78b3f1305b57d9233"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "oci-cat"
+from = "oci"
+to = "cat"
+version = "0.1.1"
+words = 16679
+size = 179300
+url = "https://download.freedict.org/dictionaries/oci-cat/0.1.1/freedict-oci-cat-0.1.1.stardict.tar.xz"
+sha512 = "0708d43c2147df097635bda02e9e138297492419664b5c353bd1bf5bff86c1838abe20f72c3524d24e14ffb036a623138deb2a1417e863549eb1fcd78bb44d96"
+licence = "GPL-3.0-or-later"
+
+[[dictionary]]
+name = "pol-gle"
+from = "pol"
+to = "gle"
+version = "0.1.2"
+words = 272
+size = 13432
+url = "https://download.freedict.org/dictionaries/pol-gle/0.1.2/freedict-pol-gle-0.1.2.stardict.tar.xz"
+sha512 = "12c9636ee60a19993fbc1087566f2c8a7243812412b62eeea954663d68f7704927392ffcb22fa19a67b65eefacd85cd1264eaf08aeb42cb32559a2e55064635e"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "por-deu"
+from = "por"
+to = "deu"
+version = "0.2"
+words = 8294
+size = 183552
+url = "https://download.freedict.org/dictionaries/por-deu/0.2/freedict-por-deu-0.2.stardict.tar.xz"
+sha512 = "4ff028504262ba7f59dea6862bcca6087cb9038af6a446cd077c68e09ce7c1f417b057ea35eb3cc421e7363bc58e0dfe95eab3567d39e80523a8c205098a5e5d"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "por-eng"
+from = "por"
+to = "eng"
+version = "0.2"
+words = 10661
+size = 208716
+url = "https://download.freedict.org/dictionaries/por-eng/0.2/freedict-por-eng-0.2.stardict.tar.xz"
+sha512 = "1f33c5de1e19505e75e133025a91b79f1acef9f1421ba812203c42ec21d6dea1bfd71b71d589d810219706e57d6a65d1f23bb1bff6a69e54edb1395417c61027"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "san-deu"
+from = "san"
+to = "deu"
+version = "0.2.3"
+words = 107
+size = 11584
+url = "https://download.freedict.org/dictionaries/san-deu/0.2.3/freedict-san-deu-0.2.3.stardict.tar.xz"
+sha512 = "aef65500dfd7c957b49c8f41bfec9d199f9b9bc4ab8037470cf94690cc956c650dadbe6f4c4b031364420affb88348847a0ab391477e15222d939a8ece90a633"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "slk-eng"
+from = "slk"
+to = "eng"
+version = "0.2.1"
+words = 827
+size = 22680
+url = "https://download.freedict.org/dictionaries/slk-eng/0.2.1/freedict-slk-eng-0.2.1.stardict.tar.xz"
+sha512 = "1804bab28314185059642112a2b5f1e0cc588edaee338be7b17567bbd4fe4ce94ca4a0b5434acf9fd037142255256f72d62499d71b8d6294d44b41eb6f6f733c"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "slv-eng"
+from = "slv"
+to = "eng"
+version = "0.1"
+words = 5555
+size = 119496
+url = "https://download.freedict.org/dictionaries/slv-eng/0.1/freedict-slv-eng-0.1.stardict.tar.xz"
+sha512 = "4f47d0305c166305d6465278d96d622cca40abdd996ce410406fbba990beb4f5792c54ee72f02bf067bffa1e8f16d46f79c5ea909f4649dd3890b7615eb1d1e8"
+licence = "GPL-3.0-or-later"
+
+[[dictionary]]
+name = "spa-ast"
+from = "spa"
+to = "ast"
+version = "0.1.1"
+words = 49252
+size = 490540
+url = "https://download.freedict.org/dictionaries/spa-ast/0.1.1/freedict-spa-ast-0.1.1.stardict.tar.xz"
+sha512 = "cf1d87ee350fd20d4af355b7bf6411c0bef8c9d3cc9fc102f55a0deae03ded5fb63a8f4c0bbcf57657157ed714093723417395dd2c85a0b8012ac09d9884c4ee"
+licence = "GPL-3.0-or-later"
+
+[[dictionary]]
+name = "spa-eng"
+from = "spa"
+to = "eng"
+version = "0.3.1"
+words = 4502
+size = 94784
+url = "https://download.freedict.org/dictionaries/spa-eng/0.3.1/freedict-spa-eng-0.3.1.stardict.tar.xz"
+sha512 = "46253644dffd2d7ef73cfcaf2743f431f1fdf890a184914e3dd7dc5182df2e1fb5341c2e577fcb759344efa2f799b659df289e3b9d95ddfdc4d187188648fd8f"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "spa-por"
+from = "spa"
+to = "por"
+version = "0.2.1"
+words = 357
+size = 14348
+url = "https://download.freedict.org/dictionaries/spa-por/0.2.1/freedict-spa-por-0.2.1.stardict.tar.xz"
+sha512 = "2421f7bf12d5ed626d018955c7792144e45c768e9b9026ff055d010ccd9d65a27c93ff9ed2f8ff7d5cc46f3cd18ef01ef42bd2eeba1ab5a131b796075f6c4957"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "srp-eng"
+from = "srp"
+to = "eng"
+version = "0.2"
+words = 395
+size = 15692
+url = "https://download.freedict.org/dictionaries/srp-eng/0.2/freedict-srp-eng-0.2.stardict.tar.xz"
+sha512 = "f735ff7a2242feef3f42aea15ac844ddb9ec81fd2e07987ebde40e1defc280fb55dbc2f3cc314ece70b7ddfd20db9bd224a6d051d1c653faadf64bba36e7f0aa"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "swe-eng"
+from = "swe"
+to = "eng"
+version = "0.2"
+words = 5220
+size = 95344
+url = "https://download.freedict.org/dictionaries/swe-eng/0.2/freedict-swe-eng-0.2.stardict.tar.xz"
+sha512 = "2077f01fb8c438d0955e5e357d3ac3c1dd2b732cf03fae48442218e07ab3b4684228a31ac9435c89cebe9bf93fc453505858fda39ce10e0c190ef3b18468f49c"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "swh-eng"
+from = "swh"
+to = "eng"
+version = "0.4.4"
+words = 2675
+size = 58236
+url = "https://download.freedict.org/dictionaries/swh-eng/0.4.4/freedict-swh-eng-0.4.4.stardict.tar.xz"
+sha512 = "bf6634e6c56c30d0161397a032d9daeb36b0a3c5a6625dc212de73e5ae36cc3fa28912d5052f0f7bed8509af6b137797c0f9724d11a492dc236bcf25763a3897"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "swh-pol"
+from = "swh"
+to = "pol"
+version = "0.2.3"
+words = 1319
+size = 32208
+url = "https://download.freedict.org/dictionaries/swh-pol/0.2.3/freedict-swh-pol-0.2.3.stardict.tar.xz"
+sha512 = "218b2e4955b79fc4541aea8f15b6f450ef605789c316e3a4a30e768e0c9d18ec9c93417161c2ca5e83cba1923ee8a7c01cbf8732de0f4aa61792df5a29ca4888"
+licence = "GFDL-1.1-or-later AND GPL-3.0-or-later"
+
+[[dictionary]]
+name = "tur-deu"
+from = "tur"
+to = "deu"
+version = "0.2.3"
+words = 941
+size = 25796
+url = "https://download.freedict.org/dictionaries/tur-deu/0.2.3/freedict-tur-deu-0.2.3.stardict.tar.xz"
+sha512 = "ec3ef149d738496d68b6c591c54a70c6dd351d3307da1881802b854dd95e686c863d4f698be1e803bafd9011358e87e915e6d176a7a34ada5f87cfcdd061c15c"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "tur-eng"
+from = "tur"
+to = "eng"
+version = "0.3"
+words = 1026
+size = 25524
+url = "https://download.freedict.org/dictionaries/tur-eng/0.3/freedict-tur-eng-0.3.stardict.tar.xz"
+sha512 = "945f5a4a80f77a7f81392e6627c4e9e3bafdd8ab182862887385de0149cc0b9638eaea5c1c9e547dc7622dcb6db61a4cf59965a35b7b129f63002631bbe59795"
+licence = "GPL-2.0-or-later"
+
+[[dictionary]]
+name = "wol-fra"
+from = "wol"
+to = "fra"
+version = "0.1"
+words = 595
+size = 21876
+url = "https://download.freedict.org/dictionaries/wol-fra/0.1/freedict-wol-fra-0.1.stardict.tar.xz"
+sha512 = "6779c820dc1f74f3f31ceb6efdd748d5ae3ac06477f9da36b76a7524c27b3b5df377b029cb06a44816aaed3b24a58d2b9c7bccb2df8a2e309387fdbc64299865"
+licence = "GPL-3.0-or-later"
