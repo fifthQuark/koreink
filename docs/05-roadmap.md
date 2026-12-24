@@ -167,7 +167,7 @@ Version 1 has only Plain, light and dark, but already built on theme tokens (M4)
 ## M8 Sources and plugins (v2, except the items marked v1)
 
 - [ ] **v1** Protocol 1 from `docs/13` as a JSON schema with test messages. **Go through its "Does it fit?"
-      table with the owner before coding**
+      table with the owner before coding.** The owner chose the whole protocol for version 1 (D52)
 - [ ] **v1** Plugin runner: start, timeout, cancel, limits, bubblewrap, idle stop
 - [ ] Settings > Plugins: find, install, turn on or off, set up, remove. Separate from Get apps
 - [ ] **v1** Catalog tab: sources, add, browse, download progress, and search from the SQLite index

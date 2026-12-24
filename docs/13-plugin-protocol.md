@@ -96,6 +96,9 @@ sends `hello` first. **Unknown fields and events are ignored on both sides**, so
 | `action` | `actions` | Run a command from an item's `actions` list |
 | `cancel` | always | Stop a request |
 
+Details the table leaves open, such as paging tokens and the shape of `setup` answers, are in D52 in `docs/00`, and the
+whole protocol is written down as a JSON schema in `crates/koreink-plugin/schema/protocol-1.schema.json`.
+
 ## Items
 
 ```json

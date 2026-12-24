@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://koreink.org/schema/plugin-protocol-1.json",
+  "title": "Kore Ink plugin protocol 1",
+  "description": "One JSON object per line, UTF-8, over standard input and output (docs/13). Unknown fields are ignored on both sides, so every object allows more properties. SPDX-License-Identifier: MIT OR Apache-2.0",
+  "oneOf": [
+    {"$ref": "#/$defs/request"},
+    {"$ref": "#/$defs/ok"},
+    {"$ref": "#/$defs/error"},
+    {"$ref": "#/$defs/progress"}
+  ],
+  "$defs": {
+    "id": {"type": "integer", "minimum": 0},
+    "itemId": {"type": "string", "minLength": 1, "maxLength": 512},
+    "fileName": {"type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[^./\\\\][^/\\\\]*$"},
+    "date": {"type": "string", "description": "RFC 3339"},
+    "lang": {"type": "string", "description": "BCP 47, such as he or zh-Hans"},
+
+    "request": {
+      "type": "object",
+      "required": ["id", "method"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "method": {"enum": ["hello", "setup", "list", "search", "cover", "content", "open_file", "refresh", "event",
+                            "action", "home_page", "cancel", "button", "form", "choose", "reader_event"]}
+      },
+      "allOf": [
+        {"if": {"properties": {"method": {"const": "hello"}}},
+         "then": {"required": ["protocol", "lang", "dir"],
+                  "properties": {"protocol": {"const": 1}, "lang": {"$ref": "#/$defs/lang"},
+                                 "langs": {"type": "array", "items": {"$ref": "#/$defs/lang"}},
+                                 "dir": {"type": "string"},
+                                 "dirs": {"type": "object", "properties": {"data": {"type": "string"}, "cache": {"type": "string"}, "download": {"type": "string"}}},
+                                 "screen": {"type": "object", "properties": {"width": {"type": "integer"}, "height": {"type": "integer"}}},
+                                 "color": {"type": "boolean"}, "dark": {"type": "boolean"}}}},
+        {"if": {"properties": {"method": {"const": "setup"}}},
+         "then": {"properties": {"answers": {"type": "object"}}}},
+        {"if": {"properties": {"method": {"enum": ["list"]}}},
+         "then": {"properties": {"folder": {"type": ["string", "null"]}, "page": {"type": ["string", "null"]}}}},
+        {"if": {"properties": {"method": {"const": "search"}}},
+         "then": {"required": ["query"], "properties": {"query": {"type": "string"}, "page": {"type": ["string", "null"]}}}},
+        {"if": {"properties": {"method": {"enum": ["cover", "content"]}}},
+         "then": {"required": ["item", "dir"], "properties": {"item": {"$ref": "#/$defs/itemId"}, "dir": {"type": "string"}}}},
+        {"if": {"properties": {"method": {"const": "open_file"}}},
+         "then": {"required": ["path", "media_type", "dir"]}},
+        {"if": {"properties": {"method": {"const": "refresh"}}},
+         "then": {"properties": {"cursor": {"type": ["string", "null"]}, "text": {"type": ["string", "null"]}}}},
+        {"if": {"properties": {"method": {"const": "event"}}},
+         "then": {"required": ["event", "item"],
+                  "properties": {"event": {"enum": ["opened", "closed", "removed", "expired", "marked_read", "marked_unread"]},
+                                 "item": {"$ref": "#/$defs/itemId"}}}},
+        {"if": {"properties": {"method": {"const": "action"}}},
+         "then": {"required": ["action", "item"]}},
+        {"if": {"properties": {"method": {"const": "home_page"}}},
+         "then": {"required": ["page"]}},
+        {"if": {"properties": {"method": {"const": "cancel"}}},
+         "then": {"required": ["request"], "properties": {"request": {"$ref": "#/$defs/id"}}}},
+        {"if": {"properties": {"method": {"const": "button"}}},
+         "then": {"required": ["button", "place"],
+                  "properties": {"place": {"enum": ["selection", "lookup", "menu", "gesture"]},
+                                 "word": {"type": "string"}, "sentence": {"type": "string"}, "definition": {"type": "string"},
+                                 "before": {"type": "string"}, "after": {"type": "string"}, "text": {"type": "string"},
+                                 "chapter": {"type": "string"}, "start": {"type": "string"}, "end": {"type": "string"},
+                                 "percent": {"type": "number"}}}},
+        {"if": {"properties": {"method": {"const": "form"}}},
+         "then": {"required": ["values"], "properties": {"values": {"type": "object"}}}},
+        {"if": {"properties": {"method": {"const": "choose"}}},
+         "then": {"required": ["choice"]}},
+        {"if": {"properties": {"method": {"const": "reader_event"}}},
+         "then": {"required": ["event"],
+                  "properties": {"event": {"enum": ["book_opened", "book_closed", "looked_up", "notes_changed", "page_turned"]}}}}
+      ]
+    },
+
+    "progress": {
+      "type": "object",
+      "required": ["id", "progress"],
+      "properties": {"id": {"$ref": "#/$defs/id"},
+                     "progress": {"type": "object", "properties": {"text": {"type": "string"}, "part": {"type": "number", "minimum": 0, "maximum": 1}}}}
+    },
+
+    "error": {
+      "type": "object",
+      "required": ["id", "error"],
+      "properties": {"id": {"$ref": "#/$defs/id"},
+                     "error": {"type": "object", "required": ["kind", "message"],
+                               "properties": {"kind": {"type": "string", "description": "sign_in, offline, not_found, gone, limit, unsupported or other; an unknown kind is treated as other"},
+                                              "message": {"type": "string"}}}}
+    },
+
+    "ok": {
+      "type": "object",
+      "required": ["id", "ok"],
+      "properties": {"id": {"$ref": "#/$defs/id"},
+                     "ok": {"anyOf": [{"$ref": "#/$defs/helloOk"}, {"$ref": "#/$defs/setupOk"}, {"$ref": "#/$defs/pageOk"},
+                                      {"$ref": "#/$defs/fileOk"}, {"$ref": "#/$defs/contentOk"}, {"$ref": "#/$defs/refreshOk"},
+                                      {"$ref": "#/$defs/homePageOk"}, {"$ref": "#/$defs/actionOk"}, {"$ref": "#/$defs/readerOk"},
+                                      {"type": "object"}]}}
+    },
+
+    "helloOk": {"type": "object", "properties": {"name": {"type": "string"}, "version": {"type": "string"}}},
+
+    "field": {
+      "type": "object", "required": ["id"],
+      "properties": {"id": {"type": "string"}, "label": {"type": "string"},
+                     "type": {"enum": ["text", "password", "number", "switch", "choice"]},
+                     "value": {"type": ["string", "number", "boolean"]},
+                     "options": {"type": "array", "items": {"anyOf": [{"type": "string"},
+                       {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}, "label": {"type": "string"}}}]}}}
+    },
+    "setupOk": {
+      "type": "object",
+      "properties": {"fields": {"type": "array", "maxItems": 32, "items": {"$ref": "#/$defs/field"}},
+                     "code": {"type": "string"}, "url": {"type": "string", "pattern": "^https://"},
+                     "done": {"type": "boolean"}}
+    },
+
+    "item": {
+      "type": "object", "required": ["id"],
+      "properties": {"id": {"$ref": "#/$defs/itemId"},
+                     "type": {"type": "string", "description": "folder, book, article, issue or file; unknown types are shown as file"},
+                     "title": {"type": "string"}, "author": {"type": "string"}, "date": {"$ref": "#/$defs/date"},
+                     "size": {"type": "integer", "minimum": 0}, "state": {"type": "array", "items": {"type": "string"}},
+                     "note": {"type": "string"}, "expires": {"type": ["string", "null"]},
+                     "actions": {"type": "array", "maxItems": 8, "items": {"type": "object", "required": ["id", "label"],
+                       "properties": {"id": {"type": "string"}, "label": {"type": "string"}}}},
+                     "prefetch": {"type": "boolean"}, "lang": {"$ref": "#/$defs/lang"},
+                     "formats": {"type": "array", "items": {"type": "string"}},
+                     "series": {"type": "string"}, "series_index": {"type": "number"}, "summary": {"type": "string"}}
+    },
+    "pageOk": {
+      "type": "object", "required": ["items"],
+      "properties": {"items": {"type": "array", "maxItems": 200, "items": {"$ref": "#/$defs/item"}},
+                     "next": {"type": ["string", "null"]}, "title": {"type": "string"}}
+    },
+    "fileOk": {"type": "object", "required": ["file"], "properties": {"file": {"$ref": "#/$defs/fileName"}}},
+
+    "keep": {"enum": ["library", "offline", "temporary"]},
+    "article": {
+      "type": "object", "required": ["html"],
+      "properties": {"title": {"type": "string"}, "author": {"type": "string"}, "html": {"type": "string"},
+                     "images": {"type": "array", "items": {"$ref": "#/$defs/fileName"}}, "lang": {"$ref": "#/$defs/lang"}}
+    },
+    "contentOk": {
+      "type": "object",
+      "properties": {"file": {"$ref": "#/$defs/fileName"}, "media_type": {"type": "string"}, "keep": {"$ref": "#/$defs/keep"},
+                     "article": {"$ref": "#/$defs/article"},
+                     "articles": {"type": "array", "maxItems": 200, "items": {"$ref": "#/$defs/article"}},
+                     "title": {"type": "string"},
+                     "items": {"type": "array", "items": {"$ref": "#/$defs/item"}}}
+    },
+    "refreshOk": {
+      "type": "object",
+      "properties": {"cursor": {"type": ["string", "null"]}, "text": {"type": ["string", "null"]},
+                     "changed": {"type": "array", "items": {"$ref": "#/$defs/item"}},
+                     "removed": {"type": "array", "items": {"$ref": "#/$defs/itemId"}},
+                     "reset": {"type": "boolean"}, "badge": {"type": "integer", "minimum": 0},
+                     "home": {"type": "object", "required": ["title"],
+                              "properties": {"title": {"type": "string"}, "items": {"type": "array", "maxItems": 4, "items": {"$ref": "#/$defs/itemId"}}}}}
+    },
+    "homePageOk": {
+      "type": "object", "required": ["title"],
+      "properties": {"title": {"type": "string"}, "subtitle": {"type": "string"},
+                     "main_action": {"type": "object", "required": ["label", "item"]},
+                     "blocks": {"type": "array", "items": {"type": "object", "required": ["kind"],
+                       "properties": {"kind": {"type": "string", "description": "feature, list, covers or builtin"},
+                                      "item": {"$ref": "#/$defs/itemId"},
+                                      "items": {"type": "array", "items": {"$ref": "#/$defs/itemId"}},
+                                      "name": {"enum": ["continue_reading", "recent_books"]}}}}}
+    },
+    "actionOk": {
+      "type": "object",
+      "properties": {"changed": {"type": "array", "items": {"$ref": "#/$defs/item"}},
+                     "removed": {"type": "array", "items": {"$ref": "#/$defs/itemId"}},
+                     "message": {"type": "string"}}
+    },
+    "readerOk": {
+      "type": "object",
+      "properties": {
+        "panel": {"type": "object", "required": ["kind"],
+                  "properties": {"kind": {"enum": ["message", "choice", "form", "list", "text"]}, "title": {"type": "string"},
+                                 "text": {"type": "string"}, "button": {"type": "string"},
+                                 "fields": {"type": "array", "items": {"$ref": "#/$defs/field"}},
+                                 "options": {"type": "array"},
+                                 "items": {"type": "array", "items": {"type": "object", "required": ["id"]}}}},
+        "marks": {"type": "array", "maxItems": 500, "items": {"type": "object",
+                  "properties": {"word": {"type": "string"}, "start": {"type": "string"}, "end": {"type": "string"},
+                                 "style": {"enum": ["underline", "shade"]}}}},
+        "notes": {"type": "array", "items": {"type": "object",
+                  "properties": {"id": {"type": "string"}, "start": {"type": "string"}, "end": {"type": "string"}, "text": {"type": "string"}}}},
+        "goto": {"type": "string"},
+        "dictionary": {"type": "object", "required": ["word", "definition"]},
+        "status": {"type": "string", "maxLength": 60}}
+    }
+  }
+}
