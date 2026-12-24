@@ -1241,6 +1241,10 @@ impl Koreink {
             "tone".into(),
             json!({"value": tone_mode, "strength": tone.strength, "contrast": tone.contrast}),
         );
+        m.insert(
+            "clean_every".into(),
+            json!(self.policy.config().full_every_pages),
+        );
         m.insert("rotation".into(), json!(self.rotation.degrees()));
         m.insert("size".into(), json!(self.size.word()));
         if let Some(closed) = self.cover {

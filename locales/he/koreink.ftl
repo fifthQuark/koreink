@@ -641,3 +641,32 @@ shell-dict-add-none-here = אין מילון בתיקייה הזו
 shell-dict-added = { $name } נוסף.
 shell-dict-already = המילון הזה כבר נמצא במכשיר.
 shell-dict-not-copied = לא ניתן היה להעתיק את קובצי המילון.
+
+shell-action-screen = מסך
+shell-screen-title = מסך
+shell-screen-close = סגירת לוח המסך
+shell-screen-refresh = רענון
+shell-screen-crisp = חד
+shell-screen-balanced = מאוזן
+shell-screen-fast = מהיר
+shell-screen-fastest = הכי מהיר
+shell-screen-crisp-about = לתמונות
+shell-screen-balanced-about = לקריאה
+shell-screen-fast-about = לגלילה
+shell-screen-fastest-about = לציור ולווידאו
+shell-screen-color = צבע
+shell-screen-natural = טבעי
+shell-screen-vivid = חי
+shell-screen-gray = אפור
+shell-screen-natural-about = קרוב למקור
+shell-screen-vivid-about = חזק יותר, פחות מדויק
+shell-screen-gray-about = בלי צבע
+shell-screen-contrast = ניגודיות
+shell-screen-strength = עוצמת הצבע
+shell-screen-clean-every = ניקוי מלא כל
+shell-screen-pages = { $count ->
+    [one] עמוד אחד
+   *[other] { $count } עמודים
+}
+shell-screen-this-app = רק לאפליקציה הזו
+shell-screen-all-apps = לכל האפליקציות

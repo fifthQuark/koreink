@@ -19,6 +19,7 @@ pub mod osk;
 pub mod power;
 pub mod reading;
 pub mod sample;
+pub mod screen_panel;
 pub mod settings;
 pub mod settings_tab;
 pub mod setup;

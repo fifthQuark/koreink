@@ -55,6 +55,10 @@ pub struct Shell {
     home: Rc<Home>,
     sleep: Rc<crate::sleep::Sleep>,
     low: Rc<crate::battery::LowBattery>,
+    /// The light's level before the light gesture turned it off.
+    light_before: Cell<u8>,
+    /// The Screen panel (docs/10).
+    screen: Rc<crate::screen_panel::ScreenPanel>,
     state: RefCell<State>,
     settings: Cell<Settings>,
     settings_path: Option<PathBuf>,
@@ -124,6 +128,7 @@ impl Shell {
         let home = Home::new(app, ui.clone());
         let sleep = crate::sleep::Sleep::new(app, text.clone(), ui.clone());
         let low = crate::battery::LowBattery::new(app, text.clone(), ui.clone());
+        let screen = crate::screen_panel::ScreenPanel::new(app, text.clone(), ui.clone());
         let shell = Rc::new(Shell {
             app: app.clone(),
             text,
@@ -136,6 +141,8 @@ impl Shell {
             home,
             sleep,
             low,
+            light_before: Cell::new(40),
+            screen,
             state: RefCell::new(State::default()),
             settings: Cell::new(saved),
             settings_path,
@@ -296,6 +303,7 @@ impl Shell {
                         self.sleep.cover(closed);
                     }
                 }
+                self.screen.update(&s);
                 let changed = *self.state.borrow() != s;
                 if changed {
                     *self.state.borrow_mut() = s;
@@ -304,10 +312,17 @@ impl Shell {
                     }
                 }
             }
-            // Recents and the screen panel are pages that come later in M4.
+            // Recents is a page that comes later in M4.
             Event::Reading { path, app_id } => crate::reading::reported(path, app_id),
             Event::Ask(action) => match action.as_str() {
                 "quick-settings" => self.set_open(!self.open.get()),
+                "screen-panel" => {
+                    self.set_open(false);
+                    self.screen.toggle();
+                }
+                // The light and dark gestures (docs/04).
+                "light" => self.toggle_light(),
+                "dark" => self.flip(Control::Dark, self.settings.get().dark),
                 "home" => self.go_home(),
                 "sleep" => self.sleep.power(),
                 "idle-sleep" => self.sleep.idle(),
@@ -332,6 +347,7 @@ impl Shell {
         *self.ui.borrow_mut() = ui.clone();
         self.sleep.set_ui(ui.clone());
         self.low.set_ui(ui.clone());
+        self.screen.set_ui(ui.clone());
         self.home.set_ui(ui);
     }
 
@@ -443,6 +459,16 @@ impl Shell {
             b.connect_clicked(move |_| send(&text, &control::command(cmd)));
             actions.append(&b);
         }
+        // Screen opens the Screen panel (docs/10, "Quick settings panel").
+        let b = ui.action("faders", &tr!(t, "shell-action-screen"));
+        let weak = Rc::downgrade(self);
+        b.connect_clicked(move |_| {
+            if let Some(s) = weak.upgrade() {
+                s.set_open(false);
+                s.screen.toggle();
+            }
+        });
+        actions.append(&b);
         col.append(&actions);
         if let Some(lights) = &self.light {
             // At the bottom, near the thumb (docs/10, "Quick settings panel").
@@ -553,6 +579,24 @@ impl Shell {
     }
 
     /// Set the front light, then save it once the finger stops for a moment.
+    /// The light gesture: the front light off, or back on at the level it had.
+    fn toggle_light(self: &Rc<Self>) {
+        if self.light.is_none() {
+            return;
+        }
+        let l = self.level.get();
+        if l.light > 0 {
+            self.light_before.set(l.light);
+            self.set_light(crate::light::Level { light: 0, ..l });
+        } else {
+            let back = self.light_before.get().max(1);
+            self.set_light(crate::light::Level { light: back, ..l });
+        }
+        if self.open.get() {
+            self.draw_quick();
+        }
+    }
+
     fn set_light(self: &Rc<Self>, level: crate::light::Level) {
         let Some(lights) = &self.light else { return };
         let was_on = self.level.get().light > 0;

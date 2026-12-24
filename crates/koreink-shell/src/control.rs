@@ -64,6 +64,14 @@ pub struct State {
     pub idle: bool,
     /// The cover: `Some(true)` closed, `Some(false)` open, `None` when there is no cover sensor.
     pub cover: Option<bool>,
+    /// The color mode for all apps: `natural`, `vivid` or `gray`.
+    pub tone: String,
+    /// Color strength, 0 to 100.
+    pub strength: u8,
+    /// Contrast, 0 to 100.
+    pub contrast: u8,
+    /// A full clean every this many page turns in readers; 0 off.
+    pub clean_every: u32,
 }
 
 impl State {
@@ -115,8 +123,27 @@ impl State {
                 Some("open") => Some(false),
                 _ => None,
             },
+            tone: v
+                .pointer("/tone/value")
+                .and_then(Value::as_str)
+                .unwrap_or("natural")
+                .to_owned(),
+            strength: percent(v.pointer("/tone/strength"), 50),
+            contrast: percent(v.pointer("/tone/contrast"), 50),
+            clean_every: v
+                .get("clean_every")
+                .and_then(Value::as_u64)
+                .and_then(|n| u32::try_from(n).ok())
+                .unwrap_or(0),
         }
     }
+}
+
+/// A percentage from the state, or `default`.
+fn percent(v: Option<&Value>, default: u8) -> u8 {
+    v.and_then(Value::as_u64)
+        .and_then(|n| u8::try_from(n.min(100)).ok())
+        .unwrap_or(default)
 }
 
 /// One line from the compositor, as the shell understands it.
@@ -293,7 +320,7 @@ mod tests {
 
     #[test]
     fn reads_state_and_focused_app() {
-        let line = br#"{"ok":true,"event":"state","kind":"cfa","color":"auto","mode":"fast","rotation":90,"levels":[0.03,0.5,0.8],"windows":[{"app_id":"org.a","focused":false},{"app_id":"koreader","title":"Book","focused":true}]}"#;
+        let line = br#"{"ok":true,"event":"state","kind":"cfa","color":"auto","mode":"fast","rotation":90,"levels":[0.03,0.5,0.8],"tone":{"value":"vivid","strength":70,"contrast":40},"clean_every":12,"windows":[{"app_id":"org.a","focused":false},{"app_id":"koreader","title":"Book","focused":true}]}"#;
         let Some(Event::State(s)) = parse_event(line) else {
             panic!("not a state");
         };
@@ -304,6 +331,8 @@ mod tests {
         assert_eq!(s.levels, vec![0.03, 0.5, 0.8]);
         assert_eq!(s.focused_app.as_deref(), Some("koreader"));
         assert_eq!(s.focused_title.as_deref(), Some("Book"));
+        assert_eq!((s.tone.as_str(), s.strength, s.contrast), ("vivid", 70, 40));
+        assert_eq!(s.clean_every, 12);
     }
 
     #[test]
@@ -314,6 +343,10 @@ mod tests {
         };
         assert!(!s.has_color());
         assert_eq!(s.focused_app, None);
+        assert_eq!(
+            (s.tone.as_str(), s.strength, s.clean_every),
+            ("natural", 50, 0)
+        );
     }
 
     #[test]

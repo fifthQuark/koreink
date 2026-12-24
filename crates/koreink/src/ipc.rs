@@ -61,6 +61,8 @@ pub enum Request {
     SetSize(crate::size::Size),
     /// Settings > Sleep after, in seconds; 0 never sleeps.
     SetSleepAfter(u32),
+    /// The Screen panel's "Full clean every N pages" for readers (docs/10); 0 turns it off.
+    SetCleanEvery(u32),
     /// As if the power key were pressed: the shell sleeps or wakes.
     Sleep,
     /// A pretend cover, for the simulator and tests: closed or open.
@@ -282,6 +284,13 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                 .filter(|v| *v <= 24 * 60 * 60)
                 .ok_or(ErrorCode::BadValue)?,
         ),
+        "set-clean-every" => Request::SetCleanEvery(
+            obj.get("value")
+                .and_then(Value::as_u64)
+                .and_then(|v| u32::try_from(v).ok())
+                .filter(|v| *v <= 1000)
+                .ok_or(ErrorCode::BadValue)?,
+        ),
         "sleep" => Request::Sleep,
         "cover" => Request::Cover(match text("value") {
             Some("closed") => true,
@@ -365,6 +374,12 @@ mod tests {
             parse(br#"{"cmd":"set-color","value":"off"}"#),
             Ok(Request::SetColor(ColorSetting::Off))
         );
+        assert_eq!(
+            parse(br#"{"cmd":"set-clean-every","value":12}"#),
+            Ok(Request::SetCleanEvery(12))
+        );
+        assert!(parse(br#"{"cmd":"set-clean-every","value":-1}"#).is_err());
+        assert!(parse(br#"{"cmd":"set-clean-every","value":5000}"#).is_err());
         assert_eq!(
             parse(br#"{"cmd":"set-tone","value":"vivid","strength":70}"#),
             Ok(Request::SetTone {

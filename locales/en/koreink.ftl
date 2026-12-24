@@ -1388,3 +1388,57 @@ shell-dict-added = { $name } is added.
 shell-dict-already = That dictionary is already on this device.
 # When the files could not be copied.
 shell-dict-not-copied = The dictionary's files could not be copied.
+
+# Quick settings action: opens the Screen panel.
+shell-action-screen = Screen
+# Screen panel title, and its window's name.
+shell-screen-title = Screen
+# Screen panel close button, for screen readers.
+shell-screen-close = Close the Screen Panel
+# Screen panel heading: the refresh mode.
+shell-screen-refresh = Refresh
+# Refresh modes: best quality, the usual one, faster with some ghosting, fastest for scrolling and drawing.
+shell-screen-crisp = Crisp
+# Refresh modes: best quality, the usual one, faster with some ghosting, fastest for scrolling and drawing.
+shell-screen-balanced = Balanced
+# Refresh modes: best quality, the usual one, faster with some ghosting, fastest for scrolling and drawing.
+shell-screen-fast = Fast
+# Refresh modes: best quality, the usual one, faster with some ghosting, fastest for scrolling and drawing.
+shell-screen-fastest = Fastest
+# What each refresh mode is for, beside the heading.
+shell-screen-crisp-about = For pictures
+# What each refresh mode is for, beside the heading.
+shell-screen-balanced-about = For reading
+# What each refresh mode is for, beside the heading.
+shell-screen-fast-about = For scrolling
+# What each refresh mode is for, beside the heading.
+shell-screen-fastest-about = For drawing and video
+# Screen panel heading: how color is shown, on color panels.
+shell-screen-color = Color
+# Color modes.
+shell-screen-natural = Natural
+# Color modes.
+shell-screen-vivid = Vivid
+# Color modes.
+shell-screen-gray = Gray
+# What each color mode does, beside the heading.
+shell-screen-natural-about = Close to the original
+# What each color mode does, beside the heading.
+shell-screen-vivid-about = Stronger, less exact
+# What each color mode does, beside the heading.
+shell-screen-gray-about = No color
+# Screen panel sliders.
+shell-screen-contrast = Contrast
+# Screen panel sliders.
+shell-screen-strength = Color Strength
+# Screen panel row: a full clean of the screen every few page turns in readers.
+shell-screen-clean-every = Full Clean Every
+# Its value. { $count } is a number of page turns.
+shell-screen-pages = { $count ->
+    [one] 1 page
+   *[other] { $count } pages
+}
+# Screen panel: changes apply to the app in front, or to all apps.
+shell-screen-this-app = Only This App
+# Screen panel: changes apply to the app in front, or to all apps.
+shell-screen-all-apps = All Apps

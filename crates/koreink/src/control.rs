@@ -287,6 +287,13 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
                 (seconds > 0).then(|| std::time::Duration::from_secs(u64::from(seconds)));
             Ok(none)
         }
+        Request::SetCleanEvery(pages) => {
+            let mut cfg = state.policy.config().clone();
+            cfg.full_every_pages = pages;
+            state.policy.set_config(cfg);
+            state.state_changed = true;
+            Ok(none)
+        }
         // Like the power key: the shell sleeps or wakes, so it must be there.
         Request::Sleep => {
             if state.control.conns.values().any(|c| c.subscribed) {
