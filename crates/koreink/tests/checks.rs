@@ -336,3 +336,70 @@ fn reading_and_idle_reach_subscribers() {
     );
     assert!(c.state.idle);
 }
+
+/// Settings > Sleep after asks the shell to sleep once after that long without input, and the
+/// pretend cover shows in the state (docs/04, "Sleep, cover and battery").
+#[test]
+fn sleep_after_and_the_cover() {
+    use koreink::gesture::Action;
+    let dir = std::env::temp_dir().join(format!("koreink-sleep-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("koreink.sock");
+    let mut c = compositor("generic-mono16", 64, 48);
+    c.listen_control(&path).unwrap();
+    let stream = UnixStream::connect(&path).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_millis(1)))
+        .unwrap();
+    let mut writer = stream.try_clone().unwrap();
+    let mut reader = BufReader::new(stream);
+    let mut partial = String::new();
+    let mut read_until = |c: &mut koreink::run::Compositor, want: &str| -> Vec<String> {
+        let mut lines = Vec::new();
+        for _ in 0..500 {
+            c.dispatch(Some(Duration::from_millis(1))).unwrap();
+            while reader.read_line(&mut partial).is_ok_and(|n| n > 0) {
+                if partial.ends_with('\n') {
+                    lines.push(std::mem::take(&mut partial));
+                }
+            }
+            if lines.iter().any(|l| l.contains(want)) {
+                break;
+            }
+        }
+        lines
+    };
+    writer
+        .write_all(b"{\"cmd\":\"set-sleep-after\",\"value\":600}\n")
+        .unwrap();
+    read_until(&mut c, "\"ok\":true");
+    assert_eq!(c.state.sleep_after, Some(Duration::from_secs(600)));
+    c.set_time(c.now() + Duration::from_secs(599));
+    c.dispatch(Some(Duration::from_millis(1))).unwrap();
+    assert!(c.state.shell_asks.is_empty(), "not yet");
+    c.set_time(c.now() + Duration::from_secs(2));
+    c.dispatch(Some(Duration::from_millis(1))).unwrap();
+    assert_eq!(c.state.shell_asks, vec![Action::IdleSleep], "asked once");
+    c.set_time(c.now() + Duration::from_secs(900));
+    c.dispatch(Some(Duration::from_millis(1))).unwrap();
+    assert_eq!(c.state.shell_asks, vec![Action::IdleSleep], "and not again");
+
+    assert_eq!(c.state.cover, None, "no cover sensor yet");
+    writer
+        .write_all(b"{\"cmd\":\"cover\",\"value\":\"closed\"}\n")
+        .unwrap();
+    writer.write_all(b"{\"cmd\":\"get-state\"}\n").unwrap();
+    let lines = read_until(&mut c, "\"cover\":\"closed\"");
+    assert!(
+        lines.iter().any(|l| l.contains("\"cover\":\"closed\"")),
+        "{lines:?}"
+    );
+    writer
+        .write_all(b"{\"cmd\":\"set-sleep-after\",\"value\":-1}\n")
+        .unwrap();
+    let lines = read_until(&mut c, "\"ok\":false");
+    assert!(
+        lines.iter().any(|l| l.contains("\"ok\":false")),
+        "{lines:?}"
+    );
+}

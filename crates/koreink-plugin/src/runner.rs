@@ -17,6 +17,9 @@ use serde_json::Value;
 use crate::manifest::Manifest;
 use crate::protocol::{self, Hello, HelloReply, Incoming, MAX_LINE, PluginError};
 
+/// How long a plugin may take to answer its hello.
+const STARTING: Duration = Duration::from_secs(10);
+
 /// A request with no message for this long is stuck (docs/13, "Limits").
 pub const STUCK: Duration = Duration::from_secs(30);
 /// A plugin unused for this long is stopped.
@@ -238,7 +241,12 @@ impl Plugin {
                 version: None,
             },
         };
-        let answer = p.call(protocol::hello(hello), |_, _| {}, |_| {})?;
+        // Starting a program can take a while on a slow device or a busy machine, so the hello
+        // gets at least STARTING before the plugin counts as stuck.
+        p.stuck = stuck.max(STARTING);
+        let answer = p.call(protocol::hello(hello), |_, _| {}, |_| {});
+        p.stuck = stuck;
+        let answer = answer?;
         if !answer.is_object() {
             p.stop();
             return Err(RunError::BadHello);

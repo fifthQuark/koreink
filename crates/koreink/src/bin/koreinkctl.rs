@@ -155,7 +155,7 @@ fn build(text: &Text, command: &str, rest: &[String]) -> Result<Option<Value>, E
             println!("{}", tr!(text, "ctl-version", version = koreink::VERSION));
             return Ok(None);
         }
-        "get-state" | "subscribe" | "refresh" | "home" => {
+        "get-state" | "subscribe" | "refresh" | "home" | "sleep" => {
             none()?;
             json!({"cmd": command})
         }
@@ -167,6 +167,13 @@ fn build(text: &Text, command: &str, rest: &[String]) -> Result<Option<Value>, E
             }
         },
         "set-color" => json!({"cmd": command, "value": one(&["auto", "off"])?}),
+        "cover" => json!({"cmd": command, "value": one(&["open", "closed"])?}),
+        "set-sleep-after" => {
+            let minutes: u32 = one(&[])?
+                .parse()
+                .map_err(|_| Exit::Usage(tr!(text, "ctl-bad-arguments", command = command)))?;
+            json!({"cmd": command, "value": minutes.saturating_mul(60)})
+        }
         "set-size" => json!({
             "cmd": command,
             "value": one(&["small", "normal", "large", "larger", "largest"])?,

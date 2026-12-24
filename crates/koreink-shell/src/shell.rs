@@ -53,6 +53,7 @@ pub struct Shell {
     bar: gtk4::ApplicationWindow,
     quick: gtk4::ApplicationWindow,
     home: Rc<Home>,
+    sleep: Rc<crate::sleep::Sleep>,
     state: RefCell<State>,
     settings: Cell<Settings>,
     settings_path: Option<PathBuf>,
@@ -100,6 +101,7 @@ impl Shell {
         );
         quick.set_keyboard_mode(KeyboardMode::OnDemand);
         let home = Home::new(app, ui.clone());
+        let sleep = crate::sleep::Sleep::new(app, text.clone(), ui.clone());
         let shell = Rc::new(Shell {
             app: app.clone(),
             text,
@@ -110,12 +112,15 @@ impl Shell {
             bar,
             quick,
             home,
+            sleep,
             state: RefCell::new(State::default()),
             settings: Cell::new(saved),
             settings_path,
             open: Cell::new(false),
         });
         shell.restyle();
+        // The compositor asks to sleep after the time in Settings; it keeps no settings.
+        send(&shell.text, &crate::sleep::settings().command());
         // The size of everything is the compositor's scale, which it does not keep.
         if let Some(p) = shell.settings_path.as_deref() {
             let size = crate::fonts::Everything::load(p);
@@ -224,6 +229,17 @@ impl Shell {
         match e {
             Event::State(s) => {
                 crate::reading::state(s.focused_app.as_deref(), s.idle);
+                let cover_was = self.state.borrow().cover;
+                if let Some(closed) = s.cover
+                    && cover_was != Some(closed)
+                {
+                    self.home.settings().set_has_cover(true);
+                    // A first report of "open" is how the cover is, not a change; a first
+                    // "closed" is the cover closing, since the sensor speaks only on a change.
+                    if cover_was.is_some() || closed {
+                        self.sleep.cover(closed);
+                    }
+                }
                 let changed = *self.state.borrow() != s;
                 if changed {
                     *self.state.borrow_mut() = s;
@@ -237,6 +253,8 @@ impl Shell {
             Event::Ask(action) => match action.as_str() {
                 "quick-settings" => self.set_open(!self.open.get()),
                 "home" => self.go_home(),
+                "sleep" => self.sleep.power(),
+                "idle-sleep" => self.sleep.idle(),
                 _ => {}
             },
         }
@@ -256,6 +274,7 @@ impl Shell {
         crate::theme::publish(&tokens);
         let ui = Ui::new(self.text.clone(), tokens, self.start.px_per_mm);
         *self.ui.borrow_mut() = ui.clone();
+        self.sleep.set_ui(ui.clone());
         self.home.set_ui(ui);
     }
 

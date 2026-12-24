@@ -21,6 +21,10 @@ use crate::state::Koreink;
 /// `XF86Switch_VT_1`: xkbcommon turns Ctrl+Alt+F1 into it, and F2 to F12 follow in order.
 const VT_1: u32 = 0x1008_fe01;
 
+/// Linux key codes for the power and sleep keys.
+const KEY_POWER: u32 = 116;
+const KEY_SLEEP: u32 = 142;
+
 /// Handle one input event.
 pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
     if !matches!(
@@ -38,6 +42,14 @@ pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
             let code = event.key_code().raw().saturating_sub(8);
             let device = Event::device(&event);
             if state.page_key(&device.name(), code, pressed) {
+                return;
+            }
+            // The power and sleep keys ask the shell to sleep or wake; apps never see them
+            // (docs/04, "Sleep, cover and battery").
+            if matches!(code, KEY_POWER | KEY_SLEEP) {
+                if pressed {
+                    state.gesture_action(crate::gesture::Action::Sleep);
+                }
                 return;
             }
             if let Some(keyboard) = state.seat.get_keyboard() {
@@ -136,6 +148,12 @@ pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
                 pressed,
                 Event::time_msec(&event),
             );
+        }
+        InputEvent::SwitchToggle { event } => {
+            use smithay::backend::input::{Switch, SwitchState, SwitchToggleEvent};
+            if SwitchToggleEvent::switch(&event) == Some(Switch::Lid) {
+                state.set_cover(SwitchToggleEvent::state(&event) == SwitchState::On);
+            }
         }
         InputEvent::TouchCancel { .. } => state.touch_cancel(),
         InputEvent::TouchFrame { .. } => state.touch_frame(),

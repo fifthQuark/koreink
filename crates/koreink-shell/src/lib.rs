@@ -20,6 +20,7 @@ pub mod settings;
 pub mod settings_tab;
 pub mod setup;
 pub mod shell;
+pub mod sleep;
 pub mod sources;
 pub mod theme;
 pub mod ui;

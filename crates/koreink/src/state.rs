@@ -208,6 +208,15 @@ pub struct Koreink {
     pub rotation: Rotation,
     /// Size of everything: how many panel pixels each pixel of the layout takes (docs/10).
     pub size: crate::size::Size,
+    /// Settings > Sleep after: no input for this long asks the shell to sleep (docs/04).
+    pub sleep_after: Option<Duration>,
+    /// The shell was asked to sleep since the last input.
+    sleep_asked: bool,
+    /// The cover: `Some(true)` when closed, `None` when the device has shown no cover sensor.
+    pub cover: Option<bool>,
+    /// Surfaces whose layer surface was destroyed, until they get a new one. See
+    /// [`Koreink::new_surface`].
+    dead_layers: Vec<WlSurface>,
     /// Touch points down now, by slot, and whether each goes to an app.
     touches: HashMap<i32, bool>,
     /// The gestures settings file (docs/04).
@@ -358,6 +367,10 @@ impl Koreink {
             focused_app: None,
             rotation: Rotation::R0,
             size: crate::size::Size::Normal,
+            sleep_after: None,
+            sleep_asked: false,
+            cover: None,
+            dead_layers: Vec::new(),
             touches: HashMap::new(),
             gestures,
             matcher,
@@ -392,6 +405,9 @@ impl Koreink {
             self.matcher.deadline(),
             self.presses.deadline(),
             (!self.idle).then(|| self.last_input + IDLE_AFTER),
+            self.sleep_after
+                .filter(|_| !self.sleep_asked)
+                .map(|d| self.last_input + d),
         ]
         .into_iter()
         .flatten()
@@ -413,6 +429,13 @@ impl Koreink {
         if !self.idle && now >= self.last_input + IDLE_AFTER {
             self.idle = true;
             self.state_changed = true;
+        }
+        if let Some(after) = self.sleep_after
+            && !self.sleep_asked
+            && now >= self.last_input + after
+        {
+            self.sleep_asked = true;
+            self.gesture_action(Action::IdleSleep);
         }
         let outs = self.matcher.tick(now);
         if !outs.is_empty() {
@@ -444,6 +467,7 @@ impl Koreink {
     /// The person touched, pressed or drew: no longer idle.
     pub fn activity(&mut self) {
         self.last_input = self.now();
+        self.sleep_asked = false;
         if std::mem::take(&mut self.idle) {
             self.state_changed = true;
         }
@@ -560,6 +584,15 @@ impl Koreink {
         let (x, y) = self.rotation.to_logical(p, (w as f64, h as f64));
         let s = self.size.scale();
         (x / s, y / s).into()
+    }
+
+    /// The cover closed (`true`) or opened. The shell decides whether that sleeps or wakes
+    /// (docs/04, "Sleep, cover and battery").
+    pub fn set_cover(&mut self, closed: bool) {
+        if self.cover != Some(closed) {
+            self.cover = Some(closed);
+            self.state_changed = true;
+        }
     }
 
     /// Make everything larger or smaller together. Windows get the new size; everything is drawn
@@ -1210,6 +1243,12 @@ impl Koreink {
         );
         m.insert("rotation".into(), json!(self.rotation.degrees()));
         m.insert("size".into(), json!(self.size.word()));
+        if let Some(closed) = self.cover {
+            m.insert(
+                "cover".into(),
+                json!(if closed { "closed" } else { "open" }),
+            );
+        }
         m.insert("size".into(), json!([w, h]));
         m.insert("simulate".into(), json!(self.simulate));
         m.insert("commits".into(), json!(self.commits.total));
@@ -1317,6 +1356,27 @@ pub fn client_data() -> Arc<ClientState> {
 impl CompositorHandler for Koreink {
     fn compositor_state(&mut self) -> &mut CompositorState {
         &mut self.compositor
+    }
+
+    /// Smithay 0.7.1 resets a destroyed layer surface's state to no anchors and no size, but
+    /// keeps checking that state on each commit, so the commit a client makes to unmap the
+    /// surface (as GTK does when hiding a layer window) ends the client with an error. This hook
+    /// runs before Smithay's and anchors such a surface on all sides, which the check accepts.
+    fn new_surface(&mut self, surface: &WlSurface) {
+        smithay::wayland::compositor::add_pre_commit_hook::<Self, _>(
+            surface,
+            |state, _, surface| {
+                if state.dead_layers.contains(surface) {
+                    with_states(surface, |states| {
+                        states
+                            .cached_state
+                            .get::<smithay::wayland::shell::wlr_layer::LayerSurfaceCachedState>()
+                            .pending()
+                            .anchor = smithay::wayland::shell::wlr_layer::Anchor::all();
+                    });
+                }
+            },
+        );
     }
 
     fn client_compositor_state<'a>(&self, client: &'a Client) -> &'a CompositorClientState {
@@ -1592,6 +1652,8 @@ impl WlrLayerShellHandler for Koreink {
         _layer: Layer,
         namespace: String,
     ) {
+        let wl = surface.wl_surface().clone();
+        self.dead_layers.retain(|s| s != &wl && s.is_alive());
         let mapped =
             layer_map_for_output(&self.output).map_layer(&LayerSurface::new(surface, namespace));
         if mapped.is_ok() {
@@ -1600,6 +1662,10 @@ impl WlrLayerShellHandler for Koreink {
     }
 
     fn layer_destroyed(&mut self, surface: WlrLayerSurface) {
+        self.dead_layers.retain(WlSurface::is_alive);
+        if self.dead_layers.len() < 256 {
+            self.dead_layers.push(surface.wl_surface().clone());
+        }
         let found = {
             let map = layer_map_for_output(&self.output);
             map.layers()

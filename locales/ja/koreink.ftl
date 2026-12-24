@@ -300,6 +300,9 @@ ctl-help =
       home                              ホームを表示する
       set-size small|normal|large|larger|largest
                                         すべてをまとめて大きく、または小さくする
+      sleep                             電源キーと同じように、スリープまたは復帰する
+      cover open|closed                 カバーを開けた、または閉じたことにする
+      set-sleep-after MINUTES           操作がないとこの時間でスリープ。0 でスリープしない
       rotate [0|90|180|270]             画面を時計回りに回す、または 90 度さらに回す
       shot FILE [--source|--simulated]  画面を PNG 画像として保存する
       reading FILE                      前面のリーダーが表示している本を Kore Ink に伝える
@@ -510,3 +513,28 @@ shell-size-largest = 最大
 shell-size-small-note = この大きさでは、タップしにくいほど小さいボタンがあります。
 shell-size-text-only = 文字の大きさだけ
 shell-size-books-note = 本の文字の大きさは、読書メニューで本ごとに設定します。
+shell-settings-sleep-battery = スリープとバッテリー
+shell-sleep-title = スリープ中
+shell-sleep-group = スリープ
+shell-sleep-after = スリープまでの時間
+shell-sleep-never = しない
+shell-sleep-minutes = { $minutes } 分
+shell-sleep-hour = 1 時間
+shell-sleep-cover-sleeps = カバーを閉じるとスリープ
+shell-sleep-cover-wakes = カバーを開けると復帰
+shell-sleep-battery-group = バッテリー
+shell-sleep-battery-now = 現在
+shell-sleep-screen = スリープ画面
+shell-sleep-picture-cover = 本の表紙
+shell-sleep-picture-page = 読んでいたページ
+shell-sleep-picture-page-note = 近くの人にも読めます。
+shell-sleep-picture-blank = 白紙
+shell-sleep-extra = 追加情報
+shell-sleep-extra-title = 本のタイトル
+shell-sleep-extra-wake = 復帰のしかた
+shell-sleep-extra-battery = バッテリー
+shell-sleep-extra-time = スリープした時刻
+shell-sleep-wake-power = 電源ボタンを押して復帰
+shell-sleep-wake-cover = カバーを開けて復帰
+shell-sleep-battery = バッテリー { $percent }%
+shell-sleep-since = { $time } からスリープ中

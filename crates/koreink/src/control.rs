@@ -282,6 +282,24 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             state.set_rotation(r);
             Ok(none)
         }
+        Request::SetSleepAfter(seconds) => {
+            state.sleep_after =
+                (seconds > 0).then(|| std::time::Duration::from_secs(u64::from(seconds)));
+            Ok(none)
+        }
+        // Like the power key: the shell sleeps or wakes, so it must be there.
+        Request::Sleep => {
+            if state.control.conns.values().any(|c| c.subscribed) {
+                state.gesture_action(crate::gesture::Action::Sleep);
+                Ok(none)
+            } else {
+                Err(ErrorCode::NoShell)
+            }
+        }
+        Request::Cover(closed) => {
+            state.set_cover(closed);
+            Ok(none)
+        }
         Request::SetSize(size) => {
             state.set_size(size);
             Ok(none)

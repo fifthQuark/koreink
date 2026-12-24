@@ -62,6 +62,8 @@ pub struct State {
     pub focused_title: Option<String>,
     /// No touch, keys or pen for 5 minutes.
     pub idle: bool,
+    /// The cover: `Some(true)` closed, `Some(false)` open, `None` when there is no cover sensor.
+    pub cover: Option<bool>,
 }
 
 impl State {
@@ -108,6 +110,11 @@ impl State {
             focused_app,
             focused_title,
             idle: v.get("idle").and_then(Value::as_bool).unwrap_or(false),
+            cover: match v.get("cover").and_then(Value::as_str) {
+                Some("closed") => Some(true),
+                Some("open") => Some(false),
+                _ => None,
+            },
         }
     }
 }

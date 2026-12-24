@@ -91,6 +91,8 @@ pub fn css(t: &Tokens) -> String {
         Rows::Open => "border: none;".to_owned(),
     };
     let sp = t.shade_places;
+    let sleep_pad = t.row_padding;
+    let sleep_border = format!("{}px solid {line}", t.border.max(1)); // text-check: not for people (stylesheet)
     // text-check: not for people (stylesheet)
     let _ = write!(
         o,
@@ -99,6 +101,8 @@ pub fn css(t: &Tokens) -> String {
 *:focus-visible {{ outline: {focus}px solid {fg}; outline-offset: -{focus}px; }}
 window.koreink, window.koreink .ki-page {{ background-color: {bg}; color: {fg}; font-size: {body}px; font-weight: {weight}; {font} }}
 window.koreink button, window.koreink entry {{ color: {fg}; font-weight: {weight}; }}
+window.koreink.ki-see-through {{ background-color: transparent; }}
+.ki-sleep-info {{ background-color: {bg}; border: {sleep_border}; border-radius: {radius}px; padding: {sleep_pad}px; }}
 .ki-page {{ padding: 0 {margin}px {margin}px {margin}px; }}
 .ki-title-row {{ {title_edge} border-radius: {radius}px; min-height: {touch}px; font-size: {title}px; {title_shade} }}
 .ki-title-row > label {{ font-weight: {heading}; }}

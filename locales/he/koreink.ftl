@@ -17,6 +17,9 @@ ctl-help =
       home                              הצגת הבית
       set-size small|normal|large|larger|largest
                                         הגדלה או הקטנה של הכול יחד
+      sleep                             שינה או התעוררות, כמו כפתור ההפעלה
+      cover open|closed                 הדמיה של פתיחת הכיסוי או סגירתו
+      set-sleep-after MINUTES           שינה אחרי זמן כזה בלי מגע; 0 אף פעם
       rotate [0|90|180|270]             סיבוב התמונה עם כיוון השעון, או ברבע סיבוב נוסף
       shot FILE [--source|--simulated]  שמירת המסך כתמונת PNG
       reading FILE                      מסירה ל־Kore Ink איזה ספר מוצג בקורא שבחזית
@@ -539,3 +542,31 @@ shell-size-largest = הכי גדול
 shell-size-small-note = בגודל הזה חלק מהכפתורים קטנים מכדי להקיש עליהם בקלות.
 shell-size-text-only = רק גודל הטקסט
 shell-size-books-note = לספרים יש גודל טקסט משלהם, שנקבע בתפריט הקריאה.
+shell-settings-sleep-battery = שינה וסוללה
+shell-sleep-title = במצב שינה
+shell-sleep-group = שינה
+shell-sleep-after = שינה אחרי
+shell-sleep-never = אף פעם
+shell-sleep-minutes = { $minutes ->
+    [one] דקה אחת
+   *[other] { $minutes } דקות
+}
+shell-sleep-hour = שעה אחת
+shell-sleep-cover-sleeps = שינה כשהכיסוי נסגר
+shell-sleep-cover-wakes = התעוררות כשהכיסוי נפתח
+shell-sleep-battery-group = סוללה
+shell-sleep-battery-now = עכשיו
+shell-sleep-screen = מסך שינה
+shell-sleep-picture-cover = עטיפת הספר
+shell-sleep-picture-page = הדף שבו הייתי
+shell-sleep-picture-page-note = כל מי שנמצא בקרבת מקום יכול לקרוא אותו.
+shell-sleep-picture-blank = ריק
+shell-sleep-extra = מידע נוסף
+shell-sleep-extra-title = שם הספר
+shell-sleep-extra-wake = איך להעיר
+shell-sleep-extra-battery = סוללה
+shell-sleep-extra-time = מתי נכנס לשינה
+shell-sleep-wake-power = יש ללחוץ על כפתור ההפעלה כדי להעיר
+shell-sleep-wake-cover = יש לפתוח את הכיסוי כדי להעיר
+shell-sleep-battery = סוללה { $percent }%
+shell-sleep-since = במצב שינה מאז { $time }

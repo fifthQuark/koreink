@@ -59,6 +59,12 @@ pub enum Request {
     Rotate(Option<u32>),
     /// Size of everything (docs/10).
     SetSize(crate::size::Size),
+    /// Settings > Sleep after, in seconds; 0 never sleeps.
+    SetSleepAfter(u32),
+    /// As if the power key were pressed: the shell sleeps or wakes.
+    Sleep,
+    /// A pretend cover, for the simulator and tests: closed or open.
+    Cover(bool),
     /// A reader says which book it shows, a file at an absolute `path` (docs/10).
     Reading {
         /// The book file.
@@ -269,6 +275,19 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                     .ok_or(ErrorCode::BadValue)?,
             )),
         },
+        "set-sleep-after" => Request::SetSleepAfter(
+            obj.get("value")
+                .and_then(Value::as_u64)
+                .and_then(|v| u32::try_from(v).ok())
+                .filter(|v| *v <= 24 * 60 * 60)
+                .ok_or(ErrorCode::BadValue)?,
+        ),
+        "sleep" => Request::Sleep,
+        "cover" => Request::Cover(match text("value") {
+            Some("closed") => true,
+            Some("open") => false,
+            _ => return Err(ErrorCode::BadValue),
+        }),
         "set-size" => Request::SetSize(
             text("value")
                 .and_then(crate::size::Size::from_word)

@@ -15,6 +15,7 @@ use koreink_text::{Text, tr};
 
 mod fonts_page;
 mod size_page;
+mod sleep_page;
 
 use crate::licenses::{self, Component};
 use crate::sources;
@@ -128,6 +129,12 @@ enum Screen {
     Font(fonts_page::Which),
     /// Size of everything.
     Size,
+    /// Sleep and battery.
+    SleepBattery,
+    /// How long without a touch before sleeping.
+    SleepAfter,
+    /// The sleep picture.
+    SleepPicture,
     /// The interface language.
     Language,
     /// Storage and time.
@@ -176,6 +183,8 @@ pub struct SettingsTab {
     list_page: Cell<u32>,
     /// The page of a page under the list, from 1, for pages that may not fit.
     sub_page: Cell<u32>,
+    /// The compositor has reported a cover sensor.
+    has_cover: Cell<bool>,
 }
 
 impl std::fmt::Debug for SettingsTab {
@@ -203,6 +212,7 @@ impl SettingsTab {
             width: Cell::new(0),
             list_page: Cell::new(1),
             sub_page: Cell::new(1),
+            has_cover: Cell::new(false),
         })
     }
 
@@ -227,6 +237,15 @@ impl SettingsTab {
     /// `f` runs after the book folders change.
     pub fn on_folders_changed(&self, f: Rc<dyn Fn()>) {
         self.folders_changed.replace(Some(f));
+    }
+
+    /// The device has a cover sensor, so the cover rows show.
+    pub fn set_has_cover(&self, has: bool) {
+        if self.has_cover.replace(has) != has
+            && matches!(self.stack.borrow().last(), Some(Screen::SleepBattery))
+        {
+            self.redraw();
+        }
     }
 
     /// `f` runs after the fonts change, and draws the page again.
@@ -320,6 +339,9 @@ impl SettingsTab {
             Some(Screen::Fonts) => self.fonts_page(ui, &page, height),
             Some(Screen::Font(which)) => self.font_page(ui, &page, which),
             Some(Screen::Size) => self.size_page(ui, &page, height),
+            Some(Screen::SleepBattery) => self.sleep_battery_page(ui, &page, height),
+            Some(Screen::SleepAfter) => self.sleep_after_page(ui, &page),
+            Some(Screen::SleepPicture) => self.sleep_screen_page(ui, &page, height),
             Some(Screen::Language) => self.language_page(ui, &page),
             Some(Screen::Storage) => self.storage_page(ui, &page),
             Some(Screen::About) => self.about_page(ui, &page),
@@ -494,16 +516,26 @@ impl SettingsTab {
         });
 
         // Screen.
+        let sleep = crate::sleep::settings();
+        let mut rows: Vec<gtk4::Widget> = Vec::new();
+        let b = ui.row(
+            &tr!(t, "shell-sleep-screen"),
+            &self.picture_name(sleep.picture),
+            true,
+        );
+        self.opens(&b, Screen::SleepPicture);
+        rows.push(b.upcast());
         if let Some((now, set)) = self.dark.borrow().clone() {
             let row = ui.switch_row(&tr!(t, "shell-settings-dark"), now());
             if let Some(sw) = row.last_child().and_downcast::<gtk4::ToggleButton>() {
                 sw.connect_toggled(move |b| set(b.is_active()));
             }
-            groups.push(Group {
-                heading: Some(tr!(t, "shell-settings-screen")),
-                rows: vec![row.upcast()],
-            });
+            rows.push(row.upcast());
         }
+        groups.push(Group {
+            heading: Some(tr!(t, "shell-settings-screen")),
+            rows,
+        });
 
         // Text and size.
         let fonts = ui.row(&tr!(t, "shell-settings-fonts"), &self.fonts().ui_font, true);
@@ -535,6 +567,13 @@ impl SettingsTab {
             self.opens(&b, Screen::Language);
             rows.push(b.upcast());
         }
+        let b = ui.row(
+            &tr!(t, "shell-settings-sleep-battery"),
+            &self.sleep_after_words(sleep.after),
+            true,
+        );
+        self.opens(&b, Screen::SleepBattery);
+        rows.push(b.upcast());
         let free = home_space()
             .map(|(free, _)| size_words(t, free))
             .unwrap_or_default();

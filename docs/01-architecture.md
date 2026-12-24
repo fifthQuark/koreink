@@ -108,6 +108,9 @@ Later: session-lock, image copy capture, XWayland for X11-only apps.
 | `{"cmd":"set-app-mode","app_id":"...","value":"..."}` | Remembered per app |
 | `{"cmd":"home"}`, `focus`, `close`, `rotate` | Window control |
 | `{"cmd":"set-size","value":"small\|normal\|large\|larger\|largest"}` | Size of everything: the output's fractional scale, 90% to 150% (`docs/10`) |
+| `{"cmd":"set-sleep-after","value":600}` | Ask the shell to sleep after this many seconds without input; 0 never (`docs/04`) |
+| `{"cmd":"sleep"}` | As if the power key were pressed: the shell sleeps or wakes |
+| `{"cmd":"cover","value":"open\|closed"}` | A pretend cover, for the simulator and tests. A real cover reaches the state the same way, as `"cover"` |
 | `{"cmd":"reading","path":"/abs/book.epub"}` | A reader says which book it shows. Subscribers get `{"event":"reading","path":"...","app_id":"<app in front>"}` (`docs/10`, Reading stats) |
 
 Replies are `{"ok":true,...}` or `{"ok":false,"error":"text"}`. Unknown fields are ignored.

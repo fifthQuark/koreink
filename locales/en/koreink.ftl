@@ -23,6 +23,9 @@ ctl-help =
       home                              Show Home
       set-size small|normal|large|larger|largest
                                         Make everything larger or smaller together
+      sleep                             Sleep or wake, as the power key does
+      cover open|closed                 Pretend the cover opened or closed
+      set-sleep-after MINUTES           Sleep after this long without a touch; 0 never
       rotate [0|90|180|270]             Turn the picture clockwise, or a further quarter turn
       shot FILE [--source|--simulated]  Save the screen as a PNG picture
       reading FILE                      Tell Kore Ink which book the reader in front shows
@@ -990,6 +993,59 @@ shell-size-small-note = At this size some buttons are smaller than is easy to ta
 shell-size-text-only = Text size only
 # Size of everything: note at the bottom.
 shell-size-books-note = Books keep their own text size, set in the reading menu.
+# Settings list and page title: sleep, the cover and the battery.
+shell-settings-sleep-battery = Sleep and battery
+# Title of the sleep screen window, for screen readers.
+shell-sleep-title = Asleep
+# Sleep and battery: heading of the sleep group.
+shell-sleep-group = Sleep
+# Sleep and battery: row and page title for how long without a touch before sleeping.
+shell-sleep-after = Sleep after
+# Sleep after: never sleep by itself.
+shell-sleep-never = Never
+# Sleep after: a number of minutes.
+shell-sleep-minutes = { $minutes ->
+    [one] 1 minute
+   *[other] { $minutes } minutes
+}
+# Sleep after: one hour.
+shell-sleep-hour = 1 hour
+# Sleep and battery: switch, shown only on devices with a cover.
+shell-sleep-cover-sleeps = Sleep when the cover closes
+# Sleep and battery: switch, shown only on devices with a cover.
+shell-sleep-cover-wakes = Wake when the cover opens
+# Sleep and battery: heading of the battery group.
+shell-sleep-battery-group = Battery
+# Sleep and battery: the battery's charge now.
+shell-sleep-battery-now = Now
+# Settings list and page title: what the screen shows while asleep.
+shell-sleep-screen = Sleep screen
+# Sleep screen: the cover of the book being read.
+shell-sleep-picture-cover = Book cover
+# Sleep screen: the screen stays as it was.
+shell-sleep-picture-page = The page I was on
+# Sleep screen: note under The page I was on.
+shell-sleep-picture-page-note = Anyone nearby can read it.
+# Sleep screen: a white screen.
+shell-sleep-picture-blank = Blank
+# Sleep screen: switch for the box of information on the picture.
+shell-sleep-extra = Extra information
+# Sleep screen: show the book's title.
+shell-sleep-extra-title = Book title
+# Sleep screen: show how to wake the device.
+shell-sleep-extra-wake = How to wake
+# Sleep screen: show the battery.
+shell-sleep-extra-battery = Battery
+# Sleep screen: show when it went to sleep.
+shell-sleep-extra-time = When it went to sleep
+# On the sleep picture: how to wake.
+shell-sleep-wake-power = Press power to wake
+# On the sleep picture, after the cover closed: how to wake.
+shell-sleep-wake-cover = Open the cover to wake
+# On the sleep picture: the battery.
+shell-sleep-battery = Battery { $percent }%
+# On the sleep picture: when it went to sleep, such as 22:40.
+shell-sleep-since = Asleep since { $time }
 # Fonts page: title.
 shell-fonts-title = Fonts
 # Fonts page: heading of the group for Kore Ink's own text.
