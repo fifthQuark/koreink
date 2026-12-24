@@ -9,7 +9,10 @@ pkgdesc="Wayland session for e-ink devices: compositor"
 url="https://github.com/fifthQuark/koreink"
 arch="all"
 license="MIT OR Apache-2.0"
-depends="koreink-shell=$pkgver-r$pkgrel"
+# Unversioned on purpose: pmbootstrap drops a dependency on the package's own
+# subpackage only when the name matches exactly, so "=$pkgver-r$pkgrel" makes it
+# queue koreink-shell as a separate build and fail with a cyclical dependency.
+depends="koreink-shell"
 makedepends="
 	cargo
 	rust
