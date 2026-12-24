@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod control;
+pub mod home;
 pub mod launch;
 pub mod power;
 pub mod sample;

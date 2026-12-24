@@ -157,7 +157,11 @@ fn run_shell(
         glib::timeout_add_local_once(std::time::Duration::from_millis(500), move || {
             let ui = running.ui();
             let mut missing = Vec::new();
-            for w in [running.bar_window(), running.quick_window()] {
+            for w in [
+                running.bar_window(),
+                running.quick_window(),
+                running.home_window(),
+            ] {
                 missing.extend(ui.unnamed(w.upcast_ref()));
             }
             report(&text, &missing, &result);

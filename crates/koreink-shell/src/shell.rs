@@ -20,6 +20,7 @@ use koreink_text::{Text, tr};
 use serde_json::json;
 
 use crate::control::{self, Event, State};
+use crate::home::{self, Home};
 use crate::power;
 use crate::settings::{self, Settings};
 use crate::theme::{self, Control};
@@ -47,6 +48,7 @@ pub struct Shell {
     ui: RefCell<Ui>,
     bar: gtk4::ApplicationWindow,
     quick: gtk4::ApplicationWindow,
+    home: Rc<Home>,
     state: RefCell<State>,
     settings: Cell<Settings>,
     settings_path: Option<PathBuf>,
@@ -86,6 +88,7 @@ impl Shell {
             "koreink-quick-settings",
         );
         quick.set_keyboard_mode(KeyboardMode::OnDemand);
+        let home = Home::new(app, ui.clone());
         let shell = Rc::new(Shell {
             app: app.clone(),
             text,
@@ -95,6 +98,7 @@ impl Shell {
             ui: RefCell::new(ui),
             bar,
             quick,
+            home,
             state: RefCell::new(State::default()),
             settings: Cell::new(saved),
             settings_path,
@@ -133,6 +137,7 @@ impl Shell {
 
         shell.draw_bar();
         shell.bar.present();
+        shell.home.show();
         Shell::tick(&shell);
         // Callbacks hold the shell weakly; the application keeps it until it quits.
         let keep = shell.clone();
@@ -150,6 +155,11 @@ impl Shell {
     /// Quick settings, for checks.
     pub fn quick_window(&self) -> &gtk4::ApplicationWindow {
         &self.quick
+    }
+
+    /// Home, for checks.
+    pub fn home_window(&self) -> &gtk4::ApplicationWindow {
+        self.home.window()
     }
 
     /// The components context, for checks.
@@ -181,12 +191,12 @@ impl Shell {
                     }
                 }
             }
-            // Home, recents and the screen panel are pages that come later in M4.
-            Event::Ask(action) => {
-                if action == "quick-settings" {
-                    self.set_open(!self.open.get());
-                }
-            }
+            // Recents and the screen panel are pages that come later in M4.
+            Event::Ask(action) => match action.as_str() {
+                "quick-settings" => self.set_open(!self.open.get()),
+                "home" => self.go_home(),
+                _ => {}
+            },
         }
     }
 
@@ -197,7 +207,8 @@ impl Shell {
         let css = crate::ui::apply_theme(&self.display, &tokens, old.as_ref());
         *self.css.borrow_mut() = Some(css);
         let ui = Ui::new(self.text.clone(), tokens, self.start.px_per_mm);
-        *self.ui.borrow_mut() = ui;
+        *self.ui.borrow_mut() = ui.clone();
+        self.home.set_ui(ui);
     }
 
     fn draw_bar(self: &Rc<Self>) {
@@ -219,6 +230,13 @@ impl Shell {
             }
         });
         self.bar.set_child(Some(&button));
+    }
+
+    /// Show Home over the apps, and close quick settings.
+    fn go_home(self: &Rc<Self>) {
+        self.set_open(false);
+        self.home.show();
+        send(&self.text, &json!({"cmd": "focus", "app_id": home::APP_ID}));
     }
 
     /// Open or close quick settings.

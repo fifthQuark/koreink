@@ -1,0 +1,215 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Home (docs/04, docs/10): an ordinary window below the bar, with the Home tabs. Only tabs whose
+//! pages work are shown (docs/20). For now that is Apps: every installed app with a desktop file,
+//! in pages that fit the screen without scrolling. Tapping one starts it full-screen (docs/08).
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use gtk4::gio;
+use gtk4::prelude::*;
+use koreink_text::{Text, tr};
+
+use crate::launch;
+use crate::ui::{Footer, Tab, Ui};
+
+/// The shell's own app id, which the compositor focuses to show Home.
+pub const APP_ID: &str = "org.koreink.Shell";
+
+/// The Home window.
+#[derive(Debug)]
+pub struct Home {
+    window: gtk4::ApplicationWindow,
+    holder: gtk4::Box,
+    ui: RefCell<Ui>,
+    text: Rc<Text>,
+    page: Cell<u32>,
+    size: Cell<(i32, i32)>,
+    apps: RefCell<Vec<gio::AppInfo>>,
+}
+
+/// Installed apps to list: those meant to be shown, by name in the person's language order.
+pub fn listed_apps(all: Vec<gio::AppInfo>) -> Vec<gio::AppInfo> {
+    let mut apps: Vec<gio::AppInfo> = all
+        .into_iter()
+        .filter(|a| a.should_show())
+        .filter(|a| a.id().is_none_or(|id| launch::app_id(&id) != APP_ID))
+        .collect();
+    apps.sort_by(|a, b| {
+        a.display_name()
+            .as_gstr()
+            .collate(b.display_name().as_str())
+    });
+    apps
+}
+
+/// How many of `count` items fit on a page of `per_page`, as pages: at least one.
+pub fn pages(count: usize, per_page: usize) -> u32 {
+    let per_page = per_page.max(1);
+    u32::try_from(count.div_ceil(per_page).max(1)).unwrap_or(u32::MAX)
+}
+
+impl Home {
+    /// Make the Home window. It is drawn once its size is known.
+    pub fn new(app: &gtk4::Application, ui: Ui) -> Rc<Home> {
+        let text = ui.text.clone();
+        let window = gtk4::ApplicationWindow::builder()
+            .application(app)
+            .title(tr!(text, "shell-home-title"))
+            .decorated(false)
+            .build();
+        window.add_css_class("koreink");
+        // The drawing area only reports the size the compositor gives the window; the page is
+        // laid over it, so it never needs to scroll.
+        let sizer = gtk4::DrawingArea::new();
+        sizer.set_hexpand(true);
+        sizer.set_vexpand(true);
+        ui.decorative(&sizer);
+        let holder = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        let overlay = gtk4::Overlay::new();
+        overlay.set_child(Some(&sizer));
+        overlay.add_overlay(&holder);
+        window.set_child(Some(&overlay));
+        let home = Rc::new(Home {
+            window,
+            holder,
+            ui: RefCell::new(ui),
+            text,
+            page: Cell::new(1),
+            size: Cell::new((0, 0)),
+            apps: RefCell::new(Vec::new()),
+        });
+        let weak = Rc::downgrade(&home);
+        sizer.connect_resize(move |_, w, h| {
+            if let Some(home) = weak.upgrade()
+                && home.size.replace((w, h)) != (w, h)
+            {
+                home.draw();
+            }
+        });
+        home.reload();
+        home
+    }
+
+    /// The window, for checks.
+    pub fn window(&self) -> &gtk4::ApplicationWindow {
+        &self.window
+    }
+
+    /// Use these components from now on, as after a change of dark mode.
+    pub fn set_ui(self: &Rc<Self>, ui: Ui) {
+        *self.ui.borrow_mut() = ui;
+        self.draw();
+    }
+
+    /// Read the installed apps again.
+    pub fn reload(self: &Rc<Self>) {
+        *self.apps.borrow_mut() = listed_apps(launch::apps());
+        self.draw();
+    }
+
+    /// Show Home on top.
+    pub fn show(&self) {
+        self.window.present();
+    }
+
+    fn draw(self: &Rc<Self>) {
+        let (width, height) = self.size.get();
+        if width <= 0 || height <= 0 {
+            return;
+        }
+        let ui = self.ui.borrow().clone();
+        let gap = ui.tokens.gap as i32;
+        let margin = ui.tokens.margin as i32;
+        let inner_width = (width - 2 * margin).max(1);
+
+        let (tabs, _) = ui.tabs(&[Tab::Apps], Tab::Apps, inner_width);
+        let (columns, cell) = ui.grid_cell(inner_width);
+        let apps = self.apps.borrow();
+        // How many rows fit: measure one tile, the tabs and the footer.
+        let probe = ui.app_tile_for(None, "M");
+        let tile_h = probe.measure(gtk4::Orientation::Vertical, cell).1.max(1);
+        let tabs_h = tabs.measure(gtk4::Orientation::Vertical, inner_width).1;
+        let footer_h = ui
+            .footer(Footer { page: 1, pages: 2 })
+            .measure(gtk4::Orientation::Vertical, inner_width)
+            .1;
+        let row_gap = gap * 2;
+        let body_h = height - margin - tabs_h - footer_h - 2 * row_gap;
+        let rows = ((body_h + row_gap) / (tile_h + row_gap)).max(1);
+        let per_page = usize::try_from(rows * columns).unwrap_or(1).max(1);
+        let total = pages(apps.len(), per_page);
+        let page = self.page.get().clamp(1, total);
+        self.page.set(page);
+
+        let first = usize::try_from(page - 1).unwrap_or(0) * per_page;
+        let tiles: Vec<gtk4::Widget> = apps
+            .iter()
+            .skip(first)
+            .take(per_page)
+            .map(|app| {
+                let b = ui.app_tile_for(app.icon().as_ref(), &app.display_name());
+                let app = app.clone();
+                let text = self.text.clone();
+                b.connect_clicked(move |_| {
+                    if let Err(e) = launch::launch(&app, &[]) {
+                        let name = app.display_name();
+                        eprintln!(
+                            "{}",
+                            tr!(
+                                text,
+                                "shell-app-cannot-start",
+                                app = name.as_str(),
+                                reason = e.to_string()
+                            )
+                        );
+                    }
+                });
+                b.upcast()
+            })
+            .collect();
+        let body: gtk4::Widget = if apps.is_empty() {
+            ui.paragraph(&tr!(self.text, "shell-no-apps")).upcast()
+        } else {
+            ui.grid(tiles, inner_width).upcast()
+        };
+
+        let inner = gtk4::Box::new(gtk4::Orientation::Vertical, row_gap);
+        inner.add_css_class("ki-page");
+        inner.set_vexpand(true);
+        inner.append(&tabs);
+        body.set_vexpand(true);
+        inner.append(&body);
+        if total > 1 {
+            let (footer, prev, next) = ui.footer_parts(Footer { page, pages: total });
+            for (button, step) in [(prev, -1i64), (next, 1)] {
+                let weak = Rc::downgrade(self);
+                button.connect_clicked(move |_| {
+                    if let Some(home) = weak.upgrade() {
+                        let to = i64::from(home.page.get()) + step;
+                        home.page.set(u32::try_from(to.max(1)).unwrap_or(1));
+                        home.draw();
+                    }
+                });
+            }
+            inner.append(&footer);
+        }
+        while let Some(child) = self.holder.first_child() {
+            self.holder.remove(&child);
+        }
+        self.holder.append(&inner);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pages_round_up_and_never_reach_zero() {
+        assert_eq!(pages(0, 8), 1);
+        assert_eq!(pages(8, 8), 1);
+        assert_eq!(pages(9, 8), 2);
+        assert_eq!(pages(9, 0), 9);
+    }
+}

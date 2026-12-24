@@ -223,6 +223,15 @@ shell-not-saved = The setting could not be saved: { $reason }
 # Window title of the top bar, read by screen readers.
 shell-bar-title = Top bar
 
+# Window title of Home, read by screen readers.
+shell-home-title = Home
+
+# Shown on the Apps tab when no app is installed.
+shell-no-apps = No apps are installed yet.
+
+# Shown when an app could not be started. { $app } is its name, { $reason } a technical detail in English.
+shell-app-cannot-start = { $app } could not be started: { $reason }
+
 # Window title of the quick settings panel, read by screen readers.
 shell-quick-title = Quick settings
 

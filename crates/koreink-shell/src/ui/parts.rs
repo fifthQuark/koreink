@@ -21,6 +21,21 @@ pub struct Choice {
     pub note: String,
 }
 
+/// A Home tab (docs/10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tab {
+    /// Books, the home page.
+    Books,
+    /// Library.
+    Library,
+    /// Catalog.
+    Catalog,
+    /// Apps.
+    Apps,
+    /// The settings icon at the end.
+    Settings,
+}
+
 /// A quick settings tile.
 #[derive(Debug, Clone, Copy)]
 pub struct Tile {
@@ -110,47 +125,72 @@ impl Ui {
     /// counts from 0; 4 is Settings. When the names do not fit in `width` pixels, the tabs show
     /// their icons, with the name under the selected one (docs/10, "Page frame").
     pub fn home_tabs(&self, selected: usize, width: i32) -> gtk4::Box {
+        let all = [
+            Tab::Books,
+            Tab::Library,
+            Tab::Catalog,
+            Tab::Apps,
+            Tab::Settings,
+        ];
+        self.tabs(
+            &all,
+            all.get(selected).copied().unwrap_or(Tab::Books),
+            width,
+        )
+        .0
+    }
+
+    /// The Home tabs in `shown`, in that order, with `selected` marked. Only tabs whose pages
+    /// work are shown (docs/20). Returns the row and each tab's button, in order.
+    pub fn tabs(&self, shown: &[Tab], selected: Tab, width: i32) -> (gtk4::Box, Vec<gtk4::Button>) {
         let t = &self.text;
         let row = hbox(0);
         row.add_css_class("ki-title-row");
         row.set_homogeneous(true);
-        let tabs = [
-            ("book-open", tr!(t, "shell-tab-books")),
-            ("books", tr!(t, "shell-tab-library")),
-            ("globe", tr!(t, "shell-tab-catalog")),
-            ("squares-four", tr!(t, "shell-tab-apps")),
-        ];
+        let named: Vec<(Tab, &str, String)> = shown
+            .iter()
+            .map(|&tab| {
+                let (icon, name) = match tab {
+                    Tab::Books => ("book-open", tr!(t, "shell-tab-books")),
+                    Tab::Library => ("books", tr!(t, "shell-tab-library")),
+                    Tab::Catalog => ("globe", tr!(t, "shell-tab-catalog")),
+                    Tab::Apps => ("squares-four", tr!(t, "shell-tab-apps")),
+                    Tab::Settings => ("gear-six", tr!(t, "shell-tab-settings")),
+                };
+                (tab, icon, name)
+            })
+            .collect();
         // Homogeneous: every tab is as wide as the widest name needs, the settings tab too.
         let pad = self.tokens.gap as i32 * 2 + self.tokens.border as i32;
-        let widest = tabs
+        let widest = named
             .iter()
-            .map(|(_, n)| self.text_width(n, self.tokens.text_title, true) + pad)
+            .filter(|(tab, _, _)| *tab != Tab::Settings)
+            .map(|(_, _, n)| self.text_width(n, self.tokens.text_title, true) + pad)
             .max()
             .unwrap_or(0);
-        let icons_only = widest.max(self.tokens.touch as i32) * 5 > width;
-        for (i, (icon, name)) in tabs.iter().enumerate() {
+        let count = i32::try_from(named.len()).unwrap_or(1).max(1);
+        let icons_only = widest.max(self.tokens.touch as i32) * count > width;
+        let mut buttons = Vec::new();
+        for (tab, icon, name) in &named {
             let b = gtk4::Button::new();
-            if icons_only {
+            if *tab == Tab::Settings {
+                b.set_child(Some(&self.icon(icon, ICON_MM)));
+            } else if icons_only {
                 let col = vbox(0);
                 col.set_valign(gtk4::Align::Center);
                 col.append(&self.icon(icon, ICON_MM));
-                if i == selected {
+                if *tab == selected {
                     col.append(&centered(name, &["ki-note"]));
                 }
                 b.set_child(Some(&col));
             } else {
                 b.set_child(Some(&centered(name, &[])));
             }
-            row.append(&self.tab(b, name, i == selected));
+            let b = self.tab(b, name, *tab == selected);
+            row.append(&b);
+            buttons.push(b);
         }
-        let settings = gtk4::Button::new();
-        settings.set_child(Some(&self.icon("gear-six", ICON_MM)));
-        row.append(&self.tab(
-            settings,
-            &tr!(t, "shell-tab-settings"),
-            selected == tabs.len(),
-        ));
-        row
+        (row, buttons)
     }
 
     /// Width in pixels of `text` in the interface font at `px` pixels.
@@ -438,13 +478,32 @@ impl Ui {
     /// An app tile: icon in a box, name below. `caption` replaces the name while something
     /// happens, such as "Installing, 40%".
     pub fn app_tile(&self, icon: &str, name: &str, caption: Option<&str>) -> gtk4::Button {
+        self.app_tile_with(self.icon(icon, 10.0), name, caption)
+    }
+
+    /// An app tile with the app's own icon (docs/08), or a plain one when the icon theme has
+    /// none. Colored icons are never inverted.
+    pub fn app_tile_for(&self, icon: Option<&gtk4::gio::Icon>, name: &str) -> gtk4::Button {
+        let theme = gtk4::gdk::Display::default().map(|d| gtk4::IconTheme::for_display(&d));
+        let image = match (icon, theme) {
+            (Some(i), Some(theme)) if theme.has_gicon(i) => {
+                let image = gtk4::Image::from_gicon(i);
+                image.set_pixel_size(self.px(10.0));
+                self.decorative(&image);
+                image
+            }
+            _ => self.icon("squares-four", 10.0),
+        };
+        self.app_tile_with(image, name, None)
+    }
+
+    fn app_tile_with(&self, i: gtk4::Image, name: &str, caption: Option<&str>) -> gtk4::Button {
         let b = gtk4::Button::new();
         b.add_css_class("ki-app");
         let col = vbox(self.tokens.gap as i32);
         let frame = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         frame.add_css_class("ki-app-icon");
         frame.set_halign(gtk4::Align::Center);
-        let i = self.icon(icon, 10.0);
         i.set_vexpand(true);
         // Stops the icon's expanding from stretching the grid's rows.
         frame.set_vexpand(false);
@@ -454,6 +513,7 @@ impl Ui {
         let shown = caption.unwrap_or(name);
         let l = label(shown, &[]);
         l.set_xalign(0.5);
+        l.set_ellipsize(gtk4::pango::EllipsizeMode::End);
         col.append(&l);
         b.set_child(Some(&col));
         self.named(&b, name);

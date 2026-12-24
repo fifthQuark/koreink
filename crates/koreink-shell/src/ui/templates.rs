@@ -32,16 +32,19 @@ fn vbox(spacing: i32) -> gtk4::Box {
 
 impl Ui {
     /// The page frame: bar, title row, body, footer (docs/10, "Page frame"). The body fits the
-    /// screen and never scrolls.
+    /// screen and never scrolls. The running shell has no bar here: its bar is a surface of its
+    /// own above every page.
     pub fn frame(
         &self,
-        bar: &gtk4::Button,
+        bar: Option<&gtk4::Button>,
         title: &impl IsA<gtk4::Widget>,
         body: &impl IsA<gtk4::Widget>,
         footer: Option<Footer>,
     ) -> gtk4::Box {
         let page = vbox(0);
-        page.append(bar);
+        if let Some(bar) = bar {
+            page.append(bar);
+        }
         let inner = vbox(self.tokens.gap as i32 * 2);
         inner.add_css_class("ki-page");
         inner.set_vexpand(true);
@@ -58,6 +61,11 @@ impl Ui {
     /// Page footer: Previous, "2 of 5", Next. Previous is hidden on the first page and Next on the
     /// last, without moving the rest.
     pub fn footer(&self, f: Footer) -> gtk4::CenterBox {
+        self.footer_parts(f).0
+    }
+
+    /// The footer and its Previous and Next buttons, for pages that act on them.
+    pub fn footer_parts(&self, f: Footer) -> (gtk4::CenterBox, gtk4::Button, gtk4::Button) {
         let t = &self.text;
         let bar = gtk4::CenterBox::new();
         bar.add_css_class("ki-footer");
@@ -74,7 +82,7 @@ impl Ui {
         bar.set_start_widget(Some(&prev));
         bar.set_center_widget(Some(&at));
         bar.set_end_widget(Some(&next));
-        bar
+        (bar, prev, next)
     }
 
     /// List template: groups of rows, each group in one bordered panel with its heading above.

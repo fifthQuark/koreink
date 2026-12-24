@@ -255,4 +255,23 @@ fn shell_asks_reach_subscribers() {
         .unwrap_or_else(|| panic!("no ask in {lines:?}"));
     assert!(ask.contains("\"action\":\"quick-settings\""), "{ask}");
     assert!(c.state.shell_asks.is_empty(), "sent once");
+
+    // `home` from koreinkctl reaches the shell the same way.
+    writer.write_all(b"{\"cmd\":\"home\"}\n").unwrap();
+    lines.clear();
+    for _ in 0..500 {
+        c.dispatch(Some(Duration::from_millis(1))).unwrap();
+        while reader.read_line(&mut partial).is_ok_and(|n| n > 0) {
+            if partial.ends_with('\n') {
+                lines.push(std::mem::take(&mut partial));
+            }
+        }
+        if lines.iter().any(|l| l.contains("\"action\":\"home\"")) {
+            break;
+        }
+    }
+    assert!(
+        lines.iter().any(|l| l.contains("\"action\":\"home\"")),
+        "{lines:?}"
+    );
 }

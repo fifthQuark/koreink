@@ -265,7 +265,15 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             state.settings_changed();
             Ok(none)
         }
-        Request::Home => Err(ErrorCode::NoShell),
+        // The shell shows Home; without a subscribed shell there is nothing to show.
+        Request::Home => {
+            if state.control.conns.values().any(|c| c.subscribed) {
+                state.gesture_action(crate::gesture::Action::Home);
+                Ok(none)
+            } else {
+                Err(ErrorCode::NoShell)
+            }
+        }
         Request::Rotate(deg) => {
             let r = match deg {
                 Some(d) => crate::rotation::Rotation::from_degrees(d).ok_or(ErrorCode::BadValue)?,
