@@ -134,8 +134,10 @@ enum Screen {
     Dictionaries,
     /// The first dictionary for books in a language.
     DictFirst { lang: String },
-    /// Adding a dictionary.
-    DictAdd,
+    /// Adding a dictionary: the download list at `page`, and Add from a File.
+    DictAdd { page: u32 },
+    /// Choosing the language the download list shows, of its words (`from`) or definitions.
+    DictLang { from: bool },
     /// Fonts.
     Fonts,
     /// One of the two font lists.
@@ -202,6 +204,10 @@ pub struct SettingsTab {
     list_page: Cell<u32>,
     /// The page of a page under the list, from 1, for pages that may not fit.
     sub_page: Cell<u32>,
+    /// The download list's languages, of words and of definitions; None is any.
+    dict_filter: RefCell<Option<(Option<String>, Option<String>)>>,
+    /// Dictionaries being downloaded, by name.
+    dict_busy: RefCell<std::collections::HashSet<String>>,
     /// The compositor has reported a cover sensor.
     has_cover: Cell<bool>,
     /// The Wi-Fi device, when NetworkManager has one.
@@ -233,6 +239,8 @@ impl SettingsTab {
             width: Cell::new(0),
             list_page: Cell::new(1),
             sub_page: Cell::new(1),
+            dict_filter: RefCell::new(None),
+            dict_busy: RefCell::new(std::collections::HashSet::new()),
             has_cover: Cell::new(false),
             wifi: crate::wifi::Wifi::find(),
         })
@@ -371,7 +379,8 @@ impl SettingsTab {
             }
             Some(Screen::Dictionaries) => self.dict_page(ui, &page, height),
             Some(Screen::DictFirst { lang }) => self.dict_first_page(ui, &page, &lang),
-            Some(Screen::DictAdd) => self.dict_add_page(ui, &page),
+            Some(Screen::DictAdd { page: n }) => self.dict_add_page(ui, &page, n, width, height),
+            Some(Screen::DictLang { from }) => self.dict_lang_page(ui, &page, from),
             Some(Screen::Fonts) => self.fonts_page(ui, &page, height),
             Some(Screen::Font(which)) => self.font_page(ui, &page, which),
             Some(Screen::Size) => self.size_page(ui, &page, height),

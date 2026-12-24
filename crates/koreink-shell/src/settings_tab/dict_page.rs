@@ -10,7 +10,9 @@ use gtk4::prelude::*;
 use koreink_text::tr;
 
 use super::{Screen, SettingsTab};
+use crate::dict_download::{self, Entry, Failed};
 use crate::dictionaries::{self, CannotAdd, Config, Dict};
+use crate::ui::Footer;
 use crate::ui::{Choice, Group, Ui};
 
 /// The book languages offered a first dictionary: the languages Kore Ink ships in (docs/15).
@@ -58,7 +60,7 @@ impl SettingsTab {
         h.set_xalign(0.0);
         head.append(&h);
         let add = ui.button(&tr!(t, "shell-dict-add"), false);
-        self.opens(&add, Screen::DictAdd);
+        self.opens(&add, Screen::DictAdd { page: 1 });
         head.append(&add);
         let mut parts: Vec<gtk4::Widget> = vec![head.upcast()];
         if ordered.is_empty() {
@@ -251,29 +253,365 @@ impl SettingsTab {
         page.append(&panel);
     }
 
-    /// Add a dictionary: from a StarDict folder on this device. Downloads come later (D71).
-    pub(super) fn dict_add_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
+    /// The name of a language on the download list, from its ISO 639-3 code.
+    fn list_language(&self, code: &str) -> String {
+        let t = &self.text;
+        match code {
+            "afr" => tr!(t, "shell-lang-afr"),
+            "ara" => tr!(t, "shell-lang-ara"),
+            "ast" => tr!(t, "shell-lang-ast"),
+            "bre" => tr!(t, "shell-lang-bre"),
+            "bul" => tr!(t, "shell-lang-bul"),
+            "cat" => tr!(t, "shell-lang-cat"),
+            "ces" => tr!(t, "shell-lang-ces"),
+            "ckb" => tr!(t, "shell-lang-ckb"),
+            "cym" => tr!(t, "shell-lang-cym"),
+            "dan" => tr!(t, "shell-lang-dan"),
+            "deu" => tr!(t, "shell-lang-deu"),
+            "ell" => tr!(t, "shell-lang-ell"),
+            "eng" => tr!(t, "shell-lang-eng"),
+            "fra" => tr!(t, "shell-lang-fra"),
+            "gla" => tr!(t, "shell-lang-gla"),
+            "gle" => tr!(t, "shell-lang-gle"),
+            "hin" => tr!(t, "shell-lang-hin"),
+            "hrv" => tr!(t, "shell-lang-hrv"),
+            "hun" => tr!(t, "shell-lang-hun"),
+            "isl" => tr!(t, "shell-lang-isl"),
+            "ita" => tr!(t, "shell-lang-ita"),
+            "jpn" => tr!(t, "shell-lang-jpn"),
+            "kha" => tr!(t, "shell-lang-kha"),
+            "kmr" => tr!(t, "shell-lang-kmr"),
+            "kur" => tr!(t, "shell-lang-kur"),
+            "lat" => tr!(t, "shell-lang-lat"),
+            "lit" => tr!(t, "shell-lang-lit"),
+            "mkd" => tr!(t, "shell-lang-mkd"),
+            "nld" => tr!(t, "shell-lang-nld"),
+            "nno" => tr!(t, "shell-lang-nno"),
+            "nob" => tr!(t, "shell-lang-nob"),
+            "oci" => tr!(t, "shell-lang-oci"),
+            "pol" => tr!(t, "shell-lang-pol"),
+            "por" => tr!(t, "shell-lang-por"),
+            "rom" => tr!(t, "shell-lang-rom"),
+            "rus" => tr!(t, "shell-lang-rus"),
+            "san" => tr!(t, "shell-lang-san"),
+            "slk" => tr!(t, "shell-lang-slk"),
+            "slv" => tr!(t, "shell-lang-slv"),
+            "spa" => tr!(t, "shell-lang-spa"),
+            "srp" => tr!(t, "shell-lang-srp"),
+            "swe" => tr!(t, "shell-lang-swe"),
+            "swh" => tr!(t, "shell-lang-swh"),
+            "tur" => tr!(t, "shell-lang-tur"),
+            "wol" => tr!(t, "shell-lang-wol"),
+            _ => code.to_owned(),
+        }
+    }
+
+    /// A licence as people read it, such as "GNU GPL 2.0 or Later", from its SPDX expression.
+    fn licence_words(&self, spdx: &str) -> String {
+        let t = &self.text;
+        let one = |id: &str| -> String {
+            let (id, later) = match id.strip_suffix("-or-later") {
+                Some(i) => (i, true),
+                None => (id.strip_suffix("-only").unwrap_or(id), false),
+            };
+            let named = if let Some(v) = id.strip_prefix("GPL-") {
+                tr!(t, "shell-licence-gpl", version = v.to_owned())
+            } else if let Some(v) = id.strip_prefix("GFDL-") {
+                tr!(t, "shell-licence-fdl", version = v.to_owned())
+            } else if let Some(v) = id.strip_prefix("CC-BY-SA-") {
+                tr!(t, "shell-licence-by-sa", version = v.to_owned())
+            } else {
+                id.to_owned()
+            };
+            if later {
+                tr!(t, "shell-licence-or-later", licence = named)
+            } else {
+                named
+            }
+        };
+        spdx.split(" AND ")
+            .map(one)
+            .reduce(|a, b| tr!(t, "shell-licence-and", first = a, second = b))
+            .unwrap_or_default()
+    }
+
+    /// The languages the list shows; the first time, English words in an English Kore Ink.
+    fn dict_filter(&self) -> (Option<String>, Option<String>) {
+        self.dict_filter
+            .borrow_mut()
+            .get_or_insert_with(|| {
+                let from =
+                    (self.text.language().language.as_str() == "en").then(|| "eng".to_owned());
+                (from, None)
+            })
+            .clone()
+    }
+
+    /// Add a dictionary: the download list filtered by language, and Add from a File (D73).
+    pub(super) fn dict_add_page(
+        self: &Rc<Self>,
+        ui: &Ui,
+        page: &gtk4::Box,
+        n: u32,
+        width: i32,
+        height: i32,
+    ) {
         let t = &self.text;
         page.append(&self.title_row(ui, &tr!(t, "shell-dict-add-title")));
-        let b = ui.row(
+        let (from, to) = self.dict_filter();
+        let filters = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+        filters.set_homogeneous(true);
+        for (is_from, chosen) in [(true, &from), (false, &to)] {
+            let shown = chosen
+                .as_deref()
+                .map_or_else(|| tr!(t, "shell-dict-any"), |c| self.list_language(c));
+            let words = if is_from {
+                tr!(t, "shell-dict-from", language = shown)
+            } else {
+                tr!(t, "shell-dict-to", language = shown)
+            };
+            let b = gtk4::Button::new();
+            b.add_css_class("ki-row");
+            b.add_css_class("ki-group");
+            let inner = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+            let l = ui.text_label(&words);
+            l.set_hexpand(true);
+            l.set_xalign(0.0);
+            l.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+            inner.append(&l);
+            inner.append(&ui.icon("caret-down", 4.0));
+            b.set_child(Some(&inner));
+            ui.named(&b, &words);
+            self.opens(&b, Screen::DictLang { from: is_from });
+            filters.append(&b);
+        }
+        page.append(&filters);
+
+        let dir = dictionaries::data_dir();
+        let shown: Vec<Entry> = dict_download::list()
+            .into_iter()
+            .filter(|e| from.as_ref().is_none_or(|f| *f == e.from))
+            .filter(|e| to.as_ref().is_none_or(|w| *w == e.to))
+            .collect();
+        let from_file = ui.row(
             &tr!(t, "shell-dict-from-file"),
             &tr!(t, "shell-dict-stardict"),
             true,
         );
         self.opens(
-            &b,
+            &from_file,
             Screen::Pick {
                 dir: None,
                 page: 1,
                 for_dict: true,
             },
         );
-        page.append(&ui.list(vec![Group {
+        let file_group = ui.list(vec![Group {
             heading: None,
-            rows: vec![b.upcast()],
-        }]));
-        page.append(&self.para(ui, &tr!(t, "shell-dict-from-file-words")));
-        page.append(&self.para(ui, &tr!(t, "shell-dict-downloads-later")));
+            rows: vec![from_file.upcast()],
+        }]);
+        if shown.is_empty() {
+            page.append(&self.para(ui, &tr!(t, "shell-dict-none-to-download")));
+            page.append(&file_group);
+            return;
+        }
+        // As many rows as fit, with Add from a File and the page footer under them.
+        let sample = self.download_row(ui, &shown[0], &dir);
+        let row_h = sample.measure(gtk4::Orientation::Vertical, width).1;
+        let used = page.measure(gtk4::Orientation::Vertical, width).1;
+        let file_h = file_group.measure(gtk4::Orientation::Vertical, width).1;
+        let footer_h = ui
+            .footer(Footer { page: 1, pages: 2 })
+            .measure(gtk4::Orientation::Vertical, width)
+            .1;
+        let room = height - used - file_h - footer_h - ui.tokens.gap as i32 * 8;
+        let per = usize::try_from(room / row_h.max(1)).unwrap_or(1).max(1);
+        let pages = u32::try_from(shown.len().div_ceil(per).max(1)).unwrap_or(1);
+        let n = n.clamp(1, pages);
+        let first = usize::try_from(n - 1).unwrap_or(0) * per;
+        let rows = shown
+            .iter()
+            .skip(first)
+            .take(per)
+            .map(|e| self.download_row(ui, e, &dir).upcast())
+            .collect();
+        let list = ui.list(vec![Group {
+            heading: None,
+            rows,
+        }]);
+        list.set_vexpand(true);
+        list.set_valign(gtk4::Align::Start);
+        page.append(&list);
+        page.append(&file_group);
+        if pages > 1 {
+            let (footer, prev, next) = ui.footer_parts(Footer { page: n, pages });
+            for (button, to) in [
+                (prev, n.saturating_sub(1).max(1)),
+                (next, (n + 1).min(pages)),
+            ] {
+                let me = Rc::clone(self);
+                button.connect_clicked(move |_| {
+                    if let Some(Screen::DictAdd { page }) = me.stack.borrow_mut().last_mut() {
+                        *page = to;
+                    }
+                    me.redraw();
+                });
+            }
+            page.append(&footer);
+        }
+    }
+
+    /// One dictionary to download: its languages, licence and size, and Download, Downloading
+    /// or On This Device.
+    fn download_row(self: &Rc<Self>, ui: &Ui, e: &Entry, dir: &Path) -> gtk4::Box {
+        let t = &self.text;
+        let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+        row.add_css_class("ki-row");
+        let words = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        words.set_hexpand(true);
+        words.set_valign(gtk4::Align::Center);
+        let pair = tr!(
+            t,
+            "shell-dict-pair",
+            from = self.list_language(&e.from),
+            to = self.list_language(&e.to)
+        );
+        let name = ui.text_label(&pair);
+        name.add_css_class("ki-heading");
+        name.set_xalign(0.0);
+        name.set_wrap(true);
+        words.append(&name);
+        // Sizes under 1 MB show as 1 MB, as in the design.
+        let mb = e.size.div_ceil(1024 * 1024).max(1);
+        let about = ui.text_label(&tr!(
+            t,
+            "shell-dict-licence-size",
+            licence = self.licence_words(&e.licence),
+            size = tr!(t, "shell-settings-mb", size = mb)
+        ));
+        about.set_xalign(0.0);
+        about.set_wrap(true);
+        words.append(&about);
+        row.append(&words);
+        if dict_download::on_device(e, dir) {
+            row.append(&ui.text_label(&tr!(t, "shell-dict-on-device-short")));
+        } else if self.dict_busy.borrow().contains(&e.name) {
+            row.append(&ui.text_label(&tr!(t, "shell-dict-downloading")));
+        } else {
+            let b = ui.button(&tr!(t, "shell-dict-download"), false);
+            b.set_valign(gtk4::Align::Center);
+            ui.named(&b, &tr!(t, "shell-dict-download-this", name = pair.clone()));
+            let me = Rc::clone(self);
+            let e = e.clone();
+            b.connect_clicked(move |_| me.start_download(e.clone(), pair.clone()));
+            row.append(&b);
+        }
+        row
+    }
+
+    /// Download `e` off the main thread, then say how it went.
+    fn start_download(self: &Rc<Self>, e: Entry, pair: String) {
+        if !self.dict_busy.borrow_mut().insert(e.name.clone()) {
+            return;
+        }
+        self.redraw();
+        let me = Rc::clone(self);
+        gtk4::glib::MainContext::default().spawn_local(async move {
+            let dir = dictionaries::data_dir();
+            let entry = e.clone();
+            let got = gtk4::gio::spawn_blocking(move || dict_download::download(&entry, &dir))
+                .await
+                .unwrap_or(Err(Failed::Write));
+            me.dict_busy.borrow_mut().remove(&e.name);
+            let t = &me.text;
+            let said = match got {
+                Ok(d) => tr!(t, "shell-dict-added", name = d.name),
+                Err(Failed::AlreadyThere) => tr!(t, "shell-dict-already"),
+                Err(Failed::Offline) => tr!(t, "shell-dict-offline", name = pair),
+                Err(Failed::Server) => tr!(t, "shell-dict-server", name = pair),
+                Err(Failed::NotTheFile | Failed::NotADictionary) => {
+                    tr!(t, "shell-dict-not-the-file", name = pair)
+                }
+                Err(Failed::Write) => tr!(t, "shell-dict-not-copied"),
+            };
+            me.note.replace(Some(said));
+            me.redraw();
+        });
+    }
+
+    /// Choosing the language of the words (`from`) or of the definitions the list shows.
+    pub(super) fn dict_lang_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, from: bool) {
+        let t = &self.text;
+        let title = if from {
+            tr!(t, "shell-dict-from-title")
+        } else {
+            tr!(t, "shell-dict-to-title")
+        };
+        page.append(&self.title_row(ui, &title));
+        let (f, w) = self.dict_filter();
+        let now = if from { f.clone() } else { w.clone() };
+        let list = dict_download::list();
+        // Only languages that have a dictionary with the other side's choice.
+        let other = if from { &w } else { &f };
+        let fits: Vec<Entry> = list
+            .into_iter()
+            .filter(|e| {
+                other
+                    .as_ref()
+                    .is_none_or(|o| if from { e.to == *o } else { e.from == *o })
+            })
+            .collect();
+        let mut codes: Vec<Option<String>> = vec![None];
+        let mut named: Vec<(String, String)> = dict_download::languages(&fits, from)
+            .into_iter()
+            .map(|c| (self.list_language(&c), c))
+            .collect();
+        named.sort();
+        codes.extend(named.into_iter().map(|(_, c)| Some(c)));
+        let grid = gtk4::FlowBox::new();
+        grid.set_selection_mode(gtk4::SelectionMode::None);
+        grid.set_homogeneous(true);
+        grid.set_min_children_per_line(3);
+        grid.set_max_children_per_line(3);
+        grid.add_css_class("ki-group");
+        let mut first: Option<gtk4::CheckButton> = None;
+        for code in codes {
+            let shown = code
+                .as_deref()
+                .map_or_else(|| tr!(t, "shell-dict-any"), |c| self.list_language(c));
+            let chosen = code == now;
+            let b = ui.choice(
+                &Choice {
+                    name: shown,
+                    note: String::new(),
+                },
+                chosen,
+                first.as_ref(),
+            );
+            first.get_or_insert_with(|| b.clone());
+            let me = Rc::clone(self);
+            b.connect_toggled(move |b| {
+                if b.is_active() && !chosen {
+                    let (mut f, mut w) = me.dict_filter();
+                    if from {
+                        f = code.clone();
+                    } else {
+                        w = code.clone();
+                    }
+                    me.dict_filter.replace(Some((f, w)));
+                    {
+                        let mut stack = me.stack.borrow_mut();
+                        stack.pop();
+                        if let Some(Screen::DictAdd { page }) = stack.last_mut() {
+                            *page = 1;
+                        }
+                    }
+                    me.redraw();
+                }
+            });
+            grid.insert(&b, -1);
+        }
+        page.append(&grid);
     }
 
     /// On the folder picker: add the dictionary in the folder shown, when it holds one.
@@ -297,7 +635,7 @@ impl SettingsTab {
             };
             {
                 let mut stack = me.stack.borrow_mut();
-                stack.retain(|s| !matches!(s, Screen::Pick { .. } | Screen::DictAdd));
+                stack.retain(|s| !matches!(s, Screen::Pick { .. } | Screen::DictAdd { .. }));
             }
             me.sub_page.set(1);
             me.note.replace(Some(said));

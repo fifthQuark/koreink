@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: MIT OR Apache-2.0
 """Make crates/koreink-shell/data/freedict.toml, the dictionary download list (D73).
 
 Reads FreeDict's database (https://freedict.org/freedict-database.json) and, for each
@@ -69,7 +70,7 @@ def licence(name):
 
 def main():
     db = json.load(open(sys.argv[1])) if len(sys.argv) > 1 else json.loads(fetch(DB))
-    out = ["# The dictionaries Kore Ink offers to download (D73). Made by scripts/freedict-list.py;",
+    out = ["# SPDX-License-Identifier: MIT OR Apache-2.0", "# The dictionaries Kore Ink offers to download (D73). Made by scripts/freedict-list.py;",
            "# do not edit by hand. Each licence was read in the dictionary's TEI header.", ""]
     left_out = []
     for d in sorted((d for d in db if "name" in d), key=lambda d: d["name"]):

@@ -1374,10 +1374,6 @@ shell-dict-add-title = Add a Dictionary
 shell-dict-from-file = Add from a File
 # Value of that row: the file format.
 shell-dict-stardict = StarDict
-# Under that row.
-shell-dict-from-file-words = Choose the folder that holds the dictionary's files, such as its .ifo, .idx and .dict files. Unpack a downloaded archive first.
-# Under that, until the download list exists.
-shell-dict-downloads-later = A list of dictionaries to download is coming in a later version.
 # Folder picker's button. { $name } is the dictionary in the folder shown.
 shell-dict-add-this = Add { $name }
 # Folder picker's button when the folder holds no dictionary.
@@ -1442,3 +1438,134 @@ shell-screen-pages = { $count ->
 shell-screen-this-app = Only This App
 # Screen panel: changes apply to the app in front, or to all apps.
 shell-screen-all-apps = All Apps
+
+# Dictionary download list: the From and To choices. { $language } is a language, or Any.
+shell-dict-from = From: { $language }
+# Dictionary download list: the From and To choices. { $language } is a language, or Any.
+shell-dict-to = To: { $language }
+# Dictionary download list: any language.
+shell-dict-any = Any
+# Title of the page that chooses the language of a dictionary's words.
+shell-dict-from-title = Words In
+# Title of the page that chooses the language of a dictionary's definitions.
+shell-dict-to-title = Definitions In
+# A dictionary on the download list, such as "English to French".
+shell-dict-pair = { $from } to { $to }
+# Under a dictionary on the download list: its licence and size, such as "GNU GPL 2.0 or Later, 1 MB".
+shell-dict-licence-size = { $licence }, { $size }
+# Licence names. { $version } is a number such as 2.0.
+shell-licence-gpl = GNU GPL { $version }
+# Licence names. { $version } is a number such as 1.2.
+shell-licence-fdl = GNU FDL { $version }
+# Licence names. { $version } is a number such as 3.0.
+shell-licence-by-sa = CC BY-SA { $version }
+# A licence that also allows its later versions.
+shell-licence-or-later = { $licence } or Later
+# Two licences that both apply.
+shell-licence-and = { $first } and { $second }
+# Dictionary download list: a dictionary already on this device.
+shell-dict-on-device-short = On Device
+# Dictionary download list: a dictionary being downloaded.
+shell-dict-downloading = Downloading…
+# Dictionary download list: the button.
+shell-dict-download = Download
+# Name of a Download button, for screen readers. { $name } is a dictionary such as English to French.
+shell-dict-download-this = Download { $name }
+# Dictionary download list: no dictionary for the languages chosen.
+shell-dict-none-to-download = No dictionary to download for these languages.
+# A download failed for lack of a network.
+shell-dict-offline = { $name } could not be downloaded. Check that Wi-Fi is on and try again.
+# A download failed at the server.
+shell-dict-server = { $name } could not be downloaded right now. Try again later.
+# A download was not the file listed, so it was not added.
+shell-dict-not-the-file = The download of { $name } was not the file expected, so it was not added.
+# Language name, on the dictionary download list.
+shell-lang-afr = Afrikaans
+# Language name, on the dictionary download list.
+shell-lang-ara = Arabic
+# Language name, on the dictionary download list.
+shell-lang-ast = Asturian
+# Language name, on the dictionary download list.
+shell-lang-bre = Breton
+# Language name, on the dictionary download list.
+shell-lang-bul = Bulgarian
+# Language name, on the dictionary download list.
+shell-lang-cat = Catalan
+# Language name, on the dictionary download list.
+shell-lang-ces = Czech
+# Language name, on the dictionary download list.
+shell-lang-ckb = Sorani Kurdish
+# Language name, on the dictionary download list.
+shell-lang-cym = Welsh
+# Language name, on the dictionary download list.
+shell-lang-dan = Danish
+# Language name, on the dictionary download list.
+shell-lang-deu = German
+# Language name, on the dictionary download list.
+shell-lang-ell = Greek
+# Language name, on the dictionary download list.
+shell-lang-eng = English
+# Language name, on the dictionary download list.
+shell-lang-fra = French
+# Language name, on the dictionary download list.
+shell-lang-gla = Scottish Gaelic
+# Language name, on the dictionary download list.
+shell-lang-gle = Irish
+# Language name, on the dictionary download list.
+shell-lang-hin = Hindi
+# Language name, on the dictionary download list.
+shell-lang-hrv = Croatian
+# Language name, on the dictionary download list.
+shell-lang-hun = Hungarian
+# Language name, on the dictionary download list.
+shell-lang-isl = Icelandic
+# Language name, on the dictionary download list.
+shell-lang-ita = Italian
+# Language name, on the dictionary download list.
+shell-lang-jpn = Japanese
+# Language name, on the dictionary download list.
+shell-lang-kha = Khasi
+# Language name, on the dictionary download list.
+shell-lang-kmr = Kurmanji Kurdish
+# Language name, on the dictionary download list.
+shell-lang-kur = Kurdish
+# Language name, on the dictionary download list.
+shell-lang-lat = Latin
+# Language name, on the dictionary download list.
+shell-lang-lit = Lithuanian
+# Language name, on the dictionary download list.
+shell-lang-mkd = Macedonian
+# Language name, on the dictionary download list.
+shell-lang-nld = Dutch
+# Language name, on the dictionary download list.
+shell-lang-nno = Norwegian Nynorsk
+# Language name, on the dictionary download list.
+shell-lang-nob = Norwegian Bokmål
+# Language name, on the dictionary download list.
+shell-lang-oci = Occitan
+# Language name, on the dictionary download list.
+shell-lang-pol = Polish
+# Language name, on the dictionary download list.
+shell-lang-por = Portuguese
+# Language name, on the dictionary download list.
+shell-lang-rom = Romanian
+# Language name, on the dictionary download list.
+shell-lang-rus = Russian
+# Language name, on the dictionary download list.
+shell-lang-san = Sanskrit
+# Language name, on the dictionary download list.
+shell-lang-slk = Slovak
+# Language name, on the dictionary download list.
+shell-lang-slv = Slovenian
+# Language name, on the dictionary download list.
+shell-lang-spa = Spanish
+# Language name, on the dictionary download list.
+shell-lang-srp = Serbian
+# Language name, on the dictionary download list.
+shell-lang-swe = Swedish
+# Language name, on the dictionary download list.
+shell-lang-swh = Swahili
+# Language name, on the dictionary download list.
+shell-lang-tur = Turkish
+# Language name, on the dictionary download list.
+shell-lang-wol = Wolof

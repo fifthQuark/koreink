@@ -99,7 +99,7 @@ pub fn languages(list: &[Entry], from: bool) -> Vec<String> {
 /// file, which FreeDict names after the dictionary.
 pub fn on_device(e: &Entry, dir: &Path) -> bool {
     dir.join(&e.name)
-        .join(format!("{}.ifo", e.name))
+        .join(format!("{}.ifo", e.name)) // text-check: not for people (a file name)
         .symlink_metadata()
         .is_ok_and(|m| m.is_file())
 }
@@ -143,7 +143,7 @@ fn work_dir(dir: &Path) -> Option<PathBuf> {
     let parent = dir.parent()?;
     std::fs::create_dir_all(parent).ok()?;
     for i in 0..100u32 {
-        let p = parent.join(format!(".koreink-download-{}-{i}", std::process::id()));
+        let p = parent.join(format!(".koreink-download-{}-{i}", std::process::id())); // text-check: not for people
         if std::fs::create_dir(&p).is_ok() {
             return Some(p);
         }
