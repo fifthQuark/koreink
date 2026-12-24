@@ -190,6 +190,7 @@ mod tests {
             added: 0,
             size: 0,
             language: None,
+            year: None,
         }
     }
 

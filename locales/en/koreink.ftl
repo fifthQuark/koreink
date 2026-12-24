@@ -866,3 +866,84 @@ shell-status-finished = Finished
 shell-status-did-not-finish = Did not finish
 # Log line when the library could not be changed. $reason is the system's own words.
 shell-library-cannot-change = Could not change the library: { $reason }
+# Library: button beside Search, and the title of its page.
+shell-library-sort-filter = Sort and filter
+# Sort and filter: heading above the sort choices.
+shell-library-sort-by = Sort by
+# Sort choice.
+shell-library-sort-title = Title
+# Sort choice.
+shell-library-sort-author = Author
+# Under the Author sort choice.
+shell-library-sort-author-note = Last name first
+# Sort choice.
+shell-library-sort-series = Series
+# Under the Series sort choice.
+shell-library-sort-series-note = Then book number
+# Sort choice.
+shell-library-sort-opened = Last opened
+# Sort choice.
+shell-library-sort-added = Date added
+# Sort choice.
+shell-library-sort-year = Year published
+# Sort and filter: the Order row.
+shell-library-order = Order
+# Order choice for names: the usual order.
+shell-library-a-to-z = A to Z
+# Order choice for names: reversed.
+shell-library-z-to-a = Z to A
+# Order choice for dates and years: the usual order.
+shell-library-newest-first = Newest first
+# Order choice for dates and years: reversed.
+shell-library-oldest-first = Oldest first
+# Sort and filter: the Look row.
+shell-library-look = Look
+# Look choice: a grid of covers.
+shell-library-covers = Covers
+# Look choice: a list with small covers.
+shell-library-list = List
+# Sort and filter: heading above the filters.
+shell-library-show-only = Show only
+# Show only: the Status row.
+shell-library-filter-status = Status
+# Show only: the Format row.
+shell-library-filter-format = Format
+# Show only: the Language row.
+shell-library-filter-language = Language
+# Show only: the value when nothing is left out.
+shell-library-all = All
+# Show only > Status: books removed from the device, kept for 30 days.
+shell-library-removed = Removed
+# Under the view heading while a filter is on. { $what } lists what is shown, such as Reading, EPUB.
+shell-library-showing = Showing: { $what }
+# Book details: the last button.
+shell-library-remove = Remove from device
+# Title of the message before removing a book. { $title } is the book's title.
+shell-library-remove-title = Remove { $title }?
+# Words in that message.
+shell-library-remove-words = It is kept for 30 days, so you can bring it back. Its notes, place and status are kept.
+# Main button of that message.
+shell-library-remove-button = Remove
+# Line shown after a book is removed. { $title } is the book's title.
+shell-library-removed-note = Removed { $title }.
+# Button beside that line, which brings the book back.
+shell-library-undo = Undo
+# Removed books list: when the book was removed. { $date } is a date such as 24 December 2026.
+shell-library-removed-on = Removed { $date }
+# Removed books list: button that puts the book back where it was.
+shell-library-bring-back = Bring back
+# Removed books list: button that deletes the book now.
+shell-library-delete-now = Delete now
+# Title of the message before deleting a removed book. { $title } is the book's title.
+shell-library-delete-title = Delete { $title } now?
+# Words in that message.
+shell-library-delete-words = The file is deleted and cannot be brought back. Its notes and status are kept.
+# Main button of that message.
+shell-library-delete-button = Delete
+# Removed books list when there are none.
+shell-library-none-removed = No books are removed.
+# Heading of the removed books list.
+shell-library-removed-count = { $count ->
+    [one] 1 removed book
+   *[other] { $count } removed books
+}

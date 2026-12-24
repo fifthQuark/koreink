@@ -397,6 +397,7 @@ impl Ui {
         self.decorative(&mark);
         inner.append(&mark);
         let words = vbox(0);
+        words.set_valign(gtk4::Align::Center);
         words.append(&label(&option.name, &["ki-choice-name"]));
         if !option.note.is_empty() {
             words.append(&label(&option.note, &[]));
@@ -407,6 +408,37 @@ impl Ui {
         b.set_active(selected);
         self.named(&b, &option.name);
         if !option.note.is_empty() {
+            b.update_property(&[gtk4::accessible::Property::Description(&option.note)]);
+        }
+        b
+    }
+
+    /// One option on a Choice page with its note at the end of the line rather than under it, for
+    /// short lists that must fit with more below them, as on Sort and filter.
+    pub fn choice_beside(
+        &self,
+        option: &Choice,
+        selected: bool,
+        group: Option<&gtk4::CheckButton>,
+    ) -> gtk4::CheckButton {
+        let b = self.choice(
+            &Choice {
+                name: option.name.clone(),
+                note: String::new(),
+            },
+            selected,
+            group,
+        );
+        if !option.note.is_empty()
+            && let Some(inner) = b.child().and_then(|c| c.downcast::<gtk4::Box>().ok())
+        {
+            if let Some(words) = inner.last_child() {
+                words.set_hexpand(true);
+            }
+            let n = label(&option.note, &["ki-note"]);
+            n.set_xalign(1.0);
+            n.set_valign(gtk4::Align::Center);
+            inner.append(&n);
             b.update_property(&[gtk4::accessible::Property::Description(&option.note)]);
         }
         b

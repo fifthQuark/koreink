@@ -28,6 +28,9 @@
 //! | `ki-app`, `ki-app-icon` | App tile and its icon box |
 //! | `ki-heading`, `ki-big-title`, `ki-note` | Section heading, a Detail page's title, secondary text |
 //! | `ki-sheet` | Quick settings panel over the page |
+//! | `ki-bottom-sheet` | Panel rising from the bottom, such as a book's status |
+//! | `ki-compact` | Around rows that may be as short as a touch target, so a page fits |
+//! | `ki-row.filled` | The chosen row on a panel, filled |
 //! | `ki-message` | Message box |
 //! | `ki-button.main` | The page's one main action |
 
@@ -126,7 +129,10 @@ window.koreink button, window.koreink entry {{ color: {fg}; font-weight: 400; }}
 .ki-slider highlight {{ min-height: {slider_line}px; margin: 0; background-color: {fg}; border: none; border-radius: 0; }}
 .ki-slider slider {{ min-width: {knob}px; min-height: {knob}px; margin: -{knob_margin}px 0; border: {border}px solid {fg}; border-radius: 50%; background-color: {bg}; }}
 .ki-stepper > button {{ min-width: {touch}px; }}
-.ki-choice {{ min-height: {row}px; padding: {row_padding}px; background: none; border-radius: 0; color: {fg}; }}
+.ki-choice {{ min-height: {row}px; padding: 0 {row_padding}px; background: none; border-radius: 0; color: {fg}; }}
+.ki-compact > .ki-choice, .ki-compact > .ki-row {{ min-height: {touch}px; }}
+.ki-row.filled {{ background-color: {fg}; color: {bg}; font-weight: 700; }}
+.ki-bottom-sheet {{ background-color: {bg}; border-top: {sheet_line}px solid {line}; border-radius: {big_radius}px {big_radius}px 0 0; padding: {margin}px; }}
 .ki-choice > radio {{ -gtk-icon-source: none; min-width: 0; min-height: 0; margin: 0; padding: 0; border: none; background: none; }}
 .ki-choice.chosen .ki-choice-name {{ font-weight: 700; }}
 .ki-action {{ min-height: {touch}px; padding: 0 {gap}px; border: none; background: none; color: {fg}; }}

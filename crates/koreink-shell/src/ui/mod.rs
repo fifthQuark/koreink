@@ -197,6 +197,10 @@ impl Ui {
             e.emit_activate();
             return true;
         }
+        if let Some(c) = w.downcast_ref::<gtk4::CheckButton>() {
+            c.set_active(true);
+            return true;
+        }
         match w.downcast::<gtk4::Button>() {
             Ok(b) => {
                 b.emit_clicked();

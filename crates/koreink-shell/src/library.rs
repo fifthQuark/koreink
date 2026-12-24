@@ -14,11 +14,13 @@ use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use koreink_library::{
-    Book, Collection, Group, Library, Status, by_author, by_opened, by_series, by_title,
+    Book, Collection, Group, Library, Removed, Status, by_author, by_opened, by_series, by_title,
+    now, removed_store,
 };
 use koreink_text::{Text, tr};
 
 use crate::books::open_book;
+use crate::library_prefs::{Only, Prefs, SORTS, Sort, present};
 use crate::sources;
 use crate::ui::{Choice, Footer, Ui};
 
@@ -66,6 +68,29 @@ enum Screen {
     NewCollection { fp: Option<String> },
     /// Search.
     Search { query: String, page: u32 },
+    /// Sort and filter.
+    Sort,
+    /// One of Show only's choices.
+    Only { what: Filter },
+    /// A question before removing or deleting a book, over the page below.
+    Ask { what: Ask, fp: String },
+}
+
+/// The three Show only choices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Filter {
+    Status,
+    Format,
+    Language,
+}
+
+/// A question that needs a yes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ask {
+    /// Remove the book from the device, kept for 30 days.
+    Remove,
+    /// Delete a removed book now.
+    Delete,
 }
 
 /// What the tab shows, read from the library database.
@@ -74,11 +99,23 @@ struct Data {
     books: Vec<Book>,
     collections: Vec<Collection>,
     members: HashMap<String, Vec<i64>>,
+    prefs: Prefs,
+    removed: Vec<Removed>,
 }
 
 impl Data {
     fn book(&self, fp: &str) -> Option<&Book> {
-        self.books.iter().find(|b| b.fingerprint == fp)
+        self.books.iter().find(|b| b.fingerprint == fp).or_else(|| {
+            self.removed
+                .iter()
+                .map(|r| &r.book)
+                .find(|b| b.fingerprint == fp)
+        })
+    }
+
+    /// The books that pass the filters.
+    fn shown(&self) -> Vec<Book> {
+        self.prefs.filter(self.books.clone())
     }
 }
 
@@ -88,6 +125,10 @@ enum Change {
     Status(String, Status),
     InCollection(i64, String, bool),
     NewCollection(String, Option<String>),
+    Prefs(Prefs),
+    Remove(String),
+    BringBack(String),
+    Delete(String),
 }
 
 /// Sort key in the person's language.
@@ -112,6 +153,11 @@ const STATUSES: [Status; 5] = [
     Status::Finished,
     Status::DidNotFinish,
 ];
+
+/// A language as shown in Show only: its code, such as `en`, as the book gives it.
+fn language_name(code: &str) -> String {
+    code.to_owned()
+}
 
 /// A series number as people write it: 2, or 1.5.
 fn number_text(n: f64) -> String {
@@ -181,6 +227,10 @@ pub struct LibraryTab {
     busy: Cell<bool>,
     again: Cell<bool>,
     typed: RefCell<String>,
+    /// The book just removed, with its title, for the Undo line.
+    note: RefCell<Option<(String, String)>>,
+    /// Book lists as a list instead of covers, from Sort and filter.
+    list: Cell<bool>,
     redraw: RefCell<Option<Rc<dyn Fn()>>>,
 }
 
@@ -196,10 +246,14 @@ impl std::fmt::Debug for LibraryTab {
 fn read_data(folders: &[PathBuf]) -> Result<Data, String> {
     let mut lib = Library::open_default().map_err(|e| e.to_string())?;
     lib.scan(folders).map_err(|e| e.to_string())?;
+    // Books removed more than 30 days ago are deleted now (docs/19).
+    lib.expire_removed(now()).map_err(|e| e.to_string())?;
     Ok(Data {
         books: lib.all().map_err(|e| e.to_string())?,
         collections: lib.collections().map_err(|e| e.to_string())?,
         members: lib.memberships().map_err(|e| e.to_string())?,
+        prefs: Prefs::load(&lib),
+        removed: lib.removed().map_err(|e| e.to_string())?,
     })
 }
 
@@ -216,6 +270,10 @@ fn apply(change: Change) -> Result<(), String> {
             Ok(None) => Ok(()),
             Err(e) => Err(e),
         },
+        Change::Prefs(p) => p.save(&mut lib),
+        Change::Remove(fp) => lib.remove(&fp, &removed_store()),
+        Change::BringBack(fp) => lib.bring_back(&fp).map(|_| ()),
+        Change::Delete(fp) => lib.delete_removed(&fp),
     }
     .map_err(|e| e.to_string())
 }
@@ -233,6 +291,8 @@ impl LibraryTab {
             busy: Cell::new(false),
             again: Cell::new(false),
             typed: RefCell::new(String::new()),
+            note: RefCell::new(None),
+            list: Cell::new(false),
             redraw: RefCell::new(None),
         })
     }
@@ -296,6 +356,7 @@ impl LibraryTab {
     }
 
     fn push(self: &Rc<Self>, s: Screen) {
+        self.note.replace(None);
         if self.stack.borrow().last() != Some(&s) {
             self.stack.borrow_mut().push(s);
         }
@@ -303,6 +364,7 @@ impl LibraryTab {
     }
 
     fn back(self: &Rc<Self>) {
+        self.note.replace(None);
         let left = self.stack.borrow_mut().pop();
         if matches!(left, Some(Screen::NewCollection { .. })) {
             self.typed.borrow_mut().clear();
@@ -412,6 +474,30 @@ impl LibraryTab {
         (shown, Some(footer))
     }
 
+    /// A book as a list row: small cover, title, author. Tap opens it, press and hold opens its
+    /// details.
+    fn book_row(self: &Rc<Self>, ui: &Ui, book: &Book) -> gtk4::Button {
+        let author = book.authors.join(", ");
+        let pic = ui.cover_stack(&[book.cover.as_deref()], self.thumb(ui));
+        let row = ui.group_row(None, &pic, &book.title, &author, "");
+        let me = Rc::clone(self);
+        let b = book.clone();
+        row.connect_clicked(move |_| me.open(&b, None));
+        let me = Rc::clone(self);
+        let fp = book.fingerprint.clone();
+        let name = if author.is_empty() {
+            book.title.clone()
+        } else {
+            format!("{}, {author}", book.title)
+        }; // text-check: not for people (joins shown texts)
+        ui.on_hold(
+            &row,
+            &name,
+            Rc::new(move || me.push(Screen::Book { fp: fp.clone() })),
+        );
+        row
+    }
+
     fn book_grid(
         self: &Rc<Self>,
         ui: &Ui,
@@ -421,6 +507,40 @@ impl LibraryTab {
         height: i32,
         n: u32,
     ) {
+        if self.list.get() {
+            let rows: Vec<gtk4::Button> = books.iter().map(|b| self.book_row(ui, b)).collect();
+            let row_h = rows
+                .first()
+                .map_or(1, |r| r.measure(gtk4::Orientation::Vertical, width).1)
+                .max(1);
+            let (shown, footer) = self.paged(
+                ui,
+                page,
+                &rows,
+                1,
+                row_h,
+                0,
+                width,
+                height - 2 * ui.tokens.border as i32,
+                n,
+            );
+            let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            panel.add_css_class("ki-group");
+            panel.set_valign(gtk4::Align::Start);
+            for r in shown {
+                panel.append(r);
+            }
+            if !shown.is_empty() {
+                page.append(&panel);
+            }
+            let spacer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            spacer.set_vexpand(true);
+            page.append(&spacer);
+            if let Some(f) = footer {
+                page.append(&f);
+            }
+            return;
+        }
         let (columns, cell) = ui.grid_cell(width);
         let probe = ui.book_cover(None, "M", "", true, cell);
         let tile_h = probe.measure(gtk4::Orientation::Vertical, cell).1.max(1);
@@ -529,7 +649,54 @@ impl LibraryTab {
             me.push(Screen::Search { query: q, page: 1 });
         });
         row.append(&search);
+        let sort = ui.action(
+            "sort-descending",
+            &tr!(self.text, "shell-library-sort-filter"),
+        );
+        let me = Rc::clone(self);
+        sort.connect_clicked(move |_| me.push(Screen::Sort));
+        row.append(&sort);
         row
+    }
+
+    /// Under the header: the Undo line after a removal, and what is shown while filtering.
+    fn under_header(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, data: &Data) {
+        let t = &self.text;
+        let note = self.note.borrow().clone();
+        if let Some((fp, title)) = note {
+            let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+            let l = ui.paragraph(&tr!(
+                t,
+                "shell-library-removed-note",
+                title = title.as_str()
+            ));
+            l.set_hexpand(true);
+            row.append(&l);
+            let undo = ui.button(&tr!(t, "shell-library-undo"), false);
+            let me = Rc::clone(self);
+            undo.connect_clicked(move |_| {
+                me.note.replace(None);
+                me.change(Change::BringBack(fp.clone()));
+            });
+            row.append(&undo);
+            page.append(&row);
+        }
+        let p = &data.prefs;
+        if p.filtering() {
+            let mut what = Vec::new();
+            match p.status {
+                Some(Only::Status(s)) => what.push(status_name(t, s)),
+                Some(Only::Removed) => what.push(tr!(t, "shell-library-removed")),
+                None => {}
+            }
+            if let Some(f) = &p.format {
+                what.push(f.to_uppercase());
+            }
+            if let Some(l) = &p.language {
+                what.push(language_name(l));
+            }
+            page.append(&ui.paragraph(&tr!(t, "shell-library-showing", what = what.join(", "))));
+        }
     }
 
     fn views_row(self: &Rc<Self>, ui: &Ui) -> gtk4::Box {
@@ -560,6 +727,7 @@ impl LibraryTab {
                 let view = VIEWS[i.min(VIEWS.len() - 1)];
                 b.connect_clicked(move |_| {
                     if me.view.replace(view) != view {
+                        me.note.replace(None);
                         me.page.set(1);
                         me.redraw();
                     }
@@ -592,6 +760,7 @@ impl LibraryTab {
             }
             return page.upcast();
         };
+        self.list.set(data.prefs.list);
         let top = self.stack.borrow().last().cloned();
         match top {
             None => {
@@ -599,7 +768,7 @@ impl LibraryTab {
                 page.append(&self.views_row(ui));
                 self.view_page(ui, &page, &data, width, height);
             }
-            Some(Screen::NewCollection { fp }) => {
+            Some(Screen::NewCollection { .. } | Screen::Ask { .. } | Screen::Status { .. }) => {
                 // The message sits over the page below it.
                 let below = {
                     let mut stack = self.stack.borrow_mut();
@@ -619,7 +788,13 @@ impl LibraryTab {
                 below.set_can_target(false);
                 let overlay = gtk4::Overlay::new();
                 overlay.set_child(Some(&below));
-                overlay.add_overlay(&self.new_collection(ui, fp));
+                let message = match top {
+                    Some(Screen::NewCollection { fp }) => self.new_collection(ui, fp),
+                    Some(Screen::Ask { what, fp }) => self.ask(ui, &data, what, &fp),
+                    Some(Screen::Status { fp }) => self.status_sheet(ui, &data, &fp),
+                    _ => gtk4::Box::new(gtk4::Orientation::Vertical, 0),
+                };
+                overlay.add_overlay(&message);
                 return overlay.upcast();
             }
             Some(s) => self.screen_page(ui, &page, &data, s, width, height),
@@ -630,23 +805,38 @@ impl LibraryTab {
     fn view_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, data: &Data, width: i32, height: i32) {
         let t = &self.text;
         let n = self.page.get();
+        if data.prefs.status == Some(Only::Removed) {
+            page.append(&self.header(ui, &tr!(t, "shell-library-removed")));
+            self.under_header(ui, page, data);
+            if !data.removed.is_empty() {
+                page.append(&ui.paragraph(&tr!(
+                    t,
+                    "shell-library-removed-count",
+                    count = data.removed.len()
+                )));
+            }
+            self.removed_list(ui, page, data, width, height, n);
+            return;
+        }
+        let shown = data.shown();
         match self.view.get() {
             View::Title => {
-                page.append(
-                    &self.header(ui, &tr!(t, "shell-library-books", count = data.books.len())),
-                );
-                let books = by_title(data.books.clone(), key);
+                page.append(&self.header(ui, &tr!(t, "shell-library-books", count = shown.len())));
+                self.under_header(ui, page, data);
+                let books = data.prefs.sort(shown, key);
                 self.book_grid(ui, page, &books, width, height, n);
             }
             View::Opened => {
                 page.append(&self.header(ui, &tr!(t, "shell-library-last-opened")));
-                let books = by_opened(data.books.clone());
+                self.under_header(ui, page, data);
+                let books = by_opened(shown);
                 self.book_grid(ui, page, &books, width, height, n);
             }
             View::Author => {
-                let groups = by_author(data.books.clone(), key);
+                let groups = by_author(shown, key);
                 let named = groups.iter().filter(|g| g.name.is_some()).count();
                 page.append(&self.header(ui, &tr!(t, "shell-library-authors", count = named)));
+                self.under_header(ui, page, data);
                 let rows = groups
                     .iter()
                     .map(|g| {
@@ -669,9 +859,10 @@ impl LibraryTab {
                 self.row_list(ui, page, rows, None, width, height, n);
             }
             View::Series => {
-                let groups = by_series(data.books.clone(), key);
+                let groups = by_series(shown, key);
                 let named = groups.iter().filter(|g| g.name.is_some()).count();
                 page.append(&self.header(ui, &tr!(t, "shell-library-series-count", count = named)));
+                self.under_header(ui, page, data);
                 let rows = groups
                     .iter()
                     .map(|g| {
@@ -719,6 +910,7 @@ impl LibraryTab {
                         count = data.collections.len()
                     ),
                 ));
+                self.under_header(ui, page, data);
                 let rows = data
                     .collections
                     .iter()
@@ -823,7 +1015,7 @@ impl LibraryTab {
                     None => tr!(t, "shell-library-no-author"),
                 };
                 page.append(&self.title_row(ui, &title));
-                let books = by_author(data.books.clone(), key)
+                let books = by_author(data.shown(), key)
                     .into_iter()
                     .find(|g| g.name == sort)
                     .map(|g| g.books)
@@ -848,7 +1040,7 @@ impl LibraryTab {
                     })
                     .cloned()
                     .collect();
-                let books = by_title(books, key);
+                let books = data.prefs.sort(data.prefs.filter(books), key);
                 page.append(&ui.paragraph(&tr!(t, "shell-library-books", count = books.len())));
                 self.book_grid(ui, page, &books, width, height, n);
             }
@@ -995,39 +1187,6 @@ impl LibraryTab {
                 page.append(&self.new_collection_button(ui, Some(fp)));
                 page.append(&ui.paragraph(&tr!(t, "shell-library-collections-note")));
             }
-            Screen::Status { fp } => {
-                page.append(&self.title_row(ui, &tr!(t, "shell-library-row-status")));
-                let Some(book) = data.book(&fp) else { return };
-                let options: Vec<Choice> = STATUSES
-                    .iter()
-                    .map(|s| Choice {
-                        name: status_name(t, *s),
-                        note: String::new(),
-                    })
-                    .collect();
-                let selected = STATUSES.iter().position(|s| *s == book.status).unwrap_or(0);
-                let body = ui.choice_page(None, &options, selected, &[]);
-                // Each option sets the status and goes back, applied at once (Choice template).
-                if let Some(panel) = body.first_child() {
-                    let mut child = panel.first_child();
-                    let mut i = 0;
-                    while let Some(w) = child {
-                        if let Ok(b) = w.clone().downcast::<gtk4::CheckButton>() {
-                            let me = Rc::clone(self);
-                            let (fp, status) = (fp.clone(), STATUSES[i.min(STATUSES.len() - 1)]);
-                            b.connect_toggled(move |b| {
-                                if b.is_active() {
-                                    me.change(Change::Status(fp.clone(), status));
-                                    me.back();
-                                }
-                            });
-                        }
-                        i += 1;
-                        child = w.next_sibling();
-                    }
-                }
-                page.append(&body);
-            }
             Screen::OpenWith { fp } => {
                 page.append(&self.title_row(ui, &tr!(t, "shell-library-readers")));
                 let Some(book) = data.book(&fp).cloned() else {
@@ -1056,8 +1215,477 @@ impl LibraryTab {
                 }
                 page.append(&panel);
             }
-            Screen::NewCollection { .. } => {}
+            Screen::NewCollection { .. } | Screen::Ask { .. } | Screen::Status { .. } => {}
+            Screen::Sort => {
+                page.append(&self.title_row(ui, &tr!(t, "shell-library-sort-filter")));
+                // Closer together than other pages, so the whole of it fits (`LibrarySort.png`).
+                let inner = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32 / 2);
+                self.sort_page(ui, &inner, data);
+                page.append(&inner);
+            }
+            Screen::Only { what } => self.only_page(ui, page, data, what),
         }
+    }
+
+    /// A book's status, as a panel rising over its details (`BookStatus.png`). A tap sets it.
+    fn status_sheet(self: &Rc<Self>, ui: &Ui, data: &Data, fp: &str) -> gtk4::Box {
+        let t = &self.text;
+        let current = data.book(fp).map(|b| b.status);
+        let sheet = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32 * 2);
+        sheet.add_css_class("ki-bottom-sheet");
+        let top = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+        let h = ui.heading(&tr!(t, "shell-library-row-status"));
+        h.add_css_class("ki-message-title");
+        h.set_accessible_role(gtk4::AccessibleRole::Heading);
+        h.set_hexpand(true);
+        top.append(&h);
+        let close = ui.icon_button("x", &tr!(t, "shell-library-cancel"));
+        close.set_css_classes(&["ki-action"]);
+        let me = Rc::clone(self);
+        close.connect_clicked(move |_| me.back());
+        top.append(&close);
+        sheet.append(&top);
+        let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        panel.add_css_class("ki-group");
+        for (s, icon) in STATUSES.iter().zip([
+            "book",
+            "book-open",
+            "pause-circle",
+            "check-circle",
+            "x-circle",
+        ]) {
+            let b = gtk4::Button::new();
+            b.add_css_class("ki-row");
+            if current == Some(*s) {
+                b.add_css_class("filled");
+            }
+            b.update_state(&[gtk4::accessible::State::Selected(Some(current == Some(*s)))]);
+            let inner = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32 * 2);
+            inner.append(&ui.icon(icon, 5.0));
+            let l = ui.text_label(&status_name(t, *s));
+            l.set_hexpand(true);
+            inner.append(&l);
+            b.set_child(Some(&inner));
+            ui.named(&b, &status_name(t, *s));
+            let me = Rc::clone(self);
+            let (fp, status) = (fp.to_owned(), *s);
+            b.connect_clicked(move |_| {
+                me.change(Change::Status(fp.clone(), status));
+                me.back();
+            });
+            panel.append(&b);
+        }
+        sheet.append(&panel);
+        let outer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        outer.set_valign(gtk4::Align::End);
+        outer.set_vexpand(true);
+        outer.append(&sheet);
+        outer
+    }
+
+    /// The question before removing or deleting a book, at the bottom over the page below.
+    fn ask(self: &Rc<Self>, ui: &Ui, data: &Data, what: Ask, fp: &str) -> gtk4::Box {
+        let t = &self.text;
+        let title = data.book(fp).map(|b| b.title.clone()).unwrap_or_default();
+        let (heading, words, yes) = match what {
+            Ask::Remove => (
+                tr!(t, "shell-library-remove-title", title = title.as_str()),
+                tr!(t, "shell-library-remove-words"),
+                tr!(t, "shell-library-remove-button"),
+            ),
+            Ask::Delete => (
+                tr!(t, "shell-library-delete-title", title = title.as_str()),
+                tr!(t, "shell-library-delete-words"),
+                tr!(t, "shell-library-delete-button"),
+            ),
+        };
+        let cancel = ui.button(&tr!(t, "shell-library-cancel"), false);
+        let go = ui.button(&yes, true);
+        let me = Rc::clone(self);
+        cancel.connect_clicked(move |_| me.back());
+        let me = Rc::clone(self);
+        let fp = fp.to_owned();
+        go.connect_clicked(move |_| {
+            match what {
+                Ask::Remove => {
+                    // Back past the question and the book's details, to where the book was found.
+                    {
+                        let mut stack = me.stack.borrow_mut();
+                        stack.pop();
+                        if matches!(stack.last(), Some(Screen::Book { .. })) {
+                            stack.pop();
+                        }
+                    }
+                    me.change(Change::Remove(fp.clone()));
+                    me.note.replace(Some((fp.clone(), title.clone())));
+                }
+                Ask::Delete => {
+                    me.stack.borrow_mut().pop();
+                    me.change(Change::Delete(fp.clone()));
+                }
+            }
+            me.redraw();
+        });
+        let m = ui.message(&heading, &words, None, Some(&cancel), &go);
+        m.add_css_class("ki-page");
+        m.set_valign(gtk4::Align::End);
+        m.set_vexpand(true);
+        m
+    }
+
+    /// Books removed in the last 30 days, each with Bring back and Delete now (docs/19).
+    fn removed_list(
+        self: &Rc<Self>,
+        ui: &Ui,
+        page: &gtk4::Box,
+        data: &Data,
+        width: i32,
+        height: i32,
+        n: u32,
+    ) {
+        let t = &self.text;
+        if data.removed.is_empty() {
+            page.append(&ui.paragraph(&tr!(t, "shell-library-none-removed")));
+            return;
+        }
+        let gap = ui.tokens.gap as i32;
+        let rows: Vec<gtk4::Box> = data
+            .removed
+            .iter()
+            .map(|r| {
+                let row = gtk4::Box::new(gtk4::Orientation::Horizontal, gap * 2);
+                row.add_css_class("ki-row");
+                let pic = ui.cover_stack(&[r.book.cover.as_deref()], self.thumb(ui));
+                pic.set_margin_top(gap);
+                pic.set_margin_bottom(gap);
+                row.append(&pic);
+                let words = gtk4::Box::new(gtk4::Orientation::Vertical, gap / 2);
+                words.set_hexpand(true);
+                words.set_valign(gtk4::Align::Center);
+                let title = ui.heading(&r.book.title);
+                words.append(&title);
+                if let Ok(d) = glib::DateTime::from_unix_local(r.when)
+                    && let Ok(date) = d.format("%-d %B %Y")
+                {
+                    words.append(&ui.text_label(&tr!(
+                        t,
+                        "shell-library-removed-on",
+                        date = date.as_str()
+                    )));
+                }
+                let buttons = gtk4::Box::new(gtk4::Orientation::Horizontal, gap);
+                let back = ui.button(&tr!(t, "shell-library-bring-back"), false);
+                let me = Rc::clone(self);
+                let fp = r.book.fingerprint.clone();
+                back.connect_clicked(move |_| me.change(Change::BringBack(fp.clone())));
+                buttons.append(&back);
+                let delete = ui.button(&tr!(t, "shell-library-delete-now"), false);
+                let me = Rc::clone(self);
+                let fp = r.book.fingerprint.clone();
+                delete.connect_clicked(move |_| {
+                    me.push(Screen::Ask {
+                        what: Ask::Delete,
+                        fp: fp.clone(),
+                    })
+                });
+                buttons.append(&delete);
+                words.append(&buttons);
+                row.append(&words);
+                row
+            })
+            .collect();
+        let row_h = rows
+            .first()
+            .map_or(1, |r| r.measure(gtk4::Orientation::Vertical, width).1)
+            .max(1);
+        let (shown, footer) = self.paged(
+            ui,
+            page,
+            &rows,
+            1,
+            row_h,
+            0,
+            width,
+            height - 2 * ui.tokens.border as i32,
+            n,
+        );
+        let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        panel.add_css_class("ki-group");
+        panel.set_valign(gtk4::Align::Start);
+        for r in shown {
+            panel.append(r);
+        }
+        page.append(&panel);
+        let spacer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        spacer.set_vexpand(true);
+        page.append(&spacer);
+        if let Some(f) = footer {
+            page.append(&f);
+        }
+    }
+
+    /// Change the kept Sort and filter, then read the library again.
+    fn set_prefs(self: &Rc<Self>, data: &Data, change: impl FnOnce(&mut Prefs)) {
+        let mut p = data.prefs.clone();
+        change(&mut p);
+        if let Some(d) = self.data.borrow_mut().as_mut() {
+            d.prefs = p.clone();
+        }
+        self.page.set(1);
+        self.change(Change::Prefs(p));
+    }
+
+    /// Sort and filter (`LibrarySort.png`).
+    fn sort_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, data: &Data) {
+        let t = &self.text;
+        let p = &data.prefs;
+        let heading = ui.heading(&tr!(t, "shell-library-sort-by"));
+        heading.set_accessible_role(gtk4::AccessibleRole::Heading);
+        page.append(&heading);
+        let options: Vec<Choice> = SORTS
+            .iter()
+            .map(|s| match s {
+                Sort::Title => Choice {
+                    name: tr!(t, "shell-library-sort-title"),
+                    note: String::new(),
+                },
+                Sort::Author => Choice {
+                    name: tr!(t, "shell-library-sort-author"),
+                    note: tr!(t, "shell-library-sort-author-note"),
+                },
+                Sort::Series => Choice {
+                    name: tr!(t, "shell-library-sort-series"),
+                    note: tr!(t, "shell-library-sort-series-note"),
+                },
+                Sort::Opened => Choice {
+                    name: tr!(t, "shell-library-sort-opened"),
+                    note: String::new(),
+                },
+                Sort::Added => Choice {
+                    name: tr!(t, "shell-library-sort-added"),
+                    note: String::new(),
+                },
+                Sort::Year => Choice {
+                    name: tr!(t, "shell-library-sort-year"),
+                    note: String::new(),
+                },
+            })
+            .collect();
+        let selected = SORTS.iter().position(|s| *s == p.sort).unwrap_or(0);
+        let choices = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        choices.add_css_class("ki-group");
+        choices.add_css_class("ki-compact");
+        let mut first: Option<gtk4::CheckButton> = None;
+        for (i, o) in options.iter().enumerate() {
+            let b = ui.choice_beside(o, i == selected, first.as_ref());
+            b.add_css_class("ki-row");
+            first.get_or_insert_with(|| b.clone());
+            let me = Rc::clone(self);
+            let d = data.clone();
+            let sort = SORTS[i.min(SORTS.len() - 1)];
+            b.connect_toggled(move |b| {
+                if b.is_active() && d.prefs.sort != sort {
+                    me.set_prefs(&d, |p| p.sort = sort);
+                }
+            });
+            choices.append(&b);
+        }
+        page.append(&choices);
+
+        let (fwd, rev) = if p.sort.by_time() {
+            (
+                tr!(t, "shell-library-newest-first"),
+                tr!(t, "shell-library-oldest-first"),
+            )
+        } else {
+            (
+                tr!(t, "shell-library-a-to-z"),
+                tr!(t, "shell-library-z-to-a"),
+            )
+        };
+        let order = self.two_way(
+            ui,
+            data,
+            &tr!(t, "shell-library-order"),
+            [fwd, rev],
+            p.reversed,
+            |p, v| {
+                p.reversed = v;
+            },
+        );
+        let look = self.two_way(
+            ui,
+            data,
+            &tr!(t, "shell-library-look"),
+            [tr!(t, "shell-library-covers"), tr!(t, "shell-library-list")],
+            p.list,
+            |p, v| p.list = v,
+        );
+        let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        panel.add_css_class("ki-group");
+        panel.add_css_class("ki-compact");
+        panel.append(&order);
+        panel.append(&look);
+        page.append(&panel);
+
+        let heading = ui.heading(&tr!(t, "shell-library-show-only"));
+        heading.set_accessible_role(gtk4::AccessibleRole::Heading);
+        page.append(&heading);
+        let all = tr!(t, "shell-library-all");
+        let status = match p.status {
+            None => all.clone(),
+            Some(Only::Status(s)) => status_name(t, s),
+            Some(Only::Removed) => tr!(t, "shell-library-removed"),
+        };
+        let format = p
+            .format
+            .as_ref()
+            .map_or_else(|| all.clone(), |f| f.to_uppercase());
+        let language = p
+            .language
+            .as_ref()
+            .map_or_else(|| all.clone(), |l| language_name(l));
+        let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        panel.add_css_class("ki-group");
+        panel.add_css_class("ki-compact");
+        for (name, value, what) in [
+            (
+                tr!(t, "shell-library-filter-status"),
+                status,
+                Filter::Status,
+            ),
+            (
+                tr!(t, "shell-library-filter-format"),
+                format,
+                Filter::Format,
+            ),
+            (
+                tr!(t, "shell-library-filter-language"),
+                language,
+                Filter::Language,
+            ),
+        ] {
+            let row = ui.row(&name, &value, true);
+            let me = Rc::clone(self);
+            row.connect_clicked(move |_| me.push(Screen::Only { what }));
+            panel.append(&row);
+        }
+        page.append(&panel);
+    }
+
+    /// A row with a name and two segments, such as Order: A to Z, Z to A.
+    fn two_way(
+        self: &Rc<Self>,
+        ui: &Ui,
+        data: &Data,
+        name: &str,
+        choices: [String; 2],
+        second: bool,
+        set: fn(&mut Prefs, bool),
+    ) -> gtk4::Box {
+        let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+        row.add_css_class("ki-row");
+        let l = ui.text_label(name);
+        l.set_hexpand(true);
+        row.append(&l);
+        let seg = ui.segments(&choices, usize::from(second));
+        seg.set_hexpand(true);
+        let mut child = seg.first_child();
+        let mut i = 0;
+        while let Some(w) = child {
+            if let Ok(b) = w.clone().downcast::<gtk4::Button>() {
+                let me = Rc::clone(self);
+                let d = data.clone();
+                let value = i == 1;
+                b.connect_clicked(move |_| {
+                    if value != second {
+                        me.set_prefs(&d, |p| set(p, value));
+                    }
+                });
+            }
+            i += 1;
+            child = w.next_sibling();
+        }
+        row.append(&seg);
+        row
+    }
+
+    /// One of Show only's choices: All, then each status, format or language.
+    fn only_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, data: &Data, what: Filter) {
+        let t = &self.text;
+        let all = tr!(t, "shell-library-all");
+        let (formats, languages) = present(&data.books);
+        let (title, names, selected): (String, Vec<String>, usize) = match what {
+            Filter::Status => {
+                let mut names = vec![all];
+                names.extend(STATUSES.iter().map(|s| status_name(t, *s)));
+                names.push(tr!(t, "shell-library-removed"));
+                let selected = match data.prefs.status {
+                    None => 0,
+                    Some(Only::Status(s)) => 1 + STATUSES.iter().position(|x| *x == s).unwrap_or(0),
+                    Some(Only::Removed) => STATUSES.len() + 1,
+                };
+                (tr!(t, "shell-library-filter-status"), names, selected)
+            }
+            Filter::Format => {
+                let mut names = vec![all];
+                names.extend(formats.iter().map(|f| f.to_uppercase()));
+                let selected = data
+                    .prefs
+                    .format
+                    .as_ref()
+                    .and_then(|f| formats.iter().position(|x| x == f))
+                    .map_or(0, |i| i + 1);
+                (tr!(t, "shell-library-filter-format"), names, selected)
+            }
+            Filter::Language => {
+                let mut names = vec![all];
+                names.extend(languages.iter().map(|l| language_name(l)));
+                let selected = data
+                    .prefs
+                    .language
+                    .as_ref()
+                    .and_then(|l| languages.iter().position(|x| x == l))
+                    .map_or(0, |i| i + 1);
+                (tr!(t, "shell-library-filter-language"), names, selected)
+            }
+        };
+        page.append(&self.title_row(ui, &title));
+        let options: Vec<Choice> = names
+            .into_iter()
+            .map(|name| Choice {
+                name,
+                note: String::new(),
+            })
+            .collect();
+        let body = ui.choice_page(None, &options, selected, &[]);
+        for (i, b) in check_buttons(&body).into_iter().enumerate() {
+            let me = Rc::clone(self);
+            let d = data.clone();
+            let (formats, languages) = (formats.clone(), languages.clone());
+            b.connect_toggled(move |b| {
+                if !b.is_active() {
+                    return;
+                }
+                me.set_prefs(&d, |p| match what {
+                    Filter::Status => {
+                        p.status = match i {
+                            0 => None,
+                            i if i <= STATUSES.len() => Some(Only::Status(STATUSES[i - 1])),
+                            _ => Some(Only::Removed),
+                        }
+                    }
+                    Filter::Format => {
+                        p.format = i.checked_sub(1).and_then(|i| formats.get(i).cloned())
+                    }
+                    Filter::Language => {
+                        p.language = i.checked_sub(1).and_then(|i| languages.get(i).cloned())
+                    }
+                });
+                me.back();
+            });
+        }
+        page.append(&body);
     }
 
     fn details(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, data: &Data, book: &Book, width: i32) {
@@ -1146,6 +1774,23 @@ impl LibraryTab {
         let fp = book.fingerprint.clone();
         row.connect_clicked(move |_| me.push(Screen::Status { fp: fp.clone() }));
         rows.push(row.upcast());
+        // A book on the device can be removed; a removed one is brought back from its list.
+        let removable = data
+            .books
+            .iter()
+            .any(|b| b.fingerprint == book.fingerprint)
+            .then(|| {
+                let b = ui.button(&tr!(t, "shell-library-remove"), false);
+                let me = Rc::clone(self);
+                let fp = book.fingerprint.clone();
+                b.connect_clicked(move |_| {
+                    me.push(Screen::Ask {
+                        what: Ask::Remove,
+                        fp: fp.clone(),
+                    })
+                });
+                b
+            });
         let body = ui.detail(
             &pic,
             &book.title,
@@ -1155,10 +1800,26 @@ impl LibraryTab {
                 heading: None,
                 rows,
             },
-            None,
+            removable.as_ref(),
         );
         page.append(&body);
     }
+}
+
+/// The option buttons of a Choice page, in order.
+fn check_buttons(choice_page: &gtk4::Box) -> Vec<gtk4::CheckButton> {
+    let mut out = Vec::new();
+    let Some(panel) = choice_page.first_child() else {
+        return out;
+    };
+    let mut child = panel.first_child();
+    while let Some(w) = child {
+        if let Ok(b) = w.clone().downcast::<gtk4::CheckButton>() {
+            out.push(b);
+        }
+        child = w.next_sibling();
+    }
+    out
 }
 
 #[cfg(test)]

@@ -12,7 +12,10 @@ pub mod views;
 mod xml;
 mod zip;
 
-pub use db::{Book, Collection, Library, LibraryError, Scan, Status, default_sort, now};
+pub use db::{
+    Book, Collection, KEEP_REMOVED, Library, LibraryError, Removed, Scan, Status, data_dir,
+    default_sort, now, removed_store,
+};
 pub use details::Details;
 pub use fingerprint::fingerprint;
 pub use views::{Group, by_author, by_opened, by_series, by_title, title_key};

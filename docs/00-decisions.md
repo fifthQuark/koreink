@@ -130,6 +130,14 @@ crash the shell, and can be written in any language.
 **D22. No reading-progress sync in Kore Ink.** It depends on the reader, and the owner asked for it only if it did not.
 See `docs/07`.
 
+**D57. Sort and filter, status panel, removing with undo, 2026-12-24.** Choices made without the owner, so they can be changed.
+- **Sort and filter** follows `LibrarySort.png` and is kept in the library database (table `prefs`), so each user has their own. The sort applies to the Title view and to collection pages; Opened keeps last opened first, author pages keep titles and series pages keep book numbers. Filters apply to every view, and "Showing: Reading" sits under the heading while one is on. For date and year sorts the two orders read Newest first and Oldest first instead of A to Z and Z to A, which would mean nothing there. **For your check:** the picture shows only A to Z and Z to A.
+- Sort and filter's rows are as short as a touch target (9 mm) and its notes sit at the end of the line, as in the picture, so the whole page fits at 600 by 800. Choice rows everywhere now have padding only at the sides, with their words centered, like the pictures' rows.
+- Languages in Show only are shown by the code in the book, such as `en`, until docs/15's language names are in a shared place.
+- **Status** opens as a panel rising over Book details, with an icon for each status and the chosen one filled, as in `BookStatus.png`, instead of a Choice page.
+- **Removing** asks once, then moves the file to `~/.local/share/koreink/removed/<fingerprint>/` and shows "Removed … Undo" on the page. Show only > Status > Removed lists those books with Bring back and Delete now; Delete now asks once. Books removed 30 days ago are deleted when the Library is next read. The book's row, status, collections and KOReader's `.sdr` folder beside it are never touched, so all of it is there when the same book comes back, also after it was deleted and downloaded again. A book brought back to a name that is now taken gets " (2)".
+- Asking before removing is the Message template over the page; the question names the book.
+
 **D56. The Library tab, first part, 2026-12-24.** Choices made without the owner, so they can be changed.
 - Built from `Library*.png`, `SeriesBooks.png`, `BookDetails.png` and `AddToCollection.png`: the five views, author, series and collection pages, Book details with Read, Open with another reader, Series, Collections and Status, a book's collections with New collection, and Search over title, author, series and collection names.
 - **Left for the next parts:** Sort and filter, removing a book with undo, the series page's Add books, Change the order and Rename (they are edits, v2 in docs/05), Time read until reading times are recorded, and Edit details (v2). The design's Sort and filter button is not shown until it works (docs/20).

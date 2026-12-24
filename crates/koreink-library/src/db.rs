@@ -53,7 +53,17 @@ CREATE TABLE IF NOT EXISTS collection_books (
     added INTEGER NOT NULL,
     PRIMARY KEY (collection, fingerprint)
 );
-PRAGMA user_version = 2;
+CREATE TABLE IF NOT EXISTS removed (
+    fingerprint TEXT PRIMARY KEY,
+    original TEXT NOT NULL,
+    stored TEXT NOT NULL,
+    removed INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS prefs (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+PRAGMA user_version = 3;
 ";
 
 /// A book's status (docs/10, Book status).
@@ -123,7 +133,21 @@ pub struct Book {
     pub size: u64,
     /// Language code from the file, such as `en`.
     pub language: Option<String>,
+    /// Year published, from the file.
+    pub year: Option<i32>,
 }
+
+/// A book removed from the device and kept for [`KEEP_REMOVED`] seconds (docs/19).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Removed {
+    /// The book as it was.
+    pub book: Book,
+    /// When it was removed, in seconds since 1970.
+    pub when: i64,
+}
+
+/// How long a removed book is kept before it is deleted: 30 days.
+pub const KEEP_REMOVED: i64 = 30 * 24 * 60 * 60;
 
 /// A collection: a group the person makes (docs/19).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -177,6 +201,21 @@ impl std::fmt::Display for LibraryError {
     }
 }
 
+/// Kore Ink's own data folder, `~/.local/share/koreink`.
+pub fn data_dir() -> PathBuf {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    std::env::var_os("XDG_DATA_HOME")
+        .map_or_else(|| home.join(".local/share"), PathBuf::from)
+        .join("koreink")
+}
+
+/// Where removed books are kept for 30 days: `~/.local/share/koreink/removed` (docs/19).
+pub fn removed_store() -> PathBuf {
+    data_dir().join("removed")
+}
+
 /// Seconds since 1970.
 pub fn now() -> i64 {
     SystemTime::now()
@@ -206,7 +245,7 @@ pub struct Library {
 macro_rules! select_books {
     ($rest:literal) => {
         concat!(
-            "SELECT fingerprint, path, format, title, authors, series, series_number, cover, status, opened, author_sort, added, size, language FROM books ",
+            "SELECT fingerprint, path, format, title, authors, series, series_number, cover, status, opened, author_sort, added, size, language, year FROM books ",
             $rest
         )
     };
@@ -233,16 +272,13 @@ impl Library {
         let home = std::env::var_os("HOME")
             .map(PathBuf::from)
             .unwrap_or_default();
-        let data = std::env::var_os("XDG_DATA_HOME")
-            .map_or_else(|| home.join(".local/share"), PathBuf::from);
         let cache =
             std::env::var_os("XDG_CACHE_HOME").map_or_else(|| home.join(".cache"), PathBuf::from);
         Library::open(
-            &data.join("koreink/library.db"),
+            &data_dir().join("library.db"),
             &cache.join("koreink/covers"),
         )
     }
-
     fn row(&self, r: &rusqlite::Row<'_>) -> rusqlite::Result<Book> {
         let authors: String = r.get(4)?;
         let series: Option<String> = r.get(5)?;
@@ -271,6 +307,7 @@ impl Library {
             added: r.get(11)?,
             size: u64::try_from(r.get::<_, i64>(12)?).unwrap_or(0),
             language: r.get(13)?,
+            year: r.get(14)?,
         })
     }
 
@@ -305,6 +342,7 @@ impl Library {
         let mut scan = Scan::default();
         let mut seen: HashSet<String> = HashSet::new();
         let mut new_covers = Vec::new();
+        let mut returned: Vec<PathBuf> = Vec::new();
         let tx = self.db.transaction()?;
         let time = now();
         for (path, meta) in found {
@@ -339,6 +377,18 @@ impl Library {
                     )?;
                     if old != text {
                         scan.moved += 1;
+                    }
+                    // A removed book that came back, such as downloaded again: its kept copy goes.
+                    let stored: Option<String> = tx
+                        .query_row(
+                            "SELECT stored FROM removed WHERE fingerprint = ?1",
+                            [&fp],
+                            |r| r.get(0),
+                        )
+                        .optional()?;
+                    if let Some(stored) = stored {
+                        tx.execute("DELETE FROM removed WHERE fingerprint = ?1", [&fp])?;
+                        returned.push(PathBuf::from(stored));
                     }
                 }
                 None => {
@@ -392,6 +442,12 @@ impl Library {
         }
         scan.gone = gone.len();
         tx.commit()?;
+        for stored in returned {
+            let _ = std::fs::remove_file(&stored);
+            if let Some(dir) = stored.parent() {
+                let _ = std::fs::remove_dir(dir);
+            }
+        }
         if !new_covers.is_empty() {
             std::fs::create_dir_all(&self.covers)?;
             for (name, bytes) in new_covers {
@@ -571,6 +627,194 @@ impl Library {
             .execute("DELETE FROM collections WHERE id = ?1", [collection])?;
         Ok(())
     }
+}
+
+impl Library {
+    /// A setting kept with the library, such as how the Library tab is sorted.
+    pub fn pref(&self, key: &str) -> Result<Option<String>, LibraryError> {
+        Ok(self
+            .db
+            .query_row("SELECT value FROM prefs WHERE key = ?1", [key], |r| {
+                r.get(0)
+            })
+            .optional()?)
+    }
+
+    /// Keep a setting; `None` removes it.
+    pub fn set_pref(&mut self, key: &str, value: Option<&str>) -> Result<(), LibraryError> {
+        match value {
+            Some(v) => self.db.execute(
+                "INSERT INTO prefs (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = ?2",
+                params![key, v],
+            )?,
+            None => self.db.execute("DELETE FROM prefs WHERE key = ?1", [key])?,
+        };
+        Ok(())
+    }
+
+    /// Move a book's file into `store`, to be kept for 30 days (docs/19). Its row, status,
+    /// collections and notes stay, and KOReader's `.sdr` folder beside it is left where it is, so
+    /// they are all there if the book comes back.
+    pub fn remove(&mut self, fingerprint: &str, store: &Path) -> Result<(), LibraryError> {
+        let Some(book) = self.book(fingerprint)? else {
+            return Ok(());
+        };
+        let dir = store.join(fingerprint);
+        std::fs::create_dir_all(&dir)?;
+        let name = book
+            .path
+            .file_name()
+            .map_or_else(|| std::ffi::OsString::from("book"), ToOwned::to_owned);
+        let dest = dir.join(name);
+        move_file(&book.path, &dest)?;
+        let (Some(original), Some(stored)) = (path_text(&book.path), path_text(&dest)) else {
+            return Err(LibraryError::Io(std::io::Error::other("path is not text")));
+        };
+        self.db.execute(
+            "INSERT INTO removed (fingerprint, original, stored, removed) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (fingerprint) DO UPDATE SET original = ?2, stored = ?3, removed = ?4",
+            params![fingerprint, original, stored, now()],
+        )?;
+        self.db.execute(
+            "UPDATE books SET present = 0 WHERE fingerprint = ?1",
+            [fingerprint],
+        )?;
+        Ok(())
+    }
+
+    /// Removed books, last removed first.
+    pub fn removed(&self) -> Result<Vec<Removed>, LibraryError> {
+        let mut st = self
+            .db
+            .prepare("SELECT fingerprint, removed FROM removed ORDER BY removed DESC")?;
+        let rows: Vec<(String, i64)> = st
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        let mut out = Vec::new();
+        for (fp, when) in rows {
+            if let Some(book) = self.book(&fp)? {
+                out.push(Removed { book, when });
+            }
+        }
+        Ok(out)
+    }
+
+    /// Put a removed book back where it was, or beside it with a number when that name is taken.
+    pub fn bring_back(&mut self, fingerprint: &str) -> Result<Option<PathBuf>, LibraryError> {
+        let row: Option<(String, String)> = self
+            .db
+            .query_row(
+                "SELECT original, stored FROM removed WHERE fingerprint = ?1",
+                [fingerprint],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((original, stored)) = row else {
+            return Ok(None);
+        };
+        let dest = free_name(Path::new(&original));
+        if let Some(dir) = dest.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        move_file(Path::new(&stored), &dest)?;
+        if let Some(dir) = Path::new(&stored).parent() {
+            let _ = std::fs::remove_dir(dir);
+        }
+        let meta = std::fs::metadata(&dest)?;
+        let text = path_text(&dest)
+            .ok_or_else(|| LibraryError::Io(std::io::Error::other("path is not text")))?;
+        self.db.execute(
+            "UPDATE books SET path = ?2, present = 1, size = ?3, modified = ?4 WHERE fingerprint = ?1",
+            params![fingerprint, text, i64::try_from(meta.len()).unwrap_or(i64::MAX), modified(&meta)],
+        )?;
+        self.db
+            .execute("DELETE FROM removed WHERE fingerprint = ?1", [fingerprint])?;
+        Ok(Some(dest))
+    }
+
+    /// Delete a removed book's file now. Its row, status, collections and notes stay, so they
+    /// return if the same book comes back (docs/19).
+    pub fn delete_removed(&mut self, fingerprint: &str) -> Result<(), LibraryError> {
+        let stored: Option<String> = self
+            .db
+            .query_row(
+                "SELECT stored FROM removed WHERE fingerprint = ?1",
+                [fingerprint],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(stored) = stored {
+            match std::fs::remove_file(&stored) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e.into()),
+            }
+            if let Some(dir) = Path::new(&stored).parent() {
+                let _ = std::fs::remove_dir(dir);
+            }
+        }
+        self.db
+            .execute("DELETE FROM removed WHERE fingerprint = ?1", [fingerprint])?;
+        Ok(())
+    }
+
+    /// Delete removed books kept longer than [`KEEP_REMOVED`] before `now`. Returns how many.
+    pub fn expire_removed(&mut self, now: i64) -> Result<usize, LibraryError> {
+        let old: Vec<String> = {
+            let mut st = self
+                .db
+                .prepare("SELECT fingerprint FROM removed WHERE removed <= ?1")?;
+            st.query_map([now - KEEP_REMOVED], |r| r.get(0))?
+                .collect::<Result<_, _>>()?
+        };
+        for fp in &old {
+            self.delete_removed(fp)?;
+        }
+        Ok(old.len())
+    }
+}
+
+/// Move a file, copying it when it is on another file system.
+fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
+    if to.exists() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            "destination exists",
+        ));
+    }
+    match std::fs::rename(from, to) {
+        Ok(()) => Ok(()),
+        Err(e) if e.raw_os_error() == Some(18) => {
+            // EXDEV: another file system. Copy, make sure it is written, then remove the old one.
+            std::fs::copy(from, to)?;
+            std::fs::File::open(to)?.sync_all()?;
+            std::fs::remove_file(from)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// `path`, or the same name with " (2)", " (3)" and so on before the extension when it is taken.
+fn free_name(path: &Path) -> PathBuf {
+    if !path.exists() {
+        return path.to_owned();
+    }
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let ext = path.extension().map(|e| e.to_string_lossy().into_owned());
+    for n in 2..1000 {
+        let name = match &ext {
+            Some(e) => format!("{stem} ({n}).{e}"), // text-check: not for people (a file name)
+            None => format!("{stem} ({n})"),        // text-check: not for people (a file name)
+        };
+        let p = path.with_file_name(name);
+        if !p.exists() {
+            return p;
+        }
+    }
+    path.to_owned()
 }
 
 /// "Adela Marlowe" sorts as "Marlowe, Adela". Names in scripts without spaces stay as they are.
@@ -803,6 +1047,86 @@ mod tests {
         lib.delete_collection(summer)?;
         assert_eq!(lib.all()?.len(), 2);
         assert_eq!(lib.book_collections(&a)?, Vec::<i64>::new());
+        Ok(())
+    }
+
+    #[test]
+    fn removing_keeps_the_book_for_undo() -> Result<(), LibraryError> {
+        let t = temp("remove");
+        let books = t.0.join("Books");
+        let store = t.0.join("removed");
+        std::fs::create_dir_all(books.join("A.sdr"))?;
+        std::fs::write(books.join("A.pdf"), b"aaa")?;
+        std::fs::write(books.join("A.sdr/metadata.pdf.lua"), b"notes")?;
+        std::fs::write(books.join("B.pdf"), b"bbb")?;
+        let mut lib = Library::open(&t.0.join("library.db"), &t.0.join("covers"))?;
+        lib.scan(std::slice::from_ref(&books))?;
+        let a = fingerprint(&books.join("A.pdf"))?;
+        let b = fingerprint(&books.join("B.pdf"))?;
+        lib.set_status(&a, Status::Finished)?;
+        let c = lib.new_collection("Sea")?.unwrap_or_default();
+        lib.set_in_collection(c, &a, true)?;
+
+        lib.remove(&a, &store)?;
+        assert!(!books.join("A.pdf").exists());
+        assert!(
+            books.join("A.sdr/metadata.pdf.lua").exists(),
+            "notes stay where they were"
+        );
+        assert_eq!(lib.count()?, 1);
+        // A scan does not bring it back, nor lose it.
+        lib.scan(std::slice::from_ref(&books))?;
+        assert_eq!(
+            lib.removed()?
+                .iter()
+                .map(|r| r.book.title.as_str())
+                .collect::<Vec<_>>(),
+            vec!["A"]
+        );
+
+        // Undo: back where it was, with its status and collection.
+        let back = lib.bring_back(&a)?;
+        assert_eq!(back, Some(books.join("A.pdf")));
+        assert_eq!(std::fs::read(books.join("A.pdf"))?, b"aaa");
+        assert_eq!(lib.book(&a)?.map(|b| b.status), Some(Status::Finished));
+        assert_eq!(lib.collection_books(c)?.len(), 1);
+        assert!(lib.removed()?.is_empty());
+
+        // A name taken meanwhile gets a number.
+        lib.remove(&a, &store)?;
+        std::fs::write(books.join("A.pdf"), b"other")?;
+        assert_eq!(lib.bring_back(&a)?, Some(books.join("A (2).pdf")));
+
+        // Delete now, and expiry after 30 days, delete the file but keep the row.
+        lib.remove(&b, &store)?;
+        lib.delete_removed(&b)?;
+        assert!(lib.removed()?.is_empty());
+        assert_eq!(lib.book(&b)?.map(|b| b.title), Some("B".to_owned()));
+        lib.remove(&a, &store)?;
+        assert_eq!(lib.expire_removed(now())?, 0);
+        assert_eq!(lib.expire_removed(now() + KEEP_REMOVED + 1)?, 1);
+        assert!(
+            std::fs::read_dir(&store)?.next().is_none(),
+            "the store is empty again"
+        );
+
+        // The same book downloaded again while removed: it is back, and the kept copy goes.
+        std::fs::write(books.join("B.pdf"), b"bbb")?;
+        lib.scan(std::slice::from_ref(&books))?;
+        lib.remove(&b, &store)?;
+        assert_eq!(lib.removed()?.len(), 1);
+        std::fs::write(books.join("B again.pdf"), b"bbb")?;
+        lib.scan(std::slice::from_ref(&books))?;
+        assert!(lib.removed()?.is_empty());
+        assert!(std::fs::read_dir(&store)?.next().is_none());
+
+        // Settings.
+        assert_eq!(lib.pref("sort")?, None);
+        lib.set_pref("sort", Some("author"))?;
+        lib.set_pref("sort", Some("year"))?;
+        assert_eq!(lib.pref("sort")?.as_deref(), Some("year"));
+        lib.set_pref("sort", None)?;
+        assert_eq!(lib.pref("sort")?, None);
         Ok(())
     }
 
