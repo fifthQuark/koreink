@@ -107,7 +107,7 @@ design). Do not draw, trace, edit or generate icons. If an idea has no icon in t
 | Airplane | `airplane` | Back, forward | `caret-left`, `caret-right` |
 | Front light, warmth | `sun`, `sun-horizon` | Clean, rotate | `broom`, `device-rotate` |
 | Color, dark, fast | `palette`, `circle-half`, `lightning` | Sleep, screen | `moon`, `device-tablet` |
-| Status | `book`, `book-open`, `pause-circle`, `check-circle`, `x-circle` | Close, add | `x`, `plus` |
+| Status | `book`, `book-open`, `pause-circle`, `check-circle`, `x-circle` | Close, add, less | `x`, `plus`, `minus` |
 | Home tabs when names do not fit | `book-open`, `books`, `globe`, `squares-four` | Open and close quick settings, check | `caret-down`, `caret-up`, `check` |
 
 Shipped: Phosphor 2.1.1, bold weight for all of the above, fill weight for `airplane` and `circle-half`. The files are in
