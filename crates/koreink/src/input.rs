@@ -4,8 +4,8 @@
 //! turned with the picture.
 
 use smithay::backend::input::{
-    AbsolutePositionEvent, Axis, Device, Event, InputBackend, InputEvent, KeyboardKeyEvent,
-    PointerAxisEvent, PointerButtonEvent, PointerMotionEvent, ProximityState,
+    AbsolutePositionEvent, Axis, Device, DeviceCapability, Event, InputBackend, InputEvent,
+    KeyboardKeyEvent, PointerAxisEvent, PointerButtonEvent, PointerMotionEvent, ProximityState,
     TabletToolButtonEvent, TabletToolEvent, TabletToolProximityEvent, TabletToolTipEvent,
     TabletToolTipState, TouchEvent,
 };
@@ -195,6 +195,16 @@ pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
             }
             pointer.axis(state, frame);
             pointer.frame(state);
+        }
+        // Devices with keys, so Settings can offer Page Turn Buttons for a remote (docs/04).
+        InputEvent::DeviceAdded { device } => {
+            if device.has_capability(DeviceCapability::Keyboard) && state.key_devices.len() < 64 {
+                state.key_devices.insert(device.name());
+                state.state_changed = true;
+            }
+        }
+        InputEvent::DeviceRemoved { device } if state.key_devices.remove(&device.name()) => {
+            state.state_changed = true;
         }
         _ => {}
     }

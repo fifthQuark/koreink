@@ -123,6 +123,14 @@ pub const FALLBACK_PANEL: &str = "generic-mono16";
 /// The device-tree `compatible` strings of this machine, most specific first. Empty without a
 /// device tree, as on PCs and virtual machines.
 pub fn device_compatible() -> Vec<String> {
+    // For the simulator: pretend to be a device, such as `onyx,gocolor7-gen2`.
+    if (cfg!(debug_assertions) || std::env::var_os("KOREINK_DEV").is_some())
+        && let Some(c) = std::env::var("KOREINK_COMPATIBLE")
+            .ok()
+            .filter(|c| !c.is_empty())
+    {
+        return vec![c];
+    }
     std::fs::read("/proc/device-tree/compatible")
         .map(|b| {
             b.split(|&c| c == 0)

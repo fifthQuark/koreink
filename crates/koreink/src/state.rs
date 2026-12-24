@@ -77,6 +77,8 @@ use smithay::wayland::tablet_manager::{
     TabletToolHandle,
 };
 
+/// How long "Set up by pressing" listens for keys at most.
+const LEARN_FOR: Duration = Duration::from_secs(60);
 /// After this long without touch, keys or pen the person counts as away, and reading time stops
 /// (docs/10, Reading stats: 5 minutes).
 pub const IDLE_AFTER: Duration = Duration::from_secs(5 * 60);
@@ -227,6 +229,16 @@ pub struct Koreink {
     frame_wanted: bool,
     /// Gesture actions for the shell, oldest first, sent to subscribers as `ask` events.
     pub shell_asks: Vec<Action>,
+    /// "Set up by pressing" listens: key presses go to the shell (docs/04). When it started, and
+    /// how many presses it took. It stops by itself after two presses or a minute, so keys can
+    /// never stay taken.
+    pub learning: Option<(Duration, u8)>,
+    /// Keys pressed while listening, waiting to go to the shell.
+    pub learned: Vec<(String, u32)>,
+    /// Keys taken while listening and still held, so their release is taken too.
+    learned_held: std::collections::HashSet<(String, u32)>,
+    /// Input devices with keys that are connected now, by name.
+    pub key_devices: std::collections::BTreeSet<String>,
     /// Books readers said they opened, with the app in front then, sent to subscribers as
     /// `reading` events (docs/10, Reading stats).
     pub reading_reports: Vec<(String, Option<String>)>,
@@ -376,6 +388,10 @@ impl Koreink {
             matcher,
             frame_wanted: false,
             shell_asks: Vec::new(),
+            learning: None,
+            learned: Vec::new(),
+            learned_held: std::collections::HashSet::new(),
+            key_devices: std::collections::BTreeSet::new(),
             reading_reports: Vec::new(),
             last_input: Duration::ZERO,
             idle: false,
@@ -726,6 +742,28 @@ impl Koreink {
     /// A key from input device `device` (a Linux key code). Returns `true` when it was a page
     /// button and has been dealt with, so it must not reach the app as it is.
     pub fn page_key(&mut self, device: &str, code: u32, pressed: bool) -> bool {
+        let key = (device.to_owned(), code);
+        if !pressed && self.learned_held.remove(&key) {
+            return true;
+        }
+        if pressed && let Some((since, taken)) = self.learning {
+            let now = self.now();
+            if now.saturating_sub(since) > LEARN_FOR || taken >= 2 {
+                self.learning = None;
+                self.state_changed = true;
+            } else {
+                self.learning = Some((since, taken + 1));
+                if taken + 1 >= 2 {
+                    self.learning = None;
+                    self.state_changed = true;
+                }
+                if self.learned.len() < 16 {
+                    self.learned.push(key.clone());
+                }
+                self.learned_held.insert(key);
+                return true;
+            }
+        }
         if !pressed {
             return self.presses.release(device, code);
         }
@@ -766,7 +804,7 @@ impl Koreink {
     }
 
     /// Press and release one key (a Linux key code) for the focused app.
-    fn tap_key(&mut self, code: u32) {
+    pub fn tap_key(&mut self, code: u32) {
         let Some(keyboard) = self.seat.get_keyboard() else {
             return;
         };
@@ -1251,6 +1289,27 @@ impl Koreink {
         m.insert(
             "clean_every".into(),
             json!(self.policy.config().full_every_pages),
+        );
+        let chosen = self.buttons.chosen();
+        let chosen_json: serde_json::Map<String, Value> = chosen
+            .devices
+            .iter()
+            .map(|(name, c)| {
+                (
+                    name.clone(),
+                    json!({"next": c.next, "previous": c.previous, "reverse": c.reverse}),
+                )
+            })
+            .collect();
+        m.insert(
+            "page_buttons".into(),
+            json!({
+                "built_in": self.buttons.built_in_devices(),
+                "devices": self.key_devices,
+                "follow": chosen.follow,
+                "chosen": chosen_json,
+                "learning": self.learning.is_some(),
+            }),
         );
         m.insert("rotation".into(), json!(self.rotation.degrees()));
         m.insert("size".into(), json!(self.size.word()));

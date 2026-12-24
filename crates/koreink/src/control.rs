@@ -307,6 +307,24 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             state.set_cover(closed);
             Ok(none)
         }
+        Request::Key { device, code } => {
+            for pressed in [true, false] {
+                if !state.page_key(&device, code, pressed) && pressed {
+                    state.tap_key(code);
+                }
+            }
+            Ok(none)
+        }
+        Request::ReloadButtons => {
+            state.buttons = crate::tables::page_buttons().0;
+            state.state_changed = true;
+            Ok(none)
+        }
+        Request::LearnButtons(on) => {
+            state.learning = on.then(|| (state.now(), 0));
+            state.state_changed = true;
+            Ok(none)
+        }
         Request::SetSize(size) => {
             state.set_size(size);
             Ok(none)
@@ -374,6 +392,26 @@ pub fn after_dispatch(handle: &LoopHandle<'static, Koreink>, state: &mut Koreink
             let mut fields = Map::new();
             fields.insert("event".into(), Value::String("ask".into()));
             fields.insert("action".into(), Value::String(action.name()));
+            let text = ipc::ok_reply(fields);
+            for &id in &ids {
+                state.control.send(id, &text);
+            }
+        }
+    }
+    // Buttons pressed while "Set up by pressing" listens.
+    if !state.learned.is_empty() && state.control.conns.values().any(|c| c.subscribed) {
+        let ids: Vec<u64> = state
+            .control
+            .conns
+            .iter()
+            .filter(|(_, c)| c.subscribed)
+            .map(|(&id, _)| id)
+            .collect();
+        for (device, code) in std::mem::take(&mut state.learned) {
+            let mut fields = Map::new();
+            fields.insert("event".into(), Value::String("button".into()));
+            fields.insert("device".into(), Value::String(device));
+            fields.insert("code".into(), Value::from(code));
             let text = ipc::ok_reply(fields);
             for &id in &ids {
                 state.control.send(id, &text);

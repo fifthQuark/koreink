@@ -302,6 +302,19 @@ impl Buttons {
         Buttons { built_in, chosen }
     }
 
+    /// The input devices that have page buttons of their own, by name, without repeats.
+    pub fn built_in_devices(&self) -> Vec<String> {
+        let mut out: Vec<String> = self.built_in.iter().map(|b| b.device.clone()).collect();
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    /// What the person chose.
+    pub fn chosen(&self) -> &Chosen {
+        &self.chosen
+    }
+
     /// Whether the device has page buttons of its own (Settings shows the page then).
     pub fn has_built_in(&self) -> bool {
         !self.built_in.is_empty()

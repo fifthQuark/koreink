@@ -67,6 +67,18 @@ pub enum Request {
     Sleep,
     /// A pretend cover, for the simulator and tests: closed or open.
     Cover(bool),
+    /// A pretend key press and release from input device `device`, for the simulator and tests.
+    Key {
+        /// The input device's name.
+        device: String,
+        /// A Linux key code.
+        code: u32,
+    },
+    /// Read the page buttons' data files and `buttons.toml` again (docs/04).
+    ReloadButtons,
+    /// While on, every key press goes to the shell as a `button` event instead of to an app, for
+    /// "Set up by pressing" (docs/04).
+    LearnButtons(bool),
     /// A reader says which book it shows, a file at an absolute `path` (docs/10).
     Reading {
         /// The book file.
@@ -292,6 +304,24 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                 .ok_or(ErrorCode::BadValue)?,
         ),
         "sleep" => Request::Sleep,
+        "key" => Request::Key {
+            device: text("device")
+                .filter(|d| !d.is_empty() && d.len() <= 256)
+                .ok_or(ErrorCode::BadValue)?
+                .to_owned(),
+            code: obj
+                .get("code")
+                .and_then(Value::as_u64)
+                .and_then(|v| u32::try_from(v).ok())
+                .filter(|v| (1..0x300).contains(v))
+                .ok_or(ErrorCode::BadValue)?,
+        },
+        "reload-buttons" => Request::ReloadButtons,
+        "learn-buttons" => Request::LearnButtons(
+            obj.get("value")
+                .and_then(Value::as_bool)
+                .ok_or(ErrorCode::BadValue)?,
+        ),
         "cover" => Request::Cover(match text("value") {
             Some("closed") => true,
             Some("open") => false,
@@ -379,6 +409,23 @@ mod tests {
             Ok(Request::SetCleanEvery(12))
         );
         assert!(parse(br#"{"cmd":"set-clean-every","value":-1}"#).is_err());
+        assert_eq!(
+            parse(br#"{"cmd":"key","device":"gpio-keys","code":109}"#),
+            Ok(Request::Key {
+                device: "gpio-keys".into(),
+                code: 109
+            })
+        );
+        assert!(parse(br#"{"cmd":"key","device":"","code":109}"#).is_err());
+        assert!(parse(br#"{"cmd":"key","device":"x","code":9999}"#).is_err());
+        assert_eq!(
+            parse(br#"{"cmd":"learn-buttons","value":true}"#),
+            Ok(Request::LearnButtons(true))
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"reload-buttons"}"#),
+            Ok(Request::ReloadButtons)
+        );
         assert!(parse(br#"{"cmd":"set-clean-every","value":5000}"#).is_err());
         assert_eq!(
             parse(br#"{"cmd":"set-tone","value":"vivid","strength":70}"#),
