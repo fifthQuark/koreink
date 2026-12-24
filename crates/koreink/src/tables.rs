@@ -82,6 +82,28 @@ pub fn page_buttons() -> (crate::buttons::Buttons, Vec<PathBuf>) {
     (Buttons::new(&files, &device_compatible(), chosen), bad)
 }
 
+/// The layouts for real keyboards from `~/.config/koreink/keyboard.toml`, such as `us,il`:
+/// `hardware_layout = "us,il"`. Only plain layout names are taken.
+pub fn keyboard_layout() -> Option<String> {
+    let path = crate::gesture::settings_path()?.with_file_name("keyboard.toml");
+    let text = read_small(&path, 4096)?;
+    let doc = text.parse::<toml_edit::DocumentMut>().ok()?;
+    let layout = doc.get("hardware_layout")?.as_str()?.to_owned();
+    valid_layout(&layout).then_some(layout)
+}
+
+/// Layout names are letters, digits, `_` and `-`, up to four separated by commas.
+pub fn valid_layout(layout: &str) -> bool {
+    !layout.is_empty()
+        && layout.len() <= 64
+        && layout.split(',').count() <= 4
+        && layout.split(',').all(|l| {
+            !l.is_empty()
+                && l.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+        })
+}
+
 /// Where a profile was found, by path or by name (`mono16` also finds `generic-mono16.ini`).
 pub fn find_panel(name: &str) -> Option<PathBuf> {
     let direct = Path::new(name);

@@ -76,6 +76,8 @@ pub enum Request {
     },
     /// Read the page buttons' data files and `buttons.toml` again (docs/04).
     ReloadButtons,
+    /// Use these layouts for real keyboards, such as `us,il` (docs/15).
+    SetKeyboardLayout(String),
     /// While on, every key press goes to the shell as a `button` event instead of to an app, for
     /// "Set up by pressing" (docs/04).
     LearnButtons(bool),
@@ -317,6 +319,12 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                 .ok_or(ErrorCode::BadValue)?,
         },
         "reload-buttons" => Request::ReloadButtons,
+        "set-keyboard-layout" => Request::SetKeyboardLayout(
+            text("value")
+                .filter(|l| crate::tables::valid_layout(l))
+                .ok_or(ErrorCode::BadValue)?
+                .to_owned(),
+        ),
         "learn-buttons" => Request::LearnButtons(
             obj.get("value")
                 .and_then(Value::as_bool)
@@ -426,6 +434,12 @@ mod tests {
             parse(br#"{"cmd":"reload-buttons"}"#),
             Ok(Request::ReloadButtons)
         );
+        assert_eq!(
+            parse(br#"{"cmd":"set-keyboard-layout","value":"us,il"}"#),
+            Ok(Request::SetKeyboardLayout("us,il".into()))
+        );
+        assert!(parse(br#"{"cmd":"set-keyboard-layout","value":"us;rm -rf"}"#).is_err());
+        assert!(parse(br#"{"cmd":"set-keyboard-layout","value":""}"#).is_err());
         assert!(parse(br#"{"cmd":"set-clean-every","value":5000}"#).is_err());
         assert_eq!(
             parse(br#"{"cmd":"set-tone","value":"vivid","strength":70}"#),

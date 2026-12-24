@@ -57,6 +57,8 @@ pub struct Shell {
     low: Rc<crate::battery::LowBattery>,
     /// The light's level before the light gesture turned it off.
     light_before: Cell<u8>,
+    /// Starts the on-screen keyboard app and keeps it running (docs/15).
+    keyboard: Rc<crate::keyboards::Runner>,
     /// The Screen panel (docs/10).
     screen: Rc<crate::screen_panel::ScreenPanel>,
     state: RefCell<State>,
@@ -142,6 +144,7 @@ impl Shell {
             sleep,
             low,
             light_before: Cell::new(40),
+            keyboard: crate::keyboards::Runner::new(),
             screen,
             state: RefCell::new(State::default()),
             settings: Cell::new(saved),
@@ -180,6 +183,12 @@ impl Shell {
             }
         }));
         shell.restyle();
+        // The on-screen keyboard app (docs/15).
+        shell
+            .home
+            .settings()
+            .set_keyboard_runner(shell.keyboard.clone());
+        shell.keyboard.apply();
         // The compositor asks to sleep after the time in Settings; it keeps no settings.
         send(&shell.text, &crate::sleep::settings().command());
         // The size of everything is the compositor's scale, which it does not keep.
@@ -306,6 +315,8 @@ impl Shell {
                 }
                 self.screen.update(&s);
                 self.home.settings().set_page_buttons(&s.buttons);
+                self.keyboard
+                    .set_devices(&s.buttons.devices, &s.buttons.built_in);
                 let changed = *self.state.borrow() != s;
                 if changed {
                     *self.state.borrow_mut() = s;

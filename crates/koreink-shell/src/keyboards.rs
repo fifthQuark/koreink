@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! On-screen keyboard apps (docs/15, "Choosing the app"; D75). A keyboard app is any program with
+//! a file in `/usr/share/koreink/keyboards/`: its name, its command and which rows of the
+//! Keyboard page it follows. Kore Ink writes no keyboard of its own. The shell starts the chosen
+//! one and starts it again after a crash; after three crashes it uses squeekboard and says so.
+//! With None, squeekboard still runs when no keyboard other than the device's own buttons is
+//! connected, so there is always a way to type.
+
+use std::cell::{Cell, RefCell};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use gtk4::glib;
+
+/// The keyboard app everyone gets at first (the owner's choice, R40).
+pub const STANDARD: &str = "squeekboard";
+/// The settings key holding the chosen app's id, or `none`.
+pub const SETTING: &str = "keyboard_app";
+/// Crashes before giving up on an app.
+const MAX_CRASHES: u32 = 3;
+
+/// One keyboard app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct App {
+    /// The file's name without `.toml`, such as `squeekboard`.
+    pub id: String,
+    /// Its name as shown.
+    pub name: String,
+    /// The program and its arguments.
+    pub command: Vec<String>,
+    /// Rows of the Keyboard page it follows: `open-on-tap`, `size`, `languages`.
+    pub supports: Vec<String>,
+}
+
+impl App {
+    /// Whether the Keyboard page's row `what` applies to it.
+    pub fn supports(&self, what: &str) -> bool {
+        self.supports.iter().any(|s| s == what)
+    }
+}
+
+/// Where keyboard app files are looked for, first wins.
+fn dirs() -> Vec<PathBuf> {
+    let mut d = Vec::new();
+    if let Some(p) = std::env::var_os("KOREINK_KEYBOARD_DIR").filter(|p| !p.is_empty()) {
+        d.push(PathBuf::from(p));
+    }
+    d.push(PathBuf::from("/etc/koreink/keyboards"));
+    d.push(PathBuf::from("/usr/share/koreink/keyboards"));
+    if cfg!(debug_assertions) || std::env::var_os("KOREINK_DEV").is_some() {
+        d.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/keyboards"));
+    }
+    d
+}
+
+/// Read one file. A file whose program is not installed is left out.
+fn read(path: &Path) -> Option<App> {
+    let id = path.file_stem()?.to_str()?.to_owned();
+    let meta = path.metadata().ok()?;
+    if meta.len() > 16 * 1024 {
+        return None;
+    }
+    let doc = std::fs::read_to_string(path)
+        .ok()?
+        .parse::<toml_edit::DocumentMut>()
+        .ok()?;
+    let strings = |k: &str| -> Vec<String> {
+        doc.get(k)
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str())
+                    .map(str::to_owned)
+                    .take(32)
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let command = strings("command");
+    let program = command.first()?;
+    if program.is_empty() || !installed(program) {
+        return None;
+    }
+    Some(App {
+        id,
+        name: doc.get("name")?.as_str()?.to_owned(),
+        command,
+        supports: strings("supports"),
+    })
+}
+
+/// Whether `program` can be run: an absolute path that exists, or a name found on `PATH`.
+fn installed(program: &str) -> bool {
+    let p = Path::new(program);
+    if p.is_absolute() {
+        return p.is_file();
+    }
+    if program.contains('/') {
+        return false;
+    }
+    std::env::var_os("PATH")
+        .is_some_and(|path| std::env::split_paths(&path).any(|d| d.join(program).is_file()))
+}
+
+/// The installed keyboard apps, the standard one first, then by name.
+pub fn all() -> Vec<App> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for dir in dirs() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        let mut paths: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+            .collect();
+        paths.sort();
+        for p in paths.into_iter().take(64) {
+            if let Some(app) = read(&p)
+                && seen.insert(app.id.clone())
+            {
+                out.push(app);
+            }
+        }
+    }
+    out.sort_by_key(|a| (a.id != STANDARD, a.name.to_lowercase()));
+    out
+}
+
+/// The chosen app's id: what Settings saved, or the standard one. `none` is None.
+pub fn chosen() -> String {
+    crate::settings::path()
+        .and_then(|p| crate::settings::text_value(&p, SETTING))
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| STANDARD.to_owned())
+}
+
+/// Starts the keyboard app and keeps it running.
+#[derive(Debug, Default)]
+pub struct Runner {
+    child: RefCell<Option<(String, u32)>>,
+    crashes: Cell<u32>,
+    /// The app in use failed three times, so squeekboard took over.
+    pub fell_back: Cell<bool>,
+    /// Only the device's own buttons are connected, so None still needs a keyboard.
+    no_real_keyboard: Cell<bool>,
+}
+
+impl Runner {
+    /// A runner that has started nothing yet.
+    pub fn new() -> Rc<Runner> {
+        Rc::new(Runner {
+            no_real_keyboard: Cell::new(true),
+            ..Runner::default()
+        })
+    }
+
+    /// The app that should run now: the chosen one, squeekboard after three crashes, and with
+    /// None, squeekboard only while no real keyboard is connected.
+    fn wanted(&self, apps: &[App]) -> Option<App> {
+        let id = if self.fell_back.get() {
+            STANDARD.to_owned()
+        } else {
+            chosen()
+        };
+        if id == "none" {
+            return self
+                .no_real_keyboard
+                .get()
+                .then(|| apps.iter().find(|a| a.id == STANDARD).cloned())
+                .flatten();
+        }
+        apps.iter()
+            .find(|a| a.id == id)
+            .or_else(|| apps.iter().find(|a| a.id == STANDARD))
+            .cloned()
+    }
+
+    /// Whether a keyboard other than `own` (the device's own buttons) is connected.
+    pub fn set_devices(self: &Rc<Self>, devices: &[String], own: &[String]) {
+        let none = devices.iter().all(|d| own.contains(d));
+        if self.no_real_keyboard.replace(none) != none {
+            self.apply();
+        }
+    }
+
+    /// Start, change or stop the app to match the settings.
+    pub fn apply(self: &Rc<Self>) {
+        let apps = all();
+        let want = self.wanted(&apps);
+        let running = self.child.borrow().clone();
+        match (&running, &want) {
+            (Some((id, _)), Some(w)) if *id == w.id => {}
+            _ => {
+                if let Some((_, pid)) = running {
+                    stop(pid);
+                }
+                self.child.replace(None);
+                if let Some(w) = want {
+                    self.start(&w);
+                }
+            }
+        }
+    }
+
+    /// The chosen app changed in Settings: start counting crashes again.
+    pub fn chose(self: &Rc<Self>) {
+        self.crashes.set(0);
+        self.fell_back.set(false);
+        self.apply();
+    }
+
+    fn start(self: &Rc<Self>, app: &App) {
+        let Some((program, args)) = app.command.split_first() else {
+            return;
+        };
+        let Ok(child) = std::process::Command::new(program)
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .spawn()
+        else {
+            self.crashed(app);
+            return;
+        };
+        let pid = child.id();
+        self.child.replace(Some((app.id.clone(), pid)));
+        // GLib reaps the child and tells us when it ends.
+        std::mem::forget(child);
+        let weak = Rc::downgrade(self);
+        let app = app.clone();
+        glib::child_watch_add_local(
+            glib::Pid(i32::try_from(pid).unwrap_or(0)),
+            move |_, status| {
+                let Some(r) = weak.upgrade() else { return };
+                let ours = r.child.borrow().as_ref().is_some_and(|(_, p)| *p == pid);
+                if !ours {
+                    return;
+                }
+                r.child.replace(None);
+                if status != 0 {
+                    r.crashed(&app);
+                }
+                r.apply();
+            },
+        );
+    }
+
+    fn crashed(&self, app: &App) {
+        let n = self.crashes.get() + 1;
+        self.crashes.set(n);
+        if n >= MAX_CRASHES && app.id != STANDARD {
+            self.fell_back.set(true);
+        }
+    }
+}
+
+/// Ask a keyboard app to end.
+fn stop(pid: u32) {
+    if let Ok(p) = i32::try_from(pid) {
+        // SIGTERM through `kill`, the plain way to ask a program to end.
+        let _ = std::process::Command::new("kill")
+            .arg(p.to_string())
+            .status();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_names_an_app_that_is_installed() {
+        let d = std::env::temp_dir().join(format!("koreink-kb-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            d.join("sh-keys.toml"),
+            "name = \"Shell Keys\"\ncommand = [\"/bin/sh\", \"-c\", \"true\"]\nsupports = [\"size\"]\n",
+        )
+        .unwrap();
+        std::fs::write(
+            d.join("missing.toml"),
+            "name = \"Missing\"\ncommand = [\"/no/such/program\"]\n",
+        )
+        .unwrap();
+        let app = read(&d.join("sh-keys.toml")).unwrap();
+        assert_eq!(app.name, "Shell Keys");
+        assert!(app.supports("size") && !app.supports("languages"));
+        assert!(read(&d.join("missing.toml")).is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_program_name_with_a_slash_must_be_absolute() {
+        assert!(!installed("bin/sh"));
+        assert!(installed("/bin/sh"));
+    }
+}

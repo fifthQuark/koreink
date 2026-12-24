@@ -320,6 +320,20 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             state.state_changed = true;
             Ok(none)
         }
+        Request::SetKeyboardLayout(layout) => {
+            let keyboard = state.seat.get_keyboard().ok_or(ErrorCode::Failed)?;
+            let xkb = smithay::input::keyboard::XkbConfig {
+                layout: &layout,
+                options: layout
+                    .contains(',')
+                    .then(|| "grp:alt_shift_toggle".to_owned()),
+                ..Default::default()
+            };
+            keyboard
+                .set_xkb_config(state, xkb)
+                .map_err(|_| ErrorCode::BadValue)?;
+            Ok(none)
+        }
         Request::LearnButtons(on) => {
             state.learning = on.then(|| (state.now(), 0));
             state.state_changed = true;

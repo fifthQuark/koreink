@@ -1618,3 +1618,71 @@ shell-buttons-step = Step { $step } of 2
 shell-buttons-cancel = Cancel
 # Set Up Buttons: leave once finished.
 shell-buttons-finished = Done
+# Settings row and page title.
+shell-keyboard-title = Keyboard
+# Keyboard page heading.
+shell-keyboard-on-screen = On-Screen Keyboard
+# Keyboard row, and the title of the page that chooses it.
+shell-keyboard-app = Keyboard App
+# Keyboard app choice: no on-screen keyboard.
+shell-keyboard-none = None
+# Under the Squeekboard choice.
+shell-keyboard-about-squeekboard = Standard. Many languages, and its size and languages are set here.
+# Under the wvkbd choice.
+shell-keyboard-about-wvkbd = Small and simple. Uses its own settings.
+# Under the None choice.
+shell-keyboard-about-none = Only when a real keyboard is connected. Without one, Squeekboard still opens, so there is always a way to type.
+# Keyboard App page, under the choices.
+shell-keyboard-app-about = Size, languages and layouts are set on the Keyboard page.
+# Keyboard switch: the keyboard opens by itself.
+shell-keyboard-open-on-tap = Open When I Tap a Text Field
+# Keyboard row: the keyboard's height.
+shell-keyboard-size = Size
+# Keyboard size choices.
+shell-keyboard-small = Small
+# Keyboard size choices.
+shell-keyboard-normal = Normal
+# Keyboard size choices.
+shell-keyboard-large = Large
+# Keyboard page, when the app has its own settings.
+shell-keyboard-own-settings = This keyboard app has its own settings for size and languages.
+# Keyboard page, after the chosen app failed three times.
+shell-keyboard-fell-back = The chosen keyboard app stopped working three times, so Squeekboard is used instead.
+# Keyboard page heading: the on-screen keyboard's languages.
+shell-keyboard-languages = Languages
+# Keyboard page: adds a language.
+shell-keyboard-add = Add
+# Keyboard page, with no languages chosen.
+shell-keyboard-languages-none = The keyboard uses the system's language. Add one to choose.
+# Keyboard language row value: the layout as it comes.
+shell-keyboard-standard = Standard
+# Title of the page that adds a keyboard language.
+shell-keyboard-add-title = Add a Language
+# Keyboard language page: move it up the list.
+shell-keyboard-move-up = Move Up
+# Keyboard language page: remove it.
+shell-keyboard-remove = Remove
+# Keyboard language page, under its rows.
+shell-keyboard-edit-later = Editing the keys of a layout comes in a later version.
+# Keyboard page heading.
+shell-keyboard-other = Other Keyboards
+# Keyboard row, and the title of its page.
+shell-keyboard-real = Bluetooth and USB Keyboards
+# Real keyboard layout choice: the system's own.
+shell-keyboard-system = System Standard
+# Two keyboard languages together, such as "English and Hebrew".
+shell-keyboard-and = { $first } and { $second }
+# Under the choice with several languages.
+shell-keyboard-switch = Switch with Alt and Shift
+# Keyboard row, and the title of its page.
+shell-keyboard-try = Try It
+# Try It page: the field's label.
+shell-keyboard-try-field = Type Here
+# Try It page: the hint in the empty field.
+shell-keyboard-try-hint = Anything you like
+# Keyboard settings could not be saved.
+shell-keyboard-not-saved = The keyboard settings could not be saved.
+# Language name, on the dictionary download list and keyboard languages.
+shell-lang-heb = Hebrew
+# Language name, on the dictionary download list and keyboard languages.
+shell-lang-ukr = Ukrainian

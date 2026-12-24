@@ -16,6 +16,7 @@ use koreink_text::{Text, tr};
 mod buttons_page;
 mod dict_page;
 mod fonts_page;
+mod keyboard_page;
 mod size_page;
 mod sleep_page;
 mod wifi_page;
@@ -137,6 +138,18 @@ enum Screen {
     DictFirst { lang: String },
     /// Adding a dictionary: the download list at `page`, and Add from a File.
     DictAdd { page: u32 },
+    /// Keyboard.
+    Keyboard,
+    /// Choosing the keyboard app.
+    KeyboardApp,
+    /// Adding an on-screen language.
+    KeyboardLangAdd,
+    /// One on-screen language, by its place in the list.
+    KeyboardLang { at: usize },
+    /// The layout for Bluetooth and USB keyboards.
+    KeyboardReal,
+    /// A field to try the keyboard.
+    KeyboardTry,
     /// Page turn buttons.
     PageButtons,
     /// Set up page turn buttons by pressing them.
@@ -215,6 +228,8 @@ pub struct SettingsTab {
     page_buttons: RefCell<crate::control::PageButtons>,
     /// Where Set Up by Pressing is.
     setup: RefCell<buttons_page::Setup>,
+    /// Starts the keyboard app; the shell gives it.
+    keyboard_runner: RefCell<Option<Rc<crate::keyboards::Runner>>>,
     /// Page Turn Buttons shows Remote rather than This Device.
     buttons_remote: Cell<bool>,
     /// Quarter turns of the device in Page Turn Buttons' picture.
@@ -256,6 +271,7 @@ impl SettingsTab {
             page_buttons: RefCell::new(crate::control::PageButtons::default()),
             setup: RefCell::new(buttons_page::Setup::default()),
             buttons_remote: Cell::new(false),
+            keyboard_runner: RefCell::new(None),
             buttons_turn: Cell::new(0),
             dict_busy: RefCell::new(std::collections::HashSet::new()),
             has_cover: Cell::new(false),
@@ -284,6 +300,11 @@ impl SettingsTab {
     /// `f` runs after the book folders change.
     pub fn on_folders_changed(&self, f: Rc<dyn Fn()>) {
         self.folders_changed.replace(Some(f));
+    }
+
+    /// What starts the keyboard app, so Keyboard App can change it.
+    pub fn set_keyboard_runner(&self, r: Rc<crate::keyboards::Runner>) {
+        self.keyboard_runner.replace(Some(r));
     }
 
     /// The device has a cover sensor, so the cover rows show.
@@ -406,6 +427,12 @@ impl SettingsTab {
             Some(Screen::DictFirst { lang }) => self.dict_first_page(ui, &page, &lang),
             Some(Screen::DictAdd { page: n }) => self.dict_add_page(ui, &page, n, width, height),
             Some(Screen::PageButtons) => self.buttons_page(ui, &page),
+            Some(Screen::Keyboard) => self.keyboard_page(ui, &page, height),
+            Some(Screen::KeyboardApp) => self.keyboard_app_page(ui, &page),
+            Some(Screen::KeyboardLangAdd) => self.keyboard_lang_add_page(ui, &page),
+            Some(Screen::KeyboardLang { at }) => self.keyboard_lang_page(ui, &page, at),
+            Some(Screen::KeyboardReal) => self.keyboard_real_page(ui, &page),
+            Some(Screen::KeyboardTry) => self.keyboard_try_page(ui, &page),
             Some(Screen::ButtonSetup) => self.button_setup_page(ui, &page),
             Some(Screen::DictLang { from, page: n }) => {
                 self.dict_lang_page(ui, &page, from, n, width, height);
@@ -657,6 +684,13 @@ impl SettingsTab {
             self.opens(&b, Screen::Language);
             rows.push(b.upcast());
         }
+        let b = ui.row(
+            &tr!(t, "shell-keyboard-title"),
+            &self.keyboard_words(),
+            true,
+        );
+        self.opens(&b, Screen::Keyboard);
+        rows.push(b.upcast());
         if self.page_buttons.borrow().any() {
             let b = ui.row(&tr!(t, "shell-buttons-title"), &self.buttons_words(), true);
             self.opens(&b, Screen::PageButtons);

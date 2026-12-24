@@ -254,7 +254,7 @@ impl SettingsTab {
     }
 
     /// The name of a language on the download list, from its ISO 639-3 code.
-    fn list_language(&self, code: &str) -> String {
+    pub(super) fn list_language(&self, code: &str) -> String {
         let t = &self.text;
         match code {
             "afr" => tr!(t, "shell-lang-afr"),
@@ -302,6 +302,8 @@ impl SettingsTab {
             "swh" => tr!(t, "shell-lang-swh"),
             "tur" => tr!(t, "shell-lang-tur"),
             "wol" => tr!(t, "shell-lang-wol"),
+            "heb" => tr!(t, "shell-lang-heb"),
+            "ukr" => tr!(t, "shell-lang-ukr"),
             _ => code.to_owned(),
         }
     }

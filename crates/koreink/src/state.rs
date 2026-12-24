@@ -302,7 +302,18 @@ impl Koreink {
         let fractional_scale = FractionalScaleManagerState::new::<Koreink>(dh);
         let viewporter = ViewporterState::new::<Koreink>(dh);
         let mut seat = seat_state.new_wl_seat(dh, "seat0");
-        seat.add_keyboard(Default::default(), 600, 25)
+        // The layout for real keyboards, as Settings > Keyboard chose it (docs/15).
+        let layout = crate::tables::keyboard_layout();
+        let xkb = smithay::input::keyboard::XkbConfig {
+            layout: layout.as_deref().unwrap_or(""),
+            options: layout
+                .as_deref()
+                .filter(|l| l.contains(','))
+                .map(|_| "grp:alt_shift_toggle".to_owned()),
+            ..Default::default()
+        };
+        seat.add_keyboard(xkb, 600, 25)
+            .or_else(|_| seat.add_keyboard(Default::default(), 600, 25))
             .map_err(|e| StateError::Keyboard(e.to_string()))?;
         seat.add_pointer();
         seat.add_touch();
