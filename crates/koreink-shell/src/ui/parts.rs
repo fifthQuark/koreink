@@ -312,6 +312,10 @@ impl Ui {
         let more = self.icon_button("plus", &tr!(self.text, "shell-more", name = name));
         let v = label(value, &[]);
         v.set_accessible_role(gtk4::AccessibleRole::Status);
+        // Room for a short value such as 20%, centered, so steppers in rows one under another
+        // line up whatever their values; a longer value still gets the room it needs.
+        v.set_width_chars(4);
+        v.set_xalign(0.5);
         stepper.append(&less);
         stepper.append(&v);
         stepper.append(&more);
