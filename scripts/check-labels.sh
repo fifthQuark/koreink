@@ -12,11 +12,11 @@ trap 'rm -rf "$run"' EXIT
 export XDG_RUNTIME_DIR="$run" GSK_RENDERER=cairo
 chmod 0700 "$run"
 check() {
-    page=
-    [ "$1" = shell ] || page="--sample $1"
-    # shellcheck disable=SC2086 # $page is two words or none
+    which=
+    [ "$1" = shell ] || which="--sample $1"
+    # shellcheck disable=SC2086 # $which is two words or none
     "$bin/koreink" --backend headless --size 600x800 --socket "koreink-labels" \
-        -- "$bin/koreink-shell" $page --check-labels > "$run/log" 2>&1 &
+        -- "$bin/koreink-shell" $which --check-labels > "$run/log" 2>&1 &
     k=$!
     i=0
     # The shell quits by itself after the check; Kore Ink keeps running until stopped.
