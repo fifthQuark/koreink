@@ -417,6 +417,8 @@ shell-library-delete-title = למחוק את { $title } עכשיו?
 shell-library-delete-words = הקובץ יימחק ואי אפשר יהיה להחזיר אותו. המצב והאוספים שלו נשמרים.
 shell-library-delete-button = מחיקה
 shell-library-delete-notes = למחוק גם את ההערות וההדגשות של KOReader
+shell-library-delete-sync = להסיר גם מ־CrossPoint Sync
+shell-library-sync-failed = לא ניתן היה להגיע ל־CrossPoint Sync, ולכן הספר לא נמחק. כדאי לנסות שוב כשה־Wi-Fi פועל.
 shell-library-none-removed = אין ספרים שהוסרו.
 shell-library-removed-count = { $count ->
     [one] ספר אחד שהוסר

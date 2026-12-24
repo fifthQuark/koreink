@@ -745,6 +745,19 @@ impl Library {
         Ok(Some(dest))
     }
 
+    /// Where a removed book's file is kept until it is deleted.
+    pub fn removed_file(&self, fingerprint: &str) -> Result<Option<PathBuf>, LibraryError> {
+        let stored: Option<String> = self
+            .db
+            .query_row(
+                "SELECT stored FROM removed WHERE fingerprint = ?1",
+                [fingerprint],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(stored.map(PathBuf::from).filter(|p| p.is_file()))
+    }
+
     /// KOReader's notes for a removed book, if they are still beside where the book was: the
     /// `metadata.<format>.lua` file in the `.sdr` folder named after the book.
     pub fn removed_notes(&self, fingerprint: &str) -> Result<Option<PathBuf>, LibraryError> {
@@ -1149,6 +1162,14 @@ mod tests {
             lib.removed_notes(&a)?,
             Some(books.join("A.sdr/metadata.epub.lua"))
         );
+        let kept = lib
+            .removed_file(&a)?
+            .ok_or(std::io::Error::other("no kept file"))?;
+        assert!(
+            kept.starts_with(&store),
+            "the kept copy, not where the book was"
+        );
+        assert_eq!(std::fs::read(&kept)?, b"aaa");
         // Expiry never deletes notes.
         lib.expire_removed(now() + KEEP_REMOVED + 1)?;
         assert!(books.join("A.sdr/metadata.epub.lua").exists());

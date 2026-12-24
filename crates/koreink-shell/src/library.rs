@@ -103,6 +103,8 @@ struct Data {
     removed: Vec<Removed>,
     /// Removed books whose KOReader notes are still beside where they were.
     removed_with_notes: Vec<String>,
+    /// The reader is signed in to a sync server that can forget a book (CrossPoint Sync).
+    sync_can_forget: bool,
 }
 
 impl Data {
@@ -130,8 +132,9 @@ enum Change {
     Prefs(Prefs),
     Remove(String),
     BringBack(String),
-    /// Delete a removed book now, and its KOReader notes when the person ticked that.
-    Delete(String, bool),
+    /// Delete a removed book now, and its KOReader notes and its place on the sync server when
+    /// the person ticked those.
+    Delete(String, bool, bool),
 }
 
 /// Sort key in the person's language.
@@ -232,6 +235,8 @@ pub struct LibraryTab {
     typed: RefCell<String>,
     /// The book just removed, with its title, for the Undo line.
     note: RefCell<Option<(String, String)>>,
+    /// A line shown once on the removed books page, such as a sync server that did not answer.
+    said: RefCell<Option<String>>,
     /// Book lists as a list instead of covers, from Sort and filter.
     list: Cell<bool>,
     redraw: RefCell<Option<Rc<dyn Fn()>>>,
@@ -264,7 +269,32 @@ fn read_data(folders: &[PathBuf]) -> Result<Data, String> {
             .map(|r| r.book.fingerprint.clone())
             .collect(),
         removed: lib.removed().map_err(|e| e.to_string())?,
+        sync_can_forget: sync_can_forget(),
     })
+}
+
+/// What `apply` says when the sync server did not forget the book, so the page can say so.
+const SYNC_NOT_FORGOTTEN: &str = "sync"; // text-check: not for people (a marker)
+
+/// True when the reader is signed in to a sync server that can forget a book: its account file
+/// (`~/.config/koreink/reader-sync.conf`) has a key and `extended = true`.
+fn sync_can_forget() -> bool {
+    let Some(p) =
+        crate::settings::path().and_then(|p| p.parent().map(|d| d.join("reader-sync.conf")))
+    else {
+        return false;
+    };
+    let Ok(text) = std::fs::read_to_string(p) else {
+        return false;
+    };
+    let value = |key: &str| {
+        text.lines()
+            .filter_map(|l| l.split_once('='))
+            .find(|(k, _)| k.trim() == key)
+            .map(|(_, v)| v.trim().to_owned())
+            .unwrap_or_default()
+    };
+    !value("key").is_empty() && value("extended") == "true"
 }
 
 fn apply(change: Change) -> Result<(), String> {
@@ -287,7 +317,21 @@ fn apply(change: Change) -> Result<(), String> {
         Change::Prefs(p) => p.save(&mut lib),
         Change::Remove(fp) => lib.remove(&fp, &removed_store()),
         Change::BringBack(fp) => lib.bring_back(&fp).map(|_| ()),
-        Change::Delete(fp, notes) => lib.delete_removed(&fp, notes),
+        Change::Delete(fp, notes, sync) => {
+            if sync && let Ok(Some(file)) = lib.removed_file(&fp) {
+                // The reader keeps the sync account and knows the book's name there (docs/07).
+                // Asked before the file goes, since the name comes from the file.
+                let ok = std::process::Command::new("koreink-reader") // text-check: not for people (a program)
+                    .arg("--forget-from-sync")
+                    .arg(&file)
+                    .status()
+                    .is_ok_and(|s| s.success());
+                if !ok {
+                    return Err(SYNC_NOT_FORGOTTEN.to_owned());
+                }
+            }
+            lib.delete_removed(&fp, notes)
+        }
     }
     .map_err(|e| e.to_string())
 }
@@ -306,6 +350,7 @@ impl LibraryTab {
             again: Cell::new(false),
             typed: RefCell::new(String::new()),
             note: RefCell::new(None),
+            said: RefCell::new(None),
             list: Cell::new(false),
             redraw: RefCell::new(None),
         })
@@ -366,10 +411,15 @@ impl LibraryTab {
         let me = Rc::clone(self);
         glib::spawn_future_local(async move {
             if let Ok(Err(reason)) = gio::spawn_blocking(move || apply(change)).await {
-                eprintln!(
-                    "{}",
-                    tr!(me.text, "shell-library-cannot-change", reason = reason)
-                );
+                if reason == SYNC_NOT_FORGOTTEN {
+                    me.said
+                        .replace(Some(tr!(me.text, "shell-library-sync-failed")));
+                } else {
+                    eprintln!(
+                        "{}",
+                        tr!(me.text, "shell-library-cannot-change", reason = reason)
+                    );
+                }
             }
             me.refresh();
         });
@@ -1329,6 +1379,13 @@ impl LibraryTab {
                 notes.append(&b);
                 b
             });
+        // The same for CrossPoint Sync, which can forget a book on every device (D70).
+        let sync_tick = (what == Ask::Delete && data.sync_can_forget).then(|| {
+            let b = ui.check_row(&tr!(t, "shell-library-delete-sync"), "", false);
+            notes.add_css_class("ki-group");
+            notes.append(&b);
+            b
+        });
         let cancel = ui.button(&tr!(t, "shell-library-cancel"), false);
         let go = ui.button(&yes, true);
         let me = Rc::clone(self);
@@ -1352,7 +1409,10 @@ impl LibraryTab {
                 Ask::Delete => {
                     me.stack.borrow_mut().pop();
                     let with_notes = tick.as_ref().is_some_and(gtk4::ToggleButton::is_active);
-                    me.change(Change::Delete(fp.clone(), with_notes));
+                    let from_sync = sync_tick
+                        .as_ref()
+                        .is_some_and(gtk4::ToggleButton::is_active);
+                    me.change(Change::Delete(fp.clone(), with_notes, from_sync));
                 }
             }
             me.redraw();
@@ -1376,6 +1436,9 @@ impl LibraryTab {
         n: u32,
     ) {
         let t = &self.text;
+        if let Some(s) = self.said.borrow_mut().take() {
+            page.append(&ui.paragraph(&s));
+        }
         if data.removed.is_empty() {
             page.append(&ui.paragraph(&tr!(t, "shell-library-none-removed")));
             return;

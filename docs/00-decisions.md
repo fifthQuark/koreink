@@ -163,6 +163,11 @@ See `docs/07`.
 
 **D63. Fonts, 2026-12-24.** Settings > Fonts (docs/15) is built: Kore Ink's font, bold and text size (Small 90%, Normal, Large 115%, Larger 130%), and the font for books and articles with bold and "Offer this font to readers", with the readers listed as using it or their own setting. The lists show only installed fonts from docs/15, plus one chosen that is not in them. The offered font reaches the built-in reader through `theme.json`; a font chosen in the reader's menu still wins, and bold makes the reader's thickness steps start from bold. First start's font now sets this same font, so the two never disagree. Not yet: telling other apps through the settings portal (no portal exists yet, as for dark mode), "Add a font from a file", and "Other scripts". At Large and Larger, and in OpenDyslexic, the text size choices go under their label and the Fonts page leaves out the book sample, so the page still fits.
 
+**D70. Removing a book from CrossPoint Sync, 2026-12-24.** Asked for by the owner: Delete Now can also remove the book from CrossPoint Sync, the upgraded KOReader sync kept by the CrossPoint reader team.
+- A second tick box, "Also Remove from CrossPoint Sync", off unless ticked, shown only while the built-in reader is signed in to a server that can forget a book. The reader notes that when it signs in (`extended = true` in `reader-sync.conf`, set when the server answers `/api/v1/progress`). Plain KOReader sync has no way to forget a book, so it gets no box.
+- The reader keeps the account and the book's name on the server, so the shell runs `koreink-reader --forget-from-sync FILE` with the kept file before deleting it. The name comes from the file, so this has to happen first.
+- If the server cannot be reached, the book is not deleted and the Removed page says so once, so the person can try again with Wi-Fi on.
+
 **D69. Wi-Fi, 2026-12-24.** Choices made without the owner, so they can be changed.
 - Wi-Fi goes through NetworkManager's D-Bus interface only (CLAUDE.md). NetworkManager keeps the passwords and joins saved networks by itself; the shell switches Wi-Fi on and off, lists networks, joins one and forgets a saved one.
 - Quick settings starts with a Wi-Fi tile, shown only when the device has Wi-Fi. The bar shows the Wi-Fi icon while connected, as Top bar settings' "When on" would.

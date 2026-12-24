@@ -948,6 +948,10 @@ shell-library-delete-words = The file is deleted and cannot be brought back. Its
 shell-library-delete-button = Delete
 # Tick box in that message, shown only when KOReader has notes for the book. Off unless ticked.
 shell-library-delete-notes = Also Delete KOReader's Notes and Highlights
+# Tick box in that message, shown only when the reader is signed in to CrossPoint Sync. Off unless ticked.
+shell-library-delete-sync = Also Remove from CrossPoint Sync
+# Removed books page, when CrossPoint Sync could not be reached; the book was kept.
+shell-library-sync-failed = CrossPoint Sync could not be reached, so the book was not deleted. Try again when Wi-Fi is on.
 # Removed books list when there are none.
 shell-library-none-removed = No books are removed.
 # Heading of the removed books list.
