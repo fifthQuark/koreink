@@ -581,7 +581,9 @@ impl SettingsTab {
         } else {
             tr!(t, "shell-dict-to-words")
         };
-        page.append(&ui.paragraph(&what));
+        let what = ui.paragraph(&what);
+        what.set_size_request(width.max(1), -1);
+        page.append(&what);
         let (f, w) = self.dict_filter();
         let now = if from { f.clone() } else { w.clone() };
         let list = dict_download::list();
