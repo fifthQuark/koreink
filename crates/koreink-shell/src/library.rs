@@ -1464,6 +1464,10 @@ impl LibraryTab {
                 let words = gtk4::Box::new(gtk4::Orientation::Vertical, gap / 2);
                 words.set_hexpand(true);
                 words.set_valign(gtk4::Align::Center);
+                // The same room above and below as the cover has, so the title and the buttons
+                // keep clear of the row's lines.
+                words.set_margin_top(gap);
+                words.set_margin_bottom(gap);
                 let title = ui.heading(&r.book.title);
                 words.append(&title);
                 if let Ok(d) = glib::DateTime::from_unix_local(r.when)
