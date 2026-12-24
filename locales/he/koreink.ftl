@@ -1,0 +1,508 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Hebrew. A first translation by Claude, to be checked by a person who speaks Hebrew (docs/15).
+ctl-help =
+    koreinkctl שולט ב־Kore Ink שרץ עכשיו.
+
+    שימוש: koreinkctl <פקודה> [אפשרויות]
+
+    פקודות:
+      get-state                         הצגת הלוח, ההגדרות והחלונות
+      subscribe                         הצגתם שוב בכל פעם שהם משתנים
+      refresh                           ניקוי המסך כולו
+      set-color auto|off                שימוש בצבע, או התייחסות ללוח כאל גווני אפור
+      set-mode auto|quality|fast|fastest [--app ID]
+      set-tone natural|vivid|gray [--strength N] [--contrast N] [--app ID]
+      focus [ID]                        הבאת אפליקציה לקדמת המסך
+      close [ID]                        בקשה מאפליקציה להיסגר
+      home                              הצגת הבית
+      rotate [0|90|180|270]             סיבוב התמונה עם כיוון השעון, או ברבע סיבוב נוסף
+      shot FILE [--source|--simulated]  שמירת המסך כתמונת PNG
+      reading FILE                      מסירה ל־Kore Ink איזה ספר מוצג בקורא שבחזית
+    אפשרויות:
+      --help     הצגת הטקסט הזה
+      --version  הצגת הגרסה
+ctl-version = koreinkctl { $version }
+ctl-no-command = לא ניתנה פקודה. מה אפשר לעשות מופיע ב־“koreinkctl --help”.
+ctl-unknown-command = פקודה לא מוכרת: { $command }. מה אפשר לעשות מופיע ב־“koreinkctl --help”.
+adapter-epdd-help =
+    שימוש: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean]
+
+    מוסר לשירות הלוח epdd באיזה מצב משתמשת האפליקציה שבחזית, דרך ה־FIFO שלו
+    (‎/run/epd/app אלא אם ניתן --fifo). עם --clean, גם הפיכת דף, מעבר בין אפליקציות
+    ויקיצה מבקשים מ־epdd לנקות את המסך.
+adapter-epdd-unknown-option = אפשרות לא מוכרת: { $option }. האפשרויות מופיעות ב־“koreink-adapter-epdd --help”.
+ctl-needs-value = { $option } צריך ערך.
+ctl-bad-number = { $option } צריך מספר שלם בין 0 ל־100.
+ctl-unknown-option = אפשרות לא מוכרת: { $option }. האפשרויות מופיעות ב־“koreinkctl --help”.
+ctl-bad-arguments = ‏“{ $command }” קיבל ערכים שגויים. מה שהוא צריך מופיע ב־“koreinkctl --help”.
+ctl-no-runtime-dir = אי אפשר למצוא את Kore Ink: ‏XDG_RUNTIME_DIR לא מוגדר.
+ctl-not-running = Kore Ink לא פועל, או שאינו ב־{ $path }.
+ctl-lost = החיבור ל־Kore Ink נותק. { $reason }
+ctl-error-bad-request = Kore Ink לא הצליח לקרוא את הבקשה.
+ctl-error-unknown-command = הגרסה הזו של Kore Ink לא מכירה את הפקודה הזו.
+ctl-error-bad-value = Kore Ink דחה ערך בבקשה.
+ctl-error-not-yet = הגרסה הזו של Kore Ink עדיין לא יכולה לעשות את זה.
+ctl-error-no-window = אין חלון אפליקציה מתאים.
+ctl-error-no-shell = המעטפת של Kore Ink לא פועלת.
+ctl-error-failed = Kore Ink לא הצליח לעשות את זה.
+compositor-version = Kore Ink { $version }
+compositor-help =
+    koreink הוא המרכיב (compositor) של Kore Ink.
+
+    שימוש: koreink [אפשרויות] [--] [פקודה ...]
+
+    אם ניתנה פקודה, היא מופעלת בתוך Kore Ink.
+    אפשרויות:
+      --backend NAME   היכן להציג את המסך: headless, nested (חלון),
+                       kms (המסך של המכשיר), או bridge (תוכנת גשר
+                       להצגה, למכשירים בלי KMS)
+      --panel NAME     פרופיל לוח, כמו mono16, ‏cfa או palette6. בלעדיו,
+                       הפרופיל שמתאים למכשיר, או mono16
+      --size WxH       גודל המסך בפיקסלים ל־headless, כמו 1404x1872
+      --simulate       הצגה איך הלוח ייראה
+      --socket NAME    שם שקע Wayland לאפליקציות
+      --help           הצגת הטקסט הזה
+      --version        הצגת הגרסה
+compositor-needs-value = { $option } צריך ערך.
+compositor-unknown-option = אפשרות לא מוכרת: { $option }. האפשרויות מופיעות ב־“koreink --help”.
+compositor-bad-size = אי אפשר להשתמש בגודל “{ $value }”. יש לתת רוחב וגובה, כמו 1404x1872.
+compositor-unknown-backend = אין backend בשם “{ $backend }”.
+compositor-window-title = Kore Ink: { $panel }
+compositor-no-window = אי אפשר לפתוח חלון ל־Kore Ink: { $reason }
+compositor-no-screen = Kore Ink לא יכול להשתמש במסך של המכשיר: { $reason }
+compositor-waiting-bridge = ממתין שגשר ההצגה יתחבר…
+compositor-bad-bridge = אי אפשר להשתמש בגשר ההצגה: { $reason }
+compositor-no-runtime-dir = ‏XDG_RUNTIME_DIR לא מוגדר, ולכן אין ל־Kore Ink היכן לשים את השקעים שלו.
+compositor-cannot-read = אי אפשר לקרוא את { $path }.
+compositor-cannot-start = Kore Ink לא הצליח להתחיל: { $reason }
+compositor-control-in-use = Kore Ink לא הצליח להשתמש ב־{ $path }. האם הוא כבר פועל? ({ $reason })
+compositor-gestures-skipped = Kore Ink דילג על "{ $key }" ב־{ $path }, שאותו לא הבין.
+compositor-buttons-skipped = Kore Ink דילג על קובץ כפתורי הדפים { $path }, שאותו לא הבין.
+compositor-running = Kore Ink פועל. אפליקציות יכולות להתחבר עם WAYLAND_DISPLAY={ $socket }.
+compositor-cannot-run = אי אפשר להפעיל את { $command }: { $reason }
+compositor-stopped = Kore Ink נעצר: { $reason }
+adapter-help =
+    koreink-adapter-none הוא מתאם הרענון לבדיקות של Kore Ink.
+
+    שימוש: koreink-adapter-none [אפשרויות]
+
+    בלי אפשרויות הוא מציג כל רמז רענון ועונה עליו.
+    אפשרויות:
+      --present       פעולה כגשר הצגה ושמירת כל מסגרת כתמונת PNG
+      --size WxH      גודל הלוח ל־--present, כמו 1404x1872
+      --out DIR       תיקייה לתמונות
+      --socket PATH   שקע המתאמים של Kore Ink
+      --help          הצגת הטקסט הזה
+adapter-needs-value = { $option } צריך ערך.
+adapter-unknown-option = אפשרות לא מוכרת: { $option }. האפשרויות מופיעות ב־“koreink-adapter-none --help”.
+adapter-bad-size = אי אפשר להשתמש בגודל “{ $value }”. יש לתת רוחב וגובה, כמו 1404x1872.
+adapter-no-runtime-dir = אי אפשר למצוא את Kore Ink: ‏XDG_RUNTIME_DIR לא מוגדר.
+adapter-no-compositor = Kore Ink לא פועל, או שאינו ב־{ $path }.
+adapter-cannot-write = אי אפשר לכתוב את { $path }: { $reason }
+adapter-lost = החיבור ל־Kore Ink נותק: { $reason }
+shell-no-compositor = אין חיבור ל־Kore Ink. האם Kore Ink פועל?
+shell-compositor-gone = Kore Ink נעצר, ולכן גם המעטפת נעצרת.
+shell-action-failed = זה לא הצליח: { $reason }
+shell-not-saved = לא היה אפשר לשמור את ההגדרה: { $reason }
+shell-bar-title = הסרגל העליון
+shell-home-title = בית
+shell-no-apps = עדיין לא מותקנות אפליקציות.
+shell-app-cannot-start = לא היה אפשר להפעיל את { $app }: { $reason }
+shell-quick-title = הגדרות מהירות
+shell-unknown-option = אפשרות לא מוכרת: { $option }
+shell-missing-value = { $option } צריך ערך.
+shell-bad-value = { $option } לא יכול להיות “{ $value }”.
+shell-unknown-page = אין דף לדוגמה בשם “{ $page }”. אפשר להשתמש ב־list, ‏panel, ‏grid, ‏detail, ‏choice או message.
+shell-no-display = אי אפשר לפתוח את המסך. האם Kore Ink פועל?
+shell-no-icons = אי אפשר לטעון את הסמלים: { $error }
+shell-unnamed-control = לפקד הזה אין שם: { $control }
+shell-labels-checked = התוויות נבדקו: חסרות { $missing }.
+shell-sample-title = דף לדוגמה של Kore Ink
+shell-on = פועל
+shell-off = כבוי
+shell-next = הבא
+shell-previous = הקודם
+shell-page-of = { $page } מתוך { $pages }
+shell-back = חזרה
+shell-clock = ⁦{ $hours }:{ $minutes }⁩
+shell-home = בית
+shell-close-app = סגירה
+shell-keyboard = מקלדת
+shell-action-clean = ניקוי
+shell-action-rotate = סיבוב
+shell-percent = { $value }%
+shell-less = פחות: { $name }
+shell-more = יותר: { $name }
+shell-book-by = { $title }, מאת { $author }
+shell-quick-settings = הגדרות מהירות
+shell-tab-books = ספרים
+shell-tab-library = ספרייה
+shell-tab-catalog = קטלוג
+shell-tab-apps = אפליקציות
+shell-tab-settings = הגדרות
+shell-tile-wifi = Wi-Fi
+shell-tile-bluetooth = Bluetooth
+shell-tile-airplane = מצב טיסה
+shell-tile-color = צבע
+shell-tile-dark = מצב כהה
+shell-tile-fast = מצב מהיר
+shell-front-light = תאורה קדמית
+shell-warmth = חמימות
+sample-group-home = בית וקריאה
+sample-group-screen = מסך
+sample-row-home-page = דף הבית
+sample-value-book-list = רשימת ספרים
+sample-default-reader = קורא ברירת המחדל
+sample-reader-built-in = הקורא המובנה
+sample-row-book-folders = תיקיות ספרים
+sample-value-folders = { $count ->
+    [one] תיקייה אחת
+   *[other] { $count } תיקיות
+}
+sample-row-screen-modes = מצבי מסך
+sample-value-modes = מאוזן, טבעי
+sample-row-clean-every = ניקוי מלא כל
+sample-value-pages = { $count ->
+    [one] דף אחד
+   *[other] { $count } דפים
+}
+sample-action-clean = ניקוי
+sample-action-rotate = סיבוב
+sample-action-sleep = שינה
+sample-action-screen = מסך
+sample-book-1 = Salt Road
+sample-book-2 = North Light
+sample-book-3 = Field Notes
+sample-book-4 = Paper Birds
+sample-book-title = Low Tide
+sample-book-6 = Ninth Mile
+sample-book-7 = Letters to a Cartographer
+sample-book-8 = Glass Hill
+sample-author-1 = Tomas Vey
+sample-book-author = Ines Calloway
+sample-all-apps = כל האפליקציות
+sample-installing = מתקין, { $percent }%
+sample-app-browser = דפדפן
+sample-app-koreader = KOReader
+sample-app-dictionary = מילון
+sample-app-files = קבצים
+sample-app-stats = סטטיסטיקת קריאה
+sample-app-drawing = ציור
+sample-app-search = חיפוש
+sample-app-weather = מזג אוויר
+sample-book-details = פרטי הספר
+sample-book-file = EPUB, ‏1.4 MB
+sample-book-added = נוסף ב־18 בדצמבר 2026
+sample-read = קריאה
+sample-open-with = פתיחה בקורא אחר
+sample-row-series = סדרה
+sample-value-series = Tidewater, ספר 2
+sample-collections = אוספים
+sample-value-collections = קיץ, ים
+sample-row-status = מצב
+sample-value-finished = הסתיים
+sample-remove = הסרה מהמכשיר
+sample-format-epub = EPUB
+sample-format-pdf = PDF
+sample-format-comics = קומיקס
+sample-format-other = אחר
+sample-reader-built-in-note = פשוט ומהיר, לספרי EPUB
+sample-reader-koreader-note = הרבה פורמטים והגדרות מפורטות
+sample-ask-each-time = לשאול בכל פעם
+sample-ask-each-time-note = בחירה בכל פעם שנפתח ספר
+sample-find-readers = מציאת קוראים נוספים
+sample-new-collection = אוסף חדש
+sample-new-collection-words = ספרים שמוסיפים לאוסף מוצגים יחד בספרייה.
+sample-collection-name = שם
+sample-collection-hint = למשל קריאת קיץ
+sample-create = יצירה
+sample-cancel = ביטול
+cli-help =
+    inkmap-cli ממיר תמונה ללוח דיו אלקטרוני, כמו ש־Kore Ink עושה.
+
+    שימוש: inkmap-cli in.png out.png --panel PANEL [אפשרויות]
+
+    PANEL הוא קובץ פרופיל, או שם כמו mono16, ‏cfa או palette6.
+    אפשרויות:
+      --simulate         הצגה איך הלוח ייראה, במקום הערכים שנשלחים אליו
+      --fast             שתי רמות בלבד, כמו בזמן גלילה
+      --tone MODE        natural, ‏vivid או gray
+      --strength N       עוצמת הצבע, 0 עד 100. ‏50 לא משנה דבר
+      --contrast N       ניגודיות, 0 עד 100. ‏50 לא משנה דבר
+cli-usage = שימוש: inkmap-cli in.png out.png --panel PANEL. פרטים נוספים ב־“inkmap-cli --help”.
+cli-unknown-option = אפשרות לא מוכרת: { $option }. האפשרויות מופיעות ב־“inkmap-cli --help”.
+cli-bad-number = { $option } צריך מספר שלם בין 0 ל־100.
+cli-bad-tone = ‏--tone צריך natural, ‏vivid או gray.
+profile-not-found = לא נמצא פרופיל לוח בשם “{ $name }”.
+cli-cannot-read = אי אפשר לקרוא את { $path }.
+cli-cannot-write = אי אפשר לכתוב את { $path }.
+cli-bad-png = { $path } אינו תמונת PNG שאפשר לקרוא.
+profile-problem = בפרופיל הלוח { $path } יש בעיה: { $problem }
+profile-problem-line = בפרופיל הלוח { $path } יש בעיה בשורה { $line }: { $problem }
+profile-too-large = הקובץ גדול מדי.
+profile-bad-line = השורה הזו אינה הגדרה.
+profile-bad-section = שם המקטע לא נסגר ב־“]”.
+profile-bad-value = אי אפשר לקרוא את הערך של “{ $key }”.
+profile-repeated = ‏“{ $key }” מוגדר פעמיים.
+profile-missing = ‏“{ $key }” חסר.
+profile-out-of-range = הערך של “{ $key }” מחוץ לטווח.
+profile-no-out = הדיו “{ $ink }” צריך ערך “out.{ $ink }”.
+profile-singular = הצבעים האדום, הירוק והכחול דומים מדי זה לזה.
+opds-field-url = כתובת הקטלוג
+opds-field-title = שם (לא חובה)
+opds-field-user = שם משתמש, אם צריך
+opds-field-password = סיסמה
+opds-field-plain = שליחת הסיסמה בלי הצפנה. רק ברשת שלך.
+opds-action-remove = הסרת הקטלוג
+opds-progress-reading = קורא את הקטלוג
+opds-progress-download = מוריד
+opds-error-offline = אין חיבור לקטלוג. כדאי לבדוק את הרשת ולנסות שוב.
+opds-error-sign-in = הקטלוג דורש כניסה, או שלא קיבל אותה.
+opds-error-not-found = זה כבר לא נמצא בקטלוג.
+opds-error-gone = זה הוסר מהקטלוג.
+opds-error-server = בקטלוג הייתה בעיה ({ $code }). כדאי לנסות שוב מאוחר יותר.
+opds-error-too-big = הקטלוג שלח יותר ממה שאפשר לקרוא.
+opds-error-redirects = הקטלוג העביר את הבקשה יותר מדי פעמים.
+opds-error-certificate = תעודת האבטחה של הקטלוג לא התקבלה.
+opds-error-not-feed = הכתובת הזו אינה קטלוג OPDS.
+opds-error-address = יש להקליד כתובת אינטרנט, כמו https://books.example.org/opds.
+opds-error-plain-password = הקטלוג הזה לא משתמש בהצפנה, ולכן הסיסמה תישלח בגלוי. כדאי להשתמש בכתובת שמתחילה ב־https://.
+opds-error-already = הקטלוג הזה כבר נוסף.
+opds-error-too-many = אי אפשר להוסיף עוד קטלוגים. קודם צריך להסיר אחד.
+opds-error-save = לא היה אפשר לשמור. ייתכן שהמכשיר מלא.
+opds-error-unknown = כדי לראות את זה צריך לפתוח את הקטלוג שוב.
+opds-error-no-search = אי אפשר לחפש באף אחד מהקטלוגים שלך.
+opds-error-no-cover = לספר הזה אין תמונה.
+opds-error-no-file = לספר הזה אין קובץ שאפשר לקרוא כאן.
+opds-error-not-book = הקטלוג שלח משהו שאינו הספר הזה.
+opds-error-other = משהו השתבש בקטלוג.
+shell-catalog-search = חיפוש בכל המקורות
+shell-catalog-sources = מקורות
+shell-catalog-add-source = הוספת מקור
+shell-catalog-kind-opds = קטלוג OPDS
+shell-catalog-none = עדיין אין קטלוגים. אפשר להוסיף אחד כדי להשיג ספרים.
+shell-catalog-wait = רגע…
+shell-catalog-stopped = המקור הזה הפסיק לעבוד.
+shell-catalog-again = לנסות שוב
+shell-catalog-empty = אין כאן כלום.
+shell-catalog-not-found = לא נמצא דבר עבור “{ $query }”.
+shell-catalog-add-title = הוספת קטלוג
+shell-catalog-add = הוספה
+shell-catalog-unfenced = במכשיר הזה קטלוגים פועלים בלי גדר, כך שהם יכולים לקרוא את הקבצים שלך. הרשת שקטלוג אומר שהוא משתמש בה לא נבדקת.
+shell-catalog-code = במכשיר אחר, יש להיכנס ל־{ $url } ולהקליד { $code }.
+shell-catalog-download = הורדה
+shell-catalog-saved = נשמר בספרים שלך.
+shell-catalog-open = פתיחה
+shell-catalog-cannot-save = לא היה אפשר לשמור את הספר: { $reason }
+shell-catalog-not-book = המקור שלח משהו שאינו ספר.
+shell-catalog-format = פורמט
+shell-catalog-series = { $series }, ספר { $number }
+shell-catalog-size = { $megabytes } MB
+shell-no-control = לא מוצג פקד בשם “{ $name }”.
+shell-books-continue = המשך
+shell-books-continue-book = להמשיך את { $title }
+shell-books-recent = אחרונים
+shell-books-newest = ספרים חדשים
+shell-books-empty = עדיין אין ספרים. אפשר להעתיק ספרים לתיקייה Books בתיקיית הבית, או להשיג אותם מהקטלוג.
+shell-books-cannot-read = לא היה אפשר לקרוא את הספרים: { $reason }
+shell-books-cannot-open = לא היה אפשר לפתוח את { $title }: { $reason }
+shell-books-library = { $count ->
+    [one] ספר אחד
+   *[other] { $count } ספרים
+}
+shell-library-view-title = כותר
+shell-library-view-author = מחבר
+shell-library-view-series = סדרה
+shell-library-view-collections = אוספים
+shell-library-view-opened = נפתחו
+shell-library-books = { $count ->
+    [one] ספר אחד
+   *[other] { $count } ספרים
+}
+shell-library-authors = { $count ->
+    [one] מחבר אחד
+   *[other] { $count } מחברים
+}
+shell-library-series-count = { $count ->
+    [one] סדרה אחת
+   *[other] { $count } סדרות
+}
+shell-library-collections-count = { $count ->
+    [one] אוסף אחד
+   *[other] { $count } אוספים
+}
+shell-library-last-opened = נפתח לאחרונה
+shell-library-search = חיפוש
+shell-library-search-field = חיפוש לפי כותר, מחבר, סדרה או אוסף
+shell-library-search-none = אין ספרים מתאימים.
+shell-library-no-author = ללא מחבר
+shell-library-no-series = לא בסדרה
+shell-library-read-of = נקראו { $read } מתוך { $count }
+shell-library-series-about-by = סדרה מאת { $author }. { $count ->
+    [one] ספר אחד
+   *[other] { $count } ספרים
+}, נקראו { $read }.
+shell-library-series-about = { $count ->
+    [one] ספר אחד
+   *[other] { $count } ספרים
+}, נקראו { $read }.
+shell-library-series-note = הסדרות נלקחות מהפרטים שבכל ספר.
+shell-library-new-collection = אוסף חדש
+shell-library-new-collection-words = ספרים שמוסיפים לאוסף מוצגים יחד בספרייה.
+shell-library-collection-name = שם
+shell-library-collection-hint = למשל קריאת קיץ
+shell-library-create = יצירה
+shell-library-cancel = ביטול
+shell-library-in-collections = ‏{ $title } נמצא באוספים האלה.
+shell-library-no-collections = עדיין אין אוספים.
+shell-library-collections-note = אוספים הם קבוצות משלך. ספר יכול להיות בהרבה אוספים. הם לא משנים את הסדרה שלו.
+shell-library-book-details = פרטי הספר
+shell-library-read = קריאה
+shell-library-open-with = פתיחה בקורא אחר
+shell-library-readers = קוראים
+shell-library-no-readers = אף אפליקציה מותקנת לא פותחת קבצים מהסוג הזה.
+shell-library-format-size = { $format }, ‏{ $megabytes } MB
+shell-library-added = נוסף ב־{ $date }
+shell-library-row-series = סדרה
+shell-library-series-book = { $series }, ספר { $number }
+shell-library-row-collections = אוספים
+shell-library-in-none = אין
+shell-library-row-status = מצב
+shell-status-not-started = טרם התחיל
+shell-status-reading = בקריאה
+shell-status-paused = מושהה
+shell-status-finished = הסתיים
+shell-status-did-not-finish = לא הושלם
+shell-library-cannot-change = לא היה אפשר לשנות את הספרייה: { $reason }
+shell-library-sort-filter = מיון וסינון
+shell-library-sort-by = מיון לפי
+shell-library-sort-title = כותר
+shell-library-sort-author = מחבר
+shell-library-sort-author-note = שם משפחה קודם
+shell-library-sort-series = סדרה
+shell-library-sort-series-note = ואז מספר הספר
+shell-library-sort-opened = נפתח לאחרונה
+shell-library-sort-added = תאריך הוספה
+shell-library-sort-year = שנת הוצאה
+shell-library-order = סדר
+shell-library-a-to-z = א עד ת
+shell-library-z-to-a = ת עד א
+shell-library-newest-first = החדשים קודם
+shell-library-oldest-first = הישנים קודם
+shell-library-look = תצוגה
+shell-library-covers = עטיפות
+shell-library-list = רשימה
+shell-library-show-only = להציג רק
+shell-library-filter-status = מצב
+shell-library-filter-format = פורמט
+shell-library-filter-language = שפה
+shell-library-all = הכול
+shell-library-removed = הוסרו
+shell-library-showing = מוצג: { $what }
+shell-library-remove = הסרה מהמכשיר
+shell-library-remove-title = להסיר את { $title }?
+shell-library-remove-words = הוא נשמר 30 יום, כך שאפשר להחזיר אותו. ההערות, המקום והמצב שלו נשמרים.
+shell-library-remove-button = הסרה
+shell-library-removed-note = { $title } הוסר.
+shell-library-undo = ביטול
+shell-library-removed-on = הוסר ב־{ $date }
+shell-library-bring-back = החזרה
+shell-library-delete-now = מחיקה עכשיו
+shell-library-delete-title = למחוק את { $title } עכשיו?
+shell-library-delete-words = הקובץ יימחק ואי אפשר יהיה להחזיר אותו. ההערות והמצב שלו נשמרים.
+shell-library-delete-button = מחיקה
+shell-library-none-removed = אין ספרים שהוסרו.
+shell-library-removed-count = { $count ->
+    [one] ספר אחד שהוסר
+   *[other] { $count } ספרים שהוסרו
+}
+shell-language-name = עברית
+shell-settings-home-reading = בית וקריאה
+shell-settings-screen = מסך
+shell-settings-device = המכשיר הזה
+shell-settings-default-reader = קורא ברירת המחדל
+shell-settings-book-folders = תיקיות ספרים
+shell-settings-folders-count = { $count ->
+    [one] תיקייה אחת
+   *[other] { $count } תיקיות
+}
+shell-settings-dark = מצב כהה
+shell-settings-language = שפה
+shell-settings-storage = אחסון ושעה
+shell-settings-about = אודות
+shell-settings-version = גרסה { $version }
+shell-settings-format-epub = EPUB
+shell-settings-format-pdf = PDF
+shell-settings-format-comics = קומיקס
+shell-settings-format-other = אחר
+shell-settings-folder-main = ספרים שהורדו נכנסים לכאן
+shell-settings-folder-missing = לא נמצאת כרגע
+shell-settings-folder-remove = הסרה
+shell-settings-folder-remove-named = הסרת { $folder }
+shell-settings-folder-add = הוספת תיקייה
+shell-settings-folders-note = ספרים בתיקיות האלה ובתיקיות שבתוכן מוצגים בספרים ובספרייה. הסרת תיקייה כאן משאירה את הקבצים שלה במקומם.
+shell-settings-folder-home = תיקיית הבית
+shell-settings-folder-use = להשתמש בתיקייה הזו
+shell-settings-folder-none-inside = אין תיקיות בתוך התיקייה הזו.
+shell-settings-language-note = ‏Kore Ink יתחיל מחדש בשפה שבחרת. אפליקציות ישתמשו בה בפעם הבאה שייפתחו.
+shell-settings-storage-heading = אחסון
+shell-settings-free = פנוי
+shell-settings-size = גודל
+shell-settings-time-heading = שעה
+shell-settings-time = תאריך ושעה
+shell-settings-zone = אזור זמן
+shell-settings-time-note = השעה נקבעת על ידי המערכת. היא מתעדכנת מעצמה כשהמכשיר מתחבר לאינטרנט.
+shell-settings-gb = { $size } GB
+shell-settings-gb-tenths = { $whole }.{ $tenths } GB
+shell-settings-mb = { $size } MB
+shell-settings-about-name = Kore Ink
+shell-credits-title = רישיונות וקרדיטים
+shell-credits-intro = ‏Kore Ink היא תוכנה חופשית, ברישיון MIT או Apache 2.0. היא נשענת על העבודה של המיזמים האלה. תודה.
+shell-credits-save = שמירת הכול כקובץ
+shell-credits-saved = נשמר בשם { $file }.
+shell-credits-mit-apache = MIT או Apache 2.0
+shell-credits-version = גרסה
+shell-credits-website = אתר
+shell-credits-koreink = הממשק הזה
+shell-credits-smithay = מצייר ומנהל את המסך
+shell-credits-gtk = כפתורים, רשימות וטקסט
+shell-credits-layer-shell = הסרגל העליון וההגדרות המהירות מעל אפליקציות
+shell-credits-phosphor = כל הסמלים
+shell-credits-atkinson = הגופן של Kore Ink
+shell-credits-literata = גופן לספרים
+shell-credits-noto-cjk = טקסט בסינית, יפנית וקוריאנית
+shell-credits-reader = דפי הספר בקורא המובנה
+shell-credits-koreader = הרבה פורמטים והגדרות מפורטות
+shell-credits-squeekboard = מקלדת על המסך
+shell-setup-step-count = שלב { $step } מתוך { $steps }
+shell-setup-tour-count = סיור, { $slide } מתוך { $slides }
+shell-setup-skip = דילוג
+shell-setup-skip-hold = לחיצה ארוכה מדלגת על הכול.
+shell-setup-back = חזרה
+shell-setup-next = הבא
+shell-setup-start-reading = להתחיל לקרוא
+shell-setup-language-title = בחירת שפה
+shell-setup-language-words = אפשר לשנות כל דבר כאן אחר כך בהגדרות.
+shell-setup-catalogs-title = מאיפה מגיעים הספרים שלך?
+shell-setup-catalogs-words = כדאי להפעיל את מה שבשימוש. אפשר להוסיף עוד בקטלוג.
+shell-setup-free-books = ספרים חינם
+shell-setup-free-books-note = נחלת הכלל, בלי חשבון
+shell-setup-own-server = השרת שלי
+shell-setup-own-server-note = כתובת OPDS
+shell-setup-comfort-title = שיהיה נוח
+shell-setup-comfort-words = כך ייראו הספרים שלך.
+shell-setup-sample = השעון שמעל משרד הנמל פיגר כבר אחת עשרה שנים, ואיש בעיירה לא הסכים לשמוע על תיקונו. סירות יצאו לפיו. ילדים נקראו הביתה לפיו. כשמנהלת הנמל החדשה עלתה במדרגות ובידה מפתח, כל הרציף יצא לראות.
+shell-setup-text-size = גודל הטקסט
+shell-setup-points = { $size } נק׳
+shell-setup-font = גופן
+shell-setup-look = מראה
+shell-setup-light = בהיר
+shell-setup-dark = כהה
+shell-tour-home = בית
+shell-tour-home-words = ב„ספרים“ מופיע מה שקוראים עכשיו. ב„ספרייה“ כל הספרים שלך, ממוינים כרצונך.
+shell-tour-settings = הגדרות
+shell-tour-settings-words = גלגל השיניים בסוף הלשוניות פותח את ההגדרות.
+shell-tour-quick = הגדרות מהירות
+shell-tour-quick-words = הקשה על הסרגל העליון. מצב כהה והגדרות המסך נמצאים שם.
+shell-tour-reading = תפריט הקריאה
+shell-tour-reading-words = הקשה באמצע הדף. הניווט למעלה. מראה הדף למטה.
