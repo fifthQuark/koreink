@@ -80,7 +80,14 @@ impl Shell {
         }
         let ui = Ui::new(
             text.clone(),
-            Rc::new(tokens(&start, saved.dark)),
+            Rc::new(tokens(
+                &start,
+                saved.dark,
+                &settings_path
+                    .as_deref()
+                    .map(crate::fonts::Fonts::load)
+                    .unwrap_or_default(),
+            )),
             start.px_per_mm,
         );
         let bar = layer_window(app, &tr!(text, "shell-bar-title"), "koreink-bar");
@@ -109,6 +116,13 @@ impl Shell {
             open: Cell::new(false),
         });
         shell.restyle();
+        // Settings > Fonts changes the look.
+        let weak = Rc::downgrade(&shell);
+        shell.home.settings().on_look_changed(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                s.restyle();
+            }
+        }));
         // Settings > Dark mode is the same switch as the quick settings tile.
         let now = Rc::downgrade(&shell);
         let set = Rc::downgrade(&shell);
@@ -221,9 +235,14 @@ impl Shell {
         }
     }
 
-    /// Work the tokens out again and apply them, after a change of dark mode.
+    /// Work the tokens out again and apply them, after a change of dark mode or fonts.
     fn restyle(&self) {
-        let tokens = Rc::new(tokens(&self.start, self.settings.get().dark));
+        let fonts = self
+            .settings_path
+            .as_deref()
+            .map(crate::fonts::Fonts::load)
+            .unwrap_or_default();
+        let tokens = Rc::new(tokens(&self.start, self.settings.get().dark, &fonts));
         let old = self.css.borrow_mut().take();
         let css = crate::ui::apply_theme(&self.display, &tokens, old.as_ref());
         *self.css.borrow_mut() = Some(css);
@@ -447,15 +466,17 @@ fn send(text: &Text, cmd: &serde_json::Value) {
     }
 }
 
-fn tokens(start: &Start, dark: bool) -> theme::Tokens {
+fn tokens(start: &Start, dark: bool, fonts: &crate::fonts::Fonts) -> theme::Tokens {
     let screen = theme::Screen {
         px_per_mm: start.px_per_mm,
-        text_scale: 1.0,
+        text_scale: fonts.text_size.scale(),
         dark,
         mono: start.mono,
         two_levels: false,
     };
-    theme::tokens(&theme::Theme::plain(), &screen, &theme::Monitor)
+    let mut t = theme::tokens(&theme::Theme::plain(), &screen, &theme::Monitor);
+    fonts.apply(&mut t);
+    t
 }
 
 /// A window made into a layer surface across the top edge.

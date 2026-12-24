@@ -6,6 +6,7 @@
 pub mod books;
 pub mod catalog;
 pub mod control;
+pub mod fonts;
 pub mod home;
 pub mod launch;
 pub mod library;

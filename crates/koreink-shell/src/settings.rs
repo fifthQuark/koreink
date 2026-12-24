@@ -117,6 +117,13 @@ pub fn flag(path: &Path, key: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// A true or false setting, or `default` when it is missing.
+pub fn flag_or(path: &Path, key: &str, default: bool) -> bool {
+    read(path)
+        .and_then(|d| d.get(key).and_then(toml_edit::Item::as_bool))
+        .unwrap_or(default)
+}
+
 /// Save a true or false setting.
 pub fn save_flag(path: &Path, key: &str, value: bool) -> std::io::Result<()> {
     change(path, |doc| doc[key] = toml_edit::value(value))

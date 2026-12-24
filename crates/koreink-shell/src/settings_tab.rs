@@ -13,6 +13,8 @@ use gtk4::gio;
 use gtk4::prelude::*;
 use koreink_text::{Text, tr};
 
+mod fonts_page;
+
 use crate::licenses::{self, Component};
 use crate::sources;
 use crate::ui::{Choice, Footer, Group, Ui};
@@ -104,6 +106,10 @@ enum Screen {
     Folders,
     /// Choosing a folder to add, showing `dir`, or the places to start from when `None`.
     Pick { dir: Option<PathBuf>, page: u32 },
+    /// Fonts.
+    Fonts,
+    /// One of the two font lists.
+    Font(fonts_page::Which),
     /// The interface language.
     Language,
     /// Storage and time.
@@ -137,6 +143,8 @@ pub struct SettingsTab {
     dark: RefCell<Option<DarkSwitch>>,
     /// Called after the book folders change.
     folders_changed: RefCell<Option<Rc<dyn Fn()>>>,
+    /// Called after the fonts change, to restyle the shell.
+    look_changed: RefCell<Option<Rc<dyn Fn()>>>,
     /// A line shown once, such as why a change was not saved.
     note: RefCell<Option<String>>,
     /// Asked once, when a page first needs it.
@@ -165,6 +173,7 @@ impl SettingsTab {
             redraw: RefCell::new(None),
             dark: RefCell::new(None),
             folders_changed: RefCell::new(None),
+            look_changed: RefCell::new(None),
             note: RefCell::new(None),
             languages: RefCell::new(None),
             credits: RefCell::new(None),
@@ -194,6 +203,11 @@ impl SettingsTab {
     /// `f` runs after the book folders change.
     pub fn on_folders_changed(&self, f: Rc<dyn Fn()>) {
         self.folders_changed.replace(Some(f));
+    }
+
+    /// `f` runs after the fonts change, and draws the page again.
+    pub fn on_look_changed(&self, f: Rc<dyn Fn()>) {
+        self.look_changed.replace(Some(f));
     }
 
     /// True when a page under the list is shown.
@@ -275,6 +289,8 @@ impl SettingsTab {
             Some(Screen::Pick { dir, page: n }) => {
                 self.pick_page(ui, &page, dir.as_deref(), n, width, height);
             }
+            Some(Screen::Fonts) => self.fonts_page(ui, &page),
+            Some(Screen::Font(which)) => self.font_page(ui, &page, which),
             Some(Screen::Language) => self.language_page(ui, &page),
             Some(Screen::Storage) => self.storage_page(ui, &page),
             Some(Screen::About) => self.about_page(ui, &page),
@@ -333,6 +349,14 @@ impl SettingsTab {
                 rows: vec![row.upcast()],
             });
         }
+
+        // Text and size.
+        let b = ui.row(&tr!(t, "shell-settings-fonts"), &self.fonts().ui_font, true);
+        self.opens(&b, Screen::Fonts);
+        groups.push(Group {
+            heading: Some(tr!(t, "shell-settings-text-size")),
+            rows: vec![b.upcast()],
+        });
 
         // This device.
         let mut rows: Vec<gtk4::Widget> = Vec::new();

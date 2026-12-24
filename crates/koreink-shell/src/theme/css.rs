@@ -56,7 +56,12 @@ pub fn css(t: &Tokens) -> String {
         .as_deref()
         .map(|f| format!("font-family: \"{f}\";")) // text-check: not for people (stylesheet)
         .unwrap_or_default();
-    let heading = if t.bold_headings { 700 } else { 400 };
+    let heading = if t.bold_headings || t.bold_text {
+        700
+    } else {
+        400
+    };
+    let weight = if t.bold_text { 700 } else { 400 };
     let edge = |sides: Sides| border(t, sides, &line);
     let radius = t.corner;
     // Cut corners need a generated border-image (docs/11); until then they are drawn square.
@@ -92,8 +97,8 @@ pub fn css(t: &Tokens) -> String {
         "/* Kore Ink theme: {name}. Generated from theme tokens; do not edit. */
 * {{ transition: none; animation: none; box-shadow: none; text-shadow: none; outline-style: none; background-image: none; }}
 *:focus-visible {{ outline: {focus}px solid {fg}; outline-offset: -{focus}px; }}
-window.koreink, window.koreink .ki-page {{ background-color: {bg}; color: {fg}; font-size: {body}px; {font} }}
-window.koreink button, window.koreink entry {{ color: {fg}; font-weight: 400; }}
+window.koreink, window.koreink .ki-page {{ background-color: {bg}; color: {fg}; font-size: {body}px; font-weight: {weight}; {font} }}
+window.koreink button, window.koreink entry {{ color: {fg}; font-weight: {weight}; }}
 .ki-page {{ padding: 0 {margin}px {margin}px {margin}px; }}
 .ki-title-row {{ {title_edge} border-radius: {radius}px; min-height: {touch}px; font-size: {title}px; {title_shade} }}
 .ki-title-row > label {{ font-weight: {heading}; }}
@@ -280,6 +285,9 @@ pub fn json(t: &Tokens) -> String {
         "shadow": t.shadow.word(),
         "font": t.font,
         "bold_headings": t.bold_headings,
+        "bold_text": t.bold_text,
+        "reading_font": t.reading_font,
+        "reading_bold": t.reading_bold,
         "icons": t.icons,
     });
     serde_json::to_string_pretty(&v).unwrap_or_default()

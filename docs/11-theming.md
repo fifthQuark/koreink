@@ -139,7 +139,7 @@ There is no theme store. Themes are not plugins and not apps: they are data file
 - **Settings > Screen > Theme**: a Choice page with a live sample of a button, a row, a selected row
   and a cover. Below it, Customize lets people change corners, borders and shading, saved as their
   own theme.
-- The current tokens are also written to `~/.cache/koreink/theme.json`, and the stylesheet to `~/.cache/koreink/koreink.css`, each time they change, so the built-in reader can match. The reader uses the same `ki-` classes.
+- The current tokens are also written to `~/.cache/koreink/theme.json`, and the stylesheet to `~/.cache/koreink/koreink.css`, each time they change, so the built-in reader can match. The reader uses the same `ki-` classes. `theme.json` also carries the font for books offered in Settings > Fonts, as `reading_font` (`null` when it is not offered) and `reading_bold` (`docs/15`).
   Other apps keep their own look.
 
 ## Acceptance checks

@@ -460,7 +460,9 @@ impl Setup {
     fn comfort(self: &Rc<Self>, ui: &Ui, content: &gtk4::Box, width: i32) {
         let t = &self.text;
         let conf = reader_conf();
-        let look = conf.as_deref().map(ReaderLook::read).unwrap_or_default();
+        let mut look = conf.as_deref().map(ReaderLook::read).unwrap_or_default();
+        // The font is Settings > Fonts' font for books, which the built-in reader follows.
+        look.font = self.settings.fonts().book_font;
         // The sample, as the built-in reader would set it on this screen.
         let sample = ui.paragraph(&tr!(t, "shell-setup-sample"));
         sample.set_size_request(width - ui.tokens.row_padding as i32 * 2, -1);
@@ -581,12 +583,25 @@ impl Setup {
         row
     }
 
-    /// Change the look of books for all books, in the built-in reader's file.
+    /// Change the look of books for all books: the size in the built-in reader's file, the font
+    /// in Settings > Fonts.
     fn change_look(self: &Rc<Self>, f: impl FnOnce(&mut ReaderLook)) {
         let Some(file) = reader_conf() else { return };
         let mut look = ReaderLook::read(&file);
+        look.font = self.settings.fonts().book_font;
+        let before = look.font.clone();
         f(&mut look);
-        if let Err(e) = look.write(&file) {
+        let mut saved = look.write(&file);
+        if look.font != before
+            && let Some(path) = crate::settings::path()
+        {
+            let mut fonts = crate::fonts::Fonts::load(&path);
+            fonts.book_font = look.font.clone();
+            saved = saved.and(fonts.save(&path));
+            // Readers that follow the offered font see the new one.
+            self.settings.fonts_changed();
+        }
+        if let Err(e) = saved {
             self.note.replace(Some(tr!(
                 self.text,
                 "shell-not-saved",
@@ -665,7 +680,7 @@ fn reader_conf() -> Option<PathBuf> {
 pub struct ReaderLook {
     /// Text size in points.
     pub size: u32,
-    /// Font for books.
+    /// Font for books, kept in Settings > Fonts rather than the reader's file.
     pub font: String,
 }
 
@@ -690,33 +705,26 @@ impl ReaderLook {
                 continue;
             };
             let v = v.trim();
-            match k.trim() {
-                "copt_font_size" => {
-                    if let Some(n) = v.parse::<f64>().ok().filter(|n| n.is_finite()) {
-                        #[expect(
-                            clippy::cast_possible_truncation,
-                            clippy::cast_sign_loss,
-                            reason = "clamped"
-                        )]
-                        let n = n
-                            .round()
-                            .clamp(f64::from(*SIZES.start()), f64::from(*SIZES.end()))
-                            as u32;
-                        look.size = n;
-                    }
-                }
-                "font_face" => {
-                    if let Some(f) = v.strip_prefix('"').and_then(|v| v.strip_suffix('"')) {
-                        look.font = f.replace("\\\"", "\"").replace("\\\\", "\\");
-                    }
-                }
-                _ => {}
+            if k.trim() == "copt_font_size"
+                && let Some(n) = v.parse::<f64>().ok().filter(|n| n.is_finite())
+            {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "clamped"
+                )]
+                let n = n
+                    .round()
+                    .clamp(f64::from(*SIZES.start()), f64::from(*SIZES.end()))
+                    as u32;
+                look.size = n;
             }
         }
         look
     }
 
-    /// Write these two settings into `file`, keeping its other lines.
+    /// Write the size into `file`, keeping its other lines. A font for all books from an earlier
+    /// first start is taken out, so the reader follows Settings > Fonts.
     pub fn write(&self, file: &Path) -> std::io::Result<()> {
         let old = std::fs::read_to_string(file).unwrap_or_default();
         let mut lines: Vec<String> = old
@@ -728,10 +736,6 @@ impl ReaderLook {
             .map(str::to_owned)
             .collect();
         lines.push(format!("copt_font_size = {}", self.size)); // text-check: not for people (a settings file)
-        lines.push(format!(
-            "font_face = \"{}\"", // text-check: not for people (a settings file)
-            self.font.replace('\\', "\\\\").replace('"', "\\\"")
-        ));
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir)?;
         }
@@ -764,7 +768,7 @@ mod tests {
             font: "Bitter".into(),
         };
         look.write(&f).unwrap();
-        assert_eq!(ReaderLook::read(&f), look);
+        assert_eq!(ReaderLook::read(&f).size, 14);
         let text = std::fs::read_to_string(&f).unwrap();
         assert!(text.contains("copt_line_spacing = 120") && text.contains("# by the reader"));
         assert_eq!(text.matches("copt_font_size").count(), 1);

@@ -972,6 +972,56 @@ shell-settings-folders-count = { $count ->
 shell-settings-dark = Dark mode
 # Settings row and page title: the interface language.
 shell-settings-language = Language
+# Settings list: the group with fonts and the size of everything.
+shell-settings-text-size = Text and size
+# Settings list: the row that opens the Fonts page. Its value is Kore Ink's font.
+shell-settings-fonts = Fonts
+# Fonts page: title.
+shell-fonts-title = Fonts
+# Fonts page: heading of the group for Kore Ink's own text.
+shell-fonts-koreink = Kore Ink
+# Fonts page: the row that opens a list of fonts.
+shell-fonts-font = Font
+# Fonts page: switch that makes text bold.
+shell-fonts-bold = Bold text
+# Fonts page: the bold switch for books, named for screen readers.
+shell-fonts-book-bold = Bold text for books
+# Fonts page: row with the sizes of Kore Ink's text.
+shell-fonts-text-size = Text size
+# Fonts page: a text size, 90%.
+shell-fonts-small = Small
+# Fonts page: the usual text size.
+shell-fonts-normal = Normal
+# Fonts page: a text size, 115%.
+shell-fonts-large = Large
+# Fonts page: a text size, 130%.
+shell-fonts-larger = Larger
+# Fonts page: heading of the group for the font of books and articles.
+shell-fonts-books = Books and articles
+# Fonts page: switch that tells readers which font to use for books.
+shell-fonts-offer = Offer this font to readers
+# Fonts page: heading of the list of installed readers.
+shell-fonts-readers = Readers
+# Fonts page: beside a reader that uses the font chosen here.
+shell-fonts-uses-this = Uses this font
+# Fonts page: beside a reader that has its own font setting.
+shell-fonts-uses-own = Uses its own setting
+# Title of the list of fonts for Kore Ink.
+shell-fonts-ui-title = Font for Kore Ink
+# Font list for Kore Ink: a sample line in the chosen font, using tab names.
+shell-fonts-ui-sample = Books, Library, Settings
+# Font list for Kore Ink: letters and digits that some fonts make look alike. Keep as it is unless your script has its own lookalikes.
+shell-fonts-ui-letters = 0O 1lI 5S 8B
+# Title of the list of fonts for books and articles.
+shell-fonts-book-title = Font for books and articles
+# Note beside Atkinson Hyperlegible.
+shell-fonts-note-clear = Clear letters
+# Note beside OpenDyslexic. A choice, not a treatment (docs/15).
+shell-fonts-note-dyslexia = Made for dyslexia
+# Note beside Lexend.
+shell-fonts-note-easier = Easier to read
+# Note beside Noto Sans.
+shell-fonts-note-languages = Most languages
 # Settings row and page title: free space, and the date and time.
 shell-settings-storage = Storage and time
 # Settings row and page title: the Kore Ink version.
