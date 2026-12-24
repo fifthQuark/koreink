@@ -130,6 +130,14 @@ crash the shell, and can be written in any language.
 **D22. No reading-progress sync in Kore Ink.** It depends on the reader, and the owner asked for it only if it did not.
 See `docs/07`.
 
+**D55. The library and the Books tab, 2026-12-24.** Choices made without the owner, so they can be changed.
+- **Library database:** `crates/koreink-library`, SQLite through `rusqlite` 0.38.0 on the system's SQLite (Alpine `sqlite-dev`, Debian `libsqlite3-dev` in the check containers), at `~/.local/share/koreink/library.db`. One row per book: details from the file, status, when it was added and last opened, and whether its file is there. A book whose file goes away keeps its row, so its status returns with it.
+- **Fingerprint:** KOReader's own, `util.partialMD5` (MD5 of 1 KiB samples at 0, 1 KiB, 4 KiB and so on), so a book is the same book in KOReader, in KOSync and here. MD5 is a small module of its own, checked with RFC 1321's examples; it is not used for security.
+- **Details and covers are read by the library itself** for EPUB (EPUB 3 and EPUB 2 with calibre's series) and CBZ (`ComicInfo.xml`, first page), with a small ZIP reader under size limits. Other formats get the file name as the title and the drawn cover. Thumbnailers (docs/00 reuse table) were left for other formats: an EPUB thumbnailer is often not installed, and the cover is one file inside the ZIP. Covers are kept in `~/.cache/koreink/covers` and scaled by averaging to the exact size shown.
+- **Books tab follows `HomeCurrentBook.png`:** the last opened book with status Reading, wide with Continue, then Recent: four covers. docs/10's "Books grid" is the Library tab now (docs/19). When nothing has been opened, the heading reads New books and shows the newest books. The design's Library row waits for the Library tab, so it is left out for now.
+- The book folder is scanned on a worker thread when Home is shown and when GIO's directory monitor reports a change, without polling. Nested folders are scanned but only the top folder is watched; a book added deeper shows on the next visit.
+- Tapping a book opens it in the default reader and records the time; Not started and Paused become Reading, Finished and Did not finish stay (docs/10).
+
 **D54. The Catalog tab, 2026-12-24.** Choices made without the owner, so they can be changed.
 - Downloaded books go to `~/Books`, or `KOREINK_BOOKS`, until the Book folders setting exists. The shell checks the type and size and names the file from the plugin's name, made plain, never over another file.
 - Plugins are found in `KOREINK_PLUGIN_DIR`, `~/.local/share/koreink/plugins` and `koreink/plugins` in each `XDG_DATA_DIRS` folder, one folder per plugin with its `plugin.toml`. Their folders are `~/.local/share/koreink/plugin-data/<id>` (mode 0700), `~/.cache/koreink/plugins/<id>` and `~/.cache/koreink/downloads/<id>`. A program named without a path is looked up on `PATH` when the plugin starts and bound into the sandbox.

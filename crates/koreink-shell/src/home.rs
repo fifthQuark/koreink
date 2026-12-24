@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Home (docs/04, docs/10): an ordinary window below the bar, with the Home tabs. Only tabs whose
-//! pages work are shown (docs/20). For now those are Catalog, when a catalog plugin is installed
-//! (`catalog`), and Apps: every installed app with a desktop file, in pages that fit the screen
-//! without scrolling. Tapping one starts it full-screen (docs/08).
+//! pages work are shown (docs/20). For now those are Books, the home page (`books`), Catalog, when
+//! a catalog plugin is installed (`catalog`), and Apps: every installed app with a desktop file,
+//! in pages that fit the screen without scrolling. Tapping one starts it full-screen (docs/08).
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -11,6 +11,7 @@ use gtk4::gio;
 use gtk4::prelude::*;
 use koreink_text::{Text, tr};
 
+use crate::books::Books;
 use crate::catalog::Catalog;
 use crate::launch;
 use crate::sources::{self, Source};
@@ -31,6 +32,7 @@ pub struct Home {
     apps: RefCell<Vec<gio::AppInfo>>,
     tab: Cell<Tab>,
     catalog: Rc<Catalog>,
+    books: Rc<Books>,
 }
 
 /// Installed apps to list: those meant to be shown, by name in the person's language order.
@@ -77,11 +79,7 @@ impl Home {
         window.set_child(Some(&overlay));
         let langs = vec![text.language().to_string()];
         let catalog = Catalog::new(Source::open(sources::OPDS, langs, false), text.clone());
-        let tab = if catalog.available() {
-            Tab::Catalog
-        } else {
-            Tab::Apps
-        };
+        let books = Books::new(text.clone());
         let home = Rc::new(Home {
             window,
             holder,
@@ -90,8 +88,9 @@ impl Home {
             page: Cell::new(1),
             size: Cell::new((0, 0)),
             apps: RefCell::new(Vec::new()),
-            tab: Cell::new(tab),
+            tab: Cell::new(Tab::Books),
             catalog,
+            books,
         });
         let weak = Rc::downgrade(&home);
         sizer.connect_resize(move |_, w, h| {
@@ -128,15 +127,17 @@ impl Home {
             self.catalog.go_home();
             self.draw();
         }
+        // A book may have been opened, or added, since Home was last seen.
+        self.books.refresh();
         self.window.present();
     }
 
     /// The tabs to show: only those whose pages work (docs/20).
     fn shown_tabs(&self) -> Vec<Tab> {
         if self.catalog.available() {
-            vec![Tab::Catalog, Tab::Apps]
+            vec![Tab::Books, Tab::Catalog, Tab::Apps]
         } else {
-            vec![Tab::Apps]
+            vec![Tab::Books, Tab::Apps]
         }
     }
 
@@ -175,19 +176,29 @@ impl Home {
         let inner_width = (width - 2 * margin).max(1);
 
         let tabs = self.tabs_row(&ui, inner_width);
-        if self.tab.get() == Tab::Catalog {
-            let weak = Rc::downgrade(self);
-            let redraw: Rc<dyn Fn()> = Rc::new(move || {
-                if let Some(home) = weak.upgrade() {
-                    // After the current event, so a page is never rebuilt under its own button.
-                    glib_idle_draw(&home);
-                }
-            });
-            let body = self
-                .catalog
-                .body(&ui, tabs, inner_width, height - margin, redraw);
-            self.set_body(&body);
-            return;
+        let weak = Rc::downgrade(self);
+        let redraw: Rc<dyn Fn()> = Rc::new(move || {
+            if let Some(home) = weak.upgrade() {
+                // After the current event, so a page is never rebuilt under its own button.
+                glib_idle_draw(&home);
+            }
+        });
+        match self.tab.get() {
+            Tab::Catalog => {
+                let body = self
+                    .catalog
+                    .body(&ui, tabs, inner_width, height - margin, redraw);
+                self.set_body(&body);
+                return;
+            }
+            Tab::Books => {
+                let body = self
+                    .books
+                    .body(&ui, tabs, inner_width, height - margin, redraw);
+                self.set_body(&body);
+                return;
+            }
+            _ => {}
         }
         let (columns, cell) = ui.grid_cell(inner_width);
         let apps = self.apps.borrow();

@@ -3,6 +3,7 @@
 //! settings, starting apps, and the sample page.
 #![forbid(unsafe_code)]
 
+pub mod books;
 pub mod catalog;
 pub mod control;
 pub mod home;

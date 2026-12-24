@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "koreink-library"
+description = "Kore Ink's library: the books in the book folders, their details and when they were opened (docs/19)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The system's SQLite, as docs/00 lists it for the index.
+rusqlite = { version = "=0.38.0", default-features = false }
+quick-xml = { version = "=0.43.0", default-features = false }
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
+
+[lints]
+workspace = true

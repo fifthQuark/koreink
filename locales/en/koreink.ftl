@@ -733,3 +733,18 @@ shell-catalog-series = { $series }, book { $number }
 shell-catalog-size = { $megabytes } MB
 # Developer option --press: no control with this name is shown. { $name } is the name given.
 shell-no-control = No control named “{ $name }” is shown.
+
+# Books tab: the button beside the book being read, which opens it where it was left.
+shell-books-continue = Continue
+# Books tab: the name of the Continue button for screen readers, with the book's title.
+shell-books-continue-book = Continue { $title }
+# Books tab: heading above the books opened lately.
+shell-books-recent = Recent
+# Books tab: heading above the newest books, when no book has been opened yet.
+shell-books-newest = New books
+# Books tab when the book folder has no books.
+shell-books-empty = No books yet. Copy books into the Books folder in your home folder, or get them from Catalog.
+# Log line when the library could not be read. $reason is the system's own words.
+shell-books-cannot-read = Could not read the books: { $reason }
+# Log line when a book could not be opened. $reason is the system's own words.
+shell-books-cannot-open = Could not open { $title }: { $reason }

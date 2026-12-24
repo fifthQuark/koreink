@@ -559,6 +559,47 @@ impl Ui {
         b
     }
 
+    /// A book's cover as a button: the picture at `picture` when it can be shown, otherwise the
+    /// drawn tile of [`Ui::cover_tile`]. Covers are never recolored, also in dark mode (docs/11).
+    /// `caption` shows the title under it; `width` is in pixels and the height follows the book
+    /// shape. Its name is the title and author.
+    pub fn book_cover(
+        &self,
+        picture: Option<&std::path::Path>,
+        title: &str,
+        author: &str,
+        caption: bool,
+        width: i32,
+    ) -> gtk4::Button {
+        let height = width * 4 / 3;
+        let Some(texture) = picture
+            .and_then(|p| gtk4::gdk::Texture::from_filename(p).ok())
+            .and_then(|t| scaled_cover(&t, width, height))
+        else {
+            return self.cover_tile(title, author, caption, width);
+        };
+        let b = gtk4::Button::new();
+        b.add_css_class("ki-app");
+        b.add_css_class("ki-cover");
+        let col = vbox(self.tokens.gap as i32 / 2);
+        let pic = gtk4::Picture::for_paintable(&texture);
+        pic.set_content_fit(gtk4::ContentFit::Fill);
+        pic.add_css_class("ki-cover-picture");
+        pic.set_overflow(gtk4::Overflow::Hidden);
+        pic.set_halign(gtk4::Align::Start);
+        self.decorative(&pic);
+        col.append(&pic);
+        if caption {
+            col.append(&label(title, &[]));
+        }
+        b.set_child(Some(&col));
+        self.named(
+            &b,
+            &tr!(self.text, "shell-book-by", title = title, author = author),
+        );
+        b
+    }
+
     /// The top bar: time on one side, state icons and battery on the other. Tapping it opens
     /// quick settings (docs/10, "Top bar settings"). Parts given as `None` or left out of
     /// `icons` are not shown; the bar keeps its height.
@@ -590,5 +631,97 @@ impl Ui {
         b.set_child(Some(&row));
         self.named(&b, &tr!(self.text, "shell-quick-settings"));
         b
+    }
+}
+
+/// `texture` made exactly `width` by `height` pixels: scaled to cover the box, centered and cut,
+/// with each new pixel the average of the pixels under it, so text on covers stays readable.
+fn scaled_cover(
+    texture: &gtk4::gdk::Texture,
+    width: i32,
+    height: i32,
+) -> Option<gtk4::gdk::MemoryTexture> {
+    let (sw, sh) = (
+        usize::try_from(texture.width()).ok()?,
+        usize::try_from(texture.height()).ok()?,
+    );
+    let (dw, dh) = (usize::try_from(width).ok()?, usize::try_from(height).ok()?);
+    if sw == 0 || sh == 0 || dw == 0 || dh == 0 {
+        return None;
+    }
+    let mut src = vec![0u8; sw * sh * 4];
+    texture.download(&mut src, sw * 4);
+    let out = cover_crop(&src, sw, sh, dw, dh);
+    let bytes = gtk4::glib::Bytes::from_owned(out);
+    Some(gtk4::gdk::MemoryTexture::new(
+        width,
+        height,
+        gtk4::gdk::MemoryFormat::B8g8r8a8Premultiplied,
+        &bytes,
+        dw * 4,
+    ))
+}
+
+/// Scale 4-byte pixels `src` (`sw` by `sh`) to cover `dw` by `dh`, centered, by averaging.
+pub fn cover_crop(src: &[u8], sw: usize, sh: usize, dw: usize, dh: usize) -> Vec<u8> {
+    // The part of the source that is shown, in source pixels, with the box's shape.
+    let (cw, ch) = if sw * dh > sh * dw {
+        (sh * dw / dh, sh)
+    } else {
+        (sw, sw * dh / dw)
+    };
+    let (cw, ch) = (cw.max(1), ch.max(1));
+    let (x0, y0) = ((sw - cw) / 2, (sh - ch) / 2);
+    let mut out = vec![0u8; dw * dh * 4];
+    for y in 0..dh {
+        let ya = y0 + y * ch / dh;
+        let yb = (y0 + (y + 1) * ch / dh).max(ya + 1).min(sh);
+        for x in 0..dw {
+            let xa = x0 + x * cw / dw;
+            let xb = (x0 + (x + 1) * cw / dw).max(xa + 1).min(sw);
+            let mut sum = [0u32; 4];
+            for sy in ya..yb {
+                let row = &src[(sy * sw + xa) * 4..(sy * sw + xb) * 4];
+                for px in row.as_chunks::<4>().0 {
+                    for (s, v) in sum.iter_mut().zip(px) {
+                        *s += u32::from(*v);
+                    }
+                }
+            }
+            let n = u32::try_from((yb - ya) * (xb - xa)).unwrap_or(1).max(1);
+            let at = (y * dw + x) * 4;
+            for (o, s) in out[at..at + 4].iter_mut().zip(sum) {
+                *o = u8::try_from(s / n).unwrap_or(u8::MAX);
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod cover_tests {
+    use super::cover_crop;
+
+    #[test]
+    fn crops_the_middle_and_averages() {
+        // 4 by 2, left half black, right half white, shown in a 1 by 1 box: the middle 2 by 2.
+        let mut src = Vec::new();
+        for _ in 0..2 {
+            for x in 0..4 {
+                let v = if x < 2 { 0 } else { 255 };
+                src.extend_from_slice(&[v, v, v, 255]);
+            }
+        }
+        assert_eq!(cover_crop(&src, 4, 2, 1, 1), vec![127, 127, 127, 255]);
+        // The same in a 2 by 1 box keeps both halves.
+        assert_eq!(
+            cover_crop(&src, 4, 2, 2, 1),
+            vec![0, 0, 0, 255, 255, 255, 255, 255]
+        );
+        // Growing a picture repeats its pixels.
+        assert_eq!(
+            cover_crop(&[9, 9, 9, 255], 1, 1, 2, 2),
+            [9, 9, 9, 255].repeat(4)
+        );
     }
 }

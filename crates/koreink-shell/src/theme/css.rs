@@ -16,7 +16,7 @@
 //! | `ki-field` | Text field |
 //! | `ki-footer` | Page footer |
 //! | `ki-caption` | Small text |
-//! | `ki-cover` | Cover tile; `ki-cover-art` is the box drawn for a book with no cover |
+//! | `ki-cover` | Cover tile; `ki-cover-art` is the box drawn for a book with no cover, `ki-cover-picture` a book's own cover |
 //! | `ki-bar` | Top bar |
 //! | `ki-segments`, `ki-segment.selected` | A row of choices, such as file formats |
 //! | `ki-switch`, `ki-switch-part.selected` | Switch showing On and Off |
@@ -111,6 +111,7 @@ window.koreink button, window.koreink entry {{ color: {fg}; font-weight: 400; }}
 .ki-footer button.next {{ font-weight: 700; }}
 .ki-caption {{ font-size: {caption}px; }}
 .ki-cover-art {{ border: {border}px solid {line}; border-radius: {radius}px; padding: {gap}px; background-color: {bg}; }}
+.ki-cover-picture {{ border: {border}px solid {line}; border-radius: {radius}px; }}
 .ki-bar {{ min-height: {touch}px; padding: 0 {margin}px; background-color: {bg}; color: {fg}; border: none; border-radius: 0; }}
 .ki-segments {{ border: {border}px solid {line}; border-radius: {radius}px; }}
 .ki-segment {{ min-height: {touch}px; border: none; border-radius: 0; background: none; color: {fg}; }}

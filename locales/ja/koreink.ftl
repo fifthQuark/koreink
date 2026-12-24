@@ -152,3 +152,11 @@ shell-catalog-format = 形式
 shell-catalog-series = { $series } 第{ $number }巻
 shell-catalog-size = { $megabytes } MB
 shell-no-control = 「{ $name }」という名前のコントロールは表示されていません。
+
+shell-books-continue = 続きを読む
+shell-books-continue-book = { $title }の続きを読む
+shell-books-recent = 最近
+shell-books-newest = 新しい本
+shell-books-empty = まだ本がありません。ホームフォルダーの Books フォルダーに本をコピーするか、カタログから入手してください。
+shell-books-cannot-read = 本を読み込めませんでした: { $reason }
+shell-books-cannot-open = { $title }を開けませんでした: { $reason }
