@@ -20,10 +20,14 @@ use koreink_text::{Text, tr};
 use serde_json::json;
 
 use crate::control::{self, Event, State};
+use crate::osk;
 use crate::power;
 use crate::settings::{self, Settings};
 use crate::theme::{self, Control};
 use crate::ui::{Tile, Ui};
+
+/// The shell's own app id.
+pub const SHELL_APP_ID: &str = "org.koreink.Shell";
 
 /// How the shell sees the screen, fixed at start.
 #[derive(Debug, Clone)]
@@ -241,6 +245,9 @@ impl Shell {
         let t = &self.text;
         let col = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
         col.add_css_class("ki-page");
+        if let Some(row) = self.app_row(&ui, &state) {
+            col.append(&row);
+        }
         let tiles = gtk4::Grid::new();
         tiles.set_row_spacing(ui.tokens.gap);
         tiles.set_column_spacing(ui.tokens.gap);
@@ -289,6 +296,68 @@ impl Shell {
         sheet.add_css_class("ki-sheet");
         sheet.append(&col);
         self.quick.set_child(Some(&sheet));
+    }
+
+    /// The app in front, with Home and Close, and the keyboard button. These show only in
+    /// quick settings, never on the bar (the owner, 2026-12-24).
+    fn app_row(self: &Rc<Self>, ui: &Ui, state: &State) -> Option<gtk4::Box> {
+        let t = &self.text;
+        let app = state
+            .focused_app
+            .as_deref()
+            .filter(|a| *a != crate::shell::SHELL_APP_ID);
+        let keyboard = osk::available();
+        if app.is_none() && !keyboard {
+            return None;
+        }
+        let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+        if let Some(app) = app {
+            let title = state.focused_title.as_deref().unwrap_or(app);
+            let l = ui.heading(title);
+            l.set_hexpand(true);
+            l.set_xalign(0.0);
+            l.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+            row.append(&l);
+            let home = ui.button(&tr!(t, "shell-home"), false);
+            let weak = Rc::downgrade(self);
+            home.connect_clicked(move |_| {
+                if let Some(s) = weak.upgrade() {
+                    s.go_home();
+                }
+            });
+            row.append(&home);
+            let close = ui.button(&tr!(t, "shell-close-app"), false);
+            let text = self.text.clone();
+            let app = app.to_owned();
+            close.connect_clicked(move |_| {
+                send(&text, &json!({"cmd": "close", "app_id": app}));
+            });
+            row.append(&close);
+        } else {
+            let spacer = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+            spacer.set_hexpand(true);
+            row.append(&spacer);
+        }
+        if keyboard {
+            let b = ui.button(&tr!(t, "shell-keyboard"), false);
+            let text = self.text.clone();
+            b.connect_clicked(move |_| {
+                if let Err(e) = osk::show() {
+                    eprintln!(
+                        "{}",
+                        tr!(text, "shell-action-failed", reason = e.to_string())
+                    );
+                }
+            });
+            row.append(&b);
+        }
+        Some(row)
+    }
+
+    /// Show Home over the apps, and close quick settings.
+    fn go_home(self: &Rc<Self>) {
+        self.set_open(false);
+        send(&self.text, &json!({"cmd": "focus", "app_id": SHELL_APP_ID}));
     }
 
     /// A tile was tapped: it was `on` when drawn.
