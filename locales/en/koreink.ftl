@@ -1461,20 +1461,12 @@ shell-screen-this-app = Only This App
 # Screen panel: changes apply to the app in front, or to all apps.
 shell-screen-all-apps = All Apps
 
-# Dictionary download list: the From and To choices. { $language } is a language, or Any.
-shell-dict-from = From: { $language }
-# Dictionary download list: the From and To choices. { $language } is a language, or Any.
-shell-dict-to = To: { $language }
+# Dictionary download list: the one choice, a language; the list shows every dictionary with it on either side. { $language } is a language, or Any.
+shell-dict-language = Language: { $language }
+# Title of the page that chooses that language.
+shell-dict-language-title = Dictionary Language
 # Dictionary download list: any language.
 shell-dict-any = Any
-# Title of the page that chooses the language of a dictionary's words.
-shell-dict-from-title = Look Up Words In
-# Under that title: what the choice is for.
-shell-dict-from-words = Dictionaries for the language of the words you look up, usually your books' language.
-# Title of the page that chooses the language of a dictionary's definitions.
-shell-dict-to-title = Explain Words In
-# Under that title: what the choice is for.
-shell-dict-to-words = Dictionaries that explain words in this language.
 # A dictionary on the download list, such as "English to French".
 shell-dict-pair = { $from } to { $to }
 # Under a dictionary on the download list: its licence and size, such as "GNU GPL 2.0 or Later, 1 MB".
