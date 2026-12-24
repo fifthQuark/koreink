@@ -26,3 +26,4 @@ pub mod sleep;
 pub mod sources;
 pub mod theme;
 pub mod ui;
+pub mod wifi;

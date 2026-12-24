@@ -966,6 +966,44 @@ shell-settings-home-reading = Home and Reading
 shell-settings-screen = Screen
 # Settings group heading.
 shell-settings-device = This Device
+# Settings list: heading of the group with Wi-Fi.
+shell-settings-connections = Connections
+# Wi-Fi page: shown when the device has no Wi-Fi that Kore Ink can use.
+shell-wifi-none = No Wi-Fi was found on this device.
+# Wi-Fi page: shown while Wi-Fi is on and no network has been found yet.
+shell-wifi-looking = Looking for networks.
+# Wi-Fi page: heading above the networks in range.
+shell-wifi-networks = Networks
+# Wi-Fi page: button that looks for networks again.
+shell-wifi-look-again = Look Again
+# Wi-Fi page: beside the network in use.
+shell-wifi-connected = Connected
+# Wi-Fi page: beside a network joined before, whose password is kept.
+shell-wifi-saved = Saved
+# Wi-Fi page: beside a network that needs no password.
+shell-wifi-open = No Password
+# Joining a network: the password field.
+shell-wifi-password = Password
+# Joining a network: the main button.
+shell-wifi-join = Join
+# Title of the message for joining a network. { $network } is its name.
+shell-wifi-join-title = Join { $network }?
+# Words in that message.
+shell-wifi-join-words = The password is kept, so the device joins this network by itself next time.
+# Title of the message for forgetting the network in use. { $network } is its name.
+shell-wifi-forget-title = Forget { $network }?
+# Words in that message.
+shell-wifi-forget-words = The device leaves this network and forgets its password.
+# Main button of that message.
+shell-wifi-forget = Forget
+# Wi-Fi page, while joining. { $network } is the network's name.
+shell-wifi-joining = Joining { $network }…
+# Wi-Fi page, after joining.
+shell-wifi-joined = Connected to { $network }.
+# Wi-Fi page, when joining did not work after a few seconds.
+shell-wifi-not-joined = Could not join { $network }. Check the password and try again.
+# Wi-Fi page, when the system refused at once. { $reason } is a technical detail in English.
+shell-wifi-failed = Could not join { $network }: { $reason }
 # Settings row and page title: which app opens each kind of book.
 shell-settings-default-reader = Default Reader
 # Settings row and page title: the folders books are found in.

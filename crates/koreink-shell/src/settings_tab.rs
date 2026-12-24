@@ -16,6 +16,7 @@ use koreink_text::{Text, tr};
 mod fonts_page;
 mod size_page;
 mod sleep_page;
+mod wifi_page;
 
 use crate::licenses::{self, Component};
 use crate::sources;
@@ -135,6 +136,12 @@ enum Screen {
     SleepAfter,
     /// The sleep picture.
     SleepPicture,
+    /// Wi-Fi.
+    Wifi,
+    /// The password for a network, over the Wi-Fi page.
+    WifiJoin { ssid: String },
+    /// Forgetting the network in use, over the Wi-Fi page.
+    WifiForget { ssid: String },
     /// The interface language.
     Language,
     /// Storage and time.
@@ -185,6 +192,8 @@ pub struct SettingsTab {
     sub_page: Cell<u32>,
     /// The compositor has reported a cover sensor.
     has_cover: Cell<bool>,
+    /// The Wi-Fi device, when NetworkManager has one.
+    wifi: Option<crate::wifi::Wifi>,
 }
 
 impl std::fmt::Debug for SettingsTab {
@@ -213,6 +222,7 @@ impl SettingsTab {
             list_page: Cell::new(1),
             sub_page: Cell::new(1),
             has_cover: Cell::new(false),
+            wifi: crate::wifi::Wifi::find(),
         })
     }
 
@@ -349,6 +359,9 @@ impl SettingsTab {
             Some(Screen::SleepBattery) => self.sleep_battery_page(ui, &page, height),
             Some(Screen::SleepAfter) => self.sleep_after_page(ui, &page),
             Some(Screen::SleepPicture) => self.sleep_screen_page(ui, &page, height),
+            Some(Screen::Wifi) => self.wifi_page(ui, &page, height),
+            Some(Screen::WifiJoin { ssid }) => self.wifi_join_page(ui, &page, &ssid, height),
+            Some(Screen::WifiForget { ssid }) => self.wifi_forget_page(ui, &page, &ssid, height),
             Some(Screen::Language) => self.language_page(ui, &page),
             Some(Screen::Storage) => self.storage_page(ui, &page),
             Some(Screen::About) => self.about_page(ui, &page),
@@ -557,6 +570,16 @@ impl SettingsTab {
             heading: Some(tr!(t, "shell-settings-text-size")),
             rows: vec![fonts.upcast(), size.upcast()],
         });
+
+        // Connections.
+        if let Some(w) = &self.wifi {
+            let b = ui.row(&tr!(t, "shell-tile-wifi"), &self.wifi_words(w), true);
+            self.opens(&b, Screen::Wifi);
+            groups.push(Group {
+                heading: Some(tr!(t, "shell-settings-connections")),
+                rows: vec![b.upcast()],
+            });
+        }
 
         // This device.
         let mut rows: Vec<gtk4::Widget> = Vec::new();

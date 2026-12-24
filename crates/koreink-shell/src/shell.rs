@@ -347,11 +347,14 @@ impl Shell {
         });
         let battery = power::battery(&power::supply_dir()).map(|b| b.percent);
         // The front light shows when it is on (docs/10, "Top bar settings": When on).
-        let icons: Vec<&str> = if self.light.is_some() && self.level.get().light > 0 {
-            vec!["sun"]
-        } else {
-            Vec::new()
-        };
+        // Wi-Fi and the front light show when they are on (docs/10, "Top bar settings": When on).
+        let mut icons: Vec<&str> = Vec::new();
+        if crate::wifi::Wifi::find().is_some_and(|w| w.connected().is_some()) {
+            icons.push("wifi-high");
+        }
+        if self.light.is_some() && self.level.get().light > 0 {
+            icons.push("sun");
+        }
         let button = ui.bar(time.as_deref(), &icons, battery, self.open.get());
         let weak = Rc::downgrade(self);
         button.connect_clicked(move |_| {
@@ -397,6 +400,11 @@ impl Shell {
         tiles.set_column_spacing(ui.tokens.gap);
         tiles.set_column_homogeneous(true);
         let mut shown: Vec<(Control, bool)> = Vec::new();
+        // Wi-Fi first, as in the design; only when the device has it (docs/10).
+        let wifi = crate::wifi::Wifi::find();
+        if let Some(w) = &wifi {
+            shown.push((Control::Wifi, w.enabled()));
+        }
         if state.has_color() {
             shown.push((Control::Color, state.color == "auto"));
         }
@@ -607,6 +615,20 @@ impl Shell {
                 &self.text,
                 &json!({"cmd": "set-color", "value": if on { "off" } else { "auto" }}),
             ),
+            Control::Wifi => {
+                if let Some(w) = crate::wifi::Wifi::find() {
+                    w.set_enabled(!on);
+                }
+                let weak = Rc::downgrade(self);
+                glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || {
+                    if let Some(s) = weak.upgrade() {
+                        s.draw_bar();
+                        if s.open.get() {
+                            s.draw_quick();
+                        }
+                    }
+                });
+            }
             Control::Fast => send(
                 &self.text,
                 &json!({"cmd": "set-mode", "value": if on { "auto" } else { "fast" }}),
