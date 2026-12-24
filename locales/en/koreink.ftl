@@ -1446,9 +1446,13 @@ shell-dict-to = To: { $language }
 # Dictionary download list: any language.
 shell-dict-any = Any
 # Title of the page that chooses the language of a dictionary's words.
-shell-dict-from-title = Words In
+shell-dict-from-title = Look Up Words In
+# Under that title: what the choice is for.
+shell-dict-from-words = Dictionaries for the language of the words you look up, usually your books' language.
 # Title of the page that chooses the language of a dictionary's definitions.
-shell-dict-to-title = Definitions In
+shell-dict-to-title = Explain Words In
+# Under that title: what the choice is for.
+shell-dict-to-words = Dictionaries that explain words in this language.
 # A dictionary on the download list, such as "English to French".
 shell-dict-pair = { $from } to { $to }
 # Under a dictionary on the download list: its licence and size, such as "GNU GPL 2.0 or Later, 1 MB".

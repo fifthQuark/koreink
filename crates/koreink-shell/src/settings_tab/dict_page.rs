@@ -575,6 +575,13 @@ impl SettingsTab {
             tr!(t, "shell-dict-to-title")
         };
         page.append(&self.title_row(ui, &title));
+        // One line saying what the choice is for (the owner, 2026-12-24).
+        let what = if from {
+            tr!(t, "shell-dict-from-words")
+        } else {
+            tr!(t, "shell-dict-to-words")
+        };
+        page.append(&ui.paragraph(&what));
         let (f, w) = self.dict_filter();
         let now = if from { f.clone() } else { w.clone() };
         let list = dict_download::list();
