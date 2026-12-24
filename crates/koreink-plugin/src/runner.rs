@@ -116,12 +116,22 @@ pub struct Plugin {
     pub hello: HelloReply,
 }
 
+/// The first `name` in a folder on `PATH` that is a file.
+fn on_path(name: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path)
+        .filter(|d| d.is_absolute())
+        .map(|d| d.join(name))
+        .find(|p| p.is_file())
+}
+
 /// The command that runs `manifest`'s program from `folder` inside `sandbox`.
 pub fn command(manifest: &Manifest, folder: &Path, dirs: &Dirs, sandbox: &Sandbox) -> Command {
     let program = if manifest.exec.contains('/') {
         folder.join(&manifest.exec)
     } else {
-        PathBuf::from(&manifest.exec)
+        // Found on the host's PATH now, so the same program runs inside the sandbox.
+        on_path(&manifest.exec).unwrap_or_else(|| PathBuf::from(&manifest.exec))
     };
     let mut cmd = match sandbox {
         Sandbox::None => {
@@ -143,6 +153,10 @@ pub fn command(manifest: &Manifest, folder: &Path, dirs: &Dirs, sandbox: &Sandbo
             }
             c.args(["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]);
             c.arg("--ro-bind").arg(folder).arg(folder);
+            // The program itself, when it lives outside the folders above.
+            if program.is_absolute() {
+                c.arg("--ro-bind-try").arg(&program).arg(&program);
+            }
             for d in [&dirs.data, &dirs.cache, &dirs.download] {
                 c.arg("--bind").arg(d).arg(d);
             }
@@ -162,6 +176,12 @@ pub fn command(manifest: &Manifest, folder: &Path, dirs: &Dirs, sandbox: &Sandbo
 
 impl Plugin {
     /// Start the plugin and say `hello`. Its standard error goes to `log`, one line at a time.
+    ///
+    /// Start it from a thread that lives as long as the plugin should: under bubblewrap the
+    /// plugin ends when the thread that started it ends (`--die-with-parent`).
+    ///
+    /// Start it from a thread that lives as long as the plugin should: under bubblewrap the
+    /// plugin ends when the thread that started it ends (`--die-with-parent`).
     pub fn start(
         mut cmd: Command,
         hello: &Hello,

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Home (docs/04, docs/10): an ordinary window below the bar, with the Home tabs. Only tabs whose
-//! pages work are shown (docs/20). For now that is Apps: every installed app with a desktop file,
-//! in pages that fit the screen without scrolling. Tapping one starts it full-screen (docs/08).
+//! pages work are shown (docs/20). For now those are Catalog, when a catalog plugin is installed
+//! (`catalog`), and Apps: every installed app with a desktop file, in pages that fit the screen
+//! without scrolling. Tapping one starts it full-screen (docs/08).
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -10,7 +11,9 @@ use gtk4::gio;
 use gtk4::prelude::*;
 use koreink_text::{Text, tr};
 
+use crate::catalog::Catalog;
 use crate::launch;
+use crate::sources::{self, Source};
 use crate::ui::{Footer, Tab, Ui};
 
 /// The shell's own app id, which the compositor focuses to show Home.
@@ -26,6 +29,8 @@ pub struct Home {
     page: Cell<u32>,
     size: Cell<(i32, i32)>,
     apps: RefCell<Vec<gio::AppInfo>>,
+    tab: Cell<Tab>,
+    catalog: Rc<Catalog>,
 }
 
 /// Installed apps to list: those meant to be shown, by name in the person's language order.
@@ -70,6 +75,13 @@ impl Home {
         overlay.set_child(Some(&sizer));
         overlay.add_overlay(&holder);
         window.set_child(Some(&overlay));
+        let langs = vec![text.language().to_string()];
+        let catalog = Catalog::new(Source::open(sources::OPDS, langs, false), text.clone());
+        let tab = if catalog.available() {
+            Tab::Catalog
+        } else {
+            Tab::Apps
+        };
         let home = Rc::new(Home {
             window,
             holder,
@@ -78,6 +90,8 @@ impl Home {
             page: Cell::new(1),
             size: Cell::new((0, 0)),
             apps: RefCell::new(Vec::new()),
+            tab: Cell::new(tab),
+            catalog,
         });
         let weak = Rc::downgrade(&home);
         sizer.connect_resize(move |_, w, h| {
@@ -108,9 +122,46 @@ impl Home {
         self.draw();
     }
 
-    /// Show Home on top.
-    pub fn show(&self) {
+    /// Show Home on top, with the tab shown last at its top page.
+    pub fn show(self: &Rc<Self>) {
+        if self.catalog.deep() {
+            self.catalog.go_home();
+            self.draw();
+        }
         self.window.present();
+    }
+
+    /// The tabs to show: only those whose pages work (docs/20).
+    fn shown_tabs(&self) -> Vec<Tab> {
+        if self.catalog.available() {
+            vec![Tab::Catalog, Tab::Apps]
+        } else {
+            vec![Tab::Apps]
+        }
+    }
+
+    fn tabs_row(self: &Rc<Self>, ui: &Ui, width: i32) -> gtk4::Box {
+        let shown = self.shown_tabs();
+        let (row, buttons) = ui.tabs(&shown, self.tab.get(), width);
+        for (tab, b) in shown.into_iter().zip(buttons) {
+            let weak = Rc::downgrade(self);
+            b.connect_clicked(move |_| {
+                if let Some(home) = weak.upgrade()
+                    && home.tab.replace(tab) != tab
+                {
+                    home.page.set(1);
+                    home.draw();
+                }
+            });
+        }
+        row
+    }
+
+    fn set_body(&self, body: &impl IsA<gtk4::Widget>) {
+        while let Some(child) = self.holder.first_child() {
+            self.holder.remove(&child);
+        }
+        self.holder.append(body);
     }
 
     fn draw(self: &Rc<Self>) {
@@ -123,7 +174,21 @@ impl Home {
         let margin = ui.tokens.margin as i32;
         let inner_width = (width - 2 * margin).max(1);
 
-        let (tabs, _) = ui.tabs(&[Tab::Apps], Tab::Apps, inner_width);
+        let tabs = self.tabs_row(&ui, inner_width);
+        if self.tab.get() == Tab::Catalog {
+            let weak = Rc::downgrade(self);
+            let redraw: Rc<dyn Fn()> = Rc::new(move || {
+                if let Some(home) = weak.upgrade() {
+                    // After the current event, so a page is never rebuilt under its own button.
+                    glib_idle_draw(&home);
+                }
+            });
+            let body = self
+                .catalog
+                .body(&ui, tabs, inner_width, height - margin, redraw);
+            self.set_body(&body);
+            return;
+        }
         let (columns, cell) = ui.grid_cell(inner_width);
         let apps = self.apps.borrow();
         // How many rows fit: measure one tile, the tabs and the footer.
@@ -194,11 +259,17 @@ impl Home {
             }
             inner.append(&footer);
         }
-        while let Some(child) = self.holder.first_child() {
-            self.holder.remove(&child);
-        }
-        self.holder.append(&inner);
+        self.set_body(&inner);
     }
+}
+
+fn glib_idle_draw(home: &Rc<Home>) {
+    let weak = Rc::downgrade(home);
+    gtk4::glib::idle_add_local_once(move || {
+        if let Some(home) = weak.upgrade() {
+            home.draw();
+        }
+    });
 }
 
 #[cfg(test)]

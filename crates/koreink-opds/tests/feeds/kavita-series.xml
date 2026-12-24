@@ -11,7 +11,7 @@
   <link rel="search" type="application/opensearchdescription+xml" href="/api/opds/f00d-secret-key/search"/>
   <entry>
     <id>3</id>
-    <title>Volume 1</title>
+    <title>⭘ Volume 1</title>
     <summary>The first volume.</summary>
     <author><name>Frank Herbert</name></author>
     <link rel="http://opds-spec.org/image" type="image/jpeg" href="/api/image/chapter-cover?chapterId=3&amp;apiKey=f00d-secret-key"/>

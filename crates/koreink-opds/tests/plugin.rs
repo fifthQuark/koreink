@@ -159,6 +159,14 @@ fn browse_search_and_download() {
     let top = protocol::page(&call(&mut p, protocol::list(None, None)).unwrap());
     assert_eq!(top.items.len(), 1);
     let cat = &top.items[0];
+    // The same catalog twice is refused.
+    let again = answers(
+        json!({"url": format!("{}/opds", server.base), "user": "me", "password": "pw", "plain_ok": true}),
+    );
+    assert_eq!(
+        kind_of(call(&mut p, protocol::setup(Some(&again)))),
+        ErrorKind::Other
+    );
     assert_eq!(cat.title, "Calibre-Web");
     assert_eq!(cat.kind, ItemKind::Folder);
 

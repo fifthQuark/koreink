@@ -13,6 +13,7 @@ gtk4.workspace = true
 gtk4-layer-shell.workspace = true
 inkmap.workspace = true
 koreink-text.workspace = true
+koreink-plugin = { path = "../koreink-plugin" }
 serde_json.workspace = true
 toml_edit = { workspace = true, features = ["display"] }
 

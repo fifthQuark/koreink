@@ -3,6 +3,7 @@
 //! settings, starting apps, and the sample page.
 #![forbid(unsafe_code)]
 
+pub mod catalog;
 pub mod control;
 pub mod home;
 pub mod launch;
@@ -11,5 +12,6 @@ pub mod power;
 pub mod sample;
 pub mod settings;
 pub mod shell;
+pub mod sources;
 pub mod theme;
 pub mod ui;

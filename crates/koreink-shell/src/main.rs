@@ -3,11 +3,13 @@
 //! settings; the other pages are being built in milestone M4.
 //!
 //! koreink-shell [--dark] [--mono] [--px-per-mm N] [--font NAME] [--check-labels]
-//!               [--quick-settings]
+//!               [--quick-settings] [--press NAME]... [--type NAME=TEXT]...
 //! koreink-shell --sample list|panel|grid|detail|choice|message [the same options]
 //!
 //! `--check-labels` opens quick settings (or the sample page), checks that every control has a
 //! name, and exits. `--quick-settings` starts with quick settings open, for screenshots.
+//! `--press` taps the control with that name, and `--type` fills the field with that name and
+//! sends it, in order, three seconds apart, for screenshots of a path through the pages.
 #![forbid(unsafe_code)]
 
 use std::cell::RefCell;
@@ -28,6 +30,8 @@ struct Options {
     font: Option<String>,
     check_labels: bool,
     quick_settings: bool,
+    /// Steps for `--press` and `--type`: a control's name, and text for a field.
+    steps: Vec<(String, Option<String>)>,
 }
 
 fn options(text: &Text) -> Result<Options, String> {
@@ -61,6 +65,19 @@ fn options(text: &Text) -> Result<Options, String> {
             "--font" => o.font = Some(value("--font")?),
             "--check-labels" => o.check_labels = true,
             "--quick-settings" => o.quick_settings = true,
+            "--press" => o.steps.push((value("--press")?, None)),
+            "--type" => {
+                let v = value("--type")?;
+                let (name, typed) = v.split_once('=').ok_or_else(|| {
+                    tr!(
+                        text,
+                        "shell-bad-value",
+                        option = "--type",
+                        value = v.as_str()
+                    )
+                })?;
+                o.steps.push((name.to_owned(), Some(typed.to_owned())));
+            }
             other => return Err(tr!(text, "shell-unknown-option", option = other)),
         }
     }
@@ -148,6 +165,16 @@ fn run_shell(
     let running = shell::Shell::run(app, text.clone(), display, start)?;
     if o.quick_settings {
         running.set_open(true);
+    }
+    for (i, (name, typed)) in o.steps.iter().cloned().enumerate() {
+        let ui = running.ui();
+        let after = std::time::Duration::from_secs(3 * (u64::try_from(i).unwrap_or(0) + 1));
+        let text = text.clone();
+        glib::timeout_add_local_once(after, move || {
+            if !ui.press(&name, typed.as_deref()) {
+                eprintln!("{}", tr!(text, "shell-no-control", name = name.as_str()));
+            }
+        });
     }
     if o.check_labels {
         running.set_open(true);

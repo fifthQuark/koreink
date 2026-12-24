@@ -666,6 +666,8 @@ opds-error-not-feed = This address is not an OPDS catalog.
 opds-error-address = Type a web address, such as https://books.example.org/opds.
 # Error: a password would go to a catalog on the internet without encryption.
 opds-error-plain-password = This catalog does not use encryption, so the password would be sent openly. Use an address that starts with https://.
+# Error: the catalog was added before.
+opds-error-already = This catalog is already added.
 # Error: the limit of catalogs is reached.
 opds-error-too-many = No more catalogs can be added. Remove one first.
 # Error: a file could not be saved on the device.
@@ -682,3 +684,52 @@ opds-error-no-file = This book has no file that can be read here.
 opds-error-not-book = The catalog sent something that is not this book.
 # Error: anything else went wrong.
 opds-error-other = Something went wrong with the catalog.
+
+## The Catalog tab (crates/koreink-shell/src/catalog.rs).
+
+# Catalog tab: the search field across every source.
+shell-catalog-search = Search every source
+# Catalog tab: heading above the list of sources.
+shell-catalog-sources = Sources
+# Catalog tab: button that opens the page for adding a source.
+shell-catalog-add-source = Add source
+# Catalog tab: the second line of a source in the list.
+shell-catalog-kind-opds = OPDS catalog
+# Catalog tab: shown when no source was added yet.
+shell-catalog-none = No catalogs yet. Add one to get books.
+# Catalog pages: shown while a source answers.
+shell-catalog-wait = One moment…
+# Catalog pages: the source's program crashed or stopped answering (docs/12).
+shell-catalog-stopped = This source stopped working.
+# Catalog tab: button to try loading the sources again after an error.
+shell-catalog-again = Try again
+# A folder of a source with nothing in it.
+shell-catalog-empty = Nothing here.
+# Search results with nothing in them. { $query } is what the person searched for.
+shell-catalog-not-found = Nothing found for “{ $query }”.
+# Title of the page for adding a catalog.
+shell-catalog-add-title = Add catalog
+# Button that adds the catalog with the answers given.
+shell-catalog-add = Add
+# Add catalog page, when bubblewrap is not installed (docs/12).
+shell-catalog-unfenced = Catalogs run without a fence on this device, so they could read your files. The network a catalog says it uses is not checked.
+# Add catalog page, for a source that signs in on another device. { $url } is a web address, { $code } a code.
+shell-catalog-code = On another device, go to { $url } and type { $code }.
+# Book page: button that downloads the book into the book folder.
+shell-catalog-download = Download
+# Book page: the line shown once the book is in the book folder.
+shell-catalog-saved = Saved in your books.
+# Book page: button that opens the downloaded book in the chosen reader.
+shell-catalog-open = Open
+# Book page: the book could not be put in the book folder. { $reason } is the system's reason.
+shell-catalog-cannot-save = The book could not be saved: { $reason }
+# Book page: the downloaded file is not a book file.
+shell-catalog-not-book = The source sent something that is not a book.
+# Book page: heading above the choice of file formats.
+shell-catalog-format = Format
+# Book page: a book's series and its number in it.
+shell-catalog-series = { $series }, book { $number }
+# Book page: the file's size. { $megabytes } is a number such as 1.4.
+shell-catalog-size = { $megabytes } MB
+# Developer option --press: no control with this name is shown. { $name } is the name given.
+shell-no-control = No control named “{ $name }” is shown.

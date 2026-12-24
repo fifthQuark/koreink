@@ -186,6 +186,16 @@ fn cut(mut s: String, max: usize) -> String {
     s
 }
 
+/// A title without a reading-state mark in front, such as the circles Kavita adds (unread, part
+/// read, read). The library keeps its own state, so the mark would only be noise.
+pub fn clean_title(s: String) -> String {
+    const MARKS: [char; 8] = ['⭘', '◔', '◑', '◕', '⬤', '●', '○', '◯'];
+    match s.strip_prefix(MARKS) {
+        Some(rest) if rest.starts_with(' ') => rest.trim_start().to_owned(),
+        _ => s,
+    }
+}
+
 fn non_empty(s: String) -> Option<String> {
     if s.is_empty() { None } else { Some(s) }
 }
@@ -321,7 +331,7 @@ fn atom_entry(e: &Element, base: &Url) -> Option<Entry> {
         .unwrap_or_default();
     let mut entry = Entry {
         id: e.first(ATOM, "id").map(Element::text).and_then(non_empty),
-        title: cut(title, MAX_TITLE),
+        title: cut(clean_title(title), MAX_TITLE),
         ..Entry::default()
     };
     for a in e.all(ATOM, "author") {
@@ -548,7 +558,7 @@ fn json_folder(n: &Value, base: &Url) -> Option<Entry> {
     let title = n.get("title").and_then(lang_text).unwrap_or_default();
     Some(Entry {
         id: None,
-        title: cut(title, MAX_TITLE),
+        title: cut(clean_title(title), MAX_TITLE),
         folder: Some(url),
         ..Entry::default()
     })
@@ -581,7 +591,7 @@ fn json_publication(p: &Value, base: &Url) -> Option<Entry> {
             .map(str::to_owned)
             .and_then(non_empty),
         title: cut(
-            m.get("title").and_then(lang_text).unwrap_or_default(),
+            clean_title(m.get("title").and_then(lang_text).unwrap_or_default()),
             MAX_TITLE,
         ),
         // Some servers (Komga) name everyone a `contributor` when the role is not known.

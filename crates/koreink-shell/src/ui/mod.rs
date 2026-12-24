@@ -126,6 +126,36 @@ impl Ui {
         image
     }
 
+    /// Act on the shown control named `name`, as a tap would, for screenshots of a path through
+    /// the pages (`--press`). With `typed`, the field named `name` gets the text and is sent.
+    /// The newest control with that name wins. False when none is shown.
+    pub fn press(&self, name: &str, typed: Option<&str>) -> bool {
+        let found = self
+            .names
+            .borrow()
+            .iter()
+            .rev()
+            .filter(|(_, n)| n == name)
+            .filter_map(|(w, _)| w.upgrade())
+            .find(|w| w.is_mapped());
+        let Some(w) = found else { return false };
+        if let Some(text) = typed {
+            let Ok(e) = w.downcast::<gtk4::Entry>() else {
+                return false;
+            };
+            e.set_text(text);
+            e.emit_activate();
+            return true;
+        }
+        match w.downcast::<gtk4::Button>() {
+            Ok(b) => {
+                b.emit_clicked();
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
     /// Controls under `root` that have no name for people. Empty means the page passes.
     pub fn unnamed(&self, root: &gtk4::Widget) -> Vec<String> {
         let named: Vec<gtk4::Widget> = self

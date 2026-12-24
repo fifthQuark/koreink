@@ -130,6 +130,14 @@ crash the shell, and can be written in any language.
 **D22. No reading-progress sync in Kore Ink.** It depends on the reader, and the owner asked for it only if it did not.
 See `docs/07`.
 
+**D54. The Catalog tab, 2026-12-24.** Choices made without the owner, so they can be changed.
+- Downloaded books go to `~/Books`, or `KOREINK_BOOKS`, until the Book folders setting exists. The shell checks the type and size and names the file from the plugin's name, made plain, never over another file.
+- Plugins are found in `KOREINK_PLUGIN_DIR`, `~/.local/share/koreink/plugins` and `koreink/plugins` in each `XDG_DATA_DIRS` folder, one folder per plugin with its `plugin.toml`. Their folders are `~/.local/share/koreink/plugin-data/<id>` (mode 0700), `~/.cache/koreink/plugins/<id>` and `~/.cache/koreink/downloads/<id>`. A program named without a path is looked up on `PATH` when the plugin starts and bound into the sandbox.
+- Each source has one thread of its own that starts its plugin and makes every call: bubblewrap ends a plugin when the thread that started it ends, so GIO's coming-and-going worker threads cannot be used for that.
+- The Catalog tab is shown only when the OPDS plugin is installed (docs/20: only what works). "New in your sources" is left out until the index and `refresh` are built.
+- An answer that arrives after the person left its page is dropped.
+- `koreink-shell --press NAME` and `--type NAME=TEXT` act on controls by their names, three seconds apart, so screenshots can follow a path through the pages.
+
 **D53. The OPDS plugin, 2026-12-24.** M9's choices, made without the owner so they can be changed. The plugin is `crates/koreink-opds`, a Rust program with its `plugin.toml`, spoken to only through protocol 1.
 - **Parser: neither crate.** `opds-client` 0.3.0 (MIT, 25 downloads) is asynchronous on reqwest and tokio, and its parsing and client code unwrap. `rustomize-opds` 1.3.1 (MIT, 61 downloads) maps XML onto fixed structs with serde-xml-rs, which refuses what it does not expect, and is mostly a feed writer. Both were first published on 2026-12-18. The plugin reads OPDS 1.2 with `quick-xml` 0.43.0 (MIT) into a small tree under limits, and OPDS 2.0 with `serde_json`. Addresses are resolved by a small RFC 3986 function, tested with the RFC's examples, instead of the `url` crate and its Unicode tables.
 - **HTTP: the system's libcurl**, through the `curl` crate 0.4.51 without its bundled OpenSSL, so TLS, certificates and proxies follow the distribution and its security updates. ureq with rustls was the other choice; it adds a second TLS stack to keep current. The check containers get the libcurl development packages (Alpine `curl-dev` and `zlib-dev`, Debian `libcurl4-openssl-dev` and `zlib1g-dev`), covered by the owner's approval of the roadmap's downloads.
