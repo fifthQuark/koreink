@@ -6,5 +6,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libpixman-1-dev libxkbcommon-dev libinput-dev libudev-dev libseat-dev \
         libwayland-client0 libgtk-4-dev \
         fonts-atkinson-hyperlegible fonts-noto-cjk \
-        python3 python3-numpy bubblewrap \
+        python3 python3-numpy bubblewrap libcurl4-openssl-dev zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*

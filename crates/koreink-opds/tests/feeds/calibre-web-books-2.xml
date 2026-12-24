@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>urn:uuid:2853dacf-ed79-42f5-8e8a-a7bb3d1ae6a2</id>
+  <title>Alphabetical Books</title>
+  <entry>
+    <title>The Time Machine</title>
+    <id>urn:uuid:8f0c5a1e-0003-4a5e-9c2b-000000000003</id>
+    <author><name>H. G. Wells</name></author>
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/3/epub/" type="application/epub+zip"/>
+  </entry>
+</feed>

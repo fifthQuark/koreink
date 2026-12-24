@@ -85,7 +85,7 @@ fn hello_progress_limits_and_errors() {
         "the over-long line and the stray answer were skipped"
     );
     assert_eq!(page.items[0].title, "One");
-    match p.call(protocol::content("b1", "/x"), |_, _| {}, |_| {}) {
+    match p.call(protocol::content("b1", "/x", None), |_, _| {}, |_| {}) {
         Err(RunError::Plugin(e)) => {
             assert_eq!(e.kind, ErrorKind::Offline);
             assert_eq!(e.message, "No network");

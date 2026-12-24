@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "koreink-opds"
+description = "OPDS catalogs for Kore Ink, as a plugin (docs/12)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "koreink-opds"
+path = "src/main.rs"
+
+[dependencies]
+serde_json.workspace = true
+koreink-text.workspace = true
+unic-langid.workspace = true
+quick-xml = { version = "=0.43.0", default-features = false }
+# The system's libcurl, so TLS and certificates come from the distribution (D53).
+curl = { version = "=0.4.51", default-features = false }
+
+[dev-dependencies]
+koreink-plugin = { path = "../koreink-plugin" }
+
+[lints]
+workspace = true
