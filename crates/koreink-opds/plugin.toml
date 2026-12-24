@@ -2,7 +2,7 @@
 # Kore Ink's own OPDS plugin (docs/12). Installed beside the `koreink-opds` program.
 id = "org.koreink.opds"
 name.en = "OPDS catalogs"
-name.ja = "OPDS カタログ"
+name.he = "קטלוג OPDS"
 protocol = 1
 exec = "koreink-opds"
 abilities = ["list", "search", "content", "actions"]

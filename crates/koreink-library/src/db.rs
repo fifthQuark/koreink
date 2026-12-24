@@ -745,9 +745,34 @@ impl Library {
         Ok(Some(dest))
     }
 
+    /// KOReader's notes for a removed book, if they are still beside where the book was: the
+    /// `metadata.<format>.lua` file in the `.sdr` folder named after the book.
+    pub fn removed_notes(&self, fingerprint: &str) -> Result<Option<PathBuf>, LibraryError> {
+        let original: Option<String> = self
+            .db
+            .query_row(
+                "SELECT original FROM removed WHERE fingerprint = ?1",
+                [fingerprint],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(original
+            .as_deref()
+            .and_then(|o| koreader_notes(Path::new(o)))
+            .filter(|p| p.is_file()))
+    }
+
     /// Delete a removed book's file now. Its row, status, collections and notes stay, so they
-    /// return if the same book comes back (docs/19).
-    pub fn delete_removed(&mut self, fingerprint: &str) -> Result<(), LibraryError> {
+    /// return if the same book comes back (docs/19). KOReader's notes are deleted only when
+    /// `with_notes` is true, which only the person's own tick at that moment sets.
+    pub fn delete_removed(
+        &mut self,
+        fingerprint: &str,
+        with_notes: bool,
+    ) -> Result<(), LibraryError> {
+        if with_notes && let Some(notes) = self.removed_notes(fingerprint)? {
+            delete_koreader_notes(&notes)?;
+        }
         let stored: Option<String> = self
             .db
             .query_row(
@@ -781,10 +806,48 @@ impl Library {
                 .collect::<Result<_, _>>()?
         };
         for fp in &old {
-            self.delete_removed(fp)?;
+            // Notes are never deleted without asking.
+            self.delete_removed(fp, false)?;
         }
         Ok(old.len())
     }
+}
+
+/// Where KOReader keeps its notes for the book at `book`: `<name>.sdr/metadata.<format>.lua`
+/// beside it.
+fn koreader_notes(book: &Path) -> Option<PathBuf> {
+    let stem = book.file_stem()?;
+    let format = book.extension()?.to_str()?.to_lowercase();
+    let mut dir = stem.to_owned();
+    dir.push(".sdr");
+    Some(
+        book.with_file_name(dir)
+            .join(format!("metadata.{format}.lua")), // text-check: not for people (file name)
+    )
+}
+
+/// Delete KOReader's notes file and its backup, and the `.sdr` folder when nothing else of
+/// KOReader's is left in it, such as another format's notes.
+fn delete_koreader_notes(notes: &Path) -> std::io::Result<()> {
+    for p in [notes.to_path_buf(), notes.with_extension("lua.old")] {
+        match std::fs::remove_file(&p) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
+        }
+    }
+    let Some(dir) = notes.parent() else {
+        return Ok(());
+    };
+    let others = std::fs::read_dir(dir)?.filter_map(Result::ok).any(|e| {
+        e.file_name()
+            .to_str()
+            .is_some_and(|n| n.starts_with("metadata.") && n.contains(".lua"))
+    });
+    if !others {
+        std::fs::remove_dir_all(dir)?;
+    }
+    Ok(())
 }
 
 /// Move a file, copying it when it is on another file system.
@@ -1064,6 +1127,54 @@ mod tests {
     }
 
     #[test]
+    fn koreader_notes_go_only_when_asked() -> Result<(), LibraryError> {
+        let t = temp("notes");
+        let books = t.0.join("Books");
+        let store = t.0.join("removed");
+        std::fs::create_dir_all(books.join("A.sdr"))?;
+        std::fs::create_dir_all(books.join("B.sdr"))?;
+        std::fs::write(books.join("A.epub"), b"aaa")?;
+        std::fs::write(books.join("A.sdr/metadata.epub.lua"), b"notes")?;
+        std::fs::write(books.join("A.sdr/metadata.epub.lua.old"), b"older")?;
+        std::fs::write(books.join("B.epub"), b"bbb")?;
+        std::fs::write(books.join("B.sdr/metadata.epub.lua"), b"notes")?;
+        std::fs::write(books.join("B.sdr/metadata.pdf.lua"), b"the pdf's notes")?;
+        let mut lib = Library::open(&t.0.join("library.db"), &t.0.join("covers"))?;
+        lib.scan(std::slice::from_ref(&books))?;
+        let a = fingerprint(&books.join("A.epub"))?;
+        let b = fingerprint(&books.join("B.epub"))?;
+        lib.remove(&a, &store)?;
+        lib.remove(&b, &store)?;
+        assert_eq!(
+            lib.removed_notes(&a)?,
+            Some(books.join("A.sdr/metadata.epub.lua"))
+        );
+        // Expiry never deletes notes.
+        lib.expire_removed(now() + KEEP_REMOVED + 1)?;
+        assert!(books.join("A.sdr/metadata.epub.lua").exists());
+        assert!(books.join("B.sdr/metadata.epub.lua").exists());
+
+        // The same books downloaded again, removed, and deleted with a tick for the notes.
+        std::fs::write(books.join("A.epub"), b"aaa")?;
+        std::fs::write(books.join("B.epub"), b"bbb")?;
+        lib.scan(std::slice::from_ref(&books))?;
+        lib.remove(&a, &store)?;
+        lib.remove(&b, &store)?;
+        lib.delete_removed(&a, true)?;
+        lib.delete_removed(&b, true)?;
+        assert!(
+            !books.join("A.sdr").exists(),
+            "the folder goes with its only notes"
+        );
+        assert!(!books.join("B.sdr/metadata.epub.lua").exists());
+        assert!(
+            books.join("B.sdr/metadata.pdf.lua").exists(),
+            "another format's notes stay"
+        );
+        Ok(())
+    }
+
+    #[test]
     fn removing_keeps_the_book_for_undo() -> Result<(), LibraryError> {
         let t = temp("remove");
         let books = t.0.join("Books");
@@ -1112,7 +1223,7 @@ mod tests {
 
         // Delete now, and expiry after 30 days, delete the file but keep the row.
         lib.remove(&b, &store)?;
-        lib.delete_removed(&b)?;
+        lib.delete_removed(&b, false)?;
         assert!(lib.removed()?.is_empty());
         assert_eq!(lib.book(&b)?.map(|b| b.title), Some("B".to_owned()));
         lib.remove(&a, &store)?;

@@ -159,8 +159,10 @@ Two made-up languages are generated from English and are always available in dev
 | `en-XA` | Adds accents and makes text about 40% longer | Text in code, cut-off labels |
 | `ar-XB` | Shows English mirrored, right to left | Layout that assumes a direction |
 
-The first real translations should cover different problems: one right-to-left (Hebrew or Arabic), one without spaces
-(Japanese or Chinese), one long (German), and one with many plural forms (Russian or Polish).
+Version 1 ships English and Hebrew only, the two languages the owner can check (the owner, 2026-12-24). The test
+languages are in development builds only. A Japanese translation was made and taken out again; it is in the history
+of `locales/ja/` for whoever picks it up. Later translations should cover other problems: one without spaces (Japanese
+or Chinese), one long (German), and one with many plural forms (Russian or Polish).
 
 ## Acceptance checks
 

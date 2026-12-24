@@ -757,6 +757,23 @@ impl Ui {
         }
         b.set_child(Some(&inner));
         b.set_active(on);
+        let ui = self.clone();
+        b.connect_toggled(move |b| {
+            let on = b.is_active();
+            mark.set_css_classes(if on {
+                &["ki-check", "selected"]
+            } else {
+                &["ki-check"]
+            });
+            while let Some(c) = mark.first_child() {
+                mark.remove(&c);
+            }
+            if on {
+                let tick = ui.icon("check", ICON_MM * 0.8);
+                tick.set_halign(gtk4::Align::Center);
+                mark.append(&tick);
+            }
+        });
         self.named(&b, name);
         b
     }

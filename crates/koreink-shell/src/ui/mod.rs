@@ -92,6 +92,15 @@ impl Ui {
         }
     }
 
+    /// The same context with new theme tokens, keeping the names given so far, so `--press`
+    /// still finds controls drawn after a change of look.
+    pub fn with_tokens(&self, tokens: Rc<Tokens>) -> Ui {
+        Ui {
+            tokens,
+            ..self.clone()
+        }
+    }
+
     /// True when the interface language is written right to left.
     pub fn rtl(&self) -> bool {
         self.text.direction() == Direction::Rtl

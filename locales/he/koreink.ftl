@@ -316,7 +316,7 @@ shell-books-library = { $count ->
    *[other] { $count } ספרים
 }
 shell-library-view-title = כותר
-shell-library-view-author = מחבר
+shell-library-view-author = סופר
 shell-library-view-series = סדרה
 shell-library-view-collections = אוספים
 shell-library-view-opened = נפתחו
@@ -325,8 +325,8 @@ shell-library-books = { $count ->
    *[other] { $count } ספרים
 }
 shell-library-authors = { $count ->
-    [one] מחבר אחד
-   *[other] { $count } מחברים
+    [one] סופר אחד
+   *[other] { $count } סופרים
 }
 shell-library-series-count = { $count ->
     [one] סדרה אחת
@@ -338,9 +338,9 @@ shell-library-collections-count = { $count ->
 }
 shell-library-last-opened = נפתח לאחרונה
 shell-library-search = חיפוש
-shell-library-search-field = חיפוש לפי כותר, מחבר, סדרה או אוסף
+shell-library-search-field = חיפוש לפי כותר, סופר, סדרה או אוסף
 shell-library-search-none = אין ספרים מתאימים.
-shell-library-no-author = ללא מחבר
+shell-library-no-author = ללא סופר
 shell-library-no-series = לא בסדרה
 shell-library-read-of = נקראו { $read } מתוך { $count }
 shell-library-series-about-by = סדרה מאת { $author }. { $count ->
@@ -382,7 +382,7 @@ shell-library-cannot-change = לא היה אפשר לשנות את הספריי�
 shell-library-sort-filter = מיון וסינון
 shell-library-sort-by = מיון לפי
 shell-library-sort-title = כותר
-shell-library-sort-author = מחבר
+shell-library-sort-author = סופר
 shell-library-sort-author-note = שם משפחה קודם
 shell-library-sort-series = סדרה
 shell-library-sort-series-note = ואז מספר הספר
@@ -414,8 +414,9 @@ shell-library-removed-on = הוסר ב־{ $date }
 shell-library-bring-back = החזרה
 shell-library-delete-now = מחיקה עכשיו
 shell-library-delete-title = למחוק את { $title } עכשיו?
-shell-library-delete-words = הקובץ יימחק ואי אפשר יהיה להחזיר אותו. ההערות והמצב שלו נשמרים.
+shell-library-delete-words = הקובץ יימחק ואי אפשר יהיה להחזיר אותו. המצב והאוספים שלו נשמרים.
 shell-library-delete-button = מחיקה
+shell-library-delete-notes = למחוק גם את ההערות וההדגשות של KOReader
 shell-library-none-removed = אין ספרים שהוסרו.
 shell-library-removed-count = { $count ->
     [one] ספר אחד שהוסר

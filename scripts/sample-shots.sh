@@ -21,7 +21,7 @@ exec "$root/scripts/ci.sh" debian sh -eu -c '
     export XDG_RUNTIME_DIR=/tmp/rt KOREINK_LOCALE_DIR=/src/locales GSK_RENDERER=cairo
     mkdir -p -m 0700 "$XDG_RUNTIME_DIR"
     status=0
-    for lang in en en_XA ar_XB ja; do
+    for lang in en en_XA ar_XB he; do
         for mode in light dark; do
             flag=; [ $mode = dark ] && flag=--dark
             for page in $pages; do

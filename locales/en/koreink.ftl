@@ -227,7 +227,7 @@ shell-action-failed = That did not work: { $reason }
 shell-not-saved = The setting could not be saved: { $reason }
 
 # Window title of the top bar, read by screen readers.
-shell-bar-title = Top bar
+shell-bar-title = Top Bar
 
 # Window title of Home, read by screen readers.
 shell-home-title = Home
@@ -239,7 +239,7 @@ shell-no-apps = No apps are installed yet.
 shell-app-cannot-start = { $app } could not be started: { $reason }
 
 # Window title of the quick settings panel, read by screen readers.
-shell-quick-title = Quick settings
+shell-quick-title = Quick Settings
 
 # Shown for an option the shell does not know. { $option } is what was typed.
 shell-unknown-option = Unknown option: { $option }
@@ -319,7 +319,7 @@ shell-more = More: { $name }
 shell-book-by = { $title }, by { $author }
 
 # Name of the top bar, which opens quick settings when tapped.
-shell-quick-settings = Quick settings
+shell-quick-settings = Quick Settings
 
 # Home tab with recent books.
 shell-tab-books = Books
@@ -349,13 +349,13 @@ shell-tile-airplane = Airplane
 shell-tile-color = Color
 
 # Quick settings tile and settings row.
-shell-tile-dark = Dark mode
+shell-tile-dark = Dark Mode
 
 # Quick settings tile; quicker, rougher screen updates.
-shell-tile-fast = Fast mode
+shell-tile-fast = Fast Mode
 
 # Slider for the screen's light.
-shell-front-light = Front light
+shell-front-light = Front Light
 
 # Slider for the light's color.
 shell-warmth = Warmth
@@ -363,25 +363,25 @@ shell-warmth = Warmth
 ## The sample page (docs/05, M4). Books, names and numbers are samples, like the design pictures.
 
 # Settings group heading.
-sample-group-home = Home and reading
+sample-group-home = Home and Reading
 
 # Settings group heading.
 sample-group-screen = Screen
 
 # Settings row.
-sample-row-home-page = Home page
+sample-row-home-page = Home Page
 
 # Sample value of the Home page row.
-sample-value-book-list = Book list
+sample-value-book-list = Book List
 
 # Settings row, and the title of its page.
-sample-default-reader = Default reader
+sample-default-reader = Default Reader
 
 # The reader that comes with Kore Ink.
-sample-reader-built-in = Built-in reader
+sample-reader-built-in = Built-in Reader
 
 # Settings row.
-sample-row-book-folders = Book folders
+sample-row-book-folders = Book Folders
 
 # Sample value of the Book folders row.
 sample-value-folders = { $count ->
@@ -390,13 +390,13 @@ sample-value-folders = { $count ->
 }
 
 # Settings row.
-sample-row-screen-modes = Screen modes
+sample-row-screen-modes = Screen Modes
 
 # Sample value of the Screen modes row: refresh mode and color mode.
 sample-value-modes = Balanced, Natural
 
 # Settings row: how often the whole screen is cleaned while reading.
-sample-row-clean-every = Full clean every
+sample-row-clean-every = Full Clean Every
 
 # Sample value of the Full clean every row.
 sample-value-pages = { $count ->
@@ -447,7 +447,7 @@ sample-author-1 = Tomas Vey
 sample-book-author = Ines Calloway
 
 # Heading on the Apps tab.
-sample-all-apps = All apps
+sample-all-apps = All Apps
 
 # Shown under an app that is being installed. { $percent } is a number from 0 to 100.
 sample-installing = Installing, { $percent }%
@@ -465,7 +465,7 @@ sample-app-dictionary = Dictionary
 sample-app-files = Files
 
 # Sample app name.
-sample-app-stats = Reading stats
+sample-app-stats = Reading Stats
 
 # Sample app name.
 sample-app-drawing = Drawing
@@ -477,7 +477,7 @@ sample-app-search = Search
 sample-app-weather = Weather
 
 # Title of a book's page.
-sample-book-details = Book details
+sample-book-details = Book Details
 
 # Sample file facts of a book.
 sample-book-file = EPUB, 1.4 MB
@@ -489,7 +489,7 @@ sample-book-added = Added 18 December 2026
 sample-read = Read
 
 # Button on a book's page.
-sample-open-with = Open with another reader
+sample-open-with = Open with Another Reader
 
 # Book details row.
 sample-row-series = Series
@@ -510,7 +510,7 @@ sample-row-status = Status
 sample-value-finished = Finished
 
 # Button at the bottom of a book's page.
-sample-remove = Remove from device
+sample-remove = Remove from Device
 
 # File format choice on the Default reader page.
 sample-format-epub = EPUB
@@ -531,16 +531,16 @@ sample-reader-built-in-note = Simple and fast, for EPUB books
 sample-reader-koreader-note = Many formats and detailed controls
 
 # Default reader choice.
-sample-ask-each-time = Ask each time
+sample-ask-each-time = Ask Each Time
 
 # Under the Ask each time choice.
 sample-ask-each-time-note = Choose whenever a book is opened
 
 # Button under the reader choices.
-sample-find-readers = Find more readers
+sample-find-readers = Find More Readers
 
 # Title of the message for making a collection.
-sample-new-collection = New collection
+sample-new-collection = New Collection
 
 # Words in the message for making a collection.
 sample-new-collection-words = Books you add to a collection are shown together in the Library.
@@ -635,17 +635,17 @@ profile-singular = The red, green and blue colors are too similar to work with.
 ## OPDS catalogs (crates/koreink-opds). Shown by the shell on its pages for sources.
 
 # Add catalog page: the field for the catalog's web address.
-opds-field-url = Catalog address
+opds-field-url = Catalog Address
 # Add catalog page: an optional name for the catalog.
-opds-field-title = Name (optional)
+opds-field-title = Name (Optional)
 # Add catalog page: user name, for catalogs that need a sign-in.
-opds-field-user = User name, if needed
+opds-field-user = User Name, If Needed
 # Add catalog page: password, for catalogs that need a sign-in.
 opds-field-password = Password
 # Add catalog page: a switch shown only for a catalog on the home network without encryption.
 opds-field-plain = Send the password without encryption. Only do this on your own network.
 # A command on a catalog in the list of catalogs.
-opds-action-remove = Remove catalog
+opds-action-remove = Remove Catalog
 # Shown while a catalog page loads.
 opds-progress-reading = Reading the catalog
 # Shown while a book or cover downloads.
@@ -698,9 +698,9 @@ shell-catalog-search = Search every source
 # Catalog tab: heading above the list of sources.
 shell-catalog-sources = Sources
 # Catalog tab: button that opens the page for adding a source.
-shell-catalog-add-source = Add source
+shell-catalog-add-source = Add Source
 # Catalog tab: the second line of a source in the list.
-shell-catalog-kind-opds = OPDS catalog
+shell-catalog-kind-opds = OPDS Catalog
 # Catalog tab: shown when no source was added yet.
 shell-catalog-none = No catalogs yet. Add one to get books.
 # Catalog pages: shown while a source answers.
@@ -708,13 +708,13 @@ shell-catalog-wait = One moment…
 # Catalog pages: the source's program crashed or stopped answering (docs/12).
 shell-catalog-stopped = This source stopped working.
 # Catalog tab: button to try loading the sources again after an error.
-shell-catalog-again = Try again
+shell-catalog-again = Try Again
 # A folder of a source with nothing in it.
 shell-catalog-empty = Nothing here.
 # Search results with nothing in them. { $query } is what the person searched for.
 shell-catalog-not-found = Nothing found for “{ $query }”.
 # Title of the page for adding a catalog.
-shell-catalog-add-title = Add catalog
+shell-catalog-add-title = Add Catalog
 # Button that adds the catalog with the answers given.
 shell-catalog-add = Add
 # Add catalog page, when bubblewrap is not installed (docs/12).
@@ -747,7 +747,7 @@ shell-books-continue-book = Continue { $title }
 # Books tab: heading above the books opened lately.
 shell-books-recent = Recent
 # Books tab: heading above the newest books, when no book has been opened yet.
-shell-books-newest = New books
+shell-books-newest = New Books
 # Books tab when the book folder has no books.
 shell-books-empty = No books yet. Copy books into the Books folder in your home folder, or get them from Catalog.
 # Log line when the library could not be read. $reason is the system's own words.
@@ -793,7 +793,7 @@ shell-library-collections-count = { $count ->
    *[other] { $count } collections
 }
 # Heading of the Opened view.
-shell-library-last-opened = Last opened
+shell-library-last-opened = Last Opened
 # Button beside the heading that opens search.
 shell-library-search = Search
 # Search page: the field, also its title.
@@ -801,9 +801,9 @@ shell-library-search-field = Search title, author, series or collection
 # Search page when nothing matches.
 shell-library-search-none = No books match.
 # The last group in the Author view, for books with no author.
-shell-library-no-author = No author
+shell-library-no-author = No Author
 # The last group in the Series view.
-shell-library-no-series = Not in a series
+shell-library-no-series = Not in a Series
 # Series row: how many of its books are Finished.
 shell-library-read-of = { $read } of { $count } read
 # Series page: the line under the title, when the series has an author.
@@ -819,7 +819,7 @@ shell-library-series-about = { $count ->
 # Series page: note at the bottom.
 shell-library-series-note = Series come from the details in each book.
 # Button at the end of the Collections view and on a book's collections page.
-shell-library-new-collection = New collection
+shell-library-new-collection = New Collection
 # Words in the message for making a collection.
 shell-library-new-collection-words = Books you add to a collection are shown together in the Library.
 # Name of the text field for a collection's name.
@@ -837,11 +837,11 @@ shell-library-no-collections = There are no collections yet.
 # A book's collections page: note at the bottom.
 shell-library-collections-note = Collections are your own groups. A book can be in many. They do not change its series.
 # Title of the Book details page.
-shell-library-book-details = Book details
+shell-library-book-details = Book Details
 # Book details: main button, opens the book.
 shell-library-read = Read
 # Book details: button that opens the book in a reader chosen next.
-shell-library-open-with = Open with another reader
+shell-library-open-with = Open with Another Reader
 # Title of the page that lists readers for a book.
 shell-library-readers = Readers
 # Readers page, when no installed app opens this kind of file.
@@ -861,7 +861,7 @@ shell-library-in-none = None
 # Book details: the Status row, also the title of the status page.
 shell-library-row-status = Status
 # A book's status (docs/10, Book status).
-shell-status-not-started = Not started
+shell-status-not-started = Not Started
 # A book's status.
 shell-status-reading = Reading
 # A book's status.
@@ -869,13 +869,13 @@ shell-status-paused = Paused
 # A book's status.
 shell-status-finished = Finished
 # A book's status.
-shell-status-did-not-finish = Did not finish
+shell-status-did-not-finish = Did Not Finish
 # Log line when the library could not be changed. $reason is the system's own words.
 shell-library-cannot-change = Could not change the library: { $reason }
 # Library: button beside Search, and the title of its page.
-shell-library-sort-filter = Sort and filter
+shell-library-sort-filter = Sort and Filter
 # Sort and filter: heading above the sort choices.
-shell-library-sort-by = Sort by
+shell-library-sort-by = Sort By
 # Sort choice.
 shell-library-sort-title = Title
 # Sort choice.
@@ -887,11 +887,11 @@ shell-library-sort-series = Series
 # Under the Series sort choice.
 shell-library-sort-series-note = Then book number
 # Sort choice.
-shell-library-sort-opened = Last opened
+shell-library-sort-opened = Last Opened
 # Sort choice.
-shell-library-sort-added = Date added
+shell-library-sort-added = Date Added
 # Sort choice.
-shell-library-sort-year = Year published
+shell-library-sort-year = Year Published
 # Sort and filter: the Order row.
 shell-library-order = Order
 # Order choice for names: the usual order.
@@ -899,9 +899,9 @@ shell-library-a-to-z = A to Z
 # Order choice for names: reversed.
 shell-library-z-to-a = Z to A
 # Order choice for dates and years: the usual order.
-shell-library-newest-first = Newest first
+shell-library-newest-first = Newest First
 # Order choice for dates and years: reversed.
-shell-library-oldest-first = Oldest first
+shell-library-oldest-first = Oldest First
 # Sort and filter: the Look row.
 shell-library-look = Look
 # Look choice: a grid of covers.
@@ -909,7 +909,7 @@ shell-library-covers = Covers
 # Look choice: a list with small covers.
 shell-library-list = List
 # Sort and filter: heading above the filters.
-shell-library-show-only = Show only
+shell-library-show-only = Show Only
 # Show only: the Status row.
 shell-library-filter-status = Status
 # Show only: the Format row.
@@ -923,7 +923,7 @@ shell-library-removed = Removed
 # Under the view heading while a filter is on. { $what } lists what is shown, such as Reading, EPUB.
 shell-library-showing = Showing: { $what }
 # Book details: the last button.
-shell-library-remove = Remove from device
+shell-library-remove = Remove from Device
 # Title of the message before removing a book. { $title } is the book's title.
 shell-library-remove-title = Remove { $title }?
 # Words in that message.
@@ -937,15 +937,17 @@ shell-library-undo = Undo
 # Removed books list: when the book was removed. { $date } is a date such as 24 December 2026.
 shell-library-removed-on = Removed { $date }
 # Removed books list: button that puts the book back where it was.
-shell-library-bring-back = Bring back
+shell-library-bring-back = Bring Back
 # Removed books list: button that deletes the book now.
-shell-library-delete-now = Delete now
+shell-library-delete-now = Delete Now
 # Title of the message before deleting a removed book. { $title } is the book's title.
 shell-library-delete-title = Delete { $title } now?
 # Words in that message.
-shell-library-delete-words = The file is deleted and cannot be brought back. Its notes and status are kept.
+shell-library-delete-words = The file is deleted and cannot be brought back. Its status and collections are kept.
 # Main button of that message.
 shell-library-delete-button = Delete
+# Tick box in that message, shown only when KOReader has notes for the book. Off unless ticked.
+shell-library-delete-notes = Also Delete KOReader's Notes and Highlights
 # Removed books list when there are none.
 shell-library-none-removed = No books are removed.
 # Heading of the removed books list.
@@ -959,30 +961,30 @@ shell-library-removed-count = { $count ->
 # The language's own name, as listed on Settings > Language. Translators: the name of your language, in your language.
 shell-language-name = English
 # Settings group heading.
-shell-settings-home-reading = Home and reading
+shell-settings-home-reading = Home and Reading
 # Settings group heading.
 shell-settings-screen = Screen
 # Settings group heading.
-shell-settings-device = This device
+shell-settings-device = This Device
 # Settings row and page title: which app opens each kind of book.
-shell-settings-default-reader = Default reader
+shell-settings-default-reader = Default Reader
 # Settings row and page title: the folders books are found in.
-shell-settings-book-folders = Book folders
+shell-settings-book-folders = Book Folders
 # Settings > Book folders row value: how many folders. { $count } is a number.
 shell-settings-folders-count = { $count ->
     [one] 1 folder
    *[other] { $count } folders
 }
 # Settings row: dark mode, a switch.
-shell-settings-dark = Dark mode
+shell-settings-dark = Dark Mode
 # Settings row and page title: the interface language.
 shell-settings-language = Language
 # Settings list: the group with fonts and the size of everything.
-shell-settings-text-size = Text and size
+shell-settings-text-size = Text and Size
 # Settings list: the row that opens the Fonts page. Its value is Kore Ink's font.
 shell-settings-fonts = Fonts
 # Settings list and page title: makes everything larger or smaller together (docs/10).
-shell-settings-everything = Size of everything
+shell-settings-everything = Size of Everything
 # Size of everything: the words under the title.
 shell-size-words = Makes buttons, icons and text larger together, here and in apps. Easier to tap, with less on each page.
 # Size of everything: the largest size, 150%.
@@ -990,17 +992,17 @@ shell-size-largest = Largest
 # Size of everything: shown when Small is chosen.
 shell-size-small-note = At this size some buttons are smaller than is easy to tap.
 # Size of everything: row that opens Fonts, for making only the text larger.
-shell-size-text-only = Text size only
+shell-size-text-only = Text Size Only
 # Size of everything: note at the bottom.
 shell-size-books-note = Books keep their own text size, set in the reading menu.
 # Settings list and page title: sleep, the cover and the battery.
-shell-settings-sleep-battery = Sleep and battery
+shell-settings-sleep-battery = Sleep and Battery
 # Title of the sleep screen window, for screen readers.
 shell-sleep-title = Asleep
 # Sleep and battery: heading of the sleep group.
 shell-sleep-group = Sleep
 # Sleep and battery: row and page title for how long without a touch before sleeping.
-shell-sleep-after = Sleep after
+shell-sleep-after = Sleep After
 # Sleep after: never sleep by itself.
 shell-sleep-never = Never
 # Sleep after: a number of minutes.
@@ -1009,35 +1011,35 @@ shell-sleep-minutes = { $minutes ->
    *[other] { $minutes } minutes
 }
 # Sleep after: one hour.
-shell-sleep-hour = 1 hour
+shell-sleep-hour = 1 Hour
 # Sleep and battery: switch, shown only on devices with a cover.
-shell-sleep-cover-sleeps = Sleep when the cover closes
+shell-sleep-cover-sleeps = Sleep When the Cover Closes
 # Sleep and battery: switch, shown only on devices with a cover.
-shell-sleep-cover-wakes = Wake when the cover opens
+shell-sleep-cover-wakes = Wake When the Cover Opens
 # Sleep and battery: heading of the battery group.
 shell-sleep-battery-group = Battery
 # Sleep and battery: the battery's charge now.
 shell-sleep-battery-now = Now
 # Settings list and page title: what the screen shows while asleep.
-shell-sleep-screen = Sleep screen
+shell-sleep-screen = Sleep Screen
 # Sleep screen: the cover of the book being read.
-shell-sleep-picture-cover = Book cover
+shell-sleep-picture-cover = Book Cover
 # Sleep screen: the screen stays as it was.
-shell-sleep-picture-page = The page I was on
+shell-sleep-picture-page = The Page I Was On
 # Sleep screen: note under The page I was on.
 shell-sleep-picture-page-note = Anyone nearby can read it.
 # Sleep screen: a white screen.
 shell-sleep-picture-blank = Blank
 # Sleep screen: switch for the box of information on the picture.
-shell-sleep-extra = Extra information
+shell-sleep-extra = Extra Information
 # Sleep screen: show the book's title.
-shell-sleep-extra-title = Book title
+shell-sleep-extra-title = Book Title
 # Sleep screen: show how to wake the device.
-shell-sleep-extra-wake = How to wake
+shell-sleep-extra-wake = How to Wake
 # Sleep screen: show the battery.
 shell-sleep-extra-battery = Battery
 # Sleep screen: show when it went to sleep.
-shell-sleep-extra-time = When it went to sleep
+shell-sleep-extra-time = When It Went to Sleep
 # On the sleep picture: how to wake.
 shell-sleep-wake-power = Press power to wake
 # On the sleep picture, after the cover closed: how to wake.
@@ -1053,11 +1055,11 @@ shell-fonts-koreink = Kore Ink
 # Fonts page: the row that opens a list of fonts.
 shell-fonts-font = Font
 # Fonts page: switch that makes text bold.
-shell-fonts-bold = Bold text
+shell-fonts-bold = Bold Text
 # Fonts page: the bold switch for books, named for screen readers.
-shell-fonts-book-bold = Bold text for books
+shell-fonts-book-bold = Bold Text for Books
 # Fonts page: row with the sizes of Kore Ink's text.
-shell-fonts-text-size = Text size
+shell-fonts-text-size = Text Size
 # Fonts page: a text size, 90%.
 shell-fonts-small = Small
 # Fonts page: the usual text size.
@@ -1067,9 +1069,9 @@ shell-fonts-large = Large
 # Fonts page: a text size, 130%.
 shell-fonts-larger = Larger
 # Fonts page: heading of the group for the font of books and articles.
-shell-fonts-books = Books and articles
+shell-fonts-books = Books and Articles
 # Fonts page: switch that tells readers which font to use for books.
-shell-fonts-offer = Offer this font to readers
+shell-fonts-offer = Offer This Font to Readers
 # Fonts page: heading of the list of installed readers.
 shell-fonts-readers = Readers
 # Fonts page: beside a reader that uses the font chosen here.
@@ -1083,7 +1085,7 @@ shell-fonts-ui-sample = Books, Library, Settings
 # Font list for Kore Ink: letters and digits that some fonts make look alike. Keep as it is unless your script has its own lookalikes.
 shell-fonts-ui-letters = 0O 1lI 5S 8B
 # Title of the list of fonts for books and articles.
-shell-fonts-book-title = Font for books and articles
+shell-fonts-book-title = Font for Books and Articles
 # Note beside Atkinson Hyperlegible.
 shell-fonts-note-clear = Clear letters
 # Note beside OpenDyslexic. A choice, not a treatment (docs/15).
@@ -1093,7 +1095,7 @@ shell-fonts-note-easier = Easier to read
 # Note beside Noto Sans.
 shell-fonts-note-languages = Most languages
 # Settings row and page title: free space, and the date and time.
-shell-settings-storage = Storage and time
+shell-settings-storage = Storage and Time
 # Settings row and page title: the Kore Ink version.
 shell-settings-about = About
 # Settings > About: the version, as in "Version 0.1.0". { $version } is the version.
@@ -1115,13 +1117,13 @@ shell-settings-folder-remove = Remove
 # Settings > Book folders: the Remove button's name for screen readers. { $folder } is the folder.
 shell-settings-folder-remove-named = Remove { $folder }
 # Settings > Book folders: the button that adds a folder, and the title of the page that chooses it.
-shell-settings-folder-add = Add a folder
+shell-settings-folder-add = Add a Folder
 # Settings > Book folders: the note under the list.
 shell-settings-folders-note = Books in these folders and the folders inside them show in Books and Library. Removing a folder here leaves its files where they are.
 # Add a folder: the first choice, the person's own folder.
-shell-settings-folder-home = Home folder
+shell-settings-folder-home = Home Folder
 # Add a folder: the button that adds the folder shown.
-shell-settings-folder-use = Use this folder
+shell-settings-folder-use = Use This Folder
 # Add a folder: when the folder shown has no folders inside.
 shell-settings-folder-none-inside = There are no folders inside this one.
 # Settings > Language: the note under the list.
@@ -1135,9 +1137,9 @@ shell-settings-size = Size
 # Settings > Storage and time: group heading.
 shell-settings-time-heading = Time
 # Settings > Storage and time: the date and time now.
-shell-settings-time = Date and time
+shell-settings-time = Date and Time
 # Settings > Storage and time: the time zone, such as Asia/Jerusalem.
-shell-settings-zone = Time zone
+shell-settings-zone = Time Zone
 # Settings > Storage and time: the note under the list.
 shell-settings-time-note = The time is set by the system. It changes by itself when the device connects to the internet.
 # A size in gigabytes, as in "21 GB". { $size } is a number.
@@ -1152,11 +1154,11 @@ shell-settings-about-name = Kore Ink
 ## Licenses and credits (docs/14, Licenses.png, LicenseText.png)
 
 # Settings > About row, and the title of its page.
-shell-credits-title = Licenses and credits
+shell-credits-title = Licenses and Credits
 # Licenses and credits: the words above the list.
 shell-credits-intro = Kore Ink is free software, under the MIT or Apache 2.0 license. It stands on the work of these projects. Thank you.
 # Licenses and credits: the button that writes every license into one text file.
-shell-credits-save = Save all as a file
+shell-credits-save = Save All as a File
 # Licenses and credits: shown after saving. { $file } is where the file is.
 shell-credits-saved = Saved as { $file }.
 # Licenses and credits: Kore Ink's license, in short.
@@ -1203,9 +1205,9 @@ shell-setup-back = Back
 # The button to the next step.
 shell-setup-next = Next
 # The last button of the tour, which ends first start.
-shell-setup-start-reading = Start reading
+shell-setup-start-reading = Start Reading
 # Step: language, title.
-shell-setup-language-title = Choose your language
+shell-setup-language-title = Choose Your Language
 # Step: language, under the title.
 shell-setup-language-words = You can change everything here later in Settings.
 # Step: catalogs, title.
@@ -1213,21 +1215,21 @@ shell-setup-catalogs-title = Where do your books come from?
 # Step: catalogs, under the title.
 shell-setup-catalogs-words = Turn on what you use. More can be added in Catalog.
 # Step: catalogs, a row: free books.
-shell-setup-free-books = Free books
+shell-setup-free-books = Free Books
 # Step: catalogs, under Free books.
 shell-setup-free-books-note = Public domain, no account
 # Step: catalogs, a row: the person's own OPDS server.
-shell-setup-own-server = My own server
+shell-setup-own-server = My Own Server
 # Step: catalogs, under My own server.
 shell-setup-own-server-note = OPDS address
 # Step: reading comfort, title.
-shell-setup-comfort-title = Make it comfortable
+shell-setup-comfort-title = Make It Comfortable
 # Step: reading comfort, under the title.
 shell-setup-comfort-words = This is how your books will look.
 # Step: reading comfort, the sample text, in the font and size chosen.
 shell-setup-sample = The clock over the harbor office had been wrong for eleven years, and nobody in the town would hear of mending it. Boats left by it. Children were called home by it. When the new harbormaster climbed the stair with a key in her hand, the whole quay came out to watch.
 # Step: reading comfort, a row: text size of books.
-shell-setup-text-size = Text size
+shell-setup-text-size = Text Size
 # Step: reading comfort, a text size, as in "12 pt". { $size } is a number.
 shell-setup-points = { $size } pt
 # Step: reading comfort, a row: the font of books.
@@ -1247,10 +1249,10 @@ shell-tour-settings = Settings
 # Tour slide words: Settings.
 shell-tour-settings-words = The gear at the end of the tabs opens Settings.
 # Tour slide title: quick settings.
-shell-tour-quick = Quick settings
+shell-tour-quick = Quick Settings
 # Tour slide words: quick settings.
 shell-tour-quick-words = Tap the top bar. Dark mode and the screen's settings are there.
 # Tour slide title: the reading menu.
-shell-tour-reading = The reading menu
+shell-tour-reading = The Reading Menu
 # Tour slide words: the reading menu.
 shell-tour-reading-words = Tap the middle of a page. Getting around is at the top. How the page looks is at the bottom.

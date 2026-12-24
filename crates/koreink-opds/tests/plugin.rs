@@ -127,7 +127,7 @@ fn manifest_is_valid() {
     let m = Manifest::parse(&text).unwrap();
     assert_eq!(m.id, "org.koreink.opds");
     assert!(m.has(Ability::List) && m.has(Ability::Search) && m.has(Ability::Content));
-    assert_eq!(m.name.get(&["ja"]), "OPDS カタログ");
+    assert_eq!(m.name.get(&["he"]), "קטלוג OPDS");
 }
 
 #[test]

@@ -116,6 +116,10 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
 .ki-group {{ {rows_edge} border-radius: {radius}px; margin-bottom: {group_gap}px; {panel_shade} }}
 .ki-row {{ {row_edge} min-height: {row}px; padding: 0 {row_padding}px; }}
 .ki-group > .ki-row + .ki-row {{ border-top: {divider}; }}
+.ki-group > .ki-row {{ border-radius: 0; }}
+.ki-group > .ki-row:first-child {{ border-top-left-radius: {inner_radius}px; border-top-right-radius: {inner_radius}px; }}
+.ki-group > .ki-row:last-child {{ border-bottom-left-radius: {inner_radius}px; border-bottom-right-radius: {inner_radius}px; }}
+.ki-row > .ki-segments, .ki-row > .ki-switch {{ margin-top: {inset}px; margin-bottom: {inset}px; }}
 .ki-row.selected {{ font-weight: 700; {selected_shade} }}
 .ki-tile {{ {tile_edge} border-radius: {radius}px; min-height: {tile}px; padding: 0 {row_padding}px; background-color: {bg}; color: {fg}; }}
 .ki-tile.on .ki-tile-name {{ font-weight: 700; }}
@@ -164,6 +168,8 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
 ",
         name = t.name.replace("*/", ""),
         focus = t.border,
+        inner_radius = radius.saturating_sub(t.border),
+        inset = (t.gap / 2).max(2),
         body = t.text_body,
         title = t.text_title,
         caption = t.text_caption,

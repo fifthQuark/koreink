@@ -101,6 +101,8 @@ struct Data {
     members: HashMap<String, Vec<i64>>,
     prefs: Prefs,
     removed: Vec<Removed>,
+    /// Removed books whose KOReader notes are still beside where they were.
+    removed_with_notes: Vec<String>,
 }
 
 impl Data {
@@ -128,7 +130,8 @@ enum Change {
     Prefs(Prefs),
     Remove(String),
     BringBack(String),
-    Delete(String),
+    /// Delete a removed book now, and its KOReader notes when the person ticked that.
+    Delete(String, bool),
 }
 
 /// Sort key in the person's language.
@@ -253,6 +256,13 @@ fn read_data(folders: &[PathBuf]) -> Result<Data, String> {
         collections: lib.collections().map_err(|e| e.to_string())?,
         members: lib.memberships().map_err(|e| e.to_string())?,
         prefs: Prefs::load(&lib),
+        removed_with_notes: lib
+            .removed()
+            .map_err(|e| e.to_string())?
+            .iter()
+            .filter(|r| matches!(lib.removed_notes(&r.book.fingerprint), Ok(Some(_))))
+            .map(|r| r.book.fingerprint.clone())
+            .collect(),
         removed: lib.removed().map_err(|e| e.to_string())?,
     })
 }
@@ -277,7 +287,7 @@ fn apply(change: Change) -> Result<(), String> {
         Change::Prefs(p) => p.save(&mut lib),
         Change::Remove(fp) => lib.remove(&fp, &removed_store()),
         Change::BringBack(fp) => lib.bring_back(&fp).map(|_| ()),
-        Change::Delete(fp) => lib.delete_removed(&fp),
+        Change::Delete(fp, notes) => lib.delete_removed(&fp, notes),
     }
     .map_err(|e| e.to_string())
 }
@@ -1309,6 +1319,16 @@ impl LibraryTab {
                 tr!(t, "shell-library-delete-button"),
             ),
         };
+        // KOReader's notes are deleted only on a tick here, never by default (the owner,
+        // 2026-12-24).
+        let notes = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        let tick =
+            (what == Ask::Delete && data.removed_with_notes.iter().any(|f| f == fp)).then(|| {
+                let b = ui.check_row(&tr!(t, "shell-library-delete-notes"), "", false);
+                notes.add_css_class("ki-group");
+                notes.append(&b);
+                b
+            });
         let cancel = ui.button(&tr!(t, "shell-library-cancel"), false);
         let go = ui.button(&yes, true);
         let me = Rc::clone(self);
@@ -1331,12 +1351,14 @@ impl LibraryTab {
                 }
                 Ask::Delete => {
                     me.stack.borrow_mut().pop();
-                    me.change(Change::Delete(fp.clone()));
+                    let with_notes = tick.as_ref().is_some_and(gtk4::ToggleButton::is_active);
+                    me.change(Change::Delete(fp.clone(), with_notes));
                 }
             }
             me.redraw();
         });
-        let m = ui.message(&heading, &words, None, Some(&cancel), &go);
+        let field = notes.first_child().is_some().then_some(&notes);
+        let m = ui.message(&heading, &words, field, Some(&cancel), &go);
         m.add_css_class("ki-page");
         m.set_valign(gtk4::Align::End);
         m.set_vexpand(true);
@@ -1595,6 +1617,8 @@ impl LibraryTab {
     ) -> gtk4::Box {
         let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
         row.add_css_class("ki-row");
+        // Half for the name and half for the choices, so the choices of every row line up.
+        row.set_homogeneous(true);
         let l = ui.text_label(name);
         l.set_hexpand(true);
         row.append(&l);
