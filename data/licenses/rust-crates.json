@@ -2484,16 +2484,6 @@
 ]
 },
 {
-"name": "ryu",
-"version": "1.0.23",
-"license": "Apache-2.0 OR BSL-1.0",
-"site": "https://github.com/dtolnay/ryu",
-"about": "Fast floating point to string conversion",
-"texts": [
-5
-]
-},
-{
 "name": "schannel",
 "version": "0.1.31",
 "license": "MIT",
@@ -2545,7 +2535,7 @@
 },
 {
 "name": "serde_json",
-"version": "1.0.145",
+"version": "1.0.157",
 "license": "MIT OR Apache-2.0",
 "site": "https://github.com/serde-rs/json",
 "about": "A JSON serialization file format",
@@ -3575,6 +3565,16 @@
 "about": "Zerocopy makes zero-cost memory manipulation effortless. We write \"unsafe\" so you don't have to.",
 "texts": [
 70
+]
+},
+{
+"name": "zmij",
+"version": "1.0.23",
+"license": "MIT",
+"site": "https://github.com/dtolnay/zmij",
+"about": "A double-to-string conversion algorithm based on Schubfach and xjb",
+"texts": [
+97
 ]
 }
 ]
