@@ -167,7 +167,7 @@ Version 1 has only Plain, light and dark, but already built on theme tokens (M4)
 ## M8 Sources and plugins (v2, except the items marked v1)
 
 - [ ] **v1** Protocol 1 from `docs/13` as a JSON schema with test messages. **Go through its "Does it fit?"
-      table with the owner before coding**
+      table with the owner before coding.** The owner chose the whole protocol for version 1 (D52)
 - [ ] **v1** Plugin runner: start, timeout, cancel, limits, bubblewrap, idle stop
 - [ ] Settings > Plugins: find, install, turn on or off, set up, remove. Separate from Get apps
 - [ ] **v1** Catalog tab: sources, add, browse, download progress, and search from the SQLite index
@@ -181,10 +181,10 @@ Version 1 has only Plain, light and dark, but already built on theme tokens (M4)
 
 ## M9 OPDS
 
-- [ ] Choose a crate or write a parser, with the reason recorded in `docs/00`
-- [ ] OPDS 1.2, then 2.0. Search, sign-in, covers, formats
-- [ ] OPDS runs as a plugin through the first part of the protocol. If that does not fit, fix the protocol now, before others depend on it
-- [ ] The OPDS checks in `docs/12` pass
+- [x] Choose a crate or write a parser, with the reason recorded in `docs/00` (D53: written on quick-xml)
+- [x] OPDS 1.2, then 2.0. Search, sign-in, covers, formats
+- [x] OPDS runs as a plugin through the first part of the protocol. If that does not fit, fix the protocol now, before others depend on it (D53: `content` takes `format`)
+- [x] The OPDS checks in `docs/12` pass (`docs/plans/m9.md`)
 
 ## M10 Porting (v3)
 

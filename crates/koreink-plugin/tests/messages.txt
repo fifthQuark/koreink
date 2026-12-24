@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Test messages for protocol 1: what a plugin may send, one per line, as "READER JSON".
+# READER names the typed reader that must accept it; "bad" lines must be refused or ignored.
+# The examples from docs/13 are here word for word where they are complete.
+hello {"id":1,"ok":{"name":"Feeds","version":"0.1"}}
+progress {"id":2,"progress":{"text":"Checking 8 feeds","part":0.5}}
+refresh {"id":2,"ok":{"cursor":"2026-12-22T10:00Z","changed":[{"id":"post-8841","type":"article","title":"Tides"}],"removed":[],"badge":1}}
+refresh {"id":20,"ok":{"cursor":"2026-12-22T10:00Z","changed":[],"removed":["post-8102"],"badge":12,"home":{"title":"Feeds","items":["post-8841","post-8840"]}}}
+content {"id":3,"ok":{"article":{"title":"Tides","html":"<p>...</p>"},"keep":"temporary"}}
+content {"id":12,"ok":{"file":"tides.epub","media_type":"application/epub+zip","keep":"library"}}
+content {"id":12,"ok":{"article":{"title":"Tides","author":"R. Lane","html":"<p>...</p>","images":["wave.jpg"]},"keep":"temporary"}}
+content {"id":13,"ok":{"title":"Feeds today","articles":[{"title":"A","html":"<p>a</p>"},{"title":"B","html":"<p>b</p>","lang":"he"}],"keep":"offline"}}
+page {"id":5,"ok":{"items":[{"id":"post-8841","type":"article","title":"Tides","author":"R. Lane","date":"2026-12-22T08:10:00Z","size":48211,"state":["unread"],"note":"4 min","expires":null,"actions":[{"id":"star","label":"Star"}]}],"next":"p2"}}
+page {"id":6,"ok":{"items":[{"id":"urn:uuid:1","type":"book","title":"Moby-Dick","author":"Herman Melville","formats":["application/epub+zip"],"series":"Sea","series_index":1,"lang":"en"}],"next":null,"title":"Popular"}}
+home_page {"id":31,"ok":{"title":"Morning paper","subtitle":"Wednesday 23 December","main_action":{"label":"Read all 12","item":"today"},"blocks":[{"kind":"list","items":["post-8841","post-8840"]}]}}
+setup {"id":7,"ok":{"fields":[{"id":"url","label":"Address","type":"text"},{"id":"user","label":"User name"},{"id":"password","label":"Password","type":"password"}]}}
+setup {"id":8,"ok":{"code":"WXYZ-1234","url":"https://example.org/device"}}
+cover {"id":9,"ok":{"file":"cover.jpg"}}
+action {"id":10,"ok":{"removed":["post-8841"],"message":"Archived"}}
+open_file {"id":11,"ok":{"items":[{"id":"feed-1","type":"folder","title":"A feed"}]}}
+reader {"id":7,"ok":{"panel":{"kind":"form","title":"New card","fields":[{"id":"front","type":"text","value":"quay"},{"id":"back","type":"text","value":"A hard edge beside the water..."},{"id":"deck","type":"choice","value":"Reading","options":["Reading","English"]}],"button":"Save"}}}
+reader {"id":8,"ok":{"marks":[{"word":"quay","style":"underline"}],"panel":{"kind":"message","text":"Saved. 13 cards wait to be sent."}}}
+error {"id":4,"error":{"kind":"sign_in","message":"Please sign in again."}}
+error {"id":4,"error":{"kind":"a-later-kind","message":"Shown as other."}}
+bad {"id":1}
+bad {"ok":{"name":"no id"}}
+bad not json
+bad {"id":-1,"ok":{}}
+bad_content {"id":12,"ok":{"file":"../../home/me/.ssh/id_rsa"}}
+bad_content {"id":12,"ok":{"article":{"title":"No HTML"}}}

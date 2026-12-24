@@ -1,0 +1,46 @@
+{
+  "metadata": {"title": "Komga", "numberOfItems": 3},
+  "links": [
+    {"rel": "self", "href": "/opds/v2/catalog", "type": "application/opds+json"},
+    {"rel": "next", "href": "/opds/v2/catalog?page=1", "type": "application/opds+json"},
+    {"rel": "search", "href": "/opds/v2/search{?query}", "type": "application/opds+json", "templated": true}
+  ],
+  "navigation": [
+    {"href": "/opds/v2/libraries", "title": "Libraries", "type": "application/opds+json", "rel": "subsection"}
+  ],
+  "groups": [
+    {
+      "metadata": {"title": "Keep reading"},
+      "publications": [
+        {
+          "metadata": {
+            "@type": "http://schema.org/Book",
+            "title": {"en": "Saga 1"},
+            "identifier": "urn:isbn:9781607066019",
+            "contributor": [{"name": "Brian K. Vaughan"}, "Fiona Staples"],
+            "language": ["en"],
+            "published": "2012-10-10",
+            "description": "<p>Space <b>opera</b>.</p>",
+            "belongsTo": {"series": [{"name": "Saga", "position": 1}]}
+          },
+          "links": [
+            {"rel": "http://opds-spec.org/acquisition", "href": "/api/v1/books/7/file", "type": "application/vnd.comicbook+zip"},
+            {"rel": ["http://opds-spec.org/acquisition"], "href": "/api/v1/books/7/file.epub", "type": "application/epub+zip"},
+            {"rel": "http://opds-spec.org/acquisition/borrow", "href": "/borrow/7", "type": "application/epub+zip"}
+          ],
+          "images": [
+            {"href": "/api/v1/books/7/thumbnail", "type": "image/jpeg", "width": 300},
+            {"href": "/api/v1/books/7/cover", "type": "image/jpeg", "width": 1200}
+          ]
+        },
+        {
+          "metadata": {"title": "Ticket only"},
+          "links": [
+            {"rel": "http://opds-spec.org/acquisition", "href": "/t.acsm", "type": "application/vnd.adobe.adept+xml",
+             "properties": {"indirectAcquisition": [{"type": "application/epub+zip"}]}}
+          ]
+        }
+      ]
+    }
+  ]
+}

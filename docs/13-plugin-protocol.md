@@ -89,12 +89,15 @@ sends `hello` first. **Unknown fields and events are ignored on both sides**, so
 | `setup` | always | Returns the fields to ask for, or a code and web address. Called again with answers |
 | `list`, `search` | `list`, `search` | Items, a page at a time |
 | `cover` | `list` | Picture for an item, written to a given folder |
-| `content` | `content` | Produce what opens for an item |
+| `content` | `content` | Produce what opens for an item, in one of its `formats` if the person chose one (D53) |
 | `open_file` | from `opens` | Turn an opened file into items or content for the library |
 | `refresh` | `refresh` | Changes since `cursor` |
 | `event` | `state` | Something happened to an item |
 | `action` | `actions` | Run a command from an item's `actions` list |
 | `cancel` | always | Stop a request |
+
+Details the table leaves open, such as paging tokens and the shape of `setup` answers, are in D52 in `docs/00`, and the
+whole protocol is written down as a JSON schema in `crates/koreink-plugin/schema/protocol-1.schema.json`.
 
 ## Items
 

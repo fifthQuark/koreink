@@ -136,7 +136,7 @@ protected book that the chosen reader refuses shows that reader's own message.
 - [ ] Unknown fields, item types, events and error kinds are ignored safely on both sides
 - [ ] Installed plugins never appear in the Apps tab or Get apps, and apps never appear under Plugins
 - [ ] A plugin cannot write outside the paths it was given, with bubblewrap installed
-- [ ] OPDS: browse, search and download from local test copies of Calibre-Web, Kavita and Komga
-- [ ] OPDS: bad XML and JSON, huge feeds, endless page links and redirects are handled safely
+- [x] OPDS: browse, search and download from local test copies of Calibre-Web, Kavita and Komga (2026-12-24, `docs/plans/m9.md`)
+- [x] OPDS: bad XML and JSON, huge feeds, endless page links and redirects are handled safely (`crates/koreink-opds/tests`)
 - [ ] Storage: list and download over WebDAV from a local server, and from Dropbox with an imported setup
 - [ ] 60 seconds after leaving Sources, no plugin or rclone process is running

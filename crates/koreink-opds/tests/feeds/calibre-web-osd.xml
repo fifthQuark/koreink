@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
+  <ShortName>Calibre-Web</ShortName>
+  <Description>Calibre-Web eBook Catalog</Description>
+  <Url type="text/html" template="/search?query={searchTerms}"/>
+  <Url type="application/atom+xml" template="/opds/search?query={searchTerms}&amp;page={startPage?}"/>
+</OpenSearchDescription>

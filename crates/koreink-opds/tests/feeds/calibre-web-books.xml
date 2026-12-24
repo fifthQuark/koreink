@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<!-- Shaped like Calibre-Web's book lists: acquisition links with length, covers, next page. -->
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/terms/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:opds="http://opds-spec.org/2010/catalog">
+  <id>urn:uuid:2853dacf-ed79-42f5-8e8a-a7bb3d1ae6a2</id>
+  <link rel="self" href="/opds/books?" type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+  <link rel="next" title="Next" href="/opds/books?offset=2" type="application/atom+xml;profile=opds-catalog;type=feed;kind=navigation"/>
+  <title>Alphabetical Books</title>
+  <entry>
+    <title>Pride and Prejudice</title>
+    <id>urn:uuid:8f0c5a1e-0001-4a5e-9c2b-000000000001</id>
+    <updated>2026-12-20T08:00:00+00:00</updated>
+    <author><name>Jane Austen</name></author>
+    <dcterms:language>en</dcterms:language>
+    <dcterms:issued>1813-01-28</dcterms:issued>
+    <summary type="html">&lt;p&gt;A novel of &lt;em&gt;manners&lt;/em&gt;.&lt;/p&gt;</summary>
+    <link type="image/jpeg" href="/opds/cover/1" rel="http://opds-spec.org/image"/>
+    <link type="image/jpeg" href="/opds/cover/1" rel="http://opds-spec.org/image/thumbnail"/>
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/1/pdf/" length="991" mtime="2026-12-20T08:00:00+00:00" type="application/pdf"/>
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/1/epub/" length="4321" mtime="2026-12-20T08:00:00+00:00" type="application/epub+zip"/>
+  </entry>
+  <entry>
+    <title>吾輩は猫である</title>
+    <id>urn:uuid:8f0c5a1e-0002-4a5e-9c2b-000000000002</id>
+    <updated>2026-12-20T08:00:00+00:00</updated>
+    <author><name>夏目漱石</name></author>
+    <dcterms:language>ja</dcterms:language>
+    <link rel="http://opds-spec.org/acquisition" href="/opds/download/2/epub/" length="5555" type="application/epub+zip"/>
+    <link rel="http://opds-spec.org/acquisition/buy" href="https://shop.example/buy/2" type="text/html"/>
+  </entry>
+</feed>
