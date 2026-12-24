@@ -135,8 +135,8 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
 .ki-cover-small {{ padding: 0; }}
 .ki-continue {{ {rows_edge} border-radius: {radius}px; padding: 0; background: none; color: {fg}; }}
 .ki-home-choice {{ background: none; border: none; padding: 0; color: {fg}; }}
-.ki-home-card {{ border: {border}px solid {line}; border-radius: {radius}px; padding: {gap}px; background: none; color: {fg}; }}
-.ki-home-card.selected {{ border: {underline}px solid {accent}; }}
+.ki-home-card {{ border: {border}px solid {line}; border-radius: {radius}px; padding: {gap}px; margin: {border}px; background: none; color: {fg}; }}
+.ki-home-card.selected {{ border: {underline}px solid {accent}; margin: 0; }}
 .ki-bar {{ min-height: {touch}px; padding: 0 {margin}px; background-color: {bg}; color: {fg}; border: none; border-radius: 0; }}
 .ki-segments {{ border: {border}px solid {line}; border-radius: {radius}px; }}
 .ki-segment {{ min-height: {touch}px; border: none; border-radius: 0; background: none; color: {fg}; }}

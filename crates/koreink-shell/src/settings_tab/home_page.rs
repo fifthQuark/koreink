@@ -46,7 +46,7 @@ impl SettingsTab {
 
         // The pages, side by side, each drawn small.
         let cards = gtk4::Box::new(gtk4::Orientation::Horizontal, gap * 3);
-        cards.set_homogeneous(true);
+        cards.set_halign(gtk4::Align::Start);
         let width = self.width.get();
         // Three across in the design, with room left for a plugin's page in version 2.
         let card_w = ((width - gap * 6) / 3).max(gap * 8);
@@ -66,13 +66,17 @@ impl SettingsTab {
             let name = ui.text_label(&self.home_page_name(p));
             name.set_xalign(0.0);
             if chosen {
-                name.add_css_class("ki-heading");
+                // Bold at the same size, so both names stay on one line.
+                let bold = gtk4::pango::AttrList::new();
+                bold.insert(gtk4::pango::AttrInt::new_weight(gtk4::pango::Weight::Bold));
+                name.set_attributes(Some(&bold));
             }
             col.append(&name);
             let from = ui.text_label(&tr!(t, "shell-home-built-in"));
             from.set_xalign(0.0);
             from.add_css_class("ki-note");
             col.append(&from);
+            col.set_size_request(card_w, -1);
             b.set_child(Some(&col));
             ui.named(&b, &self.home_page_name(p));
             b.update_property(&[gtk4::accessible::Property::Description(&tr!(
