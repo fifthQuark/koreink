@@ -141,8 +141,8 @@ enum Screen {
     PageButtons,
     /// Set up page turn buttons by pressing them.
     ButtonSetup,
-    /// Choosing the language the download list shows, of its words (`from`) or definitions.
-    DictLang { from: bool, page: u32 },
+    /// Choosing the language the download list shows dictionaries for.
+    DictLang { page: u32 },
     /// Fonts.
     Fonts,
     /// One of the two font lists.
@@ -209,8 +209,8 @@ pub struct SettingsTab {
     list_page: Cell<u32>,
     /// The page of a page under the list, from 1, for pages that may not fit.
     sub_page: Cell<u32>,
-    /// The download list's languages, of words and of definitions; None is any.
-    dict_filter: RefCell<Option<(Option<String>, Option<String>)>>,
+    /// The download list's language; None is any.
+    dict_filter: RefCell<Option<Option<String>>>,
     /// Page turn buttons, as the compositor reports them.
     page_buttons: RefCell<crate::control::PageButtons>,
     /// Where Set Up by Pressing is.
@@ -407,9 +407,7 @@ impl SettingsTab {
             Some(Screen::DictAdd { page: n }) => self.dict_add_page(ui, &page, n, width, height),
             Some(Screen::PageButtons) => self.buttons_page(ui, &page),
             Some(Screen::ButtonSetup) => self.button_setup_page(ui, &page),
-            Some(Screen::DictLang { from, page: n }) => {
-                self.dict_lang_page(ui, &page, from, n, width, height);
-            }
+            Some(Screen::DictLang { page: n }) => self.dict_lang_page(ui, &page, n, width, height),
             Some(Screen::Fonts) => self.fonts_page(ui, &page, height),
             Some(Screen::Font(which)) => self.font_page(ui, &page, which),
             Some(Screen::Size) => self.size_page(ui, &page, height),
