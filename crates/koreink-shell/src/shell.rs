@@ -109,6 +109,20 @@ impl Shell {
             open: Cell::new(false),
         });
         shell.restyle();
+        // Settings > Dark mode is the same switch as the quick settings tile.
+        let now = Rc::downgrade(&shell);
+        let set = Rc::downgrade(&shell);
+        shell.home.settings().set_dark(
+            Rc::new(move || now.upgrade().is_some_and(|s| s.settings.get().dark)),
+            Rc::new(move |want| {
+                if let Some(s) = set.upgrade() {
+                    let dark = s.settings.get().dark;
+                    if dark != want {
+                        s.flip(Control::Dark, dark);
+                    }
+                }
+            }),
+        );
         let keys = gtk4::EventControllerKey::new();
         let weak = Rc::downgrade(&shell);
         keys.connect_key_pressed(move |_, key, _, _| {
@@ -406,6 +420,18 @@ impl Shell {
             }
             _ => {}
         }
+    }
+}
+
+/// Start the shell again in the same process, as after a change of language, so the compositor
+/// keeps it as its shell. Returns only if that fails.
+pub fn start_again() -> std::io::Error {
+    use std::os::unix::process::CommandExt as _;
+    match std::env::current_exe() {
+        Ok(exe) => std::process::Command::new(exe)
+            .args(std::env::args_os().skip(1))
+            .exec(),
+        Err(e) => e,
     }
 }
 

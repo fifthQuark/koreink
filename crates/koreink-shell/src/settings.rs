@@ -52,8 +52,68 @@ fn read(path: &Path) -> Option<toml_edit::DocumentMut> {
 /// Save `s` at `path`, keeping the rest of the file. Writes a new file and renames it, so a
 /// power cut never leaves half a file.
 pub fn save(path: &Path, s: Settings) -> std::io::Result<()> {
+    change(path, |doc| doc["dark"] = toml_edit::value(s.dark))
+}
+
+/// The interface language chosen in Settings, as a BCP 47 tag (docs/15), or `None` to follow
+/// the system.
+pub fn language(path: &Path) -> Option<String> {
+    read(path)?
+        .get("language")
+        .and_then(toml_edit::Item::as_str)
+        .map(str::trim)
+        .filter(|l| {
+            !l.is_empty()
+                && l.len() < 36
+                && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        })
+        .map(str::to_owned)
+}
+
+/// Book folders added in Settings, besides `~/Books` (docs/10). Only absolute paths are kept.
+pub fn book_folders(path: &Path) -> Vec<PathBuf> {
+    let Some(doc) = read(path) else {
+        return Vec::new();
+    };
+    doc.get("book_folders")
+        .and_then(toml_edit::Item::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|v| v.as_str())
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Save the interface language, or follow the system again with `None`.
+pub fn save_language(path: &Path, language: Option<&str>) -> std::io::Result<()> {
+    change(path, |doc| match language {
+        Some(l) => doc["language"] = toml_edit::value(l),
+        None => {
+            doc.remove("language");
+        }
+    })
+}
+
+/// Save the added book folders.
+pub fn save_book_folders(path: &Path, folders: &[PathBuf]) -> std::io::Result<()> {
+    change(path, |doc| {
+        let mut a = toml_edit::Array::new();
+        for f in folders {
+            if let Some(s) = f.to_str() {
+                a.push(s);
+            }
+        }
+        doc["book_folders"] = toml_edit::value(a);
+    })
+}
+
+/// Change the file at `path` with `f`, keeping the rest, through a new file and a rename.
+fn change(path: &Path, f: impl FnOnce(&mut toml_edit::DocumentMut)) -> std::io::Result<()> {
     let mut doc = read(path).unwrap_or_default();
-    doc["dark"] = toml_edit::value(s.dark);
+    f(&mut doc);
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -104,5 +164,27 @@ mod tests {
         assert_eq!(load(&p), Settings::default());
         std::fs::write(&p, vec![b'#'; 70_000]).unwrap();
         assert_eq!(load(&p), Settings::default());
+    }
+
+    #[test]
+    fn language_and_book_folders_keep_the_rest() {
+        let p = temp("lang");
+        assert_eq!(language(&p), None);
+        assert_eq!(book_folders(&p), Vec::<PathBuf>::new());
+        save(&p, Settings { dark: true }).unwrap();
+        save_language(&p, Some("ja")).unwrap();
+        save_book_folders(&p, &[PathBuf::from("/media/card/Books")]).unwrap();
+        assert_eq!(language(&p).as_deref(), Some("ja"));
+        assert_eq!(book_folders(&p), vec![PathBuf::from("/media/card/Books")]);
+        assert_eq!(load(&p), Settings { dark: true });
+        save_language(&p, None).unwrap();
+        assert_eq!(language(&p), None);
+        std::fs::write(
+            &p,
+            "language = \"ja; rm\"\nbook_folders = [\"relative\", 3]\n",
+        )
+        .unwrap();
+        assert_eq!(language(&p), None);
+        assert_eq!(book_folders(&p), Vec::<PathBuf>::new());
     }
 }

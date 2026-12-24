@@ -138,6 +138,14 @@ See `docs/07`.
 - Device sleep is seen as idle for now; the shell does not yet hear about suspend itself.
 - Settings' switch to turn recording off, export as CSV and delete comes with the Settings page.
 
+**D59. Settings tab, first part, 2026-12-24.** Choices made without the owner, so they can be changed.
+- The Settings tab shows the version 1 rows that work now: Default reader, Book folders, Dark mode, Language, Storage and time, About. Front light, warmth, screen modes, sleep screen, fonts, size of everything, page turn buttons, Wi-Fi, keyboard, sleep and battery, and dictionaries are added with their pages (docs/20: nothing half-working is shown). Rows for missing hardware stay hidden.
+- Default reader writes `~/.config/mimeapps.list` through GIO, for every type of the chosen format that the app opens. "Ask each time", Share notes with KOReader and Find more readers are not built yet.
+- Book folders: `~/Books` (or `KOREINK_BOOKS`) is always first and takes downloads; added folders are kept in `shell.toml` as `book_folders`. Folders are chosen from the home folder and cards under `/media`, `/run/media` and `/mnt`. Removing one leaves its files.
+- Language: kept in `shell.toml` as `language`; a language is offered when its message file has 90% of the English messages and names itself with `shell-language-name` (docs/15). Choosing one starts the shell again in the same process (`exec`), so the compositor keeps it; this is the one redraw. Telling apps the language through `LANG` comes later.
+- Storage and time only shows free space, size, the date and the time zone. Setting them comes later.
+- Japanese is now complete, so the Language page can be checked.
+
 **D57. Sort and filter, status panel, removing with undo, 2026-12-24.** Choices made without the owner, so they can be changed.
 - **Sort and filter** follows `LibrarySort.png` and is kept in the library database (table `prefs`), so each user has their own. The sort applies to the Title view and to collection pages; Opened keeps last opened first, author pages keep titles and series pages keep book numbers. Filters apply to every view, and "Showing: Reading" sits under the heading while one is on. For date and year sorts the two orders read Newest first and Oldest first instead of A to Z and Z to A, which would mean nothing there. **For your check:** the picture shows only A to Z and Z to A.
 - Sort and filter's rows are as short as a touch target (9 mm) and its notes sit at the end of the line, as in the picture, so the whole page fits at 600 by 800. Choice rows everywhere now have padding only at the sides, with their words centered, like the pictures' rows.

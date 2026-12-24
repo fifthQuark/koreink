@@ -948,3 +948,85 @@ shell-library-removed-count = { $count ->
     [one] 1 removed book
    *[other] { $count } removed books
 }
+
+## Settings tab (docs/10 "Home: Settings tab", docs/20 "Settings in version 1", Settings.png)
+
+# The language's own name, as listed on Settings > Language. Translators: the name of your language, in your language.
+shell-language-name = English
+# Settings group heading.
+shell-settings-home-reading = Home and reading
+# Settings group heading.
+shell-settings-screen = Screen
+# Settings group heading.
+shell-settings-device = This device
+# Settings row and page title: which app opens each kind of book.
+shell-settings-default-reader = Default reader
+# Settings row and page title: the folders books are found in.
+shell-settings-book-folders = Book folders
+# Settings > Book folders row value: how many folders. { $count } is a number.
+shell-settings-folders-count = { $count ->
+    [one] 1 folder
+   *[other] { $count } folders
+}
+# Settings row: dark mode, a switch.
+shell-settings-dark = Dark mode
+# Settings row and page title: the interface language.
+shell-settings-language = Language
+# Settings row and page title: free space, and the date and time.
+shell-settings-storage = Storage and time
+# Settings row and page title: the Kore Ink version.
+shell-settings-about = About
+# Settings > About: the version, as in "Version 0.1.0". { $version } is the version.
+shell-settings-version = Version { $version }
+# Settings > Default reader: a segment for EPUB books.
+shell-settings-format-epub = EPUB
+# Settings > Default reader: a segment for PDF files.
+shell-settings-format-pdf = PDF
+# Settings > Default reader: a segment for comic books (CBZ).
+shell-settings-format-comics = Comics
+# Settings > Default reader: a segment for other book formats, such as FB2, MOBI and DjVu.
+shell-settings-format-other = Other
+# Settings > Book folders: under the main folder, where downloads go.
+shell-settings-folder-main = Downloaded books go here
+# Settings > Book folders: under a folder that is not there now, such as a card taken out.
+shell-settings-folder-missing = Not found now
+# Settings > Book folders: the button that stops using a folder. The files stay.
+shell-settings-folder-remove = Remove
+# Settings > Book folders: the Remove button's name for screen readers. { $folder } is the folder.
+shell-settings-folder-remove-named = Remove { $folder }
+# Settings > Book folders: the button that adds a folder, and the title of the page that chooses it.
+shell-settings-folder-add = Add a folder
+# Settings > Book folders: the note under the list.
+shell-settings-folders-note = Books in these folders and the folders inside them show in Books and Library. Removing a folder here leaves its files where they are.
+# Add a folder: the first choice, the person's own folder.
+shell-settings-folder-home = Home folder
+# Add a folder: the button that adds the folder shown.
+shell-settings-folder-use = Use this folder
+# Add a folder: when the folder shown has no folders inside.
+shell-settings-folder-none-inside = There are no folders inside this one.
+# Settings > Language: the note under the list.
+shell-settings-language-note = Kore Ink starts again in the language you choose. Apps use it the next time they open.
+# Settings > Storage and time: group heading.
+shell-settings-storage-heading = Storage
+# Settings > Storage and time: free space.
+shell-settings-free = Free
+# Settings > Storage and time: the size of the storage.
+shell-settings-size = Size
+# Settings > Storage and time: group heading.
+shell-settings-time-heading = Time
+# Settings > Storage and time: the date and time now.
+shell-settings-time = Date and time
+# Settings > Storage and time: the time zone, such as Asia/Jerusalem.
+shell-settings-zone = Time zone
+# Settings > Storage and time: the note under the list.
+shell-settings-time-note = The time is set by the system. It changes by itself when the device connects to the internet.
+# A size in gigabytes, as in "21 GB". { $size } is a number.
+shell-settings-gb = { $size } GB
+# A size in gigabytes with one decimal, as in "2.5 GB". { $whole } and { $tenths } are numbers.
+shell-settings-gb-tenths = { $whole }.{ $tenths } GB
+# A size in megabytes, as in "800 MB". { $size } is a number.
+shell-settings-mb = { $size } MB
+# Settings > About: the first row, Kore Ink's name; its value is the version.
+shell-settings-about-name = Kore Ink
+# Settings > About: the note under the list.
+shell-settings-about-note = Kore Ink is free software under the MIT or Apache 2.0 license. Licenses and credits, and the tour, come in a later version of this page.

@@ -219,7 +219,7 @@ fn search(data: &Data, query: &str) -> Vec<Book> {
 /// The Library tab.
 pub struct LibraryTab {
     text: Rc<Text>,
-    folders: Vec<PathBuf>,
+    folders: RefCell<Vec<PathBuf>>,
     view: Cell<View>,
     page: Cell<u32>,
     stack: RefCell<Vec<Screen>>,
@@ -287,7 +287,7 @@ impl LibraryTab {
     pub fn new(text: Rc<Text>) -> Rc<LibraryTab> {
         Rc::new(LibraryTab {
             text,
-            folders: sources::book_folder().into_iter().collect(),
+            folders: RefCell::new(sources::book_folders()),
             view: Cell::new(View::Title),
             page: Cell::new(1),
             stack: RefCell::new(Vec::new()),
@@ -319,13 +319,19 @@ impl LibraryTab {
         }
     }
 
+    /// Use the book folders as set in Settings now.
+    pub fn folders_changed(self: &Rc<Self>) {
+        *self.folders.borrow_mut() = sources::book_folders();
+        self.refresh();
+    }
+
     /// Read the library again, then redraw.
     pub fn refresh(self: &Rc<Self>) {
         if self.busy.replace(true) {
             self.again.set(true);
             return;
         }
-        let folders = self.folders.clone();
+        let folders = self.folders.borrow().clone();
         let me = Rc::clone(self);
         glib::spawn_future_local(async move {
             match gio::spawn_blocking(move || read_data(&folders)).await {

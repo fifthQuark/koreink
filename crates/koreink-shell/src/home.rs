@@ -16,6 +16,7 @@ use crate::books::Books;
 use crate::catalog::Catalog;
 use crate::launch;
 use crate::library::LibraryTab;
+use crate::settings_tab::SettingsTab;
 use crate::sources::{self, Source};
 use crate::ui::{Footer, Tab, Ui};
 
@@ -36,6 +37,7 @@ pub struct Home {
     catalog: Rc<Catalog>,
     books: Rc<Books>,
     library: Rc<LibraryTab>,
+    settings: Rc<SettingsTab>,
 }
 
 /// Installed apps to list: those meant to be shown, by name in the person's language order.
@@ -84,6 +86,7 @@ impl Home {
         let catalog = Catalog::new(Source::open(sources::OPDS, langs, false), text.clone());
         let books = Books::new(text.clone());
         let library = LibraryTab::new(text.clone());
+        let settings = SettingsTab::new(text.clone());
         let home = Rc::new(Home {
             window,
             holder,
@@ -96,7 +99,15 @@ impl Home {
             catalog,
             books,
             library,
+            settings,
         });
+        let weak = Rc::downgrade(&home);
+        home.settings.on_folders_changed(Rc::new(move || {
+            if let Some(home) = weak.upgrade() {
+                home.books.folders_changed();
+                home.library.folders_changed();
+            }
+        }));
         let weak = Rc::downgrade(&home);
         home.books.set_library(Rc::new(move || {
             if let Some(home) = weak.upgrade() {
@@ -122,6 +133,11 @@ impl Home {
         &self.window
     }
 
+    /// The Settings tab, for the shell to connect dark mode.
+    pub fn settings(&self) -> &Rc<SettingsTab> {
+        &self.settings
+    }
+
     /// Use these components from now on, as after a change of dark mode.
     pub fn set_ui(self: &Rc<Self>, ui: Ui) {
         *self.ui.borrow_mut() = ui;
@@ -136,9 +152,10 @@ impl Home {
 
     /// Show Home on top, with the tab shown last at its top page.
     pub fn show(self: &Rc<Self>) {
-        if self.catalog.deep() || self.library.deep() {
+        if self.catalog.deep() || self.library.deep() || self.settings.deep() {
             self.catalog.go_home();
             self.library.go_home();
+            self.settings.go_home();
             self.draw();
         }
         // A book may have been opened, or added, since Home was last seen.
@@ -150,9 +167,15 @@ impl Home {
     /// The tabs to show: only those whose pages work (docs/20).
     fn shown_tabs(&self) -> Vec<Tab> {
         if self.catalog.available() {
-            vec![Tab::Books, Tab::Library, Tab::Catalog, Tab::Apps]
+            vec![
+                Tab::Books,
+                Tab::Library,
+                Tab::Catalog,
+                Tab::Apps,
+                Tab::Settings,
+            ]
         } else {
-            vec![Tab::Books, Tab::Library, Tab::Apps]
+            vec![Tab::Books, Tab::Library, Tab::Apps, Tab::Settings]
         }
     }
 
@@ -209,6 +232,13 @@ impl Home {
             Tab::Library => {
                 let body = self
                     .library
+                    .body(&ui, tabs, inner_width, height - margin, redraw);
+                self.set_body(&body);
+                return;
+            }
+            Tab::Settings => {
+                let body = self
+                    .settings
                     .body(&ui, tabs, inner_width, height - margin, redraw);
                 self.set_body(&body);
                 return;

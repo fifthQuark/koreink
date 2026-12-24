@@ -15,6 +15,7 @@ pub mod power;
 pub mod reading;
 pub mod sample;
 pub mod settings;
+pub mod settings_tab;
 pub mod shell;
 pub mod sources;
 pub mod theme;

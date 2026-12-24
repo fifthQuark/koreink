@@ -246,3 +246,185 @@ shell-library-delete-words = ファイルは削除され、元に戻せません
 shell-library-delete-button = 削除
 shell-library-none-removed = 削除した本はありません。
 shell-library-removed-count = 削除した本 { $count } 冊
+shell-language-name = 日本語
+shell-settings-home-reading = ホームと読書
+shell-settings-screen = 画面
+shell-settings-device = この端末
+shell-settings-default-reader = 既定のリーダー
+shell-settings-book-folders = 本のフォルダー
+shell-settings-folders-count = { $count } フォルダー
+shell-settings-dark = ダークモード
+shell-settings-language = 言語
+shell-settings-storage = ストレージと時刻
+shell-settings-about = 情報
+shell-settings-version = バージョン { $version }
+shell-settings-format-epub = EPUB
+shell-settings-format-pdf = PDF
+shell-settings-format-comics = コミック
+shell-settings-format-other = その他
+shell-settings-folder-main = ダウンロードした本はここに入ります
+shell-settings-folder-missing = 今は見つかりません
+shell-settings-folder-remove = 外す
+shell-settings-folder-remove-named = { $folder } を外す
+shell-settings-folder-add = フォルダーを追加
+shell-settings-folders-note = これらのフォルダーとその中のフォルダーにある本が、本とライブラリに表示されます。ここで外してもファイルはそのまま残ります。
+shell-settings-folder-home = ホームフォルダー
+shell-settings-folder-use = このフォルダーを使う
+shell-settings-folder-none-inside = この中にフォルダーはありません。
+shell-settings-language-note = 選んだ言語で Kore Ink が起動し直します。アプリは次に開いたときから使います。
+shell-settings-storage-heading = ストレージ
+shell-settings-free = 空き
+shell-settings-size = 容量
+shell-settings-time-heading = 時刻
+shell-settings-time = 日付と時刻
+shell-settings-zone = タイムゾーン
+shell-settings-time-note = 時刻はシステムが設定します。インターネットにつながると自動で合わせます。
+shell-settings-gb = { $size } GB
+shell-settings-gb-tenths = { $whole }.{ $tenths } GB
+shell-settings-mb = { $size } MB
+shell-settings-about-name = Kore Ink
+shell-settings-about-note = Kore Ink は MIT または Apache 2.0 ライセンスのフリーソフトウェアです。ライセンスとクレジット、ツアーは、このページの今後の版で追加されます。
+ctl-help =
+    koreinkctl は動作中の Kore Ink コンポジターを操作します。
+
+    使い方: koreinkctl <コマンド> [オプション]
+
+    コマンド:
+      get-state                         パネル、設定、ウィンドウを表示する
+      subscribe                         変わるたびにもう一度表示する
+      refresh                           画面全体をきれいにする
+      set-color auto|off                カラーを使うか、パネルをグレースケールとして扱う
+      set-mode auto|quality|fast|fastest [--app ID]
+      set-tone natural|vivid|gray [--strength N] [--contrast N] [--app ID]
+      focus [ID]                        アプリを前面に出す
+      close [ID]                        アプリに閉じるよう頼む
+      home                              ホームを表示する
+      rotate [0|90|180|270]             画面を時計回りに回す、または 90 度さらに回す
+      shot FILE [--source|--simulated]  画面を PNG 画像として保存する
+      reading FILE                      前面のリーダーが表示している本を Kore Ink に伝える
+    オプション:
+      --help     この説明を表示する
+      --version  バージョンを表示する
+ctl-version = koreinkctl { $version }
+ctl-no-command = コマンドがありません。できることは “koreinkctl --help” で確認できます。
+ctl-unknown-command = 不明なコマンドです: { $command }。できることは “koreinkctl --help” で確認できます。
+adapter-epdd-help =
+    使い方: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean]
+
+    前面のアプリが使うモードを、FIFO（--fifo がなければ /run/epd/app）を通して
+    epdd パネルデーモンに伝えます。--clean を付けると、ページめくり、アプリの切り替え、
+    スリープからの復帰でも epdd に画面をきれいにするよう頼みます。
+adapter-epdd-unknown-option = 不明なオプションです: { $option }。オプションは “koreink-adapter-epdd --help” で確認できます。
+ctl-needs-value = { $option } には値が必要です。
+ctl-bad-number = { $option } には 0 から 100 までの整数が必要です。
+ctl-unknown-option = 不明なオプションです: { $option }。オプションは “koreinkctl --help” で確認できます。
+ctl-bad-arguments = “{ $command }” に渡された値が正しくありません。必要なものは “koreinkctl --help” で確認できます。
+ctl-no-runtime-dir = Kore Ink が見つかりません: XDG_RUNTIME_DIR が設定されていません。
+ctl-not-running = Kore Ink が動いていないか、{ $path } にありません。
+ctl-lost = Kore Ink との接続が切れました。{ $reason }
+ctl-error-bad-request = Kore Ink は要求を読めませんでした。
+ctl-error-unknown-command = この版の Kore Ink はそのコマンドを知りません。
+ctl-error-bad-value = Kore Ink は要求の値を受け付けませんでした。
+ctl-error-not-yet = この版の Kore Ink にはまだそれができません。
+ctl-error-no-window = 一致するアプリのウィンドウがありません。
+ctl-error-no-shell = Kore Ink のシェルが動いていません。
+ctl-error-failed = Kore Ink はそれを実行できませんでした。
+compositor-version = Kore Ink { $version }
+compositor-help =
+    koreink は Kore Ink のコンポジターです。
+
+    使い方: koreink [オプション] [--] [コマンド ...]
+
+    コマンドを指定すると、Kore Ink の中で起動します。
+    オプション:
+      --backend NAME   画面を表示する場所: headless、nested（ウィンドウ）、
+                       kms（端末自身の画面）、bridge（KMS のない端末用の
+                       プレゼンターブリッジ）
+      --panel NAME     mono16、cfa、palette6 などのパネルプロファイル。指定しないと、
+                       この端末に合うもの、または mono16
+      --size WxH       headless の画面サイズ（ピクセル）。例: 1404x1872
+      --simulate       パネルでの見え方を表示する
+      --socket NAME    アプリ用の Wayland ソケットの名前
+      --help           この説明を表示する
+      --version        バージョンを表示する
+compositor-needs-value = { $option } には値が必要です。
+compositor-unknown-option = 不明なオプションです: { $option }。オプションは “koreink --help” で確認できます。
+compositor-bad-size = サイズ “{ $value }” は使えません。1404x1872 のように幅と高さを指定してください。
+compositor-unknown-backend = “{ $backend }” というバックエンドはありません。
+compositor-window-title = Kore Ink: { $panel }
+compositor-no-window = Kore Ink のウィンドウを開けません: { $reason }
+compositor-no-screen = Kore Ink はこの端末の画面を使えません: { $reason }
+compositor-waiting-bridge = プレゼンターブリッジの接続を待っています…
+compositor-bad-bridge = プレゼンターブリッジを使えません: { $reason }
+compositor-no-runtime-dir = XDG_RUNTIME_DIR が設定されていないため、Kore Ink はソケットを置く場所がありません。
+compositor-cannot-read = { $path } を読めません。
+compositor-cannot-start = Kore Ink を起動できませんでした: { $reason }
+compositor-control-in-use = Kore Ink は { $path } を使えませんでした。すでに動いていませんか？（{ $reason }）
+compositor-gestures-skipped = Kore Ink は { $path } の分からない項目 "{ $key }" を飛ばしました。
+compositor-buttons-skipped = Kore Ink は分からないページボタンのファイル { $path } を飛ばしました。
+compositor-running = Kore Ink が動いています。アプリは WAYLAND_DISPLAY={ $socket } で接続できます。
+compositor-cannot-run = { $command } を起動できません: { $reason }
+compositor-stopped = Kore Ink が止まりました: { $reason }
+adapter-help =
+    koreink-adapter-none は Kore Ink のテストに使うリフレッシュアダプターです。
+
+    使い方: koreink-adapter-none [オプション]
+
+    オプションがなければ、リフレッシュのヒントをそれぞれ表示して応答します。
+    オプション:
+      --present       プレゼンターブリッジとして動き、各フレームを PNG 画像で保存する
+      --size WxH      --present のパネルサイズ。例: 1404x1872
+      --out DIR       画像を保存するフォルダー
+      --socket PATH   Kore Ink のアダプター用ソケット
+      --help          この説明を表示する
+adapter-needs-value = { $option } には値が必要です。
+adapter-unknown-option = 不明なオプションです: { $option }。オプションは “koreink-adapter-none --help” で確認できます。
+adapter-bad-size = サイズ “{ $value }” は使えません。1404x1872 のように幅と高さを指定してください。
+adapter-no-runtime-dir = Kore Ink が見つかりません: XDG_RUNTIME_DIR が設定されていません。
+adapter-no-compositor = Kore Ink が動いていないか、{ $path } にありません。
+adapter-cannot-write = { $path } に書き込めません: { $reason }
+adapter-lost = Kore Ink との接続が切れました: { $reason }
+shell-no-compositor = Kore Ink に接続できません。Kore Ink は動いていますか？
+shell-compositor-gone = Kore Ink が止まったので、シェルも止まります。
+shell-action-failed = うまくいきませんでした: { $reason }
+shell-not-saved = 設定を保存できませんでした: { $reason }
+shell-app-cannot-start = { $app } を起動できませんでした: { $reason }
+shell-unknown-option = 不明なオプションです: { $option }
+shell-missing-value = { $option } には値が必要です。
+shell-bad-value = { $option } に “{ $value }” は使えません。
+shell-unknown-page = “{ $page }” というサンプルページはありません。list、panel、grid、detail、choice、message のどれかを使ってください。
+shell-no-display = 画面を開けません。Kore Ink は動いていますか？
+shell-no-icons = アイコンを読み込めません: { $error }
+shell-unnamed-control = このコントロールには名前がありません: { $control }
+shell-labels-checked = ラベルを確認しました: { $missing } 個が足りません。
+cli-help =
+    inkmap-cli は、Kore Ink と同じように画像を電子ペーパーのパネル向けに変換します。
+
+    使い方: inkmap-cli in.png out.png --panel PANEL [オプション]
+
+    PANEL はプロファイルのファイル、または mono16、cfa、palette6 などの名前です。
+    オプション:
+      --simulate         パネルに送る値ではなく、パネルでの見え方を出力する
+      --fast             スクロール中のように 2 階調だけにする
+      --tone MODE        natural、vivid、gray のどれか
+      --strength N       色の強さ、0 から 100。50 で変化なし
+      --contrast N       コントラスト、0 から 100。50 で変化なし
+cli-usage = 使い方: inkmap-cli in.png out.png --panel PANEL。詳しくは “inkmap-cli --help” を実行してください。
+cli-unknown-option = 不明なオプションです: { $option }。オプションは “inkmap-cli --help” で確認できます。
+cli-bad-number = { $option } には 0 から 100 までの整数が必要です。
+cli-bad-tone = --tone には natural、vivid、gray のどれかが必要です。
+profile-not-found = “{ $name }” というパネルプロファイルは見つかりませんでした。
+cli-cannot-read = { $path } を読めません。
+cli-cannot-write = { $path } に書き込めません。
+cli-bad-png = { $path } は読み込める PNG 画像ではありません。
+profile-problem = パネルプロファイル { $path } に問題があります: { $problem }
+profile-problem-line = パネルプロファイル { $path } の { $line } 行目に問題があります: { $problem }
+profile-too-large = ファイルが大きすぎます。
+profile-bad-line = この行は設定ではありません。
+profile-bad-section = セクション名が “]” で閉じられていません。
+profile-bad-value = “{ $key }” の値を読めません。
+profile-repeated = “{ $key }” が 2 回設定されています。
+profile-missing = “{ $key }” がありません。
+profile-out-of-range = “{ $key }” の値が範囲外です。
+profile-no-out = インク “{ $ink }” には “out.{ $ink }” の値が必要です。
+profile-singular = 赤、緑、青の色が似すぎていて使えません。

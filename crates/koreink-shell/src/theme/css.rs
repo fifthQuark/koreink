@@ -133,7 +133,7 @@ window.koreink button, window.koreink entry {{ color: {fg}; font-weight: 400; }}
 .ki-compact > .ki-choice, .ki-compact > .ki-row {{ min-height: {touch}px; }}
 .ki-row.filled {{ background-color: {fg}; color: {bg}; font-weight: 700; }}
 .ki-bottom-sheet {{ background-color: {bg}; border-top: {sheet_line}px solid {line}; border-radius: {big_radius}px {big_radius}px 0 0; padding: {margin}px; }}
-.ki-choice > radio {{ -gtk-icon-source: none; min-width: 0; min-height: 0; margin: 0; padding: 0; border: none; background: none; }}
+.ki-choice > radio, .ki-choice > check {{ -gtk-icon-source: none; min-width: 0; min-height: 0; margin: 0; padding: 0; border: none; background: none; }}
 .ki-choice.chosen .ki-choice-name {{ font-weight: 700; }}
 .ki-action {{ min-height: {touch}px; padding: 0 {gap}px; border: none; background: none; color: {fg}; }}
 .ki-app {{ background: none; border: none; padding: 0; color: {fg}; }}

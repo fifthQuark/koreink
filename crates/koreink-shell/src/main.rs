@@ -18,7 +18,7 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 use gtk4::{gdk, glib};
-use koreink_shell::{sample, shell, theme, ui};
+use koreink_shell::{sample, settings, shell, theme, ui};
 use koreink_text::{Direction, Text, tr};
 
 #[derive(Debug, Default, Clone)]
@@ -101,7 +101,14 @@ fn first_monitor(display: &gdk::Display) -> Option<gdk::Monitor> {
 }
 
 fn main() -> ExitCode {
-    let text = Rc::new(Text::from_env());
+    // The language chosen in Settings, else the system's (docs/15).
+    let chosen = settings::path()
+        .and_then(|p| settings::language(&p))
+        .and_then(|l| koreink_text::parse_posix_locale(&l));
+    let text = Rc::new(match chosen {
+        Some(lang) => Text::new(&[lang], &koreink_text::locale_dirs()),
+        None => Text::from_env(),
+    });
     let o = match options(&text) {
         Ok(o) => o,
         Err(e) => {

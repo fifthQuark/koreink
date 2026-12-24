@@ -30,7 +30,7 @@ struct Shelf {
 /// The Books tab.
 pub struct Books {
     text: Rc<Text>,
-    folders: Vec<PathBuf>,
+    folders: RefCell<Vec<PathBuf>>,
     shelf: RefCell<Option<Shelf>>,
     busy: Cell<bool>,
     again: Cell<bool>,
@@ -117,10 +117,9 @@ pub fn open_book(
 impl Books {
     /// The tab, for the book folder.
     pub fn new(text: Rc<Text>) -> Rc<Books> {
-        let folders: Vec<PathBuf> = sources::book_folder().into_iter().collect();
         let books = Rc::new(Books {
             text,
-            folders,
+            folders: RefCell::new(sources::book_folders()),
             shelf: RefCell::new(None),
             busy: Cell::new(false),
             again: Cell::new(false),
@@ -137,10 +136,22 @@ impl Books {
         self.to_library.replace(Some(go));
     }
 
+    /// Use the book folders as set in Settings now.
+    pub fn folders_changed(self: &Rc<Self>) {
+        *self.folders.borrow_mut() = sources::book_folders();
+        self.watch();
+        self.refresh();
+    }
+
     /// Watch the book folders, so a new book shows up after one redraw.
     fn watch(self: &Rc<Self>) {
-        for folder in &self.folders {
-            let _ = std::fs::create_dir_all(folder);
+        self.monitors.borrow_mut().clear();
+        let main = sources::book_folder();
+        for folder in self.folders.borrow().iter() {
+            // Only the main folder is made when missing; an added one may be a card not put in.
+            if Some(folder) == main.as_ref() {
+                let _ = std::fs::create_dir_all(folder);
+            }
             let Ok(m) = gio::File::for_path(folder)
                 .monitor_directory(gio::FileMonitorFlags::WATCH_MOVES, gio::Cancellable::NONE)
             else {
@@ -170,7 +181,7 @@ impl Books {
             self.again.set(true);
             return;
         }
-        let folders = self.folders.clone();
+        let folders = self.folders.borrow().clone();
         let me = Rc::clone(self);
         gtk4::glib::spawn_future_local(async move {
             let got = gio::spawn_blocking(move || read_shelf(&folders)).await;

@@ -63,6 +63,19 @@ pub fn book_folder() -> Option<PathBuf> {
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Books")))
 }
 
+/// Every book folder: the main one, then those added in Settings (docs/10).
+pub fn book_folders() -> Vec<PathBuf> {
+    let mut all: Vec<PathBuf> = book_folder().into_iter().collect();
+    if let Some(p) = crate::settings::path() {
+        for f in crate::settings::book_folders(&p) {
+            if !all.contains(&f) {
+                all.push(f);
+            }
+        }
+    }
+    all
+}
+
 /// The first plugin with id `id` in [`plugin_dirs`], with its folder.
 pub fn find(id: &str) -> Option<(Manifest, PathBuf)> {
     for dir in plugin_dirs() {
