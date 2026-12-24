@@ -130,6 +130,19 @@ crash the shell, and can be written in any language.
 **D22. No reading-progress sync in Kore Ink.** It depends on the reader, and the owner asked for it only if it did not.
 See `docs/07`.
 
+**D50. Owner's answers, 2026-12-23 (evening).**
+- Downloads and new dependencies up to version 1 are approved: the serde_json upgrade, fonts for the language checks
+  on Alpine, an SQLite crate, a D-Bus crate for NetworkManager, image decoding for covers, HTTP and OPDS crates,
+  bubblewrap, packaging tools, and the built-in reader's repository with KOReader's engine. `font-dejavu` and
+  gtk4-layer-shell are approved too. Each is still recorded here, with its size and license, when it is added.
+- KOReader's first-start step writes its screen setting as color (open item 2 in `docs/plans/m4.md`).
+- Q1: the first real device (M5) is the Boox Go Color 7 Gen 2 running Nura (postmarketOS's new name).
+- Sign-offs: work goes on without waiting for them. The owner checks everything with a screen once, at the end,
+  before merging. Owner reviews in `docs/05` are collected for that check rather than blocking the next item.
+- Plugins: build only the OPDS plugin for now, and no other plugins (no RSS, storage or Anki samples) until the owner
+  says so.
+- The "New, small" row for `koreink::typing` in "New or reused" is approved.
+
 **D49. Details settled while building M4, 2026-12-23.** Small choices made without the owner, listed so they can be changed.
 - Themes are a module of `koreink-shell` (`crates/koreink-shell/src/theme/`), as `docs/01` places them; the built-in reader reads `theme.json`, so nothing else needs the code. Installed themes end in `.toml`, shared ones in `.koretheme`; both load.
 - Plain's numbers are `docs/10`'s; its colors are the design's: accent `#1f3a5f`, a control that is on `#cccccc`. On black-and-white the accent is black.
@@ -323,7 +336,7 @@ moving, animated windows, so changing them would mean carrying a large fork.
 
 | # | Question | Default if unanswered | Needed by |
 |---|---|---|---|
-| Q1 | Exact Boox and Kindle models? They decide what is possible (`docs/03`, Test devices) | Simulator only | M5 |
+| Q1 | ~~Exact Boox and Kindle models?~~ Answered in D50: Boox Go Color 7 Gen 2 on Nura | Simulator only | M5 |
 
 ## Prior art to look at first
 
