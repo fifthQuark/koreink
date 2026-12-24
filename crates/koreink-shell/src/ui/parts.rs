@@ -307,10 +307,8 @@ impl Ui {
         row.append(&n);
         let stepper = hbox(self.tokens.gap as i32);
         stepper.add_css_class("ki-stepper");
-        let less = gtk4::Button::new();
-        less.set_child(Some(&label("\u{2212}", &[])));
-        less.add_css_class("ki-icon-button");
-        self.named(&less, &tr!(self.text, "shell-less", name = name));
+        // Both from the icon set, so minus and plus have the same weight.
+        let less = self.icon_button("minus", &tr!(self.text, "shell-less", name = name));
         let more = self.icon_button("plus", &tr!(self.text, "shell-more", name = name));
         let v = label(value, &[]);
         v.set_accessible_role(gtk4::AccessibleRole::Status);

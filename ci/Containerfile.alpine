@@ -5,4 +5,5 @@ RUN apk add --no-cache \
         rust cargo rust-clippy rustfmt pkgconf musl-dev git \
         pixman-dev libxkbcommon-dev libinput-dev eudev-dev libseat-dev \
         wayland-libs-client gtk4.0-dev \
+        font-dejavu \
         python3 py3-numpy bubblewrap curl-dev zlib-dev
