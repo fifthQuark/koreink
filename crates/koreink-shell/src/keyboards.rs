@@ -214,6 +214,9 @@ pub fn style(text: [u8; 3], background: [u8; 3], border_px: u32) {
 pub struct Runner {
     child: RefCell<Option<(String, u32)>>,
     crashes: Cell<u32>,
+    /// When the app in use was started, and the wait before starting it again after it ends.
+    started: Cell<Option<std::time::Instant>>,
+    wait: Cell<u32>,
     /// The app in use failed three times, so squeekboard took over.
     pub fell_back: Cell<bool>,
     /// Only the device's own buttons are connected, so None still needs a keyboard.
@@ -221,10 +224,15 @@ pub struct Runner {
 }
 
 impl Runner {
-    /// A runner that has started nothing yet.
+    /// A runner that has started nothing yet. A keyboard left running by a shell that crashed
+    /// is stopped first, so only one keyboard runs and this shell owns it.
     pub fn new() -> Rc<Runner> {
+        if let Some(pid) = pid_file().and_then(|p| left_running(&p)) {
+            stop(pid);
+        }
         Rc::new(Runner {
             no_real_keyboard: Cell::new(true),
+            wait: Cell::new(1),
             ..Runner::default()
         })
     }
@@ -298,6 +306,10 @@ impl Runner {
         };
         let pid = child.id();
         self.child.replace(Some((app.id.clone(), pid)));
+        self.started.set(Some(std::time::Instant::now()));
+        if let Some(path) = pid_file() {
+            let _ = std::fs::write(path, pid.to_string());
+        }
         // GLib reaps the child and tells us when it ends.
         std::mem::forget(child);
         let weak = Rc::downgrade(self);
@@ -314,7 +326,21 @@ impl Runner {
                 if status != 0 {
                     r.crashed(&app);
                 }
-                r.apply();
+                // Started again after 1, 2, 4 up to 60 seconds, and after 1 again once it ran
+                // for a minute, so an app that cannot start never runs in a loop.
+                let ran = r.started.get().map(|t| t.elapsed().as_secs());
+                let wait = if ran.is_some_and(|s| s >= 60) {
+                    1
+                } else {
+                    r.wait.get()
+                };
+                r.wait.set((wait * 2).min(60));
+                let weak = Rc::downgrade(&r);
+                glib::timeout_add_seconds_local_once(wait, move || {
+                    if let Some(r) = weak.upgrade() {
+                        r.apply();
+                    }
+                });
             },
         );
     }
@@ -326,6 +352,30 @@ impl Runner {
             self.fell_back.set(true);
         }
     }
+}
+
+/// Where the shell notes the keyboard app it started: `koreink-keyboard.pid` in
+/// `XDG_RUNTIME_DIR`, which is the user's own and emptied at each start of the device.
+fn pid_file() -> Option<PathBuf> {
+    std::env::var_os("XDG_RUNTIME_DIR")
+        .filter(|d| !d.is_empty())
+        .map(|d| PathBuf::from(d).join("koreink-keyboard.pid"))
+}
+
+/// The keyboard app that the note at `path` names, if it still runs and is one of the keyboard
+/// apps, so that a number reused by another program is never stopped.
+fn left_running(path: &Path) -> Option<u32> {
+    let pid: u32 = std::fs::read_to_string(path).ok()?.trim().parse().ok()?;
+    let cmdline = std::fs::read(format!("/proc/{pid}/cmdline")).ok()?; // text-check: not for people
+    let first = cmdline.split(|b| *b == 0).next()?;
+    let name = Path::new(std::str::from_utf8(first).ok()?)
+        .file_name()?
+        .to_owned();
+    all()
+        .iter()
+        .filter_map(|a| a.command.first())
+        .any(|c| Path::new(c).file_name() == Some(name.as_os_str()))
+        .then_some(pid)
 }
 
 /// Ask a keyboard app to end.
