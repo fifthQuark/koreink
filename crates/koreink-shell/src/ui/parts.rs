@@ -637,7 +637,7 @@ impl Ui {
         t.set_vexpand(true);
         t.set_valign(gtk4::Align::Start);
         // Neither line asks for more width than the cover, which is set below: otherwise a long
-        // title widens the drawn cover past a picture cover's width, up to the page's edge.
+        // title widens the drawn cover past a picture cover's width.
         t.set_max_width_chars(1);
         art.append(&t);
         let a = label(author, &["ki-note"]);
@@ -645,9 +645,9 @@ impl Ui {
         art.append(&a);
         // Covers keep the shape of a book. Sized here: GtkAspectFrame aborts with wrapped text
         // inside on GTK 4.24.
-        // The request leaves out the box's own border and padding, so take them off first.
-        let inside = (width - 2 * (self.tokens.gap + self.tokens.border) as i32).max(1);
-        art.set_size_request(inside, width * 4 / 3);
+        // The request is the whole box, border included, and a picture cover is drawn to the same
+        // size (see `book_cover`), so the two kinds line up exactly.
+        art.set_size_request(width.max(1), width * 4 / 3);
         col.append(&art);
         if caption {
             col.append(&cover_caption(title));
@@ -672,10 +672,12 @@ impl Ui {
         caption: bool,
         width: i32,
     ) -> gtk4::Button {
-        let height = width * 4 / 3;
+        // The picture sits inside its border, so the whole cover, border included, is `width`
+        // wide: as large as a drawn cover of the same width.
+        let edge = 2 * self.tokens.border as i32;
         let Some(texture) = picture
             .and_then(|p| gtk4::gdk::Texture::from_filename(p).ok())
-            .and_then(|t| scaled_cover(&t, width, height))
+            .and_then(|t| scaled_cover(&t, (width - edge).max(1), (width * 4 / 3 - edge).max(1)))
         else {
             return self.cover_tile(title, author, caption, width);
         };
