@@ -248,14 +248,22 @@ impl SettingsTab {
         let box_ = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32 * 2);
         box_.add_css_class("ki-group");
         box_.set_vexpand(true);
+        let margin = ui.tokens.gap as i32 * 2;
         let h = ui.heading(&big);
         h.set_wrap(true);
+        h.set_xalign(0.5);
+        h.set_margin_start(margin);
+        h.set_margin_end(margin);
         h.set_justify(gtk4::Justification::Center);
         h.set_valign(gtk4::Align::End);
         h.set_vexpand(true);
         box_.append(&h);
         if !small.is_empty() {
             let p = ui.paragraph(&small);
+            p.set_wrap(true);
+            p.set_xalign(0.5);
+            p.set_margin_start(margin);
+            p.set_margin_end(margin);
             p.set_justify(gtk4::Justification::Center);
             p.set_halign(gtk4::Align::Center);
             p.set_valign(gtk4::Align::Start);
@@ -271,6 +279,7 @@ impl SettingsTab {
         };
         let b = ui.button(&words, false);
         b.set_halign(gtk4::Align::Center);
+        b.set_margin_bottom(ui.tokens.gap as i32 * 2);
         let me = Rc::clone(self);
         b.connect_clicked(move |_| me.start_setup());
         page.append(&b);

@@ -25,6 +25,8 @@ ctl-help =
                                         Make everything larger or smaller together
       sleep                             Sleep or wake, as the power key does
       cover open|closed                 Pretend the cover opened or closed
+      key DEVICE CODE                   Pretend a key was pressed on an input device
+      reload-buttons                    Read the page buttons' files again
       set-sleep-after MINUTES           Sleep after this long without a touch; 0 never
       rotate [0|90|180|270]             Turn the picture clockwise, or a further quarter turn
       shot FILE [--source|--simulated]  Save the screen as a PNG picture
