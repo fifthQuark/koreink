@@ -144,6 +144,7 @@ See `docs/07`.
 - When the Home tab names do not fit, every tab shows its icon and the selected one also its name. Fit is measured in the theme's font, so it follows text size and language.
 - Kore Ink's own font for the sample shots is Atkinson Hyperlegible (`docs/15`), set with `--font`; on devices it comes from `org.gnome.desktop.interface font-name`.
 - The owner approved downloading Phosphor icons 2.1.1 (1.4 MiB, checked against the npm checksum), and Atkinson Hyperlegible (0.1 MiB) and Noto Sans CJK (54.0 MiB) into the Debian check container.
+- The owner approved adding `font-dejavu` (5.1 MiB) to the Alpine check container, so GTK has a font there (2026-12-23).
 - The owner approved downloading gtk4-rs and its dependencies (at most 62 crates, 7.0 MiB) and the GTK 4 development packages for the check containers (Debian 90.4 MiB, Alpine 178.8 MiB).
 
 **D48. Owner's answers for the M4 app trial, 2026-12-23.**
