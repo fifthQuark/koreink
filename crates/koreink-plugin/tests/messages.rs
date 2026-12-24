@@ -68,7 +68,7 @@ fn schema_lists_every_method() {
         protocol::list(None, None),
         protocol::search("x", None),
         protocol::cover("a", "/d"),
-        protocol::content("a", "/d"),
+        protocol::content("a", "/d", Some("application/pdf")),
         protocol::open_file("/f", "text/x-opml", "/d"),
         protocol::refresh(None, None),
         protocol::event(protocol::ItemEvent::Opened, "a"),

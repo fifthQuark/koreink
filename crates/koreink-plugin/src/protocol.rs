@@ -101,9 +101,14 @@ pub fn cover(item: &str, dir: &str) -> Value {
     request("cover", obj(json!({"item": item, "dir": dir})))
 }
 
-/// `content`: produce what opens for `item`, writing any file into `dir`.
-pub fn content(item: &str, dir: &str) -> Value {
-    request("content", obj(json!({"item": item, "dir": dir})))
+/// `content`: produce what opens for `item`, writing any file into `dir`. `format` is one of the
+/// item's `formats` the person chose; without it the plugin picks (D53).
+pub fn content(item: &str, dir: &str, format: Option<&str>) -> Value {
+    let mut m = obj(json!({"item": item, "dir": dir}));
+    if let Some(f) = format {
+        m.insert("format".into(), Value::String(f.into()));
+    }
+    request("content", m)
 }
 
 /// `open_file`: turn the file the person opened into items or content.
@@ -1299,7 +1304,7 @@ mod tests {
     #[test]
     fn requests_carry_their_method() {
         assert_eq!(list(None, None)["method"], "list");
-        assert_eq!(content("post-8841", "/run/x")["item"], "post-8841");
+        assert_eq!(content("post-8841", "/run/x", None)["item"], "post-8841");
         assert_eq!(event(ItemEvent::MarkedRead, "a")["event"], "marked_read");
         let h = hello(&Hello {
             langs: vec!["he".into(), "en".into()],

@@ -181,9 +181,9 @@ Version 1 has only Plain, light and dark, but already built on theme tokens (M4)
 
 ## M9 OPDS
 
-- [ ] Choose a crate or write a parser, with the reason recorded in `docs/00`
+- [x] Choose a crate or write a parser, with the reason recorded in `docs/00` (D53: written on quick-xml)
 - [ ] OPDS 1.2, then 2.0. Search, sign-in, covers, formats
-- [ ] OPDS runs as a plugin through the first part of the protocol. If that does not fit, fix the protocol now, before others depend on it
+- [x] OPDS runs as a plugin through the first part of the protocol. If that does not fit, fix the protocol now, before others depend on it (D53: `content` takes `format`)
 - [ ] The OPDS checks in `docs/12` pass
 
 ## M10 Porting (v3)

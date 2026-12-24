@@ -583,3 +583,60 @@ profile-no-out = The ink “{ $ink }” needs an “out.{ $ink }” value.
 
 # The red, green and blue colors of a filtered color panel cannot be told apart.
 profile-singular = The red, green and blue colors are too similar to work with.
+
+## OPDS catalogs (crates/koreink-opds). Shown by the shell on its pages for sources.
+
+# Add catalog page: the field for the catalog's web address.
+opds-field-url = Catalog address
+# Add catalog page: an optional name for the catalog.
+opds-field-title = Name (optional)
+# Add catalog page: user name, for catalogs that need a sign-in.
+opds-field-user = User name, if needed
+# Add catalog page: password, for catalogs that need a sign-in.
+opds-field-password = Password
+# Add catalog page: a switch shown only for a catalog on the home network without encryption.
+opds-field-plain = Send the password without encryption. Only do this on your own network.
+# A command on a catalog in the list of catalogs.
+opds-action-remove = Remove catalog
+# Shown while a catalog page loads.
+opds-progress-reading = Reading the catalog
+# Shown while a book or cover downloads.
+opds-progress-download = Downloading
+# Error: the catalog could not be reached.
+opds-error-offline = The catalog cannot be reached. Check the network and try again.
+# Error: the catalog wants a sign-in, or refused the one given.
+opds-error-sign-in = The catalog needs a sign-in, or did not accept it.
+# Error: the catalog no longer has this page or book.
+opds-error-not-found = The catalog does not have this anymore.
+# Error: the catalog removed this page or book.
+opds-error-gone = This was removed from the catalog.
+# Error: the catalog answered with an error. { $code } is the server's number for it.
+opds-error-server = The catalog had a problem ({ $code }). Try again later.
+# Error: a page or file is over the size limit.
+opds-error-too-big = The catalog sent more than can be read.
+# Error: the catalog sent the request on too many times, or to an address that is not a web page.
+opds-error-redirects = The catalog sent the request on too many times.
+# Error: the catalog's security certificate was refused.
+opds-error-certificate = The catalog’s security certificate was not accepted.
+# Error: the address does not lead to an OPDS catalog.
+opds-error-not-feed = This address is not an OPDS catalog.
+# Error: the address typed is not a web address.
+opds-error-address = Type a web address, such as https://books.example.org/opds.
+# Error: a password would go to a catalog on the internet without encryption.
+opds-error-plain-password = This catalog does not use encryption, so the password would be sent openly. Use an address that starts with https://.
+# Error: the limit of catalogs is reached.
+opds-error-too-many = No more catalogs can be added. Remove one first.
+# Error: a file could not be saved on the device.
+opds-error-save = Could not save. The device may be full.
+# Error: a book or folder was not seen since the catalog list was cleared.
+opds-error-unknown = Open the catalog again to see this.
+# Error: no catalog that was added can be searched.
+opds-error-no-search = None of your catalogs can be searched.
+# Error: a book has no picture.
+opds-error-no-cover = This book has no picture.
+# Error: a book has no file in a format that can be read here.
+opds-error-no-file = This book has no file that can be read here.
+# Error: the file downloaded is not the book it should be, for example a sign-in page.
+opds-error-not-book = The catalog sent something that is not this book.
+# Error: anything else went wrong.
+opds-error-other = Something went wrong with the catalog.
