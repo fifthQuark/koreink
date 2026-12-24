@@ -27,6 +27,7 @@ pub mod shot;
 pub mod state;
 pub mod sys;
 pub mod tables;
+pub mod typing;
 
 /// The version shown by `--version`.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

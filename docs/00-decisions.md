@@ -275,6 +275,7 @@ Reader does it. Kore Ink offers only the general `opens` hook and the default-re
 | Gestures and page buttons | Pure matchers in `koreink`; settings files read with `toml_edit` (already in the build through Smithay's macros) | **New, small** |
 | Pen | Smithay `tablet_manager` (tablet-v2) | Reused |
 | Typing protocols and the keyboard's place on screen | Smithay `text_input`, `input_method`, `virtual_keyboard`, `wlr_layer` | Reused |
+| On-screen keys through the input method's keyboard grab | `koreink::typing`, a thin layer in front of Smithay's `input_method` and `virtual_keyboard` handlers. Smithay 0.7.1 sends virtual keyboard keys past the grab | **New, small** |
 | epdd on the Go Color 7 Gen 2 port | `adapters/epdd`: modes and breaks as lines for epdd's FIFO | **New, small** |
 | Headless output | Small backend in `koreink`: fixed-size output and a timer | **New, small.** Smithay 0.7.1 has none |
 | Color mapping | `inkmap` | **New** |
