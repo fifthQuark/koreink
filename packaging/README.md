@@ -30,7 +30,7 @@ CARGO_HOME=/path/to/vendored/cargo abuild -r
 
 A login manager lists **Kore Ink** from `/usr/share/wayland-sessions/koreink.desktop`, which runs
 `koreink-session`. From a text console, run `koreink-session` by hand. It starts the compositor on the real
-screen with the shell inside it, and any installed refresh adapter, and starts each again if it stops,
+screen, which starts the shell and any installed refresh adapter, and starts each again if it stops,
 waiting longer after each crash.
 
 The `Maintainer` line in `debian/control` is a placeholder until the owner chooses one.

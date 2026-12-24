@@ -13,6 +13,7 @@ pub mod draw;
 pub mod gesture;
 pub mod input;
 pub mod ipc;
+pub mod keep;
 #[cfg(feature = "kms")]
 pub mod kms;
 #[cfg(feature = "nested")]

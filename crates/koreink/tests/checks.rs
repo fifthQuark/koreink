@@ -403,3 +403,59 @@ fn sleep_after_and_the_cover() {
         "{lines:?}"
     );
 }
+
+/// "Killing the shell leaves apps running, and it returns by itself" (docs/05, M4): a kept
+/// program that ends is started again, and the apps' connections stay.
+#[test]
+fn a_kept_program_returns_by_itself_and_apps_stay() {
+    use koreink::keep::{Backoff, Event, Program};
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    let dir = std::env::temp_dir().join(format!("koreink-keep-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let runs = dir.join("runs");
+    let _ = std::fs::remove_file(&runs);
+    let mut c = compositor("generic-mono16", 64, 48);
+    let client = connect(&mut c);
+    let events = Rc::new(RefCell::new(Vec::new()));
+    let seen = events.clone();
+    c.keep(
+        Program {
+            program: "/bin/sh".into(),
+            args: vec!["-c".into(), "echo run >> \"$RUNS\"".into()],
+            env: vec![("RUNS".into(), runs.display().to_string())],
+        },
+        Backoff {
+            first: Duration::from_millis(50),
+            most: Duration::from_millis(200),
+            steady: Duration::from_secs(60),
+        },
+        move |_, e| seen.borrow_mut().push(e.clone()),
+    )
+    .unwrap();
+    let start = std::time::Instant::now();
+    while start.elapsed() < Duration::from_secs(10)
+        && std::fs::read_to_string(&runs).map_or(0, |t| t.lines().count()) < 3
+    {
+        c.dispatch(Some(Duration::from_millis(10))).unwrap();
+    }
+    let count = std::fs::read_to_string(&runs).unwrap().lines().count();
+    assert!(count >= 3, "started {count} times");
+    let waits: Vec<Duration> = events
+        .borrow()
+        .iter()
+        .filter_map(|e| match e {
+            Event::Ended { wait, .. } => Some(*wait),
+            _ => None,
+        })
+        .collect();
+    assert!(waits.len() >= 2, "{:?}", events.borrow());
+    assert!(waits[1] > waits[0], "waits grow: {waits:?}");
+    // The app is still connected: it draws and its commit arrives.
+    send(
+        &mut c,
+        &client,
+        Cmd::Fill(Rect::new(0, 0, 8, 8), 0xff00_0000),
+    );
+    client.tx.send(Cmd::Quit).unwrap();
+}

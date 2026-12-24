@@ -3,9 +3,11 @@
 //!
 //! ```text
 //! koreink [--backend headless|nested|kms|bridge] [--panel NAME] [--size WxH] [--simulate] [--socket NAME]
-//!         [--] [COMMAND ARGS...]
+//!         [--shell PROGRAM] [--adapter PROGRAM]... [--] [COMMAND ARGS...]
 //! ```
-//! COMMAND is started with `WAYLAND_DISPLAY` set, for trying apps before the shell exists.
+//! The shell, usually `koreink-shell`, and each refresh adapter are started and started again
+//! whenever they end (docs/01 "Failure behavior"). COMMAND is
+//! started once with `WAYLAND_DISPLAY` set, for trying apps.
 
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
@@ -26,6 +28,8 @@ struct Options {
     size: (usize, usize),
     simulate: bool,
     socket: Option<String>,
+    shell: Option<String>,
+    adapters: Vec<String>,
     command: Vec<String>,
 }
 
@@ -47,6 +51,8 @@ fn parse_args(text: &Text) -> Result<Option<Options>, String> {
         size: DEFAULT_SIZE,
         simulate: false,
         socket: None,
+        shell: None,
+        adapters: Vec::new(),
         command: Vec::new(),
     };
     let mut args = std::env::args().skip(1);
@@ -71,6 +77,8 @@ fn parse_args(text: &Text) -> Result<Option<Options>, String> {
             "--panel" => o.panel = Some(value("--panel")?),
             "--simulate" => o.simulate = true,
             "--socket" => o.socket = Some(value("--socket")?),
+            "--shell" => o.shell = Some(value("--shell")?),
+            "--adapter" => o.adapters.push(value("--adapter")?),
             "--size" => {
                 let v = value("--size")?;
                 o.size =
@@ -306,13 +314,28 @@ fn run(text: &Text) -> Result<(), String> {
         "{}",
         tr!(text, "compositor-running", socket = socket.as_str())
     );
+    let mut env = vec![("WAYLAND_DISPLAY".to_owned(), socket.clone())];
+    if let Some(path) = &control {
+        env.push(("KOREINK_SOCKET".to_owned(), path.display().to_string()));
+    }
+    for kept in o.shell.iter().chain(o.adapters.iter()) {
+        let program = koreink::keep::Program {
+            program: kept.into(),
+            args: Vec::new(),
+            env: env.clone(),
+        };
+        // The log has its own copy of the messages; the closure outlives this function.
+        let log_text = Text::from_env();
+        compositor
+            .keep(program, koreink::keep::Backoff::default(), move |p, e| {
+                kept_log(&log_text, p, e);
+            })
+            .map_err(|e| tr!(text, "compositor-cannot-start", reason = e.to_string()))?;
+    }
     let mut child = None;
     if let Some((program, args)) = o.command.split_first() {
         let mut cmd = std::process::Command::new(program);
-        cmd.args(args).env("WAYLAND_DISPLAY", &socket);
-        if let Some(path) = &control {
-            cmd.env("KOREINK_SOCKET", path);
-        }
+        cmd.args(args).envs(env);
         child = Some(cmd.spawn().map_err(|e| {
             tr!(
                 text,
@@ -328,4 +351,32 @@ fn run(text: &Text) -> Result<(), String> {
         let _ = c.wait();
     }
     result.map_err(|e| tr!(text, "compositor-stopped", reason = e.to_string()))
+}
+
+/// Tell the log when a kept program ends or cannot start.
+fn kept_log(text: &Text, p: &koreink::keep::Program, e: &koreink::keep::Event) {
+    let program = p.program.display().to_string();
+    match e {
+        koreink::keep::Event::Started => {}
+        koreink::keep::Event::Ended { ran, wait } => eprintln!(
+            "{}",
+            tr!(
+                text,
+                "compositor-kept-ended",
+                program = program,
+                seconds = ran.as_secs(),
+                wait = wait.as_secs()
+            )
+        ),
+        koreink::keep::Event::CannotStart { reason, wait } => eprintln!(
+            "{}",
+            tr!(
+                text,
+                "compositor-kept-cannot-start",
+                program = program,
+                reason = reason.as_str(),
+                wait = wait.as_secs()
+            )
+        ),
+    }
 }

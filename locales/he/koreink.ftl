@@ -68,6 +68,10 @@ compositor-help =
       --size WxH       גודל המסך בפיקסלים ל־headless, כמו 1404x1872
       --simulate       הצגה איך הלוח ייראה
       --socket NAME    שם שקע Wayland לאפליקציות
+      --shell PROGRAM  המעטפת להפעלה, כמו koreink-shell. היא מופעלת
+                       מחדש בכל פעם שהיא נעצרת
+      --adapter PROGRAM  מתאם רענון להפעלה, כמו koreink-adapter-epdd,
+                       שנשמר פועל באותה דרך. אפשר לתת יותר מאחד
       --help           הצגת הטקסט הזה
       --version        הצגת הגרסה
 compositor-needs-value = { $option } צריך ערך.
@@ -88,6 +92,8 @@ compositor-buttons-skipped = Kore Ink דילג על קובץ כפתורי הדפ
 compositor-running = Kore Ink פועל. אפליקציות יכולות להתחבר עם WAYLAND_DISPLAY={ $socket }.
 compositor-cannot-run = אי אפשר להפעיל את { $command }: { $reason }
 compositor-stopped = Kore Ink נעצר: { $reason }
+compositor-kept-ended = { $program } נעצר אחרי { $seconds } שניות. הוא יופעל שוב בעוד { $wait } שניות.
+compositor-kept-cannot-start = אי אפשר להפעיל את { $program }: { $reason }. ניסיון נוסף בעוד { $wait } שניות.
 adapter-help =
     koreink-adapter-none הוא מתאם הרענון לבדיקות של Kore Ink.
 
