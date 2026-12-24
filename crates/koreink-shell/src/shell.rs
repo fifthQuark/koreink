@@ -188,6 +188,7 @@ impl Shell {
             .home
             .settings()
             .set_keyboard_runner(shell.keyboard.clone());
+        crate::keyboards::first_settings(shell.text.language().language.as_str());
         shell.keyboard.apply();
         // The compositor asks to sleep after the time in Settings; it keeps no settings.
         send(&shell.text, &crate::sleep::settings().command());
@@ -357,6 +358,11 @@ impl Shell {
         let css = crate::ui::apply_theme(&self.display, &tokens, old.as_ref());
         *self.css.borrow_mut() = Some(css);
         crate::theme::publish(&tokens);
+        crate::keyboards::style(
+            tokens.colors.text.0,
+            tokens.colors.background.0,
+            tokens.border,
+        );
         let ui = self.ui.borrow().with_tokens(tokens);
         *self.ui.borrow_mut() = ui.clone();
         self.sleep.set_ui(ui.clone());

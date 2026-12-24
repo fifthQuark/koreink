@@ -10,7 +10,9 @@ use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use gtk4::gio;
 use gtk4::glib;
+use gtk4::prelude::*;
 
 /// The keyboard app everyone gets at first (the owner's choice, R40).
 pub const STANDARD: &str = "squeekboard";
@@ -134,6 +136,77 @@ pub fn chosen() -> String {
         .and_then(|p| crate::settings::text_value(&p, SETTING))
         .filter(|v| !v.is_empty())
         .unwrap_or_else(|| STANDARD.to_owned())
+}
+
+/// Kore Ink's starting keyboard settings, written once where nothing was chosen yet (D75):
+/// the keyboard opens when a text field is tapped, as the design shows, and the on-screen
+/// languages are English, with Hebrew too in a Hebrew Kore Ink.
+pub fn first_settings(language: &str) {
+    let Some(source) = gio::SettingsSchemaSource::default() else {
+        return;
+    };
+    if source
+        .lookup("org.gnome.desktop.a11y.applications", true)
+        .is_some()
+    {
+        let s = gio::Settings::new("org.gnome.desktop.a11y.applications");
+        if s.user_value("screen-keyboard-enabled").is_none() {
+            let _ = s.set_boolean("screen-keyboard-enabled", true);
+        }
+    }
+    if source
+        .lookup("org.gnome.desktop.input-sources", true)
+        .is_some()
+    {
+        let s = gio::Settings::new("org.gnome.desktop.input-sources");
+        if s.user_value("sources").is_none() {
+            let mut v = vec![("xkb".to_owned(), "us".to_owned())];
+            if language == "he" {
+                v.push(("xkb".to_owned(), "il".to_owned()));
+            }
+            let _ = s.set_value("sources", &v.to_variant());
+        }
+    }
+}
+
+/// Squeekboard is a GTK 3 program, so a style sheet in `~/.config/gtk-3.0/gtk.css` restyles it
+/// (docs/plans/m3.md, check 1). Write Kore Ink's colors there between two marker lines, keeping
+/// anything else in the file: keys as bordered boxes in the text color on the background, with no
+/// gray or blue.
+pub fn style(text: [u8; 3], background: [u8; 3], border_px: u32) {
+    const START: &str = "/* Kore Ink keyboard: start. Changed by Kore Ink. */"; // text-check: not for people
+    const END: &str = "/* Kore Ink keyboard: end */"; // text-check: not for people
+    let Some(dir) = std::env::var_os("XDG_CONFIG_HOME")
+        .filter(|d| !d.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".config")))
+    else {
+        return;
+    };
+    let path = dir.join("gtk-3.0").join("gtk.css");
+    let old = std::fs::read_to_string(&path).unwrap_or_default();
+    let kept = match (old.find(START), old.find(END)) {
+        (Some(a), Some(b)) if b > a => format!("{}{}", &old[..a], &old[b + END.len()..]),
+        _ => old,
+    };
+    let hex = |c: [u8; 3]| format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2]); // text-check: not for people
+    let (fg, bg) = (hex(text), hex(background));
+    let w = border_px.max(1);
+    // text-check: not for people (a style sheet)
+    let ours = format!(
+        "{START}\nsq_view {{ background: {bg}; color: {fg}; }}\nsq_view sq_button {{ background: {bg}; color: {fg}; border: {w}px solid {fg}; box-shadow: none; }}\nsq_view sq_button:active, sq_view sq_button.latched, sq_view sq_button.locked {{ background: {fg}; color: {bg}; }}\nsq_view sq_button.action, sq_view sq_button.wide, sq_view .enter {{ background: {bg}; color: {fg}; }}\n{END}\n"
+    );
+    let new = format!(
+        "{}{ours}",
+        kept.trim_end_matches('\n').to_owned() + if kept.trim().is_empty() { "" } else { "\n" }
+    );
+    if new != std::fs::read_to_string(&path).unwrap_or_default() {
+        let _ = std::fs::create_dir_all(dir.join("gtk-3.0"));
+        let tmp = path.with_extension("css.new");
+        if std::fs::write(&tmp, new).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+    }
 }
 
 /// Starts the keyboard app and keeps it running.

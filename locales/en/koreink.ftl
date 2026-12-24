@@ -1631,7 +1631,7 @@ shell-keyboard-about-squeekboard = Standard. Many languages, and its size and la
 # Under the wvkbd choice.
 shell-keyboard-about-wvkbd = Small and simple. Uses its own settings.
 # Under the None choice.
-shell-keyboard-about-none = Only when a real keyboard is connected. Without one, Squeekboard still opens, so there is always a way to type.
+shell-keyboard-about-none = For a real keyboard. Without one, Squeekboard opens.
 # Keyboard App page, under the choices.
 shell-keyboard-app-about = Size, languages and layouts are set on the Keyboard page.
 # Keyboard switch: the keyboard opens by itself.
