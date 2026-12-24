@@ -213,6 +213,7 @@ impl Shell {
         let old = self.css.borrow_mut().take();
         let css = crate::ui::apply_theme(&self.display, &tokens, old.as_ref());
         *self.css.borrow_mut() = Some(css);
+        crate::theme::publish(&tokens);
         let ui = Ui::new(self.text.clone(), tokens, self.start.px_per_mm);
         *self.ui.borrow_mut() = ui.clone();
         self.home.set_ui(ui);

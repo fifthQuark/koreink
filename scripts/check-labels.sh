@@ -14,9 +14,12 @@ chmod 0700 "$run"
 check() {
     which=
     [ "$1" = shell ] || which="--sample $1"
+    # Emptied here, not by the redirection below: that runs in the background job, maybe after the
+    # first look below, which would then still see the last page's result.
+    : > "$run/log"
     # shellcheck disable=SC2086 # $which is two words or none
     "$bin/koreink" --backend headless --size 600x800 --socket "koreink-labels" \
-        -- "$bin/koreink-shell" $which --check-labels > "$run/log" 2>&1 &
+        -- "$bin/koreink-shell" $which --check-labels >> "$run/log" 2>&1 &
     k=$!
     i=0
     # The shell quits by itself after the check; Kore Ink keeps running until stopped.
