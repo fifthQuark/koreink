@@ -55,6 +55,14 @@ fn label(text: &str, classes: &[&str]) -> gtk4::Label {
     l
 }
 
+/// The title under a cover. It asks for no more width than the cover, so a long title is
+/// shortened at the cover's edge and never widens the cover's column past the cover.
+fn cover_caption(title: &str) -> gtk4::Label {
+    let l = label(title, &[]);
+    l.set_max_width_chars(1);
+    l
+}
+
 /// A label that shortens with an ellipsis rather than widening its button.
 fn centered(text: &str, classes: &[&str]) -> gtk4::Label {
     let l = label(text, classes);
@@ -405,10 +413,8 @@ impl Ui {
         row.append(&n);
         let stepper = hbox(self.tokens.gap as i32);
         stepper.add_css_class("ki-stepper");
-        let less = gtk4::Button::new();
-        less.set_child(Some(&label("\u{2212}", &[])));
-        less.add_css_class("ki-icon-button");
-        self.named(&less, &tr!(self.text, "shell-less", name = name));
+        // Both from the icon set, so minus and plus have the same weight.
+        let less = self.icon_button("minus", &tr!(self.text, "shell-less", name = name));
         let more = self.icon_button("plus", &tr!(self.text, "shell-more", name = name));
         let v = label(value, &[]);
         v.set_accessible_role(gtk4::AccessibleRole::Status);
@@ -630,8 +636,13 @@ impl Ui {
         t.set_lines(4);
         t.set_vexpand(true);
         t.set_valign(gtk4::Align::Start);
+        // Neither line asks for more width than the cover, which is set below: otherwise a long
+        // title widens the drawn cover past a picture cover's width, up to the page's edge.
+        t.set_max_width_chars(1);
         art.append(&t);
-        art.append(&label(author, &["ki-note"]));
+        let a = label(author, &["ki-note"]);
+        a.set_max_width_chars(1);
+        art.append(&a);
         // Covers keep the shape of a book. Sized here: GtkAspectFrame aborts with wrapped text
         // inside on GTK 4.24.
         // The request leaves out the box's own border and padding, so take them off first.
@@ -639,7 +650,7 @@ impl Ui {
         art.set_size_request(inside, width * 4 / 3);
         col.append(&art);
         if caption {
-            col.append(&label(title, &[]));
+            col.append(&cover_caption(title));
         }
         b.set_child(Some(&col));
         self.named(
@@ -680,7 +691,7 @@ impl Ui {
         self.decorative(&pic);
         col.append(&pic);
         if caption {
-            col.append(&label(title, &[]));
+            col.append(&cover_caption(title));
         }
         b.set_child(Some(&col));
         self.named(
