@@ -151,6 +151,16 @@ impl Compositor {
             .map_err(|e| std::io::Error::other(e.to_string()))
     }
 
+    /// Start `program` and start it again whenever it ends (docs/01, "Failure behavior").
+    pub fn keep(
+        &mut self,
+        program: crate::keep::Program,
+        backoff: crate::keep::Backoff,
+        log: impl Fn(&crate::keep::Program, &crate::keep::Event) + 'static,
+    ) -> std::io::Result<()> {
+        crate::keep::keep(&self.handle(), program, backoff, log)
+    }
+
     /// Serve the control socket at `path`.
     pub fn listen_control(&mut self, path: &Path) -> std::io::Result<()> {
         let handle = self.handle();

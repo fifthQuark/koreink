@@ -130,6 +130,19 @@ crash the shell, and can be written in any language.
 **D22. No reading-progress sync in Kore Ink.** It depends on the reader, and the owner asked for it only if it did not.
 See `docs/07`.
 
+**D50. Owner's answers, 2026-12-23 (evening).**
+- Downloads and new dependencies up to version 1 are approved: the serde_json upgrade, fonts for the language checks
+  on Alpine, an SQLite crate, a D-Bus crate for NetworkManager, image decoding for covers, HTTP and OPDS crates,
+  bubblewrap, packaging tools, and the built-in reader's repository with KOReader's engine. `font-dejavu` and
+  gtk4-layer-shell are approved too. Each is still recorded here, with its size and license, when it is added.
+- KOReader's first-start step writes its screen setting as color (open item 2 in `docs/plans/m4.md`).
+- Q1: the first real device (M5) is the Boox Go Color 7 Gen 2 running Nura (postmarketOS's new name).
+- Sign-offs: work goes on without waiting for them. The owner checks everything with a screen once, at the end,
+  before merging. Owner reviews in `docs/05` are collected for that check rather than blocking the next item.
+- Plugins: build only the OPDS plugin for now, and no other plugins (no RSS, storage or Anki samples) until the owner
+  says so.
+- The "New, small" row for `koreink::typing` in "New or reused" is approved.
+
 **D52. The whole plugin protocol is in version 1, 2026-12-24.** The owner's answer to the M8 "Does it fit?" step: build all of protocol 1 as `docs/13` describes it, so third-party plugins have every ability from the start, though OPDS stays the only plugin built for version 1 (D50). The protocol and its runner are in `crates/koreink-plugin`; the pages that host the other abilities (Settings > Plugins, home pages and sections from plugins, the reader's plugin buttons) stay in version 2 as `docs/20` orders them, unless the owner moves them too. Details `docs/13` left open, settled without the owner so they can be changed:
 - Paging: `list` and `search` take `page` and answer `next`, a token to send for the next page, or null at the end. A page may carry its folder's `title`.
 - `setup` answers `fields` (text, password, number, switch, choice), or a `code` and an `https` `url`, or nothing when done. Answers go back as `answers`.
@@ -157,6 +170,7 @@ See `docs/07`.
 - When the Home tab names do not fit, every tab shows its icon and the selected one also its name. Fit is measured in the theme's font, so it follows text size and language.
 - Kore Ink's own font for the sample shots is Atkinson Hyperlegible (`docs/15`), set with `--font`; on devices it comes from `org.gnome.desktop.interface font-name`.
 - The owner approved downloading Phosphor icons 2.1.1 (1.4 MiB, checked against the npm checksum), and Atkinson Hyperlegible (0.1 MiB) and Noto Sans CJK (54.0 MiB) into the Debian check container.
+- The owner approved adding `font-dejavu` (5.1 MiB) to the Alpine check container, so GTK has a font there (2026-12-23).
 - The owner approved downloading gtk4-rs and its dependencies (at most 62 crates, 7.0 MiB) and the GTK 4 development packages for the check containers (Debian 90.4 MiB, Alpine 178.8 MiB).
 
 **D48. Owner's answers for the M4 app trial, 2026-12-23.**
@@ -288,6 +302,7 @@ Reader does it. Kore Ink offers only the general `opens` hook and the default-re
 | Gestures and page buttons | Pure matchers in `koreink`; settings files read with `toml_edit` (already in the build through Smithay's macros) | **New, small** |
 | Pen | Smithay `tablet_manager` (tablet-v2) | Reused |
 | Typing protocols and the keyboard's place on screen | Smithay `text_input`, `input_method`, `virtual_keyboard`, `wlr_layer` | Reused |
+| On-screen keys through the input method's keyboard grab | `koreink::typing`, a thin layer in front of Smithay's `input_method` and `virtual_keyboard` handlers. Smithay 0.7.1 sends virtual keyboard keys past the grab | **New, small** |
 | epdd on the Go Color 7 Gen 2 port | `adapters/epdd`: modes and breaks as lines for epdd's FIFO | **New, small** |
 | Headless output | Small backend in `koreink`: fixed-size output and a timer | **New, small.** Smithay 0.7.1 has none |
 | Color mapping | `inkmap` | **New** |
@@ -334,7 +349,7 @@ moving, animated windows, so changing them would mean carrying a large fork.
 
 | # | Question | Default if unanswered | Needed by |
 |---|---|---|---|
-| Q1 | Exact Boox and Kindle models? They decide what is possible (`docs/03`, Test devices) | Simulator only | M5 |
+| Q1 | ~~Exact Boox and Kindle models?~~ Answered in D50: Boox Go Color 7 Gen 2 on Nura | Simulator only | M5 |
 
 ## Prior art to look at first
 
