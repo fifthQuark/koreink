@@ -285,6 +285,15 @@ shell-back = Back
 # The clock in the top bar. { $hours } and { $minutes } are two digits each, such as 09 and 05.
 shell-clock = { $hours }:{ $minutes }
 
+# Quick settings button that shows Home over the app in front.
+shell-home = Home
+
+# Quick settings button that closes the app in front.
+shell-close-app = Close
+
+# Quick settings button that opens the on-screen keyboard.
+shell-keyboard = Keyboard
+
 # Quick settings action: a full clean refresh of the screen, to remove ghosting.
 shell-action-clean = Clean
 

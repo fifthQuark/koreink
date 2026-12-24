@@ -17,10 +17,13 @@ access to the compositor.
 
 ## Bar (layer-shell, top edge, about 8 mm)
 
-Home, current app title, close, on-screen keyboard, clock, and status icons: airplane mode, Bluetooth, Wi-Fi,
-front light, battery. People choose which icons appear (`docs/10`). The clock updates once a
-minute and is skipped while a reader is open full-screen. Tapping the battery side opens quick
-settings.
+Indicators only: clock, and status icons for airplane mode, Bluetooth, Wi-Fi, front light and battery. People choose
+which icons appear (`docs/10`). The clock updates once a minute and is skipped while a reader is open full-screen.
+Tapping the bar opens quick settings.
+
+Everything that is not an indicator shows only after a swipe down from the top, at the top of quick settings: the
+current app's title, Home, Close and the on-screen keyboard. The Home tabs are part of Home, not the bar. The owner
+chose this on 2026-12-24: a page shows its content alone until a menu is opened, as a book shows only its text.
 
 ## Screens
 

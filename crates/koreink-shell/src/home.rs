@@ -14,7 +14,7 @@ use crate::launch;
 use crate::ui::{Footer, Tab, Ui};
 
 /// The shell's own app id, which the compositor focuses to show Home.
-pub const APP_ID: &str = "org.koreink.Shell";
+pub const APP_ID: &str = crate::shell::SHELL_APP_ID;
 
 /// The Home window.
 #[derive(Debug)]

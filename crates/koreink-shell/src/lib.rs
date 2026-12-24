@@ -6,6 +6,7 @@
 pub mod control;
 pub mod home;
 pub mod launch;
+pub mod osk;
 pub mod power;
 pub mod sample;
 pub mod settings;

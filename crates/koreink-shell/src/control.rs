@@ -58,6 +58,8 @@ pub struct State {
     pub levels: Vec<f64>,
     /// The app in front, if any.
     pub focused_app: Option<String>,
+    /// The title of the window in front, if any.
+    pub focused_title: Option<String>,
 }
 
 impl State {
@@ -69,17 +71,19 @@ impl State {
     /// Read a state object. Missing or odd fields keep their defaults.
     pub fn from_json(v: &Value) -> State {
         let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
-        let focused_app = v
-            .get("windows")
-            .and_then(Value::as_array)
-            .and_then(|ws| {
-                ws.iter()
-                    .find(|w| w.get("focused").and_then(Value::as_bool) == Some(true))
-            })
-            .and_then(|w| w.get("app_id"))
-            .and_then(Value::as_str)
-            .filter(|a| !a.is_empty())
-            .map(str::to_owned);
+        let focused = v.get("windows").and_then(Value::as_array).and_then(|ws| {
+            ws.iter()
+                .find(|w| w.get("focused").and_then(Value::as_bool) == Some(true))
+        });
+        let field = |k: &str| {
+            focused
+                .and_then(|w| w.get(k))
+                .and_then(Value::as_str)
+                .filter(|a| !a.is_empty())
+                .map(str::to_owned)
+        };
+        let focused_app = field("app_id");
+        let focused_title = field("title");
         State {
             kind: s("kind"),
             color: s("color"),
@@ -100,6 +104,7 @@ impl State {
                 })
                 .unwrap_or_default(),
             focused_app,
+            focused_title,
         }
     }
 }
@@ -264,7 +269,7 @@ mod tests {
 
     #[test]
     fn reads_state_and_focused_app() {
-        let line = br#"{"ok":true,"event":"state","kind":"cfa","color":"auto","mode":"fast","rotation":90,"levels":[0.03,0.5,0.8],"windows":[{"app_id":"org.a","focused":false},{"app_id":"koreader","focused":true}]}"#;
+        let line = br#"{"ok":true,"event":"state","kind":"cfa","color":"auto","mode":"fast","rotation":90,"levels":[0.03,0.5,0.8],"windows":[{"app_id":"org.a","focused":false},{"app_id":"koreader","title":"Book","focused":true}]}"#;
         let Some(Event::State(s)) = parse_event(line) else {
             panic!("not a state");
         };
@@ -274,6 +279,7 @@ mod tests {
         assert_eq!(s.rotation, 90);
         assert_eq!(s.levels, vec![0.03, 0.5, 0.8]);
         assert_eq!(s.focused_app.as_deref(), Some("koreader"));
+        assert_eq!(s.focused_title.as_deref(), Some("Book"));
     }
 
     #[test]
