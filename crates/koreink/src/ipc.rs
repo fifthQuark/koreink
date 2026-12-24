@@ -57,6 +57,11 @@ pub enum Request {
     },
     /// Turn the picture to this many degrees clockwise, or a further quarter turn.
     Rotate(Option<u32>),
+    /// A reader says which book it shows, a file at an absolute `path` (docs/10).
+    Reading {
+        /// The book file.
+        path: PathBuf,
+    },
     /// Save a PNG of the screen at `path`, which must be absolute.
     Shot {
         /// Where to write.
@@ -240,6 +245,17 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
             mode: mode(text("value"))?,
         },
         "home" => Request::Home,
+        "reading" => {
+            let path = PathBuf::from(
+                text("path")
+                    .filter(|p| p.len() <= 4096)
+                    .ok_or(ErrorCode::BadValue)?,
+            );
+            if !path.is_absolute() {
+                return Err(ErrorCode::BadValue);
+            }
+            Request::Reading { path }
+        }
         "focus" => Request::Focus { app_id: app_id()? },
         "close" => Request::Close { app_id: app_id()? },
         "rotate" => match obj.get("value") {
@@ -342,6 +358,17 @@ mod tests {
             parse(br#"{"cmd":"shot","path":"rel.png"}"#),
             Err(ErrorCode::BadValue)
         );
+        assert_eq!(
+            parse(br#"{"cmd":"reading","path":"/home/a/Books/b.epub"}"#),
+            Ok(Request::Reading {
+                path: PathBuf::from("/home/a/Books/b.epub")
+            })
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"reading","path":"b.epub"}"#),
+            Err(ErrorCode::BadValue)
+        );
+        assert_eq!(parse(br#"{"cmd":"reading"}"#), Err(ErrorCode::BadValue));
         assert_eq!(parse(b"[1]"), Err(ErrorCode::NotAnObject));
         assert_eq!(parse(b"{"), Err(ErrorCode::BadJson));
         assert_eq!(parse(br#"{"cmd":"dance"}"#), Err(ErrorCode::UnknownCommand));

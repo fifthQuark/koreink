@@ -260,7 +260,11 @@ fn read_data(folders: &[PathBuf]) -> Result<Data, String> {
 fn apply(change: Change) -> Result<(), String> {
     let mut lib = Library::open_default().map_err(|e| e.to_string())?;
     match change {
-        Change::Status(fp, s) => lib.set_status(&fp, s),
+        Change::Status(fp, s) => lib.set_status(&fp, s).map(|()| {
+            if let Ok(mut log) = koreink_library::ReadingLog::open_default() {
+                let _ = log.status(&fp, s, now());
+            }
+        }),
         Change::InCollection(id, fp, on) => lib.set_in_collection(id, &fp, on),
         Change::NewCollection(name, fp) => match lib.new_collection(&name) {
             Ok(Some(id)) => match fp {

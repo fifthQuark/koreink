@@ -275,3 +275,64 @@ fn shell_asks_reach_subscribers() {
         "{lines:?}"
     );
 }
+
+/// Readers' `reading` reports and the idle flag reach the shell (docs/10, Reading stats).
+#[test]
+fn reading_and_idle_reach_subscribers() {
+    let dir = std::env::temp_dir().join(format!("koreink-reading-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("koreink.sock");
+    let mut c = compositor("generic-mono16", 64, 48);
+    c.listen_control(&path).unwrap();
+    let stream = UnixStream::connect(&path).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_millis(1)))
+        .unwrap();
+    let mut writer = stream.try_clone().unwrap();
+    let mut reader = BufReader::new(stream);
+    let mut partial = String::new();
+    let mut read_until = |c: &mut koreink::run::Compositor, want: &str| -> Vec<String> {
+        let mut lines = Vec::new();
+        for _ in 0..500 {
+            c.dispatch(Some(Duration::from_millis(1))).unwrap();
+            while reader.read_line(&mut partial).is_ok_and(|n| n > 0) {
+                if partial.ends_with('\n') {
+                    lines.push(std::mem::take(&mut partial));
+                }
+            }
+            if lines.iter().any(|l| l.contains(want)) {
+                break;
+            }
+        }
+        lines
+    };
+    writer.write_all(b"{\"cmd\":\"subscribe\"}\n").unwrap();
+    let first = read_until(&mut c, "\"idle\"");
+    assert!(
+        first.iter().any(|l| l.contains("\"idle\":false")),
+        "{first:?}"
+    );
+
+    writer
+        .write_all(b"{\"cmd\":\"reading\",\"path\":\"/home/a/Books/b.epub\"}\n")
+        .unwrap();
+    let lines = read_until(&mut c, "\"event\":\"reading\"");
+    let event = lines
+        .iter()
+        .find(|l| l.contains("\"event\":\"reading\""))
+        .unwrap_or_else(|| panic!("no reading event in {lines:?}"));
+    assert!(
+        event.contains("\"path\":\"/home/a/Books/b.epub\""),
+        "{event}"
+    );
+
+    // Five minutes without input: idle.
+    let later = c.now() + koreink::state::IDLE_AFTER + Duration::from_secs(1);
+    c.set_time(later);
+    let lines = read_until(&mut c, "\"idle\":true");
+    assert!(
+        lines.iter().any(|l| l.contains("\"idle\":true")),
+        "{lines:?}"
+    );
+    assert!(c.state.idle);
+}

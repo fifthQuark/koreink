@@ -73,6 +73,10 @@ use smithay::wayland::tablet_manager::{
     TabletToolHandle,
 };
 
+/// After this long without touch, keys or pen the person counts as away, and reading time stops
+/// (docs/10, Reading stats: 5 minutes).
+pub const IDLE_AFTER: Duration = Duration::from_secs(5 * 60);
+
 /// Most commits kept in [`CommitLog`].
 const COMMIT_LOG_LIMIT: usize = 100_000;
 
@@ -206,6 +210,13 @@ pub struct Koreink {
     frame_wanted: bool,
     /// Gesture actions for the shell, oldest first, sent to subscribers as `ask` events.
     pub shell_asks: Vec<Action>,
+    /// Books readers said they opened, with the app in front then, sent to subscribers as
+    /// `reading` events (docs/10, Reading stats).
+    pub reading_reports: Vec<(String, Option<String>)>,
+    /// When the person last touched, pressed or drew.
+    last_input: Duration,
+    /// No input for [`IDLE_AFTER`]; reading time stops counting (docs/10).
+    pub idle: bool,
     /// Page turn buttons (docs/04).
     pub buttons: Buttons,
     /// Page buttons held down.
@@ -337,6 +348,9 @@ impl Koreink {
             matcher,
             frame_wanted: false,
             shell_asks: Vec::new(),
+            reading_reports: Vec::new(),
+            last_input: Duration::ZERO,
+            idle: false,
             buttons: Buttons::default(),
             presses: Presses::default(),
             rtl_book: false,
@@ -362,6 +376,7 @@ impl Koreink {
             self.policy.settle_due(now),
             self.matcher.deadline(),
             self.presses.deadline(),
+            (!self.idle).then(|| self.last_input + IDLE_AFTER),
         ]
         .into_iter()
         .flatten()
@@ -380,6 +395,10 @@ impl Koreink {
 
     /// Redraw if changes are waiting and the scheduler says it is time.
     pub fn tick(&mut self, now: Duration) {
+        if !self.idle && now >= self.last_input + IDLE_AFTER {
+            self.idle = true;
+            self.state_changed = true;
+        }
         let outs = self.matcher.tick(now);
         if !outs.is_empty() {
             self.gesture_outs(outs);
@@ -399,6 +418,19 @@ impl Koreink {
         match self.clock {
             Clock::Real(start) => start.elapsed(),
             Clock::Manual(t) => t,
+        }
+    }
+
+    /// The app id of the window with keyboard focus.
+    pub fn focused_app_id(&self) -> Option<String> {
+        self.focused_app.clone()
+    }
+
+    /// The person touched, pressed or drew: no longer idle.
+    pub fn activity(&mut self) {
+        self.last_input = self.now();
+        if std::mem::take(&mut self.idle) {
+            self.state_changed = true;
         }
     }
 
@@ -1122,6 +1154,7 @@ impl Koreink {
         m.insert("simulate".into(), json!(self.simulate));
         m.insert("commits".into(), json!(self.commits.total));
         m.insert("windows".into(), Value::Array(windows));
+        m.insert("idle".into(), json!(self.idle));
         m
     }
 

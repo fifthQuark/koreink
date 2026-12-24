@@ -193,6 +193,12 @@ fn build(text: &Text, command: &str, rest: &[String]) -> Result<Option<Value>, E
             };
             json!({"cmd": command, "app_id": target})
         }
+        "reading" => {
+            let file = PathBuf::from(one(&[])?);
+            // The shell finds the book by its full path.
+            let file = std::path::absolute(&file).unwrap_or(file);
+            json!({"cmd": command, "path": file})
+        }
         "shot" => {
             let file = PathBuf::from(one(&[])?);
             // The compositor writes the file, so give it a full path.

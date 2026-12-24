@@ -496,6 +496,17 @@ impl Library {
         Ok(u64::try_from(n).unwrap_or(0))
     }
 
+    /// The book on the device whose file is at `path`.
+    pub fn book_at(&self, path: &Path) -> Result<Option<Book>, LibraryError> {
+        let Some(text) = path_text(path) else {
+            return Ok(None);
+        };
+        Ok(self
+            .query(select_books!("WHERE present = 1 AND path = ?1"), [text])?
+            .into_iter()
+            .next())
+    }
+
     /// The book with this fingerprint.
     pub fn book(&self, fingerprint: &str) -> Result<Option<Book>, LibraryError> {
         let sql = select_books!("WHERE fingerprint = ?1");
@@ -504,14 +515,16 @@ impl Library {
 
     /// Note that the book was opened at `when`. A book that was Not started or Paused becomes
     /// Reading; Finished and Did not finish stay as they are (docs/10).
-    pub fn opened(&mut self, fingerprint: &str, when: i64) -> Result<(), LibraryError> {
+    pub fn opened(&mut self, fingerprint: &str, when: i64) -> Result<Option<Status>, LibraryError> {
+        let before = self.book(fingerprint)?.map(|b| b.status);
         self.db.execute(
             "UPDATE books SET opened = ?2,
              status = CASE WHEN status IN ('not-started', 'paused') THEN 'reading' ELSE status END
              WHERE fingerprint = ?1",
             params![fingerprint, when],
         )?;
-        Ok(())
+        let after = self.book(fingerprint)?.map(|b| b.status);
+        Ok(after.filter(|a| Some(*a) != before))
     }
 
     /// Set a book's status.
@@ -913,7 +926,7 @@ mod tests {
 
         // Moving a book keeps it, with its status.
         let salt = fingerprint(&books.join("Salt Road.pdf"))?;
-        lib.opened(&salt, 100)?;
+        assert_eq!(lib.opened(&salt, 100)?, Some(Status::Reading));
         std::fs::rename(
             books.join("Salt Road.pdf"),
             books.join("Nested/Salt Road (moved).pdf"),
@@ -972,7 +985,7 @@ mod tests {
 
         // Finished books leave Continue, and opening them does not change that.
         lib.set_status(&salt, Status::Finished)?;
-        lib.opened(&salt, 200)?;
+        assert_eq!(lib.opened(&salt, 200)?, None, "Finished stays");
         assert_eq!(
             lib.current()?.map(|b| b.title),
             Some("North Light".to_owned())

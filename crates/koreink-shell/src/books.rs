@@ -93,12 +93,23 @@ pub fn open_book(
         );
         return;
     }
+    let (kind, _) = gio::content_type_guess(Some(&book.path), None);
+    crate::reading::opened(&book.fingerprint, app, &kind);
     let fp = book.fingerprint.clone();
     gtk4::glib::spawn_future_local(async move {
-        let _ = gio::spawn_blocking(move || {
-            Library::open_default().and_then(|mut l| l.opened(&fp, now()))
+        let changed = gio::spawn_blocking(move || {
+            Library::open_default()
+                .and_then(|mut l| l.opened(&fp, now()))
+                .ok()
+                .flatten()
+                .map(|s| (fp, s))
         })
-        .await;
+        .await
+        .ok()
+        .flatten();
+        if let Some((fp, status)) = changed {
+            crate::reading::status_changed(fp, status);
+        }
         then();
     });
 }

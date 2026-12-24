@@ -12,6 +12,7 @@ pub mod library;
 pub mod library_prefs;
 pub mod osk;
 pub mod power;
+pub mod reading;
 pub mod sample;
 pub mod settings;
 pub mod shell;

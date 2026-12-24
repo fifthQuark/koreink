@@ -60,6 +60,8 @@ pub struct State {
     pub focused_app: Option<String>,
     /// The title of the window in front, if any.
     pub focused_title: Option<String>,
+    /// No touch, keys or pen for 5 minutes.
+    pub idle: bool,
 }
 
 impl State {
@@ -105,6 +107,7 @@ impl State {
                 .unwrap_or_default(),
             focused_app,
             focused_title,
+            idle: v.get("idle").and_then(Value::as_bool).unwrap_or(false),
         }
     }
 }
@@ -117,6 +120,13 @@ pub enum Event {
     /// A gesture asked the shell for something, such as `quick-settings` or `home`
     /// (docs/04, "Actions").
     Ask(String),
+    /// A reader in front, `app_id`, says it shows the book at `path` (`koreinkctl reading`).
+    Reading {
+        /// The book file.
+        path: String,
+        /// The app in front.
+        app_id: Option<String>,
+    },
 }
 
 /// Read one line. Replies without `event` are the state that answers `subscribe`.
@@ -131,6 +141,13 @@ pub fn parse_event(line: &[u8]) -> Option<Event> {
             .get("action")
             .and_then(Value::as_str)
             .map(|a| Event::Ask(a.to_owned())),
+        Some("reading") => v
+            .get("path")
+            .and_then(Value::as_str)
+            .map(|p| Event::Reading {
+                path: p.to_owned(),
+                app_id: v.get("app_id").and_then(Value::as_str).map(str::to_owned),
+            }),
         Some(_) => None,
     }
 }

@@ -8,6 +8,7 @@ mod db;
 pub mod details;
 pub mod fingerprint;
 pub mod md5;
+pub mod reading;
 pub mod views;
 mod xml;
 mod zip;
@@ -18,4 +19,5 @@ pub use db::{
 };
 pub use details::Details;
 pub use fingerprint::fingerprint;
+pub use reading::{ReadingLog, Sitting, Timer};
 pub use views::{Group, by_author, by_opened, by_series, by_title, title_key};

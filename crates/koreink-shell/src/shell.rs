@@ -146,6 +146,7 @@ impl Shell {
         // Callbacks hold the shell weakly; the application keeps it until it quits.
         let keep = shell.clone();
         app.connect_shutdown(move |_| {
+            crate::reading::stop();
             keep.quick.set_visible(false);
         });
         Ok(shell)
@@ -187,6 +188,7 @@ impl Shell {
     fn event(self: &Rc<Self>, e: Event) {
         match e {
             Event::State(s) => {
+                crate::reading::state(s.focused_app.as_deref(), s.idle);
                 let changed = *self.state.borrow() != s;
                 if changed {
                     *self.state.borrow_mut() = s;
@@ -196,6 +198,7 @@ impl Shell {
                 }
             }
             // Recents and the screen panel are pages that come later in M4.
+            Event::Reading { path, app_id } => crate::reading::reported(path, app_id),
             Event::Ask(action) => match action.as_str() {
                 "quick-settings" => self.set_open(!self.open.get()),
                 "home" => self.go_home(),

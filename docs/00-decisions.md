@@ -130,6 +130,14 @@ crash the shell, and can be written in any language.
 **D22. No reading-progress sync in Kore Ink.** It depends on the reader, and the owner asked for it only if it did not.
 See `docs/07`.
 
+**D58. Recording reading times, 2026-12-24.** Choices made without the owner, so they can be changed. Version 1 records; the stats page is version 2 (docs/20, "Leave room for").
+- `~/.local/share/koreink/reading.db` holds `sittings` (book fingerprint, start, seconds) and `statuses` (book, status, time), in `koreink-library`'s `ReadingLog`. Sittings under 5 seconds are not kept.
+- The compositor adds `idle` to its state: true after 5 minutes without touch, keys or pen, false again at the next input, sent to subscribers when it changes. When it turns true the sitting ends 3 minutes back, so only the first 2 quiet minutes count (docs/10).
+- `koreinkctl reading FILE` (`{"cmd":"reading","path":...}`) lets a reader say which book it shows; the compositor passes it to the shell with the app in front. The built-in reader will send it when it opens a book.
+- The shell knows which book it opened in which app (the default app for the file's type when none was chosen), and times a sitting while that app is in front and the person is not idle. The sitting in progress is written when the shell stops. Status changes from opening a book and from the status panel are logged too.
+- Device sleep is seen as idle for now; the shell does not yet hear about suspend itself.
+- Settings' switch to turn recording off, export as CSV and delete comes with the Settings page.
+
 **D57. Sort and filter, status panel, removing with undo, 2026-12-24.** Choices made without the owner, so they can be changed.
 - **Sort and filter** follows `LibrarySort.png` and is kept in the library database (table `prefs`), so each user has their own. The sort applies to the Title view and to collection pages; Opened keeps last opened first, author pages keep titles and series pages keep book numbers. Filters apply to every view, and "Showing: Reading" sits under the heading while one is on. For date and year sorts the two orders read Newest first and Oldest first instead of A to Z and Z to A, which would mean nothing there. **For your check:** the picture shows only A to Z and Z to A.
 - Sort and filter's rows are as short as a touch target (9 mm) and its notes sit at the end of the line, as in the picture, so the whole page fits at 600 by 800. Choice rows everywhere now have padding only at the sides, with their words centered, like the pictures' rows.

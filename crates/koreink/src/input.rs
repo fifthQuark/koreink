@@ -23,6 +23,12 @@ const VT_1: u32 = 0x1008_fe01;
 
 /// Handle one input event.
 pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
+    if !matches!(
+        event,
+        InputEvent::DeviceAdded { .. } | InputEvent::DeviceRemoved { .. }
+    ) {
+        state.activity();
+    }
     match event {
         InputEvent::Keyboard { event } => {
             let serial = SERIAL_COUNTER.next_serial();

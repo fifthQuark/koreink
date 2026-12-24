@@ -298,6 +298,15 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             }
             Ok(none)
         }
+        // Passed on to the shell, which knows the book; the reader in front is the one reading.
+        Request::Reading { path } => {
+            let path = path.to_str().ok_or(ErrorCode::BadValue)?.to_owned();
+            let focused = state.focused_app_id();
+            if state.reading_reports.len() < 64 {
+                state.reading_reports.push((path, focused));
+            }
+            Ok(none)
+        }
         Request::Shot { path, what } => {
             crate::shot::save(&state.screen, what, &path).map_err(|_| ErrorCode::Failed)?;
             Ok(none)
@@ -336,6 +345,25 @@ pub fn after_dispatch(handle: &LoopHandle<'static, Koreink>, state: &mut Koreink
             let mut fields = Map::new();
             fields.insert("event".into(), Value::String("ask".into()));
             fields.insert("action".into(), Value::String(action.name()));
+            let text = ipc::ok_reply(fields);
+            for &id in &ids {
+                state.control.send(id, &text);
+            }
+        }
+    }
+    if !state.reading_reports.is_empty() && state.control.conns.values().any(|c| c.subscribed) {
+        let ids: Vec<u64> = state
+            .control
+            .conns
+            .iter()
+            .filter(|(_, c)| c.subscribed)
+            .map(|(&id, _)| id)
+            .collect();
+        for (path, app) in std::mem::take(&mut state.reading_reports) {
+            let mut fields = Map::new();
+            fields.insert("event".into(), Value::String("reading".into()));
+            fields.insert("path".into(), Value::String(path));
+            fields.insert("app_id".into(), app.map_or(Value::Null, Value::String));
             let text = ipc::ok_reply(fields);
             for &id in &ids {
                 state.control.send(id, &text);

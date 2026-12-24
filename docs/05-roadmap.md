@@ -87,7 +87,7 @@ The riskiest original part, and it needs no compositor.
 - [ ] **v2** Gestures page, and Pen pages shown only when a built-in pen exists
 - [ ] **v2** App details page and icon choice for light, dark, color and gray (`docs/08`)
 - [ ] **v2** **Try early:** can a running app be told light or dark on its own? See "Limits" in `docs/08`
-- [ ] Recording reading times, from the first book opened (`docs/10`)
+- [x] Recording reading times, from the first book opened (`docs/10`, D58)
 - [ ] **v2** Reading stats page
 - [ ] Default-reader setting on `mimeapps.list`
 - [ ] **v2** Get apps with both backends, battery list and the `docs/08` checks

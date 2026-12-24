@@ -99,7 +99,7 @@ Later: session-lock, image copy capture, XWayland for X11-only apps.
 
 | Request | Effect |
 |---|---|
-| `{"cmd":"get-state"}` | Panel, real gray levels, color on or off, mode, rotation, windows |
+| `{"cmd":"get-state"}` | Panel, real gray levels, color on or off, mode, rotation, windows, and `idle`: true after 5 minutes without touch, keys or pen |
 | `{"cmd":"subscribe"}` | The same state again whenever it changes, plus `{"event":"ask","action":"quick-settings"}` when a gesture asks the shell for something (`docs/04` "Actions") |
 | `{"cmd":"refresh"}` | Full clean refresh |
 | `{"cmd":"set-color","value":"auto\|off"}` | `off` treats a color panel as grayscale |
@@ -107,6 +107,7 @@ Later: session-lock, image copy capture, XWayland for X11-only apps.
 | `{"cmd":"set-tone","value":"natural\|vivid\|gray","strength":50,"contrast":50,"app_id":"..."}` | Color mode (`docs/02`) |
 | `{"cmd":"set-app-mode","app_id":"...","value":"..."}` | Remembered per app |
 | `{"cmd":"home"}`, `focus`, `close`, `rotate` | Window control |
+| `{"cmd":"reading","path":"/abs/book.epub"}` | A reader says which book it shows. Subscribers get `{"event":"reading","path":"...","app_id":"<app in front>"}` (`docs/10`, Reading stats) |
 
 Replies are `{"ok":true,...}` or `{"ok":false,"error":"text"}`. Unknown fields are ignored.
 A bad or very long line gets an error reply and never crashes the compositor. A slow

@@ -23,6 +23,7 @@ ctl-help =
       home                              Show Home
       rotate [0|90|180|270]             Turn the picture clockwise, or a further quarter turn
       shot FILE [--source|--simulated]  Save the screen as a PNG picture
+      reading FILE                      Tell Kore Ink which book the reader in front shows
     Options:
       --help     Show this text
       --version  Show the version
