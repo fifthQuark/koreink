@@ -150,10 +150,12 @@ pub fn save_shown(section: Section, on: bool) -> bool {
 /// Save the order of the sections.
 pub fn save_order(order: &[Section]) -> bool {
     let words: Vec<&str> = order.iter().map(|s| s.key()).collect();
-    crate::settings::path().is_some_and(|p| {
-        crate::settings::save_text_value(&p, ORDER_KEY, &words.join(",")).is_ok()
-    })
+    crate::settings::path()
+        .is_some_and(|p| crate::settings::save_text_value(&p, ORDER_KEY, &words.join(",")).is_ok())
 }
+
+/// What runs for one book, given its fingerprint.
+type OnBook = Rc<dyn Fn(String)>;
 
 /// What the page shows, read from the library.
 #[derive(Debug, Clone, Default)]
@@ -174,7 +176,7 @@ pub struct Books {
     redraw: RefCell<Option<Rc<dyn Fn()>>>,
     to_library: RefCell<Option<Rc<dyn Fn()>>>,
     to_search: RefCell<Option<Rc<dyn Fn()>>>,
-    to_details: RefCell<Option<Rc<dyn Fn(String)>>>,
+    to_details: RefCell<Option<OnBook>>,
     monitors: RefCell<Vec<gio::FileMonitor>>,
     /// The page of Recent Books shown, from 1.
     page: Cell<u32>,
@@ -286,7 +288,7 @@ impl Books {
     }
 
     /// Press and hold on a book runs `go` with its fingerprint: its details in the Library.
-    pub fn set_details(&self, go: Rc<dyn Fn(String)>) {
+    pub fn set_details(&self, go: OnBook) {
         self.to_details.replace(Some(go));
     }
 
@@ -415,7 +417,10 @@ impl Books {
     /// The Current book page (`HomeCurrentBook.png`): the book being read, large, with
     /// Continue; Recent, four covers; and the Library row at the foot. The sections follow
     /// Settings > Home Page.
-    #[expect(clippy::too_many_arguments, reason = "one page, laid out from its parts")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one page, laid out from its parts"
+    )]
     fn current_book_page(
         self: &Rc<Self>,
         ui: &Ui,
@@ -545,12 +550,15 @@ impl Books {
     /// The Book list page (`Main.png`): Continue Reading, the last opened book, wide; then
     /// Recent Books with Search, a grid of covers in pages. The sections follow Settings > Home
     /// Page.
-    #[expect(clippy::too_many_arguments, reason = "one page, laid out from its parts")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one page, laid out from its parts"
+    )]
     fn book_list_page(
         self: &Rc<Self>,
         ui: &Ui,
         page: &gtk4::Box,
-        tabs: &gtk4::Box,
+        _tabs: &gtk4::Box,
         shelf: &Shelf,
         choice: &HomeChoice,
         width: i32,
@@ -570,37 +578,64 @@ impl Books {
             // How many rows of covers fit under everything else.
             let columns = i32::try_from(RECENT).unwrap_or(4);
             let spacing = gap * 2;
-            let cell = ((width - (columns - 1) * spacing) / columns).max(1);
-            let probe = ui.book_cover(None, "M", "", true, cell);
-            let item_h = probe.measure(gtk4::Orientation::Vertical, cell).1.max(1);
-            let footer_h = ui
-                .footer(Footer { page: 1, pages: 2 })
-                .measure(gtk4::Orientation::Vertical, width)
-                .1;
-            let used = tabs.measure(gtk4::Orientation::Vertical, width).1
-                + title.measure(gtk4::Orientation::Vertical, width).1
+            let mut cell = ((width - (columns - 1) * spacing) / columns).max(1);
+            // Sizes as the stylesheet draws them, measured before the page is shown.
+            let tall = |w: &gtk4::Widget, across: i32| {
+                crate::settings_tab::natural(w, gtk4::Orientation::Vertical, across)
+            };
+            let first_book = shelf.recent.first();
+            let item_h = |cell: i32| {
+                first_book.map_or(cell * 4 / 3, |b| {
+                    tall(self.cover(ui, b, true, cell).upcast_ref(), cell)
+                })
+            };
+            let footer_h = tall(ui.footer(Footer { page: 1, pages: 2 }).upcast_ref(), width);
+            // Rows of covers sit closer than the page's parts, as in the design.
+            let row_gap = gap;
+            // The page as it stands holds the tabs and its own padding; then Continue Reading and
+            // this section's title, each after the page's gap, and the gaps around the space
+            // above the footer.
+            let used = tall(page.upcast_ref(), width)
+                + spacing
+                + tall(title.upcast_ref(), width)
                 + card
                     .as_ref()
-                    .map_or(0, |c| c.measure(gtk4::Orientation::Vertical, width).1 + spacing);
-            let room = height - used - footer_h - spacing * 3;
-            let rows = ((room + spacing) / (item_h + spacing)).max(1);
+                    .map_or(0, |c| tall(c.upcast_ref(), width) + spacing);
+            let room = height - used - footer_h - spacing * 2;
+            let mut rows = ((room + row_gap) / (item_h(cell) + row_gap)).max(1);
+            // Where one row of full-width covers is all that fits, two rows of covers a little
+            // smaller show more, as in the design.
+            if rows < 2 {
+                let caption_h = item_h(cell) - cell * 4 / 3;
+                let mut smaller = ((room - row_gap) / 2 - caption_h) * 3 / 4;
+                while smaller >= cell * 3 / 5 && 2 * item_h(smaller) + row_gap > room {
+                    smaller -= gap;
+                }
+                if smaller >= cell * 3 / 5 {
+                    cell = smaller;
+                    rows = 2;
+                }
+            }
             let per_page = usize::try_from(rows * columns).unwrap_or(RECENT).max(1);
             let pages = u32::try_from(shelf.recent.len().div_ceil(per_page).max(1)).unwrap_or(1);
             let n = self.page.get().clamp(1, pages);
             self.page.set(n);
             let first = usize::try_from(n - 1).unwrap_or(0) * per_page;
             let body = gtk4::Grid::new();
-            body.set_row_spacing(u32::try_from(spacing).unwrap_or(0));
+            body.set_row_spacing(u32::try_from(row_gap).unwrap_or(0));
             body.set_column_spacing(u32::try_from(spacing).unwrap_or(0));
             body.set_column_homogeneous(true);
             for (i, book) in shelf.recent.iter().skip(first).take(per_page).enumerate() {
                 let c = self.cover(ui, book, true, cell);
                 c.set_valign(gtk4::Align::Start);
+                c.set_halign(gtk4::Align::Center);
                 let i = i32::try_from(i).unwrap_or(0);
                 body.attach(&c, i % columns, i / columns, 1, 1);
             }
-            grid.push(title.upcast());
-            grid.push(body.upcast());
+            let section = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            section.append(&title);
+            section.append(&body);
+            grid.push(section.upcast());
             if pages > 1 {
                 let (f, prev, next) = ui.footer_parts(Footer { page: n, pages });
                 for (button, to) in [
@@ -648,12 +683,11 @@ impl Books {
         let b = gtk4::Button::new();
         b.add_css_class("ki-continue");
         let inner = gtk4::Box::new(gtk4::Orientation::Horizontal, gap * 3);
-        let cover_w = (width * 17 / 100).max(gap * 4);
-        let cover = ui.cover(book.cover.as_deref(), cover_w);
-        inner.append(&cover);
-        let words = gtk4::Box::new(gtk4::Orientation::Vertical, gap);
+        let words = gtk4::Box::new(gtk4::Orientation::Vertical, gap / 2);
         words.set_hexpand(true);
         words.set_valign(gtk4::Align::Center);
+        words.set_margin_top(gap * 2);
+        words.set_margin_bottom(gap * 2);
         let small = ui.text_label(&tr!(t, "shell-books-continue-reading"));
         small.set_xalign(0.0);
         words.append(&small);
@@ -671,6 +705,13 @@ impl Books {
             a.set_xalign(0.0);
             words.append(&a);
         }
+        // The cover is as tall as the words beside it, so the row stays low and two rows of
+        // covers fit under it.
+        let words_h = words.measure(gtk4::Orientation::Vertical, width * 3 / 4).1;
+        let cover_w = (words_h * 3 / 4).clamp(gap * 4, width / 4);
+        let cover = ui.cover(book.cover.as_deref(), cover_w);
+        cover.set_valign(gtk4::Align::Center);
+        inner.append(&cover);
         inner.append(&words);
         let arrow = ui.icon("caret-right", 5.0);
         arrow.set_valign(gtk4::Align::Center);
@@ -741,9 +782,32 @@ impl Books {
         }
         let choice = home_choice();
         match choice.page {
-            HomePage::CurrentBook => self.current_book_page(ui, &page, &tabs, &shelf, &choice, width, height),
-            HomePage::BookList => self.book_list_page(ui, &page, &tabs, &shelf, &choice, width, height),
+            HomePage::CurrentBook => {
+                self.current_book_page(ui, &page, &tabs, &shelf, &choice, width, height)
+            }
+            HomePage::BookList => {
+                self.book_list_page(ui, &page, &tabs, &shelf, &choice, width, height)
+            }
         }
         page
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_saved_order_keeps_known_sections_once() {
+        assert_eq!(order_from(""), Section::ALL.to_vec());
+        assert_eq!(
+            order_from("recent-books, continue-reading"),
+            [Section::Recent, Section::Continue]
+        );
+        // Unknown words and repeats are passed over; a missing section goes at the end.
+        assert_eq!(
+            order_from("feeds,recent-books,recent-books"),
+            [Section::Recent, Section::Continue]
+        );
     }
 }

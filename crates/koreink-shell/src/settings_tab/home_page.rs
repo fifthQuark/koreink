@@ -138,7 +138,11 @@ impl SettingsTab {
             name.set_xalign(0.0);
             row.append(&name);
             for (up, icon, words) in [
-                (true, "caret-up", tr!(t, "shell-home-move-up", section = self.section_name(*s))),
+                (
+                    true,
+                    "caret-up",
+                    tr!(t, "shell-home-move-up", section = self.section_name(*s)),
+                ),
                 (
                     false,
                     "caret-down",
@@ -160,10 +164,8 @@ impl SettingsTab {
                 ui.named(&b, &words);
                 let me = Rc::clone(self);
                 let mut moved = order.clone();
-                b.connect_clicked(move |_| {
-                    moved.swap(i, to);
-                    me.saved(books::save_order(&moved));
-                });
+                moved.swap(i, to);
+                b.connect_clicked(move |_| me.saved(books::save_order(&moved)));
                 row.append(&b);
             }
             rows.push(row.upcast());
@@ -230,8 +232,20 @@ fn preview(ui: &Ui, page: HomePage, width: i32) -> gtk4::DrawingArea {
                 cr.new_sub_path();
                 cr.arc(x + rw - r, y + r, r, -std::f64::consts::FRAC_PI_2, 0.0);
                 cr.arc(x + rw - r, y + rh - r, r, 0.0, std::f64::consts::FRAC_PI_2);
-                cr.arc(x + r, y + rh - r, r, std::f64::consts::FRAC_PI_2, std::f64::consts::PI);
-                cr.arc(x + r, y + r, r, std::f64::consts::PI, 1.5 * std::f64::consts::PI);
+                cr.arc(
+                    x + r,
+                    y + rh - r,
+                    r,
+                    std::f64::consts::FRAC_PI_2,
+                    std::f64::consts::PI,
+                );
+                cr.arc(
+                    x + r,
+                    y + r,
+                    r,
+                    std::f64::consts::PI,
+                    1.5 * std::f64::consts::PI,
+                );
                 cr.close_path();
                 let _ = cr.stroke();
                 covers(cr, row_h + gap * 2.0, h, 2);
