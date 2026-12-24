@@ -1,32 +1,38 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Starts a Kore Ink session (docs/09 "Session start"): the compositor on the real screen, with the
-# shell inside it. A login manager runs this through koreink.desktop; it can also be run by hand
-# from a text console.
+# shell and any installed refresh adapter inside it. A login manager runs this through
+# koreink.desktop; it can also be run by hand from a text console.
 #
 #   koreink-session            the whole session
-#   koreink-session --shell    the shell, started again after it stops, waiting longer after each
-#                              crash (docs/01 "Failure behavior"); the compositor runs this part
+#   koreink-session --inside   what runs inside the compositor: the shell, and each installed
+#                              refresh adapter (koreink-adapter-*, but not the test one), each
+#                              started again after it stops with an error, waiting longer after
+#                              each crash (docs/01 "Failure behavior")
 #
 # POSIX sh only (docs/09).
 set -u
 
-if [ "${1:-}" = "--shell" ]; then
+# Whether the session is still there: the compositor, which started this script, and this
+# script's first process, which the compositor stops when it ends. Its socket alone is not
+# enough, since a socket can stay behind after a crash.
+main=$$
+compositor=$PPID
+alive() {
+    kill -0 "$compositor" 2>/dev/null && kill -0 "$main" 2>/dev/null
+}
+
+# Run PROGRAM, and again after it stops with an error: after 1, 2, 4 up to 30 seconds, and from 1
+# again once it has run for a minute. Ends when it stops cleanly or the compositor is gone.
+supervise() {
     wait_s=1
-    child=
-    trap 'if [ -n "$child" ]; then kill "$child" 2>/dev/null; fi; exit 0' TERM INT HUP
     while :; do
         started=$(date +%s)
-        koreink-shell &
-        child=$!
-        wait "$child"
+        "$1"
         status=$?
-        child=
-        # Stopped on purpose, or the compositor went away: the session is over.
-        if [ "$status" -eq 0 ] || [ ! -S "${XDG_RUNTIME_DIR:-/nonexistent}/${WAYLAND_DISPLAY:-none}" ]; then
-            exit "$status"
+        if [ "$status" -eq 0 ] || ! alive; then
+            return "$status"
         fi
-        # A shell that ran for a minute counts as well again.
         if [ $(( $(date +%s) - started )) -ge 60 ]; then
             wait_s=1
         fi
@@ -35,10 +41,37 @@ if [ "${1:-}" = "--shell" ]; then
             wait_s=$(( wait_s * 2 ))
         fi
     done
+}
+
+if [ "${1:-}" = "--inside" ]; then
+    trap 'kill 0' TERM INT HUP
+    # A device package installs its adapter only where its driver runs (docs/09). Each name is
+    # started once, from the first folder on PATH that has it.
+    seen=" "
+    old_ifs=$IFS
+    IFS=:
+    for dir in $PATH; do
+        for adapter in "$dir"/koreink-adapter-*; do
+            name=${adapter##*/}
+            case "$name" in
+                koreink-adapter-none | "koreink-adapter-*") continue ;;
+            esac
+            case "$seen" in
+                *" $name "*) continue ;;
+            esac
+            if [ -x "$adapter" ]; then
+                seen="$seen$name "
+                supervise "$adapter" &
+            fi
+        done
+    done
+    IFS=$old_ifs
+    supervise koreink-shell
+    exit $?
 fi
 
 # Programs started in the session find the Kore Ink desktop by this name.
 XDG_CURRENT_DESKTOP=KoreInk
 XDG_SESSION_TYPE=wayland
 export XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
-exec koreink --backend kms -- koreink-session --shell
+exec koreink --backend kms -- koreink-session --inside
