@@ -1028,5 +1028,42 @@ shell-settings-gb-tenths = { $whole }.{ $tenths } GB
 shell-settings-mb = { $size } MB
 # Settings > About: the first row, Kore Ink's name; its value is the version.
 shell-settings-about-name = Kore Ink
-# Settings > About: the note under the list.
-shell-settings-about-note = Kore Ink is free software under the MIT or Apache 2.0 license. Licenses and credits, and the tour, come in a later version of this page.
+
+## Licenses and credits (docs/14, Licenses.png, LicenseText.png)
+
+# Settings > About row, and the title of its page.
+shell-credits-title = Licenses and credits
+# Licenses and credits: the words above the list.
+shell-credits-intro = Kore Ink is free software, under the MIT or Apache 2.0 license. It stands on the work of these projects. Thank you.
+# Licenses and credits: the button that writes every license into one text file.
+shell-credits-save = Save all as a file
+# Licenses and credits: shown after saving. { $file } is where the file is.
+shell-credits-saved = Saved as { $file }.
+# Licenses and credits: Kore Ink's license, in short.
+shell-credits-mit-apache = MIT or Apache 2.0
+# One project's page: its version.
+shell-credits-version = Version
+# One project's page: its website.
+shell-credits-website = Website
+# What Kore Ink is used for, under its name in the list.
+shell-credits-koreink = This interface
+# What Smithay is used for.
+shell-credits-smithay = Draws and manages the screen
+# What GTK is used for.
+shell-credits-gtk = Buttons, lists and text
+# What gtk4-layer-shell is used for.
+shell-credits-layer-shell = The top bar and quick settings over apps
+# What Phosphor Icons are used for.
+shell-credits-phosphor = All icons
+# What the Atkinson Hyperlegible font is used for.
+shell-credits-atkinson = Kore Ink's font
+# What the Literata font is used for.
+shell-credits-literata = Font for books
+# What the Noto Sans CJK font is used for.
+shell-credits-noto-cjk = Chinese, Japanese and Korean text
+# What the built-in reader is used for.
+shell-credits-reader = Book pages in the built-in reader
+# What KOReader is used for.
+shell-credits-koreader = Many formats and detailed controls
+# What Squeekboard is used for.
+shell-credits-squeekboard = On-screen keyboard

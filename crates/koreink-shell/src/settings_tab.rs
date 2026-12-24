@@ -13,6 +13,7 @@ use gtk4::gio;
 use gtk4::prelude::*;
 use koreink_text::{Text, tr};
 
+use crate::licenses::{self, Component};
 use crate::sources;
 use crate::ui::{Choice, Footer, Group, Ui};
 
@@ -109,6 +110,10 @@ enum Screen {
     Storage,
     /// About.
     About,
+    /// Licenses and credits, a page of them at a time.
+    Licenses { page: u32 },
+    /// One component's license, a page of its text at a time.
+    License { index: usize, page: u32 },
 }
 
 /// A language offered on the Language page: its tag and its name in itself.
@@ -136,7 +141,11 @@ pub struct SettingsTab {
     note: RefCell<Option<String>>,
     /// Asked once, when a page first needs it.
     languages: RefCell<Option<Vec<Language>>>,
+    /// Licenses and credits, read the first time they are shown.
+    credits: RefCell<Option<Rc<Vec<Component>>>>,
     busy: Cell<bool>,
+    /// The page's width, for wrapping text.
+    width: Cell<i32>,
 }
 
 impl std::fmt::Debug for SettingsTab {
@@ -158,7 +167,9 @@ impl SettingsTab {
             folders_changed: RefCell::new(None),
             note: RefCell::new(None),
             languages: RefCell::new(None),
+            credits: RefCell::new(None),
             busy: Cell::new(false),
+            width: Cell::new(0),
         })
     }
 
@@ -181,6 +192,14 @@ impl SettingsTab {
     pub fn go_home(&self) {
         self.stack.borrow_mut().clear();
         self.note.replace(None);
+    }
+
+    /// A paragraph as wide as the page, so it is measured at that width and never makes the page
+    /// taller than the screen.
+    fn para(&self, ui: &Ui, text: &str) -> gtk4::Label {
+        let l = ui.paragraph(text);
+        l.set_size_request(self.width.get().max(1), -1);
+        l
     }
 
     fn redraw(&self) {
@@ -228,6 +247,7 @@ impl SettingsTab {
         redraw: Rc<dyn Fn()>,
     ) -> gtk4::Widget {
         self.redraw.replace(Some(redraw));
+        self.width.set(width);
         let page = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32 * 2);
         page.add_css_class("ki-page");
         page.set_vexpand(true);
@@ -245,9 +265,13 @@ impl SettingsTab {
             Some(Screen::Language) => self.language_page(ui, &page),
             Some(Screen::Storage) => self.storage_page(ui, &page),
             Some(Screen::About) => self.about_page(ui, &page),
+            Some(Screen::Licenses { page: n }) => self.licenses_page(ui, &page, n, width, height),
+            Some(Screen::License { index, page: n }) => {
+                self.license_page(ui, &page, index, n, width, height);
+            }
         }
         if let Some(n) = self.note.borrow().as_ref() {
-            page.append(&ui.paragraph(n));
+            page.append(&self.para(ui, n));
         }
         page.upcast()
     }
@@ -449,7 +473,7 @@ impl SettingsTab {
         let add = ui.button(&tr!(t, "shell-settings-folder-add"), false);
         self.opens(&add, Screen::Pick { dir: None, page: 1 });
         page.append(&add);
-        page.append(&ui.paragraph(&tr!(t, "shell-settings-folders-note")));
+        page.append(&self.para(ui, &tr!(t, "shell-settings-folders-note")));
     }
 
     fn change_folders(self: &Rc<Self>, f: impl FnOnce(&mut Vec<PathBuf>)) {
@@ -549,7 +573,7 @@ impl SettingsTab {
             panel.append(&b);
         }
         if panel.first_child().is_none() {
-            page.append(&ui.paragraph(&tr!(t, "shell-settings-folder-none-inside")));
+            page.append(&self.para(ui, &tr!(t, "shell-settings-folder-none-inside")));
         } else {
             panel.set_vexpand(true);
             page.append(&panel);
@@ -635,7 +659,7 @@ impl SettingsTab {
             panel.append(&b);
         }
         page.append(&panel);
-        page.append(&ui.paragraph(&tr!(t, "shell-settings-language-note")));
+        page.append(&self.para(ui, &tr!(t, "shell-settings-language-note")));
     }
 
     // ----- Storage and time -----
@@ -686,7 +710,7 @@ impl SettingsTab {
             rows: time,
         });
         page.append(&ui.list(groups));
-        page.append(&ui.paragraph(&tr!(t, "shell-settings-time-note")));
+        page.append(&self.para(ui, &tr!(t, "shell-settings-time-note")));
     }
 
     // ----- About -----
@@ -709,12 +733,316 @@ impl SettingsTab {
         for r in &rows {
             r.set_can_target(false);
         }
+        let credits = ui.row(&tr!(t, "shell-credits-title"), "", true);
+        self.opens(&credits, Screen::Licenses { page: 1 });
+        let mut rows = rows;
+        rows.push(credits.upcast());
         page.append(&ui.list(vec![Group {
             heading: None,
             rows,
         }]));
-        page.append(&ui.paragraph(&tr!(t, "shell-settings-about-note")));
     }
+}
+
+impl SettingsTab {
+    fn credits(&self) -> Rc<Vec<Component>> {
+        if self.credits.borrow().is_none() {
+            self.credits
+                .replace(Some(Rc::new(licenses::all(&self.text))));
+        }
+        self.credits.borrow().clone().unwrap_or_default()
+    }
+
+    /// A footer for `pages` pages that sets the page of the screen on top.
+    fn pager(self: &Rc<Self>, ui: &Ui, n: u32, pages: u32) -> gtk4::CenterBox {
+        let (footer, prev, next) = ui.footer_parts(Footer { page: n, pages });
+        for (button, to) in [
+            (prev, n.saturating_sub(1).max(1)),
+            (next, (n + 1).min(pages)),
+        ] {
+            let me = Rc::clone(self);
+            button.connect_clicked(move |_| {
+                if let Some(
+                    Screen::Licenses { page }
+                    | Screen::License { page, .. }
+                    | Screen::Pick { page, .. },
+                ) = me.stack.borrow_mut().last_mut()
+                {
+                    *page = to;
+                }
+                me.redraw();
+            });
+        }
+        footer
+    }
+
+    fn licenses_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, n: u32, width: i32, height: i32) {
+        let t = &self.text;
+        page.append(&self.title_row(ui, &tr!(t, "shell-credits-title")));
+        let credits = self.credits();
+        let Some(first_credit) = credits.first() else {
+            return;
+        };
+        let save = gtk4::Button::new();
+        save.add_css_class("ki-button");
+        let with_icon = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+        with_icon.set_halign(gtk4::Align::Center);
+        with_icon.append(&ui.icon("floppy-disk", 4.0));
+        with_icon.append(&ui.text_label(&tr!(t, "shell-credits-save")));
+        save.set_child(Some(&with_icon));
+        ui.named(&save, &tr!(t, "shell-credits-save"));
+        {
+            let me = Rc::clone(self);
+            let credits = Rc::clone(&credits);
+            save.connect_clicked(move |_| {
+                let note = match save_credits(&credits) {
+                    Ok(p) => tr!(me.text, "shell-credits-saved", file = shown_path(&p)),
+                    Err(e) => tr!(me.text, "shell-not-saved", reason = e.to_string()),
+                };
+                me.note.replace(Some(note));
+                me.redraw();
+            });
+        }
+        let intro = self.para(ui, &tr!(t, "shell-credits-intro"));
+        let probe = self.credit_row(ui, first_credit, 0);
+        let row_h = probe.measure(gtk4::Orientation::Vertical, width).1.max(1);
+        let footer_h = ui
+            .footer(Footer { page: 1, pages: 2 })
+            .measure(gtk4::Orientation::Vertical, width)
+            .1;
+        let used = page.measure(gtk4::Orientation::Vertical, width).1
+            + intro.measure(gtk4::Orientation::Vertical, width).1
+            + save.measure(gtk4::Orientation::Vertical, width).1
+            + footer_h;
+        let room = height - used - ui.tokens.gap as i32 * 10;
+        let per = usize::try_from(room / row_h).unwrap_or(1).max(1);
+        // Without the intro on later pages, more rows fit.
+        let intro_rows =
+            usize::try_from(intro.measure(gtk4::Orientation::Vertical, width).1 / row_h)
+                .unwrap_or(0);
+        let later = per + intro_rows;
+        let rest = credits.len().saturating_sub(per);
+        let pages = u32::try_from(1 + rest.div_ceil(later.max(1))).unwrap_or(1);
+        let n = n.clamp(1, pages);
+        let (first, take) = if n == 1 {
+            page.append(&intro);
+            (0, per)
+        } else {
+            (per + usize::try_from(n - 2).unwrap_or(0) * later, later)
+        };
+        let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        panel.add_css_class("ki-group");
+        panel.set_valign(gtk4::Align::Start);
+        for (i, c) in credits.iter().enumerate().skip(first).take(take) {
+            panel.append(&self.credit_row(ui, c, i));
+        }
+        panel.set_vexpand(true);
+        page.append(&panel);
+        page.append(&save);
+        if pages > 1 {
+            page.append(&self.pager(ui, n, pages));
+        }
+    }
+
+    /// A component's row: name and what it is for, the license, and an arrow.
+    fn credit_row(self: &Rc<Self>, ui: &Ui, c: &Component, index: usize) -> gtk4::Button {
+        let b = gtk4::Button::new();
+        b.add_css_class("ki-row");
+        let inner = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+        let words = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        words.set_hexpand(true);
+        words.set_valign(gtk4::Align::Center);
+        let name = ui.text_label(&c.name);
+        name.add_css_class("ki-heading");
+        words.append(&name);
+        if !c.used_for.is_empty() {
+            let u = ui.text_label(&c.used_for);
+            u.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+            u.set_max_width_chars(40);
+            words.append(&u);
+        }
+        inner.append(&words);
+        let lic = ui.text_label(&c.license);
+        lic.set_xalign(1.0);
+        lic.set_max_width_chars(14);
+        lic.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        lic.set_valign(gtk4::Align::Center);
+        inner.append(&lic);
+        inner.append(&ui.icon("caret-right", 4.0));
+        b.set_child(Some(&inner));
+        ui.named(&b, &c.name);
+        b.update_property(&[gtk4::accessible::Property::Description(&c.license)]);
+        let me = Rc::clone(self);
+        b.connect_clicked(move |_| me.open(Screen::License { index, page: 1 }));
+        b
+    }
+
+    fn license_page(
+        self: &Rc<Self>,
+        ui: &Ui,
+        page: &gtk4::Box,
+        index: usize,
+        n: u32,
+        width: i32,
+        height: i32,
+    ) {
+        let t = &self.text;
+        let credits = self.credits();
+        let Some(c) = credits.get(index) else { return };
+        page.append(&self.title_row(ui, &c.name));
+        let mut facts: Vec<gtk4::Widget> = Vec::new();
+        if !c.version.is_empty() {
+            facts.push(
+                ui.row(&tr!(t, "shell-credits-version"), &c.version, false)
+                    .upcast(),
+            );
+        }
+        if !c.site.is_empty() {
+            let site = c
+                .site
+                .trim_start_matches("https://") // text-check: not for people (a web address)
+                .trim_start_matches("http://") // text-check: not for people (a web address)
+                .trim_end_matches('/');
+            facts.push(
+                ui.row(&tr!(t, "shell-credits-website"), site, false)
+                    .upcast(),
+            );
+        }
+        for f in &facts {
+            f.set_can_target(false);
+        }
+        let facts_h: i32 = facts
+            .iter()
+            .map(|f| f.measure(gtk4::Orientation::Vertical, width).1)
+            .sum();
+        if !facts.is_empty() && n <= 1 {
+            page.append(&ui.list(vec![Group {
+                heading: None,
+                rows: facts,
+            }]));
+        }
+        // The text, split into pages that fit: about how many characters fit on a line, and
+        // how many lines in the room left.
+        let probe = ui.text_label("M");
+        let line_h = probe.measure(gtk4::Orientation::Vertical, -1).1.max(1);
+        let char_w = probe.measure(gtk4::Orientation::Horizontal, -1).1.max(1);
+        let inner_w = width - ui.tokens.row_padding as i32 * 2 - ui.tokens.border as i32 * 2;
+        // Most letters are narrower than M.
+        let per_line = usize::try_from(inner_w * 3 / (char_w * 2))
+            .unwrap_or(40)
+            .max(10);
+        let footer_h = ui
+            .footer(Footer { page: 1, pages: 2 })
+            .measure(gtk4::Orientation::Vertical, width)
+            .1;
+        let used = page.measure(gtk4::Orientation::Vertical, width).1 + footer_h;
+        let room = height - used - ui.tokens.gap as i32 * 8 - ui.tokens.row_padding as i32 * 2;
+        let lines_first = usize::try_from(room / line_h).unwrap_or(10).max(4);
+        // Later pages have no version and website rows, so more lines fit.
+        let lines_later = lines_first + usize::try_from(facts_h / line_h).unwrap_or(0);
+        let parts = split_pages(&reflow(&c.text), per_line, lines_first, lines_later);
+        let pages = u32::try_from(parts.len().max(1)).unwrap_or(1);
+        let n = n.clamp(1, pages);
+        let body = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        body.add_css_class("ki-group");
+        let words = ui.text_label(
+            parts
+                .get(usize::try_from(n - 1).unwrap_or(0))
+                .map_or("", String::as_str),
+        );
+        words.set_wrap(true);
+        words.set_wrap_mode(gtk4::pango::WrapMode::WordChar);
+        words.set_size_request(inner_w.max(1), -1);
+        words.set_ellipsize(gtk4::pango::EllipsizeMode::None);
+        let pad = ui.tokens.row_padding as i32;
+        words.set_margin_start(pad);
+        words.set_margin_end(pad);
+        words.set_margin_top(pad);
+        words.set_margin_bottom(pad);
+        words.set_valign(gtk4::Align::Start);
+        body.append(&words);
+        body.set_vexpand(true);
+        body.set_valign(gtk4::Align::Start);
+        page.append(&body);
+        if pages > 1 {
+            page.append(&self.pager(ui, n, pages));
+        }
+    }
+}
+
+/// Write every license to one text file in the home folder. Returns its path.
+fn save_credits(all: &[Component]) -> std::io::Result<PathBuf> {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?;
+    let file = home.join("kore-ink-licenses.txt"); // text-check: not for people (a file name)
+    let tmp = home.join(".kore-ink-licenses.txt.new"); // text-check: not for people (a file name)
+    std::fs::write(&tmp, licenses::as_file(all))?;
+    std::fs::rename(&tmp, &file)?;
+    Ok(file)
+}
+
+/// License text with its hard line breaks joined, so it wraps to the screen: lines of one
+/// paragraph become one line, while indented lines, such as lists of names, stay as they are.
+pub fn reflow(text: &str) -> String {
+    let mut out = String::new();
+    let mut open = false;
+    for line in text.lines() {
+        let t = line.trim_end();
+        if t.trim().is_empty() {
+            out.push_str("\n\n");
+            open = false;
+        } else if t.starts_with([' ', '\t']) || !open || is_field(t) {
+            if !out.is_empty() && !out.ends_with('\n') {
+                out.push('\n');
+            }
+            out.push_str(t);
+            // A paragraph goes on after its first line; a list line or a field does not.
+            open = !t.starts_with([' ', '\t']) && !is_field(t);
+        } else {
+            out.push(' ');
+            out.push_str(t.trim_start());
+        }
+    }
+    // Collapse the gaps left by runs of empty lines.
+    while out.contains("\n\n\n") {
+        out = out.replace("\n\n\n", "\n\n");
+    }
+    out.trim().to_owned()
+}
+
+/// A line such as "License: MIT" in a Debian copyright file, which starts a line of its own.
+fn is_field(line: &str) -> bool {
+    line.split_once(':').is_some_and(|(k, _)| {
+        !k.is_empty() && k.len() < 30 && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    })
+}
+
+/// `text` in pages: the first holds `first` lines and the others `later`, of `per_line`
+/// characters. Lines stay whole; a long one counts as the lines it wraps to.
+pub fn split_pages(text: &str, per_line: usize, first: usize, later: usize) -> Vec<String> {
+    let mut pages: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut used = 0;
+    for line in text.trim().lines() {
+        let line = line.trim_end();
+        let need = line.chars().count().div_ceil(per_line.max(1)).max(1);
+        let room = if pages.is_empty() { first } else { later };
+        if used + need > room && !cur.is_empty() {
+            pages.push(std::mem::take(&mut cur).trim_end().to_owned());
+            used = 0;
+            if line.is_empty() {
+                continue;
+            }
+        }
+        cur.push_str(line);
+        cur.push('\n');
+        used += need;
+    }
+    if !cur.trim().is_empty() {
+        pages.push(cur.trim_end().to_owned());
+    }
+    pages
 }
 
 /// The languages to offer: those with a message file at least 90% done (docs/15), each named in
@@ -903,6 +1231,35 @@ mod tests {
             ]
         );
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn license_text_is_reflowed_but_lists_stay() {
+        assert_eq!(
+            reflow("Format: x\nSource: y\nPermission is\ngiven"),
+            "Format: x\nSource: y\nPermission is given"
+        );
+        let text = "MIT License\n\nPermission is hereby granted,\nfree of charge.\n\n\n\nCopyright:\n 2009 A\n 2010 B\n";
+        assert_eq!(
+            reflow(text),
+            "MIT License\n\nPermission is hereby granted, free of charge.\n\nCopyright:\n 2009 A\n 2010 B"
+        );
+    }
+
+    #[test]
+    fn license_text_in_pages() {
+        let text = (1..=30)
+            .map(|i| format!("line {i}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let pages = split_pages(&text, 40, 10, 12);
+        assert_eq!(pages.len(), 3);
+        assert!(pages[0].starts_with("line 1\n") && pages[0].ends_with("line 10"));
+        assert!(pages[1].starts_with("line 11") && pages[1].ends_with("line 22"));
+        assert_eq!(pages.concat().matches("line").count(), 30);
+        // A long line counts as the lines it wraps to.
+        let long = "x".repeat(100);
+        assert_eq!(split_pages(&format!("{long}\n{long}"), 40, 3, 3).len(), 2);
     }
 
     #[test]
