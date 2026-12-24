@@ -8,6 +8,14 @@
 # POSIX sh only (docs/09).
 set -u
 
+# A session bus: the on-screen keyboard needs one to show and hide itself, and the shell to save
+# settings with dconf. Login managers with systemd or elogind usually start one; a text console or
+# greetd on OpenRC does not, so start one here when none is there.
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && ! [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/bus" ] &&
+    command -v dbus-run-session >/dev/null 2>&1; then
+    exec dbus-run-session -- "$0" "$@"
+fi
+
 # Each installed refresh adapter (koreink-adapter-*, but not the test one). A device package
 # installs its adapter only where its driver runs (docs/09). Each name once, from the first folder
 # on PATH that has it.
