@@ -168,7 +168,8 @@ See `docs/07`.
 - Quick settings starts with a Wi-Fi tile, shown only when the device has Wi-Fi. The bar shows the Wi-Fi icon while connected, as Top bar settings' "When on" would.
 - Settings gets a Connections group with Wi-Fi. Its page: Wi-Fi On or Off, the networks in range (the one in use first, then saved ones, then by strength, one row per name, marked Connected, Saved or No Password), and Look Again. A network that needs a password asks for it in a message with the field; the network in use asks before forgetting it. A few seconds after joining, the page says whether it worked.
 - `KOREINK_NM_BUS=session` points the shell at a NetworkManager on the session bus. The example `fake_network_manager` is one, with four networks, for the simulator and pictures; `wifi_probe` prints what the shell sees.
-- **Not yet:** the Wi-Fi step in First start, networks that need a user name (WPA Enterprise) or a sign-in page, and hidden networks.
+- First start has a Wi-Fi step after Language, on a device with Wi-Fi: the five strongest networks, a tap to join, the password field under the list for a network that needs one, and Skip to stay offline.
+- **Not yet:** networks that need a user name (WPA Enterprise) or a sign-in page, and hidden networks.
 
 **D68. Low battery, 2026-12-24.** Choices made without the owner, so they can be changed.
 - The level is read from the kernel's `power_supply` class each minute, when the clock changes, and on waking, as the bar already does; docs/04 names UPower, which would add a service for the same number.

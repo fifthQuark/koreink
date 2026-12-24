@@ -11,6 +11,7 @@ use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use gtk4::glib;
 use gtk4::prelude::*;
 use koreink_text::{Text, tr};
 
@@ -22,6 +23,8 @@ use crate::ui::{Choice, Ui};
 pub enum Step {
     /// The interface language.
     Language,
+    /// Joining a Wi-Fi network, on a device that has Wi-Fi.
+    Wifi,
     /// Where books come from.
     Catalogs,
     /// How books look.
@@ -34,6 +37,7 @@ impl Step {
     fn key(self) -> &'static str {
         match self {
             Step::Language => "language",
+            Step::Wifi => "wifi",
             Step::Catalogs => "catalogs",
             Step::Comfort => "comfort",
             Step::Tour => "tour",
@@ -85,6 +89,10 @@ pub struct Setup {
     redraw: RefCell<Option<Rc<dyn Fn()>>>,
     finished: RefCell<Option<OnDone>>,
     note: RefCell<Option<String>>,
+    /// The Wi-Fi device, when there is one.
+    wifi: Option<crate::wifi::Wifi>,
+    /// The network whose password is being typed.
+    picked: RefCell<Option<String>>,
 }
 
 impl std::fmt::Debug for Setup {
@@ -109,6 +117,10 @@ impl Setup {
         if offered_languages(&koreink_text::locale_dirs()).len() > 1 {
             steps.push(Step::Language);
         }
+        let wifi = crate::wifi::Wifi::find();
+        if wifi.is_some() {
+            steps.push(Step::Wifi);
+        }
         if catalog {
             steps.push(Step::Catalogs);
         }
@@ -130,6 +142,8 @@ impl Setup {
             redraw: RefCell::new(None),
             finished: RefCell::new(None),
             note: RefCell::new(None),
+            wifi,
+            picked: RefCell::new(None),
         })
     }
 
@@ -252,6 +266,10 @@ impl Setup {
                 tr!(t, "shell-setup-language-title"),
                 tr!(t, "shell-setup-language-words"),
             ),
+            Step::Wifi => (
+                tr!(t, "shell-setup-wifi-title"),
+                tr!(t, "shell-setup-wifi-words"),
+            ),
             Step::Catalogs => (
                 tr!(t, "shell-setup-catalogs-title"),
                 tr!(t, "shell-setup-catalogs-words"),
@@ -285,6 +303,7 @@ impl Setup {
         content.set_vexpand(true);
         match step {
             Step::Language => self.language(ui, &content),
+            Step::Wifi => self.wifi_step(ui, &content),
             Step::Catalogs => self.catalogs(ui, &content),
             Step::Comfort => self.comfort(ui, &content, width),
             Step::Tour => self.tour(ui, &content),
@@ -407,6 +426,134 @@ impl Setup {
     }
 
     // ----- 2 Catalogs -----
+
+    // ----- Wi-Fi -----
+
+    /// The five strongest networks; a tap joins one, or asks for its password below the list.
+    fn wifi_step(self: &Rc<Self>, ui: &Ui, content: &gtk4::Box) {
+        let t = &self.text;
+        let Some(w) = self.wifi.clone() else { return };
+        if !w.enabled() {
+            let on = ui.button(&tr!(t, "shell-setup-wifi-on"), true);
+            let me = Rc::clone(self);
+            on.connect_clicked(move |_| {
+                w.set_enabled(true);
+                me.redraw_in(std::time::Duration::from_secs(2));
+            });
+            on.set_halign(gtk4::Align::Start);
+            content.append(&on);
+            return;
+        }
+        let networks: Vec<crate::wifi::Network> = w.networks().into_iter().take(5).collect();
+        if networks.is_empty() {
+            content.append(&ui.paragraph(&tr!(t, "shell-wifi-looking")));
+            w.scan();
+            self.redraw_in(std::time::Duration::from_secs(3));
+            return;
+        }
+        let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        panel.add_css_class("ki-group");
+        let picked = self.picked.borrow().clone();
+        for n in networks {
+            let state = if n.active {
+                tr!(t, "shell-wifi-connected")
+            } else if n.saved.is_some() {
+                tr!(t, "shell-wifi-saved")
+            } else if !n.secured {
+                tr!(t, "shell-wifi-open")
+            } else {
+                String::new()
+            };
+            let row = ui.row(&n.ssid, &state, false);
+            if picked.as_deref() == Some(n.ssid.as_str()) {
+                row.add_css_class("selected");
+            }
+            let me = Rc::clone(self);
+            row.connect_clicked(move |_| {
+                if n.active {
+                    return;
+                }
+                if n.saved.is_some() || !n.secured {
+                    me.picked.replace(None);
+                    me.join_wifi(&n, None);
+                } else {
+                    me.note.replace(None);
+                    me.picked.replace(Some(n.ssid.clone()));
+                    me.redraw();
+                }
+            });
+            panel.append(&row);
+        }
+        content.append(&panel);
+        if let Some(name) = picked {
+            let field = ui.text_field(&tr!(t, "shell-wifi-password"), "");
+            let entry = field.last_child().and_downcast::<gtk4::Entry>();
+            if let Some(e) = &entry {
+                e.set_visibility(false);
+                e.set_input_purpose(gtk4::InputPurpose::Password);
+            }
+            content.append(&field);
+            let join = ui.button(&tr!(t, "shell-wifi-join"), true);
+            join.set_halign(gtk4::Align::End);
+            let me = Rc::clone(self);
+            let typed = entry.clone();
+            let go = Rc::new(move || {
+                let pw = typed
+                    .as_ref()
+                    .map(|e| e.text().to_string())
+                    .unwrap_or_default();
+                let n = me
+                    .wifi
+                    .as_ref()
+                    .and_then(|w| w.networks().into_iter().find(|n| n.ssid == name));
+                me.picked.replace(None);
+                if let Some(n) = n {
+                    me.join_wifi(&n, Some(&pw));
+                }
+            });
+            let g = go.clone();
+            join.connect_clicked(move |_| g());
+            if let Some(e) = &entry {
+                e.connect_activate(move |_| go());
+                e.grab_focus();
+            }
+            content.append(&join);
+        }
+    }
+
+    fn join_wifi(self: &Rc<Self>, n: &crate::wifi::Network, password: Option<&str>) {
+        let Some(w) = self.wifi.clone() else { return };
+        let t = &self.text;
+        let note = match w.join(n, password) {
+            Ok(()) => tr!(t, "shell-wifi-joining", network = n.ssid.as_str()),
+            Err(e) => tr!(
+                t,
+                "shell-wifi-failed",
+                network = n.ssid.as_str(),
+                reason = e
+            ),
+        };
+        self.note.replace(Some(note));
+        self.redraw();
+        let me = Rc::clone(self);
+        let name = n.ssid.clone();
+        glib::timeout_add_local_once(std::time::Duration::from_secs(5), move || {
+            let joined = me.wifi.as_ref().and_then(crate::wifi::Wifi::connected);
+            let t = &me.text;
+            me.note
+                .replace(Some(if joined.as_deref() == Some(name.as_str()) {
+                    tr!(t, "shell-wifi-joined", network = name.as_str())
+                } else {
+                    tr!(t, "shell-wifi-not-joined", network = name.as_str())
+                }));
+            me.redraw();
+        });
+    }
+
+    fn redraw_in(self: &Rc<Self>, wait: std::time::Duration) {
+        let me = Rc::clone(self);
+        glib::timeout_add_local_once(wait, move || me.redraw());
+    }
 
     fn catalogs(self: &Rc<Self>, ui: &Ui, content: &gtk4::Box) {
         let t = &self.text;
