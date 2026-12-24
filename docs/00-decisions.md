@@ -130,6 +130,19 @@ crash the shell, and can be written in any language.
 **D22. No reading-progress sync in Kore Ink.** It depends on the reader, and the owner asked for it only if it did not.
 See `docs/07`.
 
+**D52. The whole plugin protocol is in version 1, 2026-12-24.** The owner's answer to the M8 "Does it fit?" step: build all of protocol 1 as `docs/13` describes it, so third-party plugins have every ability from the start, though OPDS stays the only plugin built for version 1 (D50). The protocol and its runner are in `crates/koreink-plugin`; the pages that host the other abilities (Settings > Plugins, home pages and sections from plugins, the reader's plugin buttons) stay in version 2 as `docs/20` orders them, unless the owner moves them too. Details `docs/13` left open, settled without the owner so they can be changed:
+- Paging: `list` and `search` take `page` and answer `next`, a token to send for the next page, or null at the end. A page may carry its folder's `title`.
+- `setup` answers `fields` (text, password, number, switch, choice), or a `code` and an `https` `url`, or nothing when done. Answers go back as `answers`.
+- `action` answers `changed` items, `removed` ids and an optional `message`.
+- `hello` also carries `langs` (all of them, in order), `dirs` (data, cache, download), `screen` and `dark`; `lang` and `dir` stay as in the example.
+- Items may carry `formats`, `series`, `series_index` and `summary`, which OPDS has.
+- The reader host also sends `choose` (the person picked an option or list entry) and `reader_event` for `book_opened`, `book_closed`, `looked_up`, `notes_changed` and `page_turned`.
+- Translations in `plugin.toml`: `name.en` with `name.he`, or `name` with `name_translations = { he = "..." }`, since TOML cannot hold `name` and `name.he` together.
+- `plugin.toml` may have a `[labels]` table of setting labels with translations.
+- Without bubblewrap installed, plugins run unfenced and the host must say so (docs/12). Bubblewrap gets the system read-only, the plugin's own folder read-only, and its data, cache and download folders; the network is shared, as protocol 1 states the network and does not enforce it.
+- The schema is `crates/koreink-plugin/schema/protocol-1.schema.json`, with test messages in `crates/koreink-plugin/tests/messages.txt`.
+- The owner approved the download of bubblewrap for the check containers (Alpine `bubblewrap`, Debian `bubblewrap`).
+
 **D49. Details settled while building M4, 2026-12-23.** Small choices made without the owner, listed so they can be changed.
 - Themes are a module of `koreink-shell` (`crates/koreink-shell/src/theme/`), as `docs/01` places them; the built-in reader reads `theme.json`, so nothing else needs the code. Installed themes end in `.toml`, shared ones in `.koretheme`; both load.
 - Plain's numbers are `docs/10`'s; its colors are the design's: accent `#1f3a5f`, a control that is on `#cccccc`. On black-and-white the accent is black.
