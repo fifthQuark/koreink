@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Fuzz the panel profile parser every night (docs/02 test 7). cargo-fuzz needs nightly Rust, so
+# Fuzz the panel profile parser when started by hand (docs/02 test 7). cargo-fuzz needs nightly Rust, so
 # this runs outside the distribution containers. Crashes are uploaded as an artifact.
 name: Fuzz
+# Runs only when started by hand, so the free minutes last (the owner, 2026-12-24).
 on:
-  schedule:
-    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
