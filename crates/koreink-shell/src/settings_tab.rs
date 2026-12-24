@@ -215,6 +215,10 @@ pub struct SettingsTab {
     page_buttons: RefCell<crate::control::PageButtons>,
     /// Where Set Up by Pressing is.
     setup: RefCell<buttons_page::Setup>,
+    /// Page Turn Buttons shows Remote rather than This Device.
+    buttons_remote: Cell<bool>,
+    /// Quarter turns of the device in Page Turn Buttons' picture.
+    buttons_turn: Cell<usize>,
     /// Dictionaries being downloaded, by name.
     dict_busy: RefCell<std::collections::HashSet<String>>,
     /// The compositor has reported a cover sensor.
@@ -251,6 +255,8 @@ impl SettingsTab {
             dict_filter: RefCell::new(None),
             page_buttons: RefCell::new(crate::control::PageButtons::default()),
             setup: RefCell::new(buttons_page::Setup::default()),
+            buttons_remote: Cell::new(false),
+            buttons_turn: Cell::new(0),
             dict_busy: RefCell::new(std::collections::HashSet::new()),
             has_cover: Cell::new(false),
             wifi: crate::wifi::Wifi::find(),

@@ -89,6 +89,18 @@ pub struct PageButtons {
     pub chosen: std::collections::BTreeMap<String, ChosenButtons>,
     /// "Set up by pressing" is listening.
     pub learning: bool,
+    /// The device's own buttons, for the picture in Settings.
+    pub preview: Vec<PreviewButton>,
+}
+
+/// One of the device's own buttons: where it is seen on a unit square, and whether it turns to
+/// the next page, with the picture turned 0, 90, 180 and 270 degrees.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PreviewButton {
+    /// Where it is seen.
+    pub seen: [(f64, f64); 4],
+    /// Whether it is next.
+    pub next: [bool; 4],
 }
 
 /// Buttons chosen for one device.
@@ -151,6 +163,30 @@ impl PageButtons {
                 })
                 .unwrap_or_default(),
             learning: v.get("learning").and_then(Value::as_bool).unwrap_or(false),
+            preview: v
+                .get("preview")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .take(8)
+                        .filter_map(|p| {
+                            let mut b = PreviewButton::default();
+                            let seen = p.get("seen")?.as_array()?;
+                            let next = p.get("next")?.as_array()?;
+                            for i in 0..4 {
+                                let xy = seen.get(i)?.as_array()?;
+                                let x = xy.first()?.as_f64()?;
+                                let y = xy.get(1)?.as_f64()?;
+                                if let (Some(s), Some(n)) = (b.seen.get_mut(i), b.next.get_mut(i)) {
+                                    *s = (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
+                                    *n = next.get(i)?.as_bool()?;
+                                }
+                            }
+                            Some(b)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
         }
     }
 

@@ -1305,6 +1305,15 @@ impl Koreink {
             "page_buttons".into(),
             json!({
                 "built_in": self.buttons.built_in_devices(),
+                "preview": self
+                    .buttons
+                    .preview()
+                    .iter()
+                    .map(|p| json!({
+                        "seen": p.seen.iter().map(|(x, y)| json!([x, y])).collect::<Vec<_>>(),
+                        "next": p.next,
+                    }))
+                    .collect::<Vec<_>>(),
                 "devices": self.key_devices,
                 "follow": chosen.follow,
                 "chosen": chosen_json,

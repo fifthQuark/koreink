@@ -1586,14 +1586,10 @@ shell-buttons-reverse = Reverse the Buttons
 shell-buttons-follow = Follow How I Hold It
 # Page Turn Buttons row, and the title of its page.
 shell-buttons-setup = Set Up by Pressing
-# Page Turn Buttons page, under its rows.
-shell-buttons-about = With Follow How I Hold It on, the lower or right button turns to the next page, however the device is turned. In right-to-left books, side-by-side buttons change places.
 # Page Turn Buttons page, about remotes.
 shell-buttons-remote-about = For a page turner or another device with keys, use Set Up by Pressing. It is remembered when it connects again.
 # Set Up by Pressing: the first step.
 shell-buttons-press-next = Press the button for next page
-# Set Up by Pressing: under the first step.
-shell-buttons-press-about = Hold the device as you read. Any button works, on this device or on a page turner.
 # Set Up by Pressing: the second step.
 shell-buttons-press-previous = Now press the button for previous page
 # Set Up by Pressing: which device the first button was on. { $device } is its name.
@@ -1604,9 +1600,21 @@ shell-buttons-done = The buttons are set up
 shell-buttons-saved = They are saved for { $device }, and used from now on.
 # Set Up by Pressing: the second button came from another device, or was the same one.
 shell-buttons-same-device = Press a different button on the same device.
-# Set Up by Pressing: start again.
-shell-buttons-start-over = Start Over
-# Set Up by Pressing: once finished, set up another device.
-shell-buttons-again = Set Up Another
 # Page turn button settings could not be saved.
 shell-buttons-not-saved = The button settings could not be saved.
+# Page Turn Buttons: the tab for page turners and other devices with keys.
+shell-buttons-remote = Remote
+# Page Turn Buttons picture key: the filled button.
+shell-buttons-next-page = Next Page
+# Page Turn Buttons picture key: the outlined button.
+shell-buttons-previous-page = Previous Page
+# Page Turn Buttons: turns the picture of the device a quarter turn.
+shell-buttons-turn = Turn the Device
+# Title of the page that sets up buttons by pressing them.
+shell-buttons-setup-title = Set Up Buttons
+# Set Up Buttons: which step. { $step } is 1 or 2.
+shell-buttons-step = Step { $step } of 2
+# Set Up Buttons: leave without saving.
+shell-buttons-cancel = Cancel
+# Set Up Buttons: leave once finished.
+shell-buttons-finished = Done

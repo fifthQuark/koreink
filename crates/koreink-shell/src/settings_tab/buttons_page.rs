@@ -147,15 +147,35 @@ impl SettingsTab {
         let t = &self.text;
         page.append(&self.title_row(ui, &tr!(t, "shell-buttons-title")));
         let b = self.page_buttons.borrow().clone();
-        let mut groups = Vec::new();
-
-        // This device's own buttons.
-        if !b.built_in.is_empty() {
-            let reversed = b
-                .built_in
-                .iter()
-                .any(|d| b.chosen.get(d).is_some_and(|c| c.reverse));
-            let rev = self.reverse_row(ui, b.built_in.clone(), reversed);
+        let has_own = !b.built_in.is_empty();
+        // This Device or Remote, as in the design; without buttons of its own, Remote alone.
+        let remote = !has_own || self.buttons_remote.get();
+        if has_own {
+            let names = [
+                tr!(t, "shell-buttons-this-device"),
+                tr!(t, "shell-buttons-remote"),
+            ];
+            let seg = ui.segments(&names, usize::from(remote));
+            let mut c = seg.first_child();
+            let mut i = 0;
+            while let Some(w) = c {
+                c = w.next_sibling();
+                if let Ok(button) = w.downcast::<gtk4::Button>() {
+                    let me = Rc::clone(self);
+                    let to_remote = i == 1;
+                    button.connect_clicked(move |_| {
+                        me.buttons_remote.set(to_remote);
+                        me.redraw();
+                    });
+                }
+                i += 1;
+            }
+            page.append(&seg);
+        }
+        let setup = ui.row(&tr!(t, "shell-buttons-setup"), "", true);
+        self.opens(&setup, Screen::ButtonSetup);
+        if !remote {
+            page.append(&self.buttons_picture_panel(ui, &b));
             let follow = ui.switch_row(&tr!(t, "shell-buttons-follow"), b.follow);
             if let Some(sw) = follow.last_child().and_downcast::<gtk4::ToggleButton>() {
                 let me = Rc::clone(self);
@@ -170,12 +190,19 @@ impl SettingsTab {
                     }
                 });
             }
-            groups.push(Group {
-                heading: Some(tr!(t, "shell-buttons-this-device")),
-                rows: vec![rev.upcast(), follow.upcast()],
-            });
+            let reversed = b
+                .built_in
+                .iter()
+                .any(|d| b.chosen.get(d).is_some_and(|c| c.reverse));
+            let rev = self.reverse_row(ui, b.built_in.clone(), reversed);
+            page.append(&ui.list(vec![Group {
+                heading: None,
+                rows: vec![follow.upcast(), rev.upcast(), setup.upcast()],
+            }]));
+            return;
         }
-        // Each remote that was set up.
+        // Remote: each page turner that was set up, then Set Up by Pressing.
+        let mut groups = Vec::new();
         for (name, c) in &b.chosen {
             if b.built_in.contains(name) {
                 continue;
@@ -186,19 +213,63 @@ impl SettingsTab {
                 rows: vec![rev.upcast()],
             });
         }
-        if !groups.is_empty() {
-            page.append(&ui.list(groups));
-        }
-        let setup = ui.row(&tr!(t, "shell-buttons-setup"), "", true);
-        self.opens(&setup, Screen::ButtonSetup);
-        page.append(&ui.list(vec![Group {
+        groups.push(Group {
             heading: None,
             rows: vec![setup.upcast()],
-        }]));
-        page.append(&self.para(ui, &tr!(t, "shell-buttons-about")));
-        if b.chosen.keys().any(|n| !b.built_in.contains(n)) || b.built_in.is_empty() {
-            page.append(&self.para(ui, &tr!(t, "shell-buttons-remote-about")));
+        });
+        page.append(&ui.list(groups));
+        page.append(&self.para(ui, &tr!(t, "shell-buttons-remote-about")));
+    }
+
+    /// The device with its buttons, next filled, the key to the picture, and Turn the Device.
+    fn buttons_picture_panel(self: &Rc<Self>, ui: &Ui, b: &PageButtons) -> gtk4::Box {
+        let t = &self.text;
+        // Turn the Device turns it clockwise, as the person would. The picture then turns the
+        // other way to stay upright, so the previews go 0, 270, 180, 90 degrees.
+        let turn = [0, 3, 2, 1]
+            .get(self.buttons_turn.get() % 4)
+            .copied()
+            .unwrap_or(0);
+        let panel = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32 * 2);
+        panel.add_css_class("ki-group");
+        panel.add_css_class("ki-buttons-picture");
+        let margin = ui.tokens.gap as i32 * 2;
+        let picture = device_picture(ui, &b.preview, turn, true);
+        picture.set_margin_top(margin);
+        picture.set_margin_bottom(margin);
+        picture.set_margin_start(margin);
+        picture.set_hexpand(true);
+        panel.append(&picture);
+        let side = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
+        side.set_valign(gtk4::Align::Center);
+        side.set_margin_end(margin);
+        for (filled, words) in [
+            (true, tr!(t, "shell-buttons-next-page")),
+            (false, tr!(t, "shell-buttons-previous-page")),
+        ] {
+            let line = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+            line.append(&swatch(ui, filled));
+            let l = ui.text_label(&words);
+            l.set_xalign(0.0);
+            line.append(&l);
+            side.append(&line);
         }
+        let turn_b = gtk4::Button::new();
+        turn_b.add_css_class("ki-button");
+        let inner = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+        inner.set_halign(gtk4::Align::Center);
+        inner.append(&ui.icon("device-rotate", 5.0));
+        inner.append(&ui.text_label(&tr!(t, "shell-buttons-turn")));
+        turn_b.set_child(Some(&inner));
+        ui.named(&turn_b, &tr!(t, "shell-buttons-turn"));
+        let me = Rc::clone(self);
+        turn_b.connect_clicked(move |_| {
+            me.buttons_turn.set((me.buttons_turn.get() + 1) % 4);
+            me.redraw();
+        });
+        side.append(&turn_b);
+        panel.append(&side);
+        panel
     }
 
     /// Reverse the Buttons, saved for each of `devices`.
@@ -225,19 +296,23 @@ impl SettingsTab {
         row
     }
 
-    /// Set Up by Pressing: next, then previous, on one device.
+    /// Set Up Buttons: next, then previous, on one device (design `ButtonsSetup`).
     pub(super) fn button_setup_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
         let t = &self.text;
-        page.append(&self.title_row(ui, &tr!(t, "shell-buttons-setup")));
+        page.append(&self.title_row(ui, &tr!(t, "shell-buttons-setup-title")));
         let step = self.setup.borrow().clone();
         let (big, small) = match &step {
             Setup::Next => (
                 tr!(t, "shell-buttons-press-next"),
-                tr!(t, "shell-buttons-press-about"),
+                tr!(t, "shell-buttons-step", step = 1),
             ),
             Setup::Previous { device, .. } => (
                 tr!(t, "shell-buttons-press-previous"),
-                tr!(t, "shell-buttons-got-next", device = device.clone()),
+                format!(
+                    "{}\n{}",
+                    tr!(t, "shell-buttons-step", step = 2),
+                    tr!(t, "shell-buttons-got-next", device = device.clone())
+                ),
             ),
             Setup::Done { device } => (
                 tr!(t, "shell-buttons-done"),
@@ -245,19 +320,18 @@ impl SettingsTab {
             ),
             Setup::NotSaved => (tr!(t, "shell-buttons-not-saved"), String::new()),
         };
-        let box_ = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32 * 2);
-        box_.add_css_class("ki-group");
-        box_.set_vexpand(true);
         let margin = ui.tokens.gap as i32 * 2;
+        let col = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32 * 2);
+        col.set_vexpand(true);
+        col.set_valign(gtk4::Align::Center);
         let h = ui.heading(&big);
+        h.add_css_class("ki-message-title");
         h.set_wrap(true);
         h.set_xalign(0.5);
         h.set_margin_start(margin);
         h.set_margin_end(margin);
         h.set_justify(gtk4::Justification::Center);
-        h.set_valign(gtk4::Align::End);
-        h.set_vexpand(true);
-        box_.append(&h);
+        col.append(&h);
         if !small.is_empty() {
             let p = ui.paragraph(&small);
             p.set_wrap(true);
@@ -265,24 +339,29 @@ impl SettingsTab {
             p.set_margin_start(margin);
             p.set_margin_end(margin);
             p.set_justify(gtk4::Justification::Center);
-            p.set_halign(gtk4::Align::Center);
-            p.set_valign(gtk4::Align::Start);
-            p.set_vexpand(true);
-            box_.append(&p);
+            col.append(&p);
         }
-        page.append(&box_);
-        let again = matches!(step, Setup::Done { .. } | Setup::NotSaved);
-        let words = if again {
-            tr!(t, "shell-buttons-again")
+        let b = self.page_buttons.borrow().clone();
+        if !b.preview.is_empty() && !matches!(step, Setup::NotSaved) {
+            let picture = device_picture(ui, &b.preview, 0, false);
+            picture.set_halign(gtk4::Align::Center);
+            picture.set_margin_top(margin);
+            col.append(&picture);
+        }
+        page.append(&col);
+        let finished = matches!(step, Setup::Done { .. } | Setup::NotSaved);
+        let words = if finished {
+            tr!(t, "shell-buttons-finished")
         } else {
-            tr!(t, "shell-buttons-start-over")
+            tr!(t, "shell-buttons-cancel")
         };
-        let b = ui.button(&words, false);
-        b.set_halign(gtk4::Align::Center);
-        b.set_margin_bottom(ui.tokens.gap as i32 * 2);
+        let done = ui.button(&words, false);
+        done.set_size_request(ui.px(60.0), -1);
+        done.set_halign(gtk4::Align::Center);
+        done.set_margin_bottom(margin);
         let me = Rc::clone(self);
-        b.connect_clicked(move |_| me.start_setup());
-        page.append(&b);
+        done.connect_clicked(move |_| me.back());
+        page.append(&done);
     }
 
     /// Listen for the button for next page.
@@ -292,6 +371,158 @@ impl SettingsTab {
         send(&self.text, &json!({"cmd": "learn-buttons", "value": true}));
         self.redraw();
     }
+}
+
+/// A small square: filled for next page, outlined for previous.
+fn swatch(ui: &Ui, filled: bool) -> gtk4::DrawingArea {
+    let a = gtk4::DrawingArea::new();
+    let size = ui.px(5.0);
+    a.set_content_width(size);
+    a.set_content_height(size);
+    a.set_valign(gtk4::Align::Center);
+    let (fg, bg) = (ui.tokens.colors.text, ui.tokens.colors.background);
+    let line = f64::from(ui.tokens.border.max(1));
+    a.set_draw_func(move |_, cr, w, h| {
+        rounded(
+            cr,
+            line / 2.0,
+            line / 2.0,
+            f64::from(w) - line,
+            f64::from(h) - line,
+            4.0,
+        );
+        set(cr, if filled { fg } else { bg });
+        let _ = cr.fill_preserve();
+        set(cr, fg);
+        cr.set_line_width(line);
+        let _ = cr.stroke();
+    });
+    ui.decorative(&a);
+    a
+}
+
+fn set(cr: &gtk4::cairo::Context, c: crate::theme::Rgb) {
+    let [r, g, b] = c.0;
+    cr.set_source_rgb(
+        f64::from(r) / 255.0,
+        f64::from(g) / 255.0,
+        f64::from(b) / 255.0,
+    );
+}
+
+fn rounded(cr: &gtk4::cairo::Context, x: f64, y: f64, w: f64, h: f64, r: f64) {
+    let r = r.min(w / 2.0).min(h / 2.0).max(0.0);
+    cr.new_sub_path();
+    cr.arc(x + w - r, y + r, r, -std::f64::consts::FRAC_PI_2, 0.0);
+    cr.arc(x + w - r, y + h - r, r, 0.0, std::f64::consts::FRAC_PI_2);
+    cr.arc(
+        x + r,
+        y + h - r,
+        r,
+        std::f64::consts::FRAC_PI_2,
+        std::f64::consts::PI,
+    );
+    cr.arc(
+        x + r,
+        y + r,
+        r,
+        std::f64::consts::PI,
+        1.5 * std::f64::consts::PI,
+    );
+    cr.close_path();
+}
+
+/// The device as the person holds it, turned `turn` quarter turns, with its buttons where they
+/// are seen. With `mark_next`, the button for next page is filled. Buttons on one edge are drawn
+/// in their order, spread out, since data files give their order more surely than their places.
+fn device_picture(
+    ui: &Ui,
+    preview: &[crate::control::PreviewButton],
+    turn: usize,
+    mark_next: bool,
+) -> gtk4::DrawingArea {
+    let a = gtk4::DrawingArea::new();
+    let long = ui.px(36.0);
+    let short = ui.px(27.0);
+    let upright = turn.is_multiple_of(2);
+    let (w, h) = if upright {
+        (short, long)
+    } else {
+        (long, short)
+    };
+    a.set_content_width(w);
+    a.set_content_height(h);
+    a.set_halign(gtk4::Align::Center);
+    a.set_valign(gtk4::Align::Center);
+    // Each button: its edge (0 left, 1 right, 2 top, 3 bottom), place along it, and next.
+    let mut buttons: Vec<(u8, f64, bool)> = preview
+        .iter()
+        .filter_map(|p| {
+            let (x, y) = *p.seen.get(turn)?;
+            let next = *p.next.get(turn)? && mark_next;
+            let edge = if x < 0.01 {
+                0
+            } else if x > 0.99 {
+                1
+            } else if y < 0.01 {
+                2
+            } else {
+                3
+            };
+            let along = if edge < 2 { y } else { x };
+            Some((edge, along, next))
+        })
+        .collect();
+    buttons.sort_by(|p, q| p.0.cmp(&q.0).then(p.1.total_cmp(&q.1)));
+    let (fg, bg) = (ui.tokens.colors.text, ui.tokens.colors.background);
+    let line = f64::from(ui.tokens.border.max(1)) * 1.5;
+    let pad = f64::from(ui.px(3.0));
+    let (dw, dh) = (f64::from(w), f64::from(h));
+    a.set_draw_func(move |_, cr, w, h| {
+        // The device keeps its shape in the middle of whatever room it is given.
+        let (ox, oy) = ((f64::from(w) - dw) / 2.0, (f64::from(h) - dh) / 2.0);
+        let (bx, by, bw, bh) = (ox + pad, oy + pad, dw - 2.0 * pad, dh - 2.0 * pad);
+        rounded(cr, bx, by, bw, bh, pad);
+        set(cr, bg);
+        let _ = cr.fill_preserve();
+        set(cr, fg);
+        cr.set_line_width(line);
+        let _ = cr.stroke();
+        let inset = pad * 0.8;
+        rounded(
+            cr,
+            bx + inset,
+            by + inset,
+            bw - 2.0 * inset,
+            bh - 2.0 * inset,
+            pad * 0.3,
+        );
+        let _ = cr.stroke();
+        for edge in 0..4u8 {
+            let on_edge: Vec<&(u8, f64, bool)> = buttons.iter().filter(|b| b.0 == edge).collect();
+            let n = on_edge.len() as f64;
+            let size = 0.6 / n.max(1.0);
+            let thick = pad * 1.1;
+            for (i, b) in on_edge.iter().enumerate() {
+                // Spread over the middle of the edge, in order, with a small gap between.
+                let start = 0.2 + size * i as f64 + size * 0.05;
+                let len = size * 0.9;
+                let (x, y, bw2, bh2) = match edge {
+                    0 => (bx - thick / 2.0, by + bh * start, thick, bh * len),
+                    1 => (bx + bw - thick / 2.0, by + bh * start, thick, bh * len),
+                    2 => (bx + bw * start, by - thick / 2.0, bw * len, thick),
+                    _ => (bx + bw * start, by + bh - thick / 2.0, bw * len, thick),
+                };
+                rounded(cr, x, y, bw2, bh2, thick / 3.0);
+                set(cr, if b.2 { fg } else { bg });
+                let _ = cr.fill_preserve();
+                set(cr, fg);
+                let _ = cr.stroke();
+            }
+        }
+    });
+    ui.decorative(&a);
+    a
 }
 
 #[cfg(test)]
