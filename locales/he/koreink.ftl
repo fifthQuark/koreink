@@ -606,3 +606,38 @@ shell-sleep-wake-power = יש ללחוץ על כפתור ההפעלה כדי ל�
 shell-sleep-wake-cover = יש לפתוח את הכיסוי כדי להעיר
 shell-sleep-battery = סוללה %{ $percent }
 shell-sleep-since = במצב שינה מאז { $time }
+
+shell-dict-title = מילונים
+shell-dict-count = { $count ->
+    [0] אין
+    [one] מילון אחד
+   *[other] { $count } מילונים
+}
+shell-dict-on-device = במכשיר הזה
+shell-dict-add = הוספה
+shell-dict-none = עדיין אין מילונים. כדי לחפש מילה בלחיצה ארוכה עליה בספר, צריך להוסיף מילון.
+shell-dict-words = { $count ->
+    [one] מילה אחת
+   *[other] { $count } מילים
+}
+shell-dict-move-up = העברת { $name } למעלה
+shell-dict-looking-up = חיפוש מילים
+shell-dict-first-for = הראשון לספרים ב{ $language }
+shell-dict-lang-en = אנגלית
+shell-dict-lang-he = עברית
+shell-dict-first-none = אין
+shell-dict-similar = גם מילים דומות
+shell-dict-history = לשמור רשימה של המילים שחיפשתי
+shell-dict-clear-history = ניקוי רשימת המילים
+shell-dict-history-cleared = רשימת המילים שחיפשת נוקתה.
+shell-dict-not-saved = לא ניתן היה לשמור את הגדרות המילונים.
+shell-dict-add-title = הוספת מילון
+shell-dict-from-file = הוספה מקובץ
+shell-dict-stardict = StarDict
+shell-dict-from-file-words = יש לבחור את התיקייה שבה נמצאים קובצי המילון, למשל קובצי ‎.ifo,‏ ‎.idx ו־‎.dict. ארכיון שהורד צריך לפתוח קודם.
+shell-dict-downloads-later = רשימת מילונים להורדה תגיע בגרסה מאוחרת יותר.
+shell-dict-add-this = הוספת { $name }
+shell-dict-add-none-here = אין מילון בתיקייה הזו
+shell-dict-added = { $name } נוסף.
+shell-dict-already = המילון הזה כבר נמצא במכשיר.
+shell-dict-not-copied = לא ניתן היה להעתיק את קובצי המילון.

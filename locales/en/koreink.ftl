@@ -1326,3 +1326,65 @@ shell-tour-quick-words = Tap the top bar. Dark mode and the screen's settings ar
 shell-tour-reading = The Reading Menu
 # Tour slide words: the reading menu.
 shell-tour-reading-words = Tap the middle of a page. Getting around is at the top. How the page looks is at the bottom.
+
+# Settings row and page title: dictionaries for looking up words in books (docs/17).
+shell-dict-title = Dictionaries
+# Value of that row: how many are installed.
+shell-dict-count = { $count ->
+    [0] None
+    [one] 1 dictionary
+   *[other] { $count } dictionaries
+}
+# Dictionaries page heading over the installed ones.
+shell-dict-on-device = On This Device
+# Dictionaries page button: add one.
+shell-dict-add = Add
+# Dictionaries page when none is installed.
+shell-dict-none = No dictionaries yet. Add one to look up words by holding them in a book.
+# Under a dictionary's name: how many words it has.
+shell-dict-words = { $count ->
+    [one] 1 word
+   *[other] { $count } words
+}
+# Button on a dictionary, for screen readers. { $name } is the dictionary's name.
+shell-dict-move-up = Move { $name } Up
+# Dictionaries page heading.
+shell-dict-looking-up = Looking Up Words
+# Row and page title: the first dictionary for books in a language. { $language } is that language's name.
+shell-dict-first-for = First for Books in { $language }
+# Language name for that row.
+shell-dict-lang-en = English
+# Language name for that row.
+shell-dict-lang-he = Hebrew
+# Value and choice when no dictionary comes first.
+shell-dict-first-none = None
+# Switch: show similar words when the word itself is not found.
+shell-dict-similar = Similar Words Too
+# Switch: keep a list of words looked up.
+shell-dict-history = Keep a List of Words I Look Up
+# Button: delete that list.
+shell-dict-clear-history = Clear the List of Words
+# After clearing it.
+shell-dict-history-cleared = The list of words looked up is cleared.
+# When the settings file could not be written.
+shell-dict-not-saved = The dictionary settings could not be saved.
+# Page title: adding a dictionary.
+shell-dict-add-title = Add a Dictionary
+# Row, and the folder picker's title: add a dictionary from files on this device.
+shell-dict-from-file = Add from a File
+# Value of that row: the file format.
+shell-dict-stardict = StarDict
+# Under that row.
+shell-dict-from-file-words = Choose the folder that holds the dictionary's files, such as its .ifo, .idx and .dict files. Unpack a downloaded archive first.
+# Under that, until the download list exists.
+shell-dict-downloads-later = A list of dictionaries to download is coming in a later version.
+# Folder picker's button. { $name } is the dictionary in the folder shown.
+shell-dict-add-this = Add { $name }
+# Folder picker's button when the folder holds no dictionary.
+shell-dict-add-none-here = No Dictionary in This Folder
+# After adding one. { $name } is its name.
+shell-dict-added = { $name } is added.
+# When one with the same name is already installed.
+shell-dict-already = That dictionary is already on this device.
+# When the files could not be copied.
+shell-dict-not-copied = The dictionary's files could not be copied.

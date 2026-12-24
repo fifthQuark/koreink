@@ -13,6 +13,7 @@ use gtk4::gio;
 use gtk4::prelude::*;
 use koreink_text::{Text, tr};
 
+mod dict_page;
 mod fonts_page;
 mod size_page;
 mod sleep_page;
@@ -122,8 +123,19 @@ enum Screen {
     Reader(Format),
     /// The book folders.
     Folders,
-    /// Choosing a folder to add, showing `dir`, or the places to start from when `None`.
-    Pick { dir: Option<PathBuf>, page: u32 },
+    /// Choosing a folder to add, showing `dir`, or the places to start from when `None`. With
+    /// `for_dict`, a folder holding a dictionary to add.
+    Pick {
+        dir: Option<PathBuf>,
+        page: u32,
+        for_dict: bool,
+    },
+    /// Dictionaries.
+    Dictionaries,
+    /// The first dictionary for books in a language.
+    DictFirst { lang: String },
+    /// Adding a dictionary.
+    DictAdd,
     /// Fonts.
     Fonts,
     /// One of the two font lists.
@@ -350,9 +362,16 @@ impl SettingsTab {
             }
             Some(Screen::Reader(f)) => self.reader_page(ui, &page, f),
             Some(Screen::Folders) => self.folders_page(ui, &page),
-            Some(Screen::Pick { dir, page: n }) => {
-                self.pick_page(ui, &page, dir.as_deref(), n, width, height);
+            Some(Screen::Pick {
+                dir,
+                page: n,
+                for_dict,
+            }) => {
+                self.pick_page(ui, &page, dir.as_deref(), n, for_dict, width, height);
             }
+            Some(Screen::Dictionaries) => self.dict_page(ui, &page, height),
+            Some(Screen::DictFirst { lang }) => self.dict_first_page(ui, &page, &lang),
+            Some(Screen::DictAdd) => self.dict_add_page(ui, &page),
             Some(Screen::Fonts) => self.fonts_page(ui, &page, height),
             Some(Screen::Font(which)) => self.font_page(ui, &page, which),
             Some(Screen::Size) => self.size_page(ui, &page, height),
@@ -529,6 +548,9 @@ impl SettingsTab {
             true,
         );
         self.opens(&b, Screen::Folders);
+        rows.push(b.upcast());
+        let b = ui.row(&tr!(t, "shell-dict-title"), &self.dict_count_words(), true);
+        self.opens(&b, Screen::Dictionaries);
         rows.push(b.upcast());
         groups.push(Group {
             heading: Some(tr!(t, "shell-settings-home-reading")),
@@ -747,7 +769,14 @@ impl SettingsTab {
         }
         page.append(&panel);
         let add = ui.button(&tr!(t, "shell-settings-folder-add"), false);
-        self.opens(&add, Screen::Pick { dir: None, page: 1 });
+        self.opens(
+            &add,
+            Screen::Pick {
+                dir: None,
+                page: 1,
+                for_dict: false,
+            },
+        );
         page.append(&add);
         page.append(&self.para(ui, &tr!(t, "shell-settings-folders-note")));
     }
@@ -779,17 +808,24 @@ impl SettingsTab {
         self.redraw();
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn pick_page(
         self: &Rc<Self>,
         ui: &Ui,
         page: &gtk4::Box,
         dir: Option<&Path>,
         n: u32,
+        for_dict: bool,
         width: i32,
         height: i32,
     ) {
         let t = &self.text;
-        page.append(&self.title_row(ui, &tr!(t, "shell-settings-folder-add")));
+        let title = if for_dict {
+            tr!(t, "shell-dict-from-file")
+        } else {
+            tr!(t, "shell-settings-folder-add")
+        };
+        page.append(&self.title_row(ui, &title));
         let (places, here): (Vec<(String, PathBuf)>, Option<PathBuf>) = match dir {
             None => (start_places(t), None),
             Some(d) => (
@@ -804,21 +840,25 @@ impl SettingsTab {
             let line = ui.text_label(&shown_path(h));
             line.set_ellipsize(gtk4::pango::EllipsizeMode::Start);
             page.append(&line);
-            let main = sources::book_folders();
-            let use_it = ui.button(&tr!(t, "shell-settings-folder-use"), true);
-            if main.contains(h) {
-                use_it.set_sensitive(false);
+            if for_dict {
+                page.append(&self.add_dict_button(ui, h));
+            } else {
+                let main = sources::book_folders();
+                let use_it = ui.button(&tr!(t, "shell-settings-folder-use"), true);
+                if main.contains(h) {
+                    use_it.set_sensitive(false);
+                }
+                let me = Rc::clone(self);
+                let chosen = h.clone();
+                use_it.connect_clicked(move |_| {
+                    let chosen = chosen.clone();
+                    me.stack
+                        .borrow_mut()
+                        .retain(|s| !matches!(s, Screen::Pick { .. }));
+                    me.change_folders(move |all| all.push(chosen));
+                });
+                page.append(&use_it);
             }
-            let me = Rc::clone(self);
-            let chosen = h.clone();
-            use_it.connect_clicked(move |_| {
-                let chosen = chosen.clone();
-                me.stack
-                    .borrow_mut()
-                    .retain(|s| !matches!(s, Screen::Pick { .. }));
-                me.change_folders(move |all| all.push(chosen));
-            });
-            page.append(&use_it);
         }
         let row_h = ui
             .row("M", "", true)
@@ -844,6 +884,7 @@ impl SettingsTab {
                 Screen::Pick {
                     dir: Some(p),
                     page: 1,
+                    for_dict,
                 },
             );
             panel.append(&b);

@@ -7,6 +7,7 @@ pub mod battery;
 pub mod books;
 pub mod catalog;
 pub mod control;
+pub mod dictionaries;
 pub mod fonts;
 pub mod home;
 pub mod launch;
