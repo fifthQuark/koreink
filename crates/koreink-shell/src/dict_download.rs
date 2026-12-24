@@ -87,12 +87,11 @@ fn parse(text: &str) -> Vec<Entry> {
         .collect()
 }
 
-/// The languages on one side of the list, `from` or `to`, without repeats.
-pub fn languages(list: &[Entry], from: bool) -> Vec<String> {
+/// The languages on either side of the list, without repeats.
+pub fn languages(list: &[Entry]) -> Vec<String> {
     let mut out: Vec<String> = list
         .iter()
-        .map(|e| if from { &e.from } else { &e.to })
-        .cloned()
+        .flat_map(|e| [e.from.clone(), e.to.clone()])
         .collect();
     out.sort();
     out.dedup();
@@ -293,7 +292,7 @@ mod tests {
             l.iter()
                 .any(|e| e.name == "eng-fra" && e.licence.starts_with("GPL"))
         );
-        assert!(languages(&l, true).contains(&"eng".to_owned()));
+        assert!(languages(&l).contains(&"eng".to_owned()));
     }
 
     #[test]

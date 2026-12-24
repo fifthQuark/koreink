@@ -337,14 +337,13 @@ impl SettingsTab {
             .unwrap_or_default()
     }
 
-    /// The languages the list shows; the first time, English words in an English Kore Ink.
-    fn dict_filter(&self) -> (Option<String>, Option<String>) {
+    /// The language the list shows dictionaries for, or `None` for all; the first time, English
+    /// in an English Kore Ink.
+    fn dict_filter(&self) -> Option<String> {
         self.dict_filter
             .borrow_mut()
             .get_or_insert_with(|| {
-                let from =
-                    (self.text.language().language.as_str() == "en").then(|| "eng".to_owned());
-                (from, None)
+                (self.text.language().language.as_str() == "en").then(|| "eng".to_owned())
             })
             .clone()
     }
@@ -360,53 +359,43 @@ impl SettingsTab {
     ) {
         let t = &self.text;
         page.append(&self.title_row(ui, &tr!(t, "shell-dict-add-title")));
-        let (from, to) = self.dict_filter();
-        let filters = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
-        filters.set_homogeneous(true);
-        for (is_from, chosen) in [(true, &from), (false, &to)] {
-            let shown = chosen
-                .as_deref()
-                .map_or_else(|| tr!(t, "shell-dict-any"), |c| self.list_language(c));
-            let words = if is_from {
-                tr!(t, "shell-dict-from", language = shown)
-            } else {
-                tr!(t, "shell-dict-to", language = shown)
-            };
-            let b = gtk4::Button::new();
-            b.add_css_class("ki-row");
-            let inner = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
-            let l = ui.text_label(&words);
-            l.set_hexpand(true);
-            l.set_xalign(0.0);
-            l.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-            inner.append(&l);
-            inner.append(&ui.icon("caret-down", 4.0));
-            b.set_child(Some(&inner));
-            ui.named(&b, &words);
-            self.opens(
-                &b,
-                Screen::DictLang {
-                    from: is_from,
-                    page: 1,
-                },
-            );
-            let boxed = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-            boxed.add_css_class("ki-group");
-            boxed.append(&b);
-            filters.append(&boxed);
-        }
+        // One choice: a language. The list then shows every dictionary with that language on
+        // either side, its own words first (the owner, 2026-12-24).
+        let lang = self.dict_filter();
+        let shown_lang = lang
+            .as_deref()
+            .map_or_else(|| tr!(t, "shell-dict-any"), |c| self.list_language(c));
+        let words = tr!(t, "shell-dict-language", language = shown_lang);
+        let b = gtk4::Button::new();
+        b.add_css_class("ki-row");
+        let inner = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+        let l = ui.text_label(&words);
+        l.set_hexpand(true);
+        l.set_xalign(0.0);
+        l.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+        inner.append(&l);
+        inner.append(&ui.icon("caret-down", 4.0));
+        b.set_child(Some(&inner));
+        ui.named(&b, &words);
+        self.opens(&b, Screen::DictLang { page: 1 });
+        let filters = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        filters.add_css_class("ki-group");
+        filters.append(&b);
         page.append(&filters);
 
         let dir = dictionaries::data_dir();
-        let mut shown: Vec<(String, Entry)> = dict_download::list()
+        let mut shown: Vec<(bool, String, Entry)> = dict_download::list()
             .into_iter()
-            .filter(|e| from.as_ref().is_none_or(|f| *f == e.from))
-            .filter(|e| to.as_ref().is_none_or(|w| *w == e.to))
-            .map(|e| (self.pair_name(&e), e))
+            .filter(|e| lang.as_ref().is_none_or(|l| *l == e.from || *l == e.to))
+            .map(|e| {
+                let other_way = lang.as_ref().is_some_and(|l| *l != e.from);
+                (other_way, self.pair_name(&e), e)
+            })
             .collect();
-        // In the order of their names in this language.
-        shown.sort_by_key(|a| a.0.to_lowercase());
-        let shown: Vec<Entry> = shown.into_iter().map(|(_, e)| e).collect();
+        // The chosen language's own words first, then each part in the order of the names in
+        // this language.
+        shown.sort_by_key(|a| (a.0, a.1.to_lowercase()));
+        let shown: Vec<Entry> = shown.into_iter().map(|(_, _, e)| e).collect();
         let from_file = ui.row(
             &tr!(t, "shell-dict-from-file"),
             &tr!(t, "shell-dict-stardict"),
@@ -560,47 +549,20 @@ impl SettingsTab {
         });
     }
 
-    /// Choosing the language of the words (`from`) or of the definitions the list shows.
+    /// Choosing the language the download list shows dictionaries for.
     pub(super) fn dict_lang_page(
         self: &Rc<Self>,
         ui: &Ui,
         page: &gtk4::Box,
-        from: bool,
         n: u32,
         width: i32,
         height: i32,
     ) {
         let t = &self.text;
-        let title = if from {
-            tr!(t, "shell-dict-from-title")
-        } else {
-            tr!(t, "shell-dict-to-title")
-        };
-        page.append(&self.title_row(ui, &title));
-        // One line saying what the choice is for (the owner, 2026-12-24).
-        let what = if from {
-            tr!(t, "shell-dict-from-words")
-        } else {
-            tr!(t, "shell-dict-to-words")
-        };
-        let what = ui.paragraph(&what);
-        what.set_size_request(width.max(1), -1);
-        page.append(&what);
-        let (f, w) = self.dict_filter();
-        let now = if from { f.clone() } else { w.clone() };
-        let list = dict_download::list();
-        // Only languages that have a dictionary with the other side's choice.
-        let other = if from { &w } else { &f };
-        let fits: Vec<Entry> = list
-            .into_iter()
-            .filter(|e| {
-                other
-                    .as_ref()
-                    .is_none_or(|o| if from { e.to == *o } else { e.from == *o })
-            })
-            .collect();
+        page.append(&self.title_row(ui, &tr!(t, "shell-dict-language-title")));
+        let now = self.dict_filter();
         let mut codes: Vec<Option<String>> = vec![None];
-        let mut named: Vec<(String, String)> = dict_download::languages(&fits, from)
+        let mut named: Vec<(String, String)> = dict_download::languages(&dict_download::list())
             .into_iter()
             .map(|c| (self.list_language(&c), c))
             .collect();
@@ -650,13 +612,7 @@ impl SettingsTab {
             let me = Rc::clone(self);
             b.connect_toggled(move |b| {
                 if b.is_active() && !chosen {
-                    let (mut f, mut w) = me.dict_filter();
-                    if from {
-                        f = code.clone();
-                    } else {
-                        w = code.clone();
-                    }
-                    me.dict_filter.replace(Some((f, w)));
+                    me.dict_filter.replace(Some(code.clone()));
                     {
                         let mut stack = me.stack.borrow_mut();
                         stack.pop();
@@ -682,7 +638,7 @@ impl SettingsTab {
             ] {
                 let me = Rc::clone(self);
                 button.connect_clicked(move |_| {
-                    if let Some(Screen::DictLang { page, .. }) = me.stack.borrow_mut().last_mut() {
+                    if let Some(Screen::DictLang { page }) = me.stack.borrow_mut().last_mut() {
                         *page = to;
                     }
                     me.redraw();
