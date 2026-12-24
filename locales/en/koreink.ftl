@@ -1686,3 +1686,18 @@ shell-keyboard-not-saved = The keyboard settings could not be saved.
 shell-lang-heb = Hebrew
 # Language name, on the dictionary download list and keyboard languages.
 shell-lang-ukr = Ukrainian
+# Recents: its title.
+shell-recents-title = Open Apps
+# Recents: close the list, for screen readers.
+shell-recents-close = Close the List of Open Apps
+# Recents with no app open.
+shell-recents-none = No apps are open.
+# Recents: apps left off the list. { $count } is a number.
+shell-recents-more = { $count ->
+    [one] And 1 more
+   *[other] And { $count } more
+}
+# Recents row, for screen readers. { $name } is the window's title.
+shell-recents-open = Go to { $name }
+# Recents close button, for screen readers. { $name } is the window's title.
+shell-recents-close-app = Close { $name }

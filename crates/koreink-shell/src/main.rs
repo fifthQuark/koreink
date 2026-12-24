@@ -177,7 +177,13 @@ fn run_shell(
         let ui = running.ui();
         let after = std::time::Duration::from_secs(3 * (u64::try_from(i).unwrap_or(0) + 1));
         let text = text.clone();
+        let shell = running.clone();
         glib::timeout_add_local_once(after, move || {
+            // `ask:ACTION` is a gesture's action, such as `ask:recents`, for the simulator.
+            if let Some(action) = name.strip_prefix("ask:") {
+                shell.ask(action);
+                return;
+            }
             if !ui.press(&name, typed.as_deref()) {
                 eprintln!("{}", tr!(text, "shell-no-control", name = name.as_str()));
             }

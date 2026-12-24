@@ -61,6 +61,8 @@ pub struct Shell {
     keyboard: Rc<crate::keyboards::Runner>,
     /// The Screen panel (docs/10).
     screen: Rc<crate::screen_panel::ScreenPanel>,
+    /// Recents (docs/04).
+    recents: Rc<crate::recents::Recents>,
     state: RefCell<State>,
     settings: Cell<Settings>,
     settings_path: Option<PathBuf>,
@@ -131,6 +133,7 @@ impl Shell {
         let sleep = crate::sleep::Sleep::new(app, text.clone(), ui.clone());
         let low = crate::battery::LowBattery::new(app, text.clone(), ui.clone());
         let screen = crate::screen_panel::ScreenPanel::new(app, text.clone(), ui.clone());
+        let recents = crate::recents::Recents::new(app, text.clone(), ui.clone());
         let shell = Rc::new(Shell {
             app: app.clone(),
             text,
@@ -146,6 +149,7 @@ impl Shell {
             light_before: Cell::new(40),
             keyboard: crate::keyboards::Runner::new(),
             screen,
+            recents,
             state: RefCell::new(State::default()),
             settings: Cell::new(saved),
             settings_path,
@@ -279,6 +283,11 @@ impl Shell {
         self.home.window()
     }
 
+    /// Do what a gesture's action asks, as if the compositor had sent it (for the simulator).
+    pub fn ask(self: &Rc<Self>, action: &str) {
+        self.event(Event::Ask(action.to_owned()));
+    }
+
     /// The components context, for checks.
     pub fn ui(&self) -> Ui {
         self.ui.borrow().clone()
@@ -315,6 +324,7 @@ impl Shell {
                     }
                 }
                 self.screen.update(&s);
+                self.recents.update(&s);
                 self.home.settings().set_page_buttons(&s.buttons);
                 self.keyboard
                     .set_devices(&s.buttons.devices, &s.buttons.built_in);
@@ -326,11 +336,14 @@ impl Shell {
                     }
                 }
             }
-            // Recents is a page that comes later in M4.
             Event::Reading { path, app_id } => crate::reading::reported(path, app_id),
             Event::Button { device, code } => self.home.settings().button_pressed(&device, code),
             Event::Ask(action) => match action.as_str() {
                 "quick-settings" => self.set_open(!self.open.get()),
+                "recents" => {
+                    self.set_open(false);
+                    self.recents.toggle();
+                }
                 "screen-panel" => {
                     self.set_open(false);
                     self.screen.toggle();
@@ -368,6 +381,7 @@ impl Shell {
         self.sleep.set_ui(ui.clone());
         self.low.set_ui(ui.clone());
         self.screen.set_ui(ui.clone());
+        self.recents.set_ui(ui.clone());
         self.home.set_ui(ui);
     }
 

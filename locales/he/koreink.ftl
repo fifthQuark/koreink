@@ -794,3 +794,12 @@ shell-keyboard-try-hint = כל מה שרוצים
 shell-keyboard-not-saved = לא ניתן היה לשמור את הגדרות המקלדת.
 shell-lang-heb = עברית
 shell-lang-ukr = אוקראינית
+shell-recents-title = אפליקציות פתוחות
+shell-recents-close = סגירת רשימת האפליקציות הפתוחות
+shell-recents-none = אין אפליקציות פתוחות.
+shell-recents-more = { $count ->
+    [one] ועוד אחת
+   *[other] ועוד { $count }
+}
+shell-recents-open = מעבר אל { $name }
+shell-recents-close-app = סגירת { $name }

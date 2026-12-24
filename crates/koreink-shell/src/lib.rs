@@ -20,6 +20,7 @@ pub mod light;
 pub mod osk;
 pub mod power;
 pub mod reading;
+pub mod recents;
 pub mod sample;
 pub mod screen_panel;
 pub mod settings;

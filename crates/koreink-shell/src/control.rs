@@ -60,6 +60,8 @@ pub struct State {
     pub focused_app: Option<String>,
     /// The title of the window in front, if any.
     pub focused_title: Option<String>,
+    /// Every window, in the compositor's order.
+    pub windows: Vec<Window>,
     /// No touch, keys or pen for 5 minutes.
     pub idle: bool,
     /// The cover: `Some(true)` closed, `Some(false)` open, `None` when there is no cover sensor.
@@ -74,6 +76,17 @@ pub struct State {
     pub clean_every: u32,
     /// Page turn buttons (docs/04).
     pub buttons: PageButtons,
+}
+
+/// One window.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Window {
+    /// Its app.
+    pub app_id: String,
+    /// Its title.
+    pub title: String,
+    /// In front.
+    pub focused: bool,
 }
 
 /// What the compositor reports about page turn buttons.
@@ -240,6 +253,24 @@ impl State {
                 .unwrap_or_default(),
             focused_app,
             focused_title,
+            windows: v
+                .get("windows")
+                .and_then(Value::as_array)
+                .map(|ws| {
+                    ws.iter()
+                        .take(64)
+                        .map(|w| {
+                            let f =
+                                |k: &str| w.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
+                            Window {
+                                app_id: f("app_id"),
+                                title: f("title"),
+                                focused: w.get("focused").and_then(Value::as_bool) == Some(true),
+                            }
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             idle: v.get("idle").and_then(Value::as_bool).unwrap_or(false),
             cover: match v.get("cover").and_then(Value::as_str) {
                 Some("closed") => Some(true),
@@ -469,6 +500,8 @@ mod tests {
         assert_eq!(s.levels, vec![0.03, 0.5, 0.8]);
         assert_eq!(s.focused_app.as_deref(), Some("koreader"));
         assert_eq!(s.focused_title.as_deref(), Some("Book"));
+        assert_eq!(s.windows.len(), 2);
+        assert_eq!(s.windows[0].app_id, "org.a");
         assert_eq!((s.tone.as_str(), s.strength, s.contrast), ("vivid", 70, 40));
         assert_eq!(s.clean_every, 12);
         assert!(!s.buttons.any());
