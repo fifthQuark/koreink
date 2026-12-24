@@ -137,6 +137,9 @@ pub enum Why {
     Cover,
 }
 
+/// What is told about going to sleep and waking.
+type Changed = Rc<dyn Fn(bool)>;
+
 /// The sleep screen and its state.
 pub struct Sleep {
     text: Rc<Text>,
@@ -152,6 +155,8 @@ pub struct Sleep {
     ui: RefCell<Ui>,
     /// logind's word that the device woke, kept while the shell runs.
     resumed: RefCell<Option<gio::SignalSubscription>>,
+    /// Told true when the device goes to sleep and false when it wakes, such as for the light.
+    changed: RefCell<Option<Changed>>,
 }
 
 impl std::fmt::Debug for Sleep {
@@ -198,6 +203,7 @@ impl Sleep {
             _inhibit: inhibit,
             ui: RefCell::new(ui),
             resumed: RefCell::new(None),
+            changed: RefCell::new(None),
         });
         if let Some(c) = &sleep.logind {
             let weak = Rc::downgrade(&sleep);
@@ -223,6 +229,18 @@ impl Sleep {
     /// Use these components from now on.
     pub fn set_ui(&self, ui: Ui) {
         *self.ui.borrow_mut() = ui;
+    }
+
+    /// Call `f` with true on going to sleep and false on waking.
+    pub fn on_change(&self, f: Rc<dyn Fn(bool)>) {
+        self.changed.replace(Some(f));
+    }
+
+    fn tell(&self, asleep: bool) {
+        let f = self.changed.borrow().clone();
+        if let Some(f) = f {
+            f(asleep);
+        }
     }
 
     /// True while the sleep screen shows.
@@ -274,6 +292,7 @@ impl Sleep {
         }
         self.window.set_child(Some(&content));
         self.window.present();
+        self.tell(true);
         // The picture is drawn once, cleanly, before the device stops.
         crate::shell::send(&self.text, &serde_json::json!({ "cmd": "refresh" })); // text-check: not for people (control socket)
         if let Some(c) = self.logind.clone() {
@@ -292,6 +311,7 @@ impl Sleep {
             self.woke_at.set(Some(std::time::Instant::now()));
             self.window.set_visible(false);
             self.window.set_child(None::<&gtk4::Widget>);
+            self.tell(false);
         }
     }
 }

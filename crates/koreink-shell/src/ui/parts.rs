@@ -338,6 +338,46 @@ impl Ui {
         row
     }
 
+    /// [`Ui::slider_row`] that calls `changed` with the new percent as the finger moves, and
+    /// keeps its number beside it up to date.
+    pub fn live_slider_row(
+        &self,
+        icon: &str,
+        name: &str,
+        percent: u8,
+        changed: impl Fn(u8) + 'static,
+    ) -> gtk4::Box {
+        let row = self.slider_row(icon, name, percent);
+        let mut scale = None;
+        let mut value = None;
+        let mut c = row.first_child();
+        while let Some(w) = c {
+            if let Some(s) = w.downcast_ref::<gtk4::Scale>() {
+                scale = Some(s.clone());
+            } else if let Some(l) = w.downcast_ref::<gtk4::Label>() {
+                value = Some(l.clone());
+            }
+            c = w.next_sibling();
+        }
+        if let Some(s) = scale {
+            let text = self.text.clone();
+            s.connect_value_changed(move |s| {
+                // The range is 0 to 100.
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "0 to 100"
+                )]
+                let p = s.value().round().clamp(0.0, 100.0) as u8;
+                if let Some(v) = &value {
+                    v.set_text(&tr!(text, "shell-percent", value = p));
+                }
+                changed(p);
+            });
+        }
+        row
+    }
+
     /// A stepper row: name, minus, value, plus.
     pub fn stepper_row(&self, name: &str, value: &str) -> gtk4::Box {
         let row = hbox(self.tokens.gap as i32);

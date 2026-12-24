@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use gtk4::prelude::*;
-use gtk4::{gdk, glib};
+use gtk4::{gdk, gio, glib};
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use koreink_text::{Text, tr};
 use serde_json::json;
@@ -58,6 +58,12 @@ pub struct Shell {
     settings: Cell<Settings>,
     settings_path: Option<PathBuf>,
     open: Cell<bool>,
+    /// The front light, when the device has one.
+    light: Option<crate::light::Lights>,
+    level: Cell<crate::light::Level>,
+    logind: Option<gio::DBusConnection>,
+    /// Saving the light waits until the finger stops for a moment.
+    light_save: RefCell<Option<glib::SourceId>>,
 }
 
 impl Shell {
@@ -100,6 +106,20 @@ impl Shell {
             "koreink-quick-settings",
         );
         quick.set_keyboard_mode(KeyboardMode::OnDemand);
+        let warm = settings_path
+            .as_deref()
+            .and_then(|p| settings::text_value(p, "warm_light"));
+        let light = crate::light::lights(&crate::light::backlight_dir(), warm.as_deref());
+        let logind = light
+            .as_ref()
+            .and_then(|_| gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE).ok());
+        let level = light.as_ref().map_or(
+            crate::light::Level {
+                light: 0,
+                warmth: 50,
+            },
+            crate::light::Lights::level,
+        );
         let home = Home::new(app, ui.clone());
         let sleep = crate::sleep::Sleep::new(app, text.clone(), ui.clone());
         let shell = Rc::new(Shell {
@@ -117,7 +137,27 @@ impl Shell {
             settings: Cell::new(saved),
             settings_path,
             open: Cell::new(false),
+            light,
+            level: Cell::new(level),
+            logind,
+            light_save: RefCell::new(None),
         });
+        shell.restore_light();
+        // The front light goes off while the device sleeps, and comes back as it was.
+        let weak = Rc::downgrade(&shell);
+        shell.sleep.on_change(Rc::new(move |asleep| {
+            if let Some(s) = weak.upgrade()
+                && let Some(lights) = &s.light
+            {
+                let level = s.level.get();
+                let shown = if asleep {
+                    crate::light::Level { light: 0, ..level }
+                } else {
+                    level
+                };
+                lights.set(shown, s.logind.as_ref());
+            }
+        }));
         shell.restyle();
         // The compositor asks to sleep after the time in Settings; it keeps no settings.
         send(&shell.text, &crate::sleep::settings().command());
@@ -289,7 +329,13 @@ impl Shell {
             )
         });
         let battery = power::battery(&power::supply_dir()).map(|b| b.percent);
-        let button = ui.bar(time.as_deref(), &[], battery, self.open.get());
+        // The front light shows when it is on (docs/10, "Top bar settings": When on).
+        let icons: Vec<&str> = if self.light.is_some() && self.level.get().light > 0 {
+            vec!["sun"]
+        } else {
+            Vec::new()
+        };
+        let button = ui.bar(time.as_deref(), &icons, battery, self.open.get());
         let weak = Rc::downgrade(self);
         button.connect_clicked(move |_| {
             if let Some(s) = weak.upgrade() {
@@ -373,6 +419,39 @@ impl Shell {
             actions.append(&b);
         }
         col.append(&actions);
+        if let Some(lights) = &self.light {
+            // At the bottom, near the thumb (docs/10, "Quick settings panel").
+            let level = self.level.get();
+            let sliders = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            sliders.add_css_class("ki-group");
+            let weak = Rc::downgrade(self);
+            sliders.append(&ui.live_slider_row(
+                "sun",
+                &tr!(t, "shell-front-light"),
+                level.light,
+                move |p| {
+                    if let Some(s) = weak.upgrade() {
+                        let l = s.level.get();
+                        s.set_light(crate::light::Level { light: p, ..l });
+                    }
+                },
+            ));
+            if lights.warm.is_some() {
+                let weak = Rc::downgrade(self);
+                sliders.append(&ui.live_slider_row(
+                    "sun-horizon",
+                    &tr!(t, "shell-warmth"),
+                    level.warmth,
+                    move |p| {
+                        if let Some(s) = weak.upgrade() {
+                            let l = s.level.get();
+                            s.set_light(crate::light::Level { warmth: p, ..l });
+                        }
+                    },
+                ));
+            }
+            col.append(&sliders);
+        }
         let sheet = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         sheet.add_css_class("ki-sheet");
         sheet.append(&col);
@@ -433,6 +512,62 @@ impl Shell {
             row.append(&b);
         }
         Some(row)
+    }
+
+    /// Set the front light, then save it once the finger stops for a moment.
+    fn set_light(self: &Rc<Self>, level: crate::light::Level) {
+        let Some(lights) = &self.light else { return };
+        let was_on = self.level.get().light > 0;
+        self.level.set(level);
+        lights.set(level, self.logind.as_ref());
+        if was_on != (level.light > 0) {
+            self.draw_bar();
+        }
+        if let Some(id) = self.light_save.borrow_mut().take() {
+            id.remove();
+        }
+        let weak = Rc::downgrade(self);
+        let id = glib::timeout_add_local_once(std::time::Duration::from_millis(800), move || {
+            if let Some(s) = weak.upgrade() {
+                s.light_save.borrow_mut().take();
+                s.save_light();
+            }
+        });
+        self.light_save.replace(Some(id));
+    }
+
+    fn save_light(&self) {
+        let Some(p) = &self.settings_path else { return };
+        let l = self.level.get();
+        for (key, v) in [("light", l.light), ("warmth", l.warmth)] {
+            if let Err(e) = settings::save_text_value(p, key, &v.to_string()) {
+                eprintln!(
+                    "{}",
+                    tr!(self.text, "shell-not-saved", reason = e.to_string())
+                );
+            }
+        }
+    }
+
+    /// The light as it was last chosen, since the device may start with it off or full.
+    fn restore_light(self: &Rc<Self>) {
+        let (Some(lights), Some(p)) = (&self.light, &self.settings_path) else {
+            return;
+        };
+        let number = |key: &str| {
+            settings::text_value(p, key)
+                .and_then(|v| v.trim().parse::<u8>().ok())
+                .map(|v| v.min(100))
+        };
+        let now = self.level.get();
+        let level = crate::light::Level {
+            light: number("light").unwrap_or(now.light),
+            warmth: number("warmth").unwrap_or(now.warmth),
+        };
+        if level != now {
+            self.level.set(level);
+            lights.set(level, self.logind.as_ref());
+        }
     }
 
     /// A tile was tapped: it was `on` when drawn.

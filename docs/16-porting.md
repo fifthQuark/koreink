@@ -97,6 +97,10 @@ Put this list in the porting guide:
 8. Follow the light or dark setting, and put text in message files (`docs/15`).
 9. To close, exit. There is no vendor interface to start again.
 
+A device with a warm and a white front light names the warm one in its default shell settings, `warm_light = "<name>"`,
+where `<name>` is its folder in `/sys/class/backlight`. Without it, every light follows the Front Light slider alone and
+there is no Warmth slider.
+
 Developers test on a computer with `./scripts/run-sim.sh cfa -- ./myapp`, which shows the app as each kind of screen would.
 
 ## Helping other projects

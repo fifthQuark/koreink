@@ -163,6 +163,12 @@ See `docs/07`.
 
 **D63. Fonts, 2026-12-24.** Settings > Fonts (docs/15) is built: Kore Ink's font, bold and text size (Small 90%, Normal, Large 115%, Larger 130%), and the font for books and articles with bold and "Offer this font to readers", with the readers listed as using it or their own setting. The lists show only installed fonts from docs/15, plus one chosen that is not in them. The offered font reaches the built-in reader through `theme.json`; a font chosen in the reader's menu still wins, and bold makes the reader's thickness steps start from bold. First start's font now sets this same font, so the two never disagree. Not yet: telling other apps through the settings portal (no portal exists yet, as for dark mode), "Add a font from a file", and "Other scripts". At Large and Larger, and in OpenDyslexic, the text size choices go under their label and the Fonts page leaves out the book sample, so the page still fits.
 
+**D67. The front light, 2026-12-24.** Choices made without the owner, so they can be changed.
+- Quick settings ends with Front Light and, where the device has a warm light, Warmth (docs/10). The lights are the kernel's `backlight` class, set through logind's `SetBrightness`, so the shell needs no special rights. Which light is warm is the setting `warm_light`, which a device's defaults give (docs/16), since code may not name devices.
+- People see 0 to 100. The raw value follows a square curve, so the dim end, where eyes notice most, has more steps. Warmth shares the light: at 50 both lights are as bright as the light, toward 0 only white, toward 100 only warm.
+- The light and warmth are kept in `shell.toml` and set again when the shell starts. The light goes off while the device sleeps and comes back as it was.
+- The bar shows a sun while the light is on, as Top bar settings' "When on" would. Top bar settings themselves, and the `light` gestures, are not built yet.
+
 **D66. The owner's first look at the pictures, 2026-12-24.**
 - Version 1 ships English and Hebrew only, the languages the owner can check. The Japanese files are taken out of both apps (they are in the history). The two test languages stay, in development builds only.
 - Names of things are in Title Case in English (docs/10, "Rules for every page"). Hebrew calls an author סופר.

@@ -12,6 +12,7 @@ pub mod launch;
 pub mod library;
 pub mod library_prefs;
 pub mod licenses;
+pub mod light;
 pub mod osk;
 pub mod power;
 pub mod reading;
