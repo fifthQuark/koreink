@@ -369,6 +369,11 @@
 {
 "id": "MIT",
 "name": "MIT License",
+"text": "MIT License\n\nCopyright (c) 2017 - 2018  Guillaume Endignoux\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
+},
+{
+"id": "MIT",
+"name": "MIT License",
 "text": "MIT License\n\nCopyright (c) 2017 Victor Berger and Victoria Brekenfeld\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
 },
 {
@@ -379,7 +384,17 @@
 {
 "id": "MIT",
 "name": "MIT License",
+"text": "MIT License\n\nCopyright (c) 2017 crc-rs Developers\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
+},
+{
+"id": "MIT",
+"name": "MIT License",
 "text": "MIT License\n\nCopyright (c) 2018 Sam Rijs, Alex Crichton and contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
+},
+{
+"id": "MIT",
+"name": "MIT License",
+"text": "MIT License\n\nCopyright (c) 2019 Akhil Velagapudi\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
 },
 {
 "id": "MIT",
@@ -570,7 +585,7 @@
 "site": "https://github.com/oyvindln/adler2",
 "about": "A simple clean-room implementation of the Adler-32 checksum",
 "texts": [
-94
+97
 ]
 },
 {
@@ -590,7 +605,7 @@
 "site": "https://github.com/rust-mobile/android-activity",
 "about": "Glue for building Rust applications on Android with NativeActivity or GameActivity",
 "texts": [
-90
+93
 ]
 },
 {
@@ -600,7 +615,7 @@
 "site": "https://github.com/nical/android_system_properties",
 "about": "Minimal Android system properties wrapper",
 "texts": [
-97
+100
 ]
 },
 {
@@ -610,7 +625,7 @@
 "site": "https://github.com/danieldulaney/appendlist",
 "about": "An append-only list that preserves references to its elements",
 "texts": [
-91
+94
 ]
 },
 {
@@ -641,7 +656,7 @@
 "about": "A synchronization primitive for task wakeup",
 "texts": [
 8,
-94
+97
 ]
 },
 {
@@ -701,7 +716,7 @@
 "site": "https://github.com/madsmtm/objc2",
 "about": "Apple's C language extension of blocks",
 "texts": [
-83
+86
 ]
 },
 {
@@ -721,7 +736,7 @@
 "site": "https://github.com/Lokathor/bytemuck",
 "about": "A crate for mucking around with piles of bytes.",
 "texts": [
-76
+79
 ]
 },
 {
@@ -731,7 +746,17 @@
 "site": "https://github.com/Lokathor/bytemuck",
 "about": "derive proc-macros for `bytemuck`",
 "texts": [
-76
+79
+]
+},
+{
+"name": "byteorder",
+"version": "1.5.1",
+"license": "Unlicense OR MIT",
+"site": "https://github.com/BurntSushi/byteorder",
+"about": "Library for reading/writing numbers in big-endian and little-endian.",
+"texts": [
+104
 ]
 },
 {
@@ -741,7 +766,7 @@
 "site": "https://github.com/gtk-rs/gtk-rs-core",
 "about": "Rust bindings for the Cairo library",
 "texts": [
-96
+99
 ]
 },
 {
@@ -751,7 +776,7 @@
 "site": "https://github.com/gtk-rs/gtk-rs-core",
 "about": "FFI bindings to libcairo",
 "texts": [
-96
+99
 ]
 },
 {
@@ -822,7 +847,7 @@
 "about": "A tiny utility to help save you a lot of effort with long winded `#[cfg()]` checks.",
 "texts": [
 7,
-78
+81
 ]
 },
 {
@@ -842,7 +867,7 @@
 "site": "https://github.com/smol-rs/concurrent-queue",
 "about": "Concurrent multi-producer multi-consumer queue",
 "texts": [
-94
+97
 ]
 },
 {
@@ -896,13 +921,33 @@
 ]
 },
 {
+"name": "crc",
+"version": "3.4.0",
+"license": "MIT OR Apache-2.0",
+"site": "https://github.com/mrhooray/crc-rs.git",
+"about": "Rust implementation of CRC with support of various standards",
+"texts": [
+76
+]
+},
+{
+"name": "crc-catalog",
+"version": "2.5.0",
+"license": "MIT OR Apache-2.0",
+"site": "https://github.com/akhilles/crc-catalog.git",
+"about": "Catalog of CRC algorithms (generated from http://reveng.sourceforge.net/crc-catalogue) expressed as simple Rust structs.",
+"texts": [
+78
+]
+},
+{
 "name": "crc32fast",
 "version": "1.5.6",
 "license": "MIT OR Apache-2.0",
 "site": "https://github.com/srijs/rust-crc32fast",
 "about": "Fast, SIMD-accelerated CRC32 (IEEE) checksum computation",
 "texts": [
-75
+77
 ]
 },
 {
@@ -912,7 +957,7 @@
 "site": "https://github.com/crossbeam-rs/crossbeam",
 "about": "Utilities for concurrent programming",
 "texts": [
-104
+107
 ]
 },
 {
@@ -972,7 +1017,7 @@
 "site": "http://github.com/SSheldon/rust-dispatch",
 "about": "Rust wrapper for Apple's Grand Central Dispatch.",
 "texts": [
-83
+86
 ]
 },
 {
@@ -982,7 +1027,7 @@
 "site": "https://github.com/yaahc/displaydoc",
 "about": "A derive macro for implementing the display Trait via a doc comment and string interpolation",
 "texts": [
-94
+97
 ]
 },
 {
@@ -1013,7 +1058,7 @@
 "about": "Types for handling UI scaling",
 "texts": [
 4,
-83
+86
 ]
 },
 {
@@ -1023,7 +1068,7 @@
 "site": "https://github.com/Smithay/drm-rs",
 "about": "Safe, low-level bindings to the Direct Rendering Manager API",
 "texts": [
-94
+97
 ]
 },
 {
@@ -1033,7 +1078,7 @@
 "site": "https://github.com/Smithay/drm-rs",
 "about": "Safe, low-level bindings to the Direct Rendering Manager API",
 "texts": [
-94
+97
 ]
 },
 {
@@ -1043,7 +1088,7 @@
 "site": "https://github.com/danielzfranklin/drm-fourcc-rs",
 "about": "Provides an enum with every valid Direct Rendering Manager (DRM) format fourcc",
 "texts": [
-83
+86
 ]
 },
 {
@@ -1053,7 +1098,7 @@
 "site": "https://github.com/Smithay/drm-rs",
 "about": "Bindings to the Direct Rendering Manager API",
 "texts": [
-94
+97
 ]
 },
 {
@@ -1103,7 +1148,7 @@
 "site": "https://github.com/smol-rs/fastrand",
 "about": "A simple and fast random number generator",
 "texts": [
-94
+97
 ]
 },
 {
@@ -1113,7 +1158,7 @@
 "site": "https://github.com/image-rs/fdeflate",
 "about": "Fast specialized deflate implementation",
 "texts": [
-88
+91
 ]
 },
 {
@@ -1124,6 +1169,16 @@
 "about": "Safe pointer-to-member implementation",
 "texts": [
 72
+]
+},
+{
+"name": "filetime",
+"version": "0.2.30",
+"license": "MIT OR Apache-2.0",
+"site": "https://github.com/alexcrichton/filetime",
+"about": "Platform-agnostic accessors of timestamps in File metadata",
+"texts": [
+12
 ]
 },
 {
@@ -1163,7 +1218,7 @@
 "site": "https://github.com/projectfluent/fluent-langneg-rs",
 "about": "A library for language and locale negotiation.",
 "texts": [
-83
+86
 ]
 },
 {
@@ -1183,7 +1238,7 @@
 "site": "https://github.com/orlp/foldhash",
 "about": "A fast, non-cryptographic, minimally DoS-resistant hashing algorithm.",
 "texts": [
-111
+114
 ]
 },
 {
@@ -1293,7 +1348,7 @@
 "site": "https://github.com/gtk-rs/gtk-rs-core",
 "about": "Rust bindings for the GdkPixbuf library",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1303,7 +1358,7 @@
 "site": "https://github.com/gtk-rs/gtk-rs-core",
 "about": "FFI bindings to libgdk_pixbuf-2.0",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1313,7 +1368,7 @@
 "site": "https://github.com/gtk-rs/gtk4-rs",
 "about": "Rust bindings of the GDK 4 library",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1323,7 +1378,7 @@
 "site": "https://github.com/gtk-rs/gtk4-rs",
 "about": "FFI bindings of GDK 4",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1333,7 +1388,7 @@
 "site": "https://github.com/fizyk20/generic-array.git",
 "about": "Generic types implementing functionality of arrays",
 "texts": [
-107
+110
 ]
 },
 {
@@ -1373,7 +1428,7 @@
 "site": "https://github.com/gtk-rs/gtk-rs-core",
 "about": "Rust bindings for the Gio library",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1383,7 +1438,7 @@
 "site": "https://github.com/gtk-rs/gtk-rs-core",
 "about": "FFI bindings to libgio-2.0",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1413,7 +1468,7 @@
 "site": "https://github.com/gtk-rs/gtk-rs-core",
 "about": "Rust bindings for the GLib library",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1423,7 +1478,7 @@
 "site": "https://github.com/gtk-rs/gtk-rs-core",
 "about": "Rust bindings for the GLib library, proc macros crate",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1433,7 +1488,7 @@
 "site": "https://github.com/gtk-rs/gtk-rs-core",
 "about": "FFI bindings to libglib-2.0",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1443,7 +1498,7 @@
 "site": "https://github.com/gtk-rs/gtk-rs-core",
 "about": "FFI bindings to libgobject-2.0",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1453,7 +1508,7 @@
 "site": "https://github.com/gtk-rs/gtk-rs-core",
 "about": "Rust bindings for the Graphene library",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1463,7 +1518,7 @@
 "site": "https://github.com/gtk-rs/gtk-rs-core",
 "about": "FFI bindings to libgraphene-1.0",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1473,7 +1528,7 @@
 "site": "https://github.com/gtk-rs/gtk4-rs",
 "about": "Rust bindings of the GSK 4 library",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1483,7 +1538,7 @@
 "site": "https://github.com/gtk-rs/gtk4-rs",
 "about": "FFI bindings of GSK 4",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1493,7 +1548,7 @@
 "site": "https://github.com/gtk-rs/gtk4-rs",
 "about": "Rust bindings of the GTK 4 library",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1503,7 +1558,7 @@
 "site": "https://github.com/pentamassiv/gtk4-layer-shell-gir/tree/main/gtk4-layer-shell",
 "about": "Safe gir-generated wrapper for gtk4-layer-shell",
 "texts": [
-83
+86
 ]
 },
 {
@@ -1513,7 +1568,7 @@
 "site": "https://github.com/pentamassiv/gtk4-layer-shell-gir/tree/main/gtk4-layer-shell-sys",
 "about": "Unsafe gir-generated FFI bindings for gtk4-layer-shell",
 "texts": [
-83
+86
 ]
 },
 {
@@ -1523,7 +1578,7 @@
 "site": "https://github.com/gtk-rs/gtk4-rs",
 "about": "Macros helpers for GTK 4 bindings",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1533,7 +1588,7 @@
 "site": "https://github.com/gtk-rs/gtk4-rs",
 "about": "FFI bindings of GTK 4",
 "texts": [
-96
+99
 ]
 },
 {
@@ -1573,7 +1628,7 @@
 "site": "https://github.com/hermit-os/hermit-rs",
 "about": "Hermit system calls definitions.",
 "texts": [
-94
+97
 ]
 },
 {
@@ -1583,7 +1638,7 @@
 "site": "https://github.com/hermit-os/hermit-rs",
 "about": "Hermit system calls definitions.",
 "texts": [
-94
+97
 ]
 },
 {
@@ -1603,7 +1658,7 @@
 "site": "https://github.com/Drakulix/input.rs",
 "about": "libinput bindings for rust",
 "texts": [
-74
+75
 ]
 },
 {
@@ -1613,7 +1668,7 @@
 "site": "https://github.com/Drakulix/input.rs/tree/master/input-sys",
 "about": "Bindgen generated unsafe libinput wrapper",
 "texts": [
-74
+75
 ]
 },
 {
@@ -1633,7 +1688,7 @@
 "site": "https://github.com/zbraniecki/pluralrules",
 "about": "Unicode Plural Rules categorizer for numeric input.",
 "texts": [
-83
+86
 ]
 },
 {
@@ -1643,7 +1698,7 @@
 "site": "https://github.com/sunfishcode/io-lifetimes",
 "about": "A low-level I/O ownership and borrowing library",
 "texts": [
-94
+97
 ]
 },
 {
@@ -1653,7 +1708,7 @@
 "site": "https://github.com/dtolnay/itoa",
 "about": "Fast integer primitive to string conversion",
 "texts": [
-94
+97
 ]
 },
 {
@@ -1663,7 +1718,7 @@
 "site": "https://github.com/jni-rs/jni-rs",
 "about": "Rust bindings to the JNI",
 "texts": [
-83
+86
 ]
 },
 {
@@ -1673,7 +1728,7 @@
 "site": "https://github.com/jni-rs/jni-rs",
 "about": "Procedural macros for the jni crate",
 "texts": [
-83
+86
 ]
 },
 {
@@ -1703,7 +1758,7 @@
 "site": "https://github.com/jni-rs/jni-sys",
 "about": "Macros for jni-sys crate",
 "texts": [
-83
+86
 ]
 },
 {
@@ -1763,7 +1818,7 @@
 "site": "https://gitlab.redox-os.org/redox-os/libredox.git",
 "about": "Redox stable ABI",
 "texts": [
-80
+83
 ]
 },
 {
@@ -1773,7 +1828,7 @@
 "site": "https://github.com/PolyMeilex/libseat-rs",
 "about": "Safe libseat bindings",
 "texts": [
-83
+86
 ]
 },
 {
@@ -1783,7 +1838,7 @@
 "site": "https://github.com/PolyMeilex/libseat-rs",
 "about": "libseat bindings",
 "texts": [
-83
+86
 ]
 },
 {
@@ -1823,7 +1878,7 @@
 "site": "https://github.com/sunfishcode/linux-raw-sys",
 "about": "Generated bindings for Linux's userspace API",
 "texts": [
-94
+97
 ]
 },
 {
@@ -1833,7 +1888,7 @@
 "site": "https://github.com/sunfishcode/linux-raw-sys",
 "about": "Generated bindings for Linux's userspace API",
 "texts": [
-94
+97
 ]
 },
 {
@@ -1843,7 +1898,7 @@
 "site": "https://github.com/sunfishcode/linux-raw-sys",
 "about": "Generated bindings for Linux's userspace API",
 "texts": [
-94
+97
 ]
 },
 {
@@ -1857,13 +1912,23 @@
 ]
 },
 {
+"name": "lzma-rs",
+"version": "0.3.0",
+"license": "MIT",
+"site": "https://github.com/gendx/lzma-rs",
+"about": "A codec for LZMA, LZMA2 and XZ written in pure Rust",
+"texts": [
+73
+]
+},
+{
 "name": "memchr",
 "version": "2.8.4",
 "license": "Unlicense OR MIT",
 "site": "https://github.com/BurntSushi/memchr",
 "about": "Provides extremely fast (uses SIMD on x86_64, aarch64 and wasm32) routines for\n1, 2 or 3 byte search and single substring search.",
 "texts": [
-101
+104
 ]
 },
 {
@@ -1893,8 +1958,8 @@
 "site": "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide",
 "about": "DEFLATE compression and decompression library rewritten in Rust based on miniz",
 "texts": [
-86,
-87
+89,
+90
 ]
 },
 {
@@ -1904,8 +1969,8 @@
 "site": "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide",
 "about": "DEFLATE compression and decompression library rewritten in Rust based on miniz",
 "texts": [
-86,
-87
+89,
+90
 ]
 },
 {
@@ -1915,7 +1980,7 @@
 "site": "https://github.com/rust-mobile/ndk",
 "about": "Safe Rust bindings to the Android NDK",
 "texts": [
-83
+86
 ]
 },
 {
@@ -1925,7 +1990,7 @@
 "site": "https://github.com/rust-windowing/android-ndk-rs",
 "about": "Handles for accessing Android APIs",
 "texts": [
-83
+86
 ]
 },
 {
@@ -1935,7 +2000,7 @@
 "site": "https://github.com/rust-mobile/ndk",
 "about": "FFI bindings for the Android NDK",
 "texts": [
-83
+86
 ]
 },
 {
@@ -1955,7 +2020,7 @@
 "site": "https://github.com/illicitonion/num_enum",
 "about": "Procedural macros to make inter-operation between primitives and enums easier.",
 "texts": [
-94
+97
 ]
 },
 {
@@ -1965,7 +2030,7 @@
 "site": "https://github.com/illicitonion/num_enum",
 "about": "Internal implementation details for ::num_enum (Procedural macros to make inter-operation between primitives and enums easier)",
 "texts": [
-94
+97
 ]
 },
 {
@@ -1975,7 +2040,7 @@
 "site": "https://github.com/madsmtm/objc2",
 "about": "Raw bindings to the Objective-C runtime and ABI",
 "texts": [
-83
+86
 ]
 },
 {
@@ -1985,7 +2050,7 @@
 "site": "https://github.com/madsmtm/objc2",
 "about": "Objective-C interface and runtime bindings",
 "texts": [
-83
+86
 ]
 },
 {
@@ -1995,7 +2060,7 @@
 "site": "https://github.com/madsmtm/objc2",
 "about": "Bindings to the AppKit framework",
 "texts": [
-83
+86
 ]
 },
 {
@@ -2005,7 +2070,7 @@
 "site": "https://github.com/madsmtm/objc2",
 "about": "Objective-C type-encoding representation and parsing",
 "texts": [
-83
+86
 ]
 },
 {
@@ -2015,7 +2080,7 @@
 "site": "https://github.com/madsmtm/objc2",
 "about": "Bindings to the Foundation framework",
 "texts": [
-83
+86
 ]
 },
 {
@@ -2025,7 +2090,7 @@
 "site": "https://github.com/madsmtm/objc2",
 "about": "Bindings to the UIKit framework",
 "texts": [
-83
+86
 ]
 },
 {
@@ -2035,7 +2100,7 @@
 "site": "https://github.com/matklad/once_cell",
 "about": "Single assignment cells and lazy values.",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2045,7 +2110,7 @@
 "site": "https://gitlab.redox-os.org/redox-os/orbclient",
 "about": "The Orbital Client Library",
 "texts": [
-103
+106
 ]
 },
 {
@@ -2055,7 +2120,7 @@
 "site": "https://github.com/gtk-rs/gtk-rs-core",
 "about": "Rust bindings for the Pango library",
 "texts": [
-96
+99
 ]
 },
 {
@@ -2065,7 +2130,7 @@
 "site": "https://github.com/gtk-rs/gtk-rs-core",
 "about": "FFI bindings to libpango-1.0",
 "texts": [
-96
+99
 ]
 },
 {
@@ -2075,7 +2140,7 @@
 "site": "https://github.com/dtolnay/paste",
 "about": "Macros for all your token pasting needs",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2095,7 +2160,7 @@
 "site": "https://github.com/taiki-e/pin-project",
 "about": "A crate for safe and ergonomic pin-projection.",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2105,7 +2170,7 @@
 "site": "https://github.com/taiki-e/pin-project",
 "about": "Implementation detail of the `pin-project` crate.",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2115,7 +2180,7 @@
 "site": "https://github.com/taiki-e/pin-project-lite",
 "about": "A lightweight version of pin-project written with declarative macros.",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2125,7 +2190,7 @@
 "site": "https://github.com/cmeissl/pixman-rs",
 "about": "Pixman is a low-level software library for pixel manipulation, providing features such as image compositing and trapezoid rasterization.",
 "texts": [
-83
+86
 ]
 },
 {
@@ -2135,7 +2200,7 @@
 "site": "https://github.com/cmeissl/pixman-rs",
 "about": "Pixman is a low-level software library for pixel manipulation, providing features such as image compositing and trapezoid rasterization.",
 "texts": [
-83
+86
 ]
 },
 {
@@ -2175,7 +2240,7 @@
 "site": "https://github.com/smol-rs/polling",
 "about": "Portable interface to epoll, kqueue, event ports, and IOCP",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2195,7 +2260,7 @@
 "site": "https://github.com/bkchr/proc-macro-crate",
 "about": "Replacement for crate (macro_rules keyword) in proc-macros",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2215,7 +2280,7 @@
 "site": "https://github.com/dtolnay/proc-macro2",
 "about": "A substitute implementation of the compiler's `proc_macro` API to decouple token-based libraries from the procedural macro use case.",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2225,7 +2290,7 @@
 "site": "https://github.com/aclysma/profiling",
 "about": "This crate provides a very thin abstraction over other profiler crates.",
 "texts": [
-83
+86
 ]
 },
 {
@@ -2235,7 +2300,7 @@
 "site": "https://github.com/aclysma/profiling",
 "about": "This crate provides a very thin abstraction over other profiler crates.",
 "texts": [
-83
+86
 ]
 },
 {
@@ -2245,7 +2310,7 @@
 "site": "https://github.com/tafia/quick-xml",
 "about": "High performance xml reader and writer",
 "texts": [
-108
+111
 ]
 },
 {
@@ -2255,7 +2320,7 @@
 "site": "https://github.com/tafia/quick-xml",
 "about": "High performance xml reader and writer",
 "texts": [
-108
+111
 ]
 },
 {
@@ -2265,7 +2330,7 @@
 "site": "https://github.com/dtolnay/quote",
 "about": "Quasi-quoting macro quote!(...)",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2275,7 +2340,7 @@
 "site": "https://github.com/r-efi/r-efi",
 "about": "UEFI Reference Specification Protocol Constants and Definitions",
 "texts": [
-83
+86
 ]
 },
 {
@@ -2285,7 +2350,7 @@
 "site": "https://github.com/r-efi/r-efi",
 "about": "UEFI Reference Specification Protocol Constants and Definitions",
 "texts": [
-83
+86
 ]
 },
 {
@@ -2325,7 +2390,7 @@
 "site": "https://github.com/rust-windowing/raw-window-handle",
 "about": "Interoperability library for Rust Windowing applications.",
 "texts": [
-77
+80
 ]
 },
 {
@@ -2355,7 +2420,7 @@
 "site": "",
 "about": "Helping to implement SQLite VFS.",
 "texts": [
-83
+86
 ]
 },
 {
@@ -2375,7 +2440,7 @@
 "site": "https://github.com/rust-lang/rustc-hash",
 "about": "A speedy, non-cryptographic hashing algorithm used by rustc",
 "texts": [
-93
+96
 ]
 },
 {
@@ -2395,7 +2460,7 @@
 "site": "https://github.com/bytecodealliance/rustix",
 "about": "Safe Rust bindings to POSIX/Unix/Linux/Winsock-like syscalls",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2405,7 +2470,7 @@
 "site": "https://github.com/bytecodealliance/rustix",
 "about": "Safe Rust bindings to POSIX/Unix/Linux/Winsock-like syscalls",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2415,7 +2480,7 @@
 "site": "https://github.com/dtolnay/rustversion",
 "about": "Conditional compilation according to rustc compiler version",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2465,7 +2530,7 @@
 "site": "https://github.com/dtolnay/semver",
 "about": "Parser and evaluator for Cargo's flavor of Semantic Versioning",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2475,7 +2540,7 @@
 "site": "https://github.com/serde-rs/serde",
 "about": "Serde traits only, with no support for derive -- use the `serde` crate instead",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2485,7 +2550,7 @@
 "site": "https://github.com/serde-rs/json",
 "about": "A JSON serialization file format",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2515,7 +2580,7 @@
 "site": "https://github.com/comex/rust-shlex",
 "about": "Split a string into shell words, like Python's shlex.",
 "texts": [
-102
+105
 ]
 },
 {
@@ -2525,7 +2590,7 @@
 "site": "https://github.com/mcountryman/simd-adler32",
 "about": "A SIMD-accelerated Adler-32 hash algorithm implementation.",
 "texts": [
-85
+88
 ]
 },
 {
@@ -2535,7 +2600,7 @@
 "site": "https://github.com/seancroach/simd_cesu8",
 "about": "An extremely fast, SIMD accelerated, encoding and decoding library for CESU-8 and Modified UTF-8.",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2545,7 +2610,7 @@
 "site": "https://github.com/rusticstuff/simdutf8",
 "about": "SIMD-accelerated UTF-8 validation.",
 "texts": [
-89
+92
 ]
 },
 {
@@ -2575,7 +2640,7 @@
 "site": "https://github.com/Smithay/smithay",
 "about": "Smithay is a library for writing wayland compositors.",
 "texts": [
-73
+74
 ]
 },
 {
@@ -2595,7 +2660,7 @@
 "site": "https://github.com/rust-analyzer/smol_str",
 "about": "small-string optimized string type with O(1) clone",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2615,7 +2680,7 @@
 "site": "https://github.com/Spxg/sqlite-wasm-rs",
 "about": "`wasm32-unknown-unknown` bindings to the libsqlite3 library.",
 "texts": [
-82
+85
 ]
 },
 {
@@ -2625,7 +2690,7 @@
 "site": "https://github.com/dtolnay/syn",
 "about": "Parser for Rust source code",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2635,7 +2700,7 @@
 "site": "https://github.com/dtolnay/syn",
 "about": "Parser for Rust source code",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2645,7 +2710,17 @@
 "site": "https://github.com/gdesmott/system-deps",
 "about": "Discover and configure system dependencies from declarative dependencies in Cargo.toml",
 "texts": [
-94
+97
+]
+},
+{
+"name": "tar",
+"version": "0.4.44",
+"license": "MIT OR Apache-2.0",
+"site": "https://github.com/alexcrichton/tar-rs",
+"about": "A Rust implementation of a TAR file reader and writer. This library does not\ncurrently handle compression, but it is abstract over all I/O readers and\nwriters. Additionally, great lengths are taken to ensure that the entire\ncontents are never required to be entirely resident in memory all at once.",
+"texts": [
+12
 ]
 },
 {
@@ -2675,7 +2750,7 @@
 "site": "https://github.com/dtolnay/thiserror",
 "about": "derive(Error)",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2685,7 +2760,7 @@
 "site": "https://github.com/dtolnay/thiserror",
 "about": "derive(Error)",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2695,7 +2770,7 @@
 "site": "https://github.com/dtolnay/thiserror",
 "about": "Implementation detail of the `thiserror` crate",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2705,7 +2780,7 @@
 "site": "https://github.com/dtolnay/thiserror",
 "about": "Implementation detail of the `thiserror` crate",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2715,7 +2790,7 @@
 "site": "https://github.com/unicode-org/icu4x",
 "about": "A small ASCII-only bounded length string representation.",
 "texts": [
-110
+113
 ]
 },
 {
@@ -2725,7 +2800,7 @@
 "site": "https://github.com/tokio-rs/tokio",
 "about": "An event-driven, non-blocking I/O platform for writing asynchronous I/O\nbacked applications.",
 "texts": [
-84
+87
 ]
 },
 {
@@ -2806,7 +2881,7 @@
 "about": "Core primitives for application-level tracing.",
 "texts": [
 55,
-98
+101
 ]
 },
 {
@@ -2816,7 +2891,7 @@
 "site": "https://github.com/kardeiz/type-map",
 "about": "Provides a typemap container with FxHashMap",
 "texts": [
-83
+86
 ]
 },
 {
@@ -2826,7 +2901,7 @@
 "site": "https://github.com/paholg/typenum",
 "about": "Typenum is a Rust library for type-level numbers evaluated at\n    compile time. It currently supports bits, unsigned integers, and signed\n    integers. It also provides a type-level array of type-level numbers, but its\n    implementation is incomplete.",
 "texts": [
-99
+102
 ]
 },
 {
@@ -2846,7 +2921,7 @@
 "site": "https://github.com/zbraniecki/unic-locale",
 "about": "API for managing Unicode Language Identifiers",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2856,7 +2931,7 @@
 "site": "https://github.com/zbraniecki/unic-locale",
 "about": "API for managing Unicode Language Identifiers",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2866,7 +2941,7 @@
 "site": "https://github.com/zbraniecki/unic-locale",
 "about": "API for managing Unicode Language Identifiers",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2876,7 +2951,7 @@
 "site": "https://github.com/zbraniecki/unic-locale",
 "about": "API for managing Unicode Language Identifiers",
 "texts": [
-94
+97
 ]
 },
 {
@@ -2886,8 +2961,8 @@
 "site": "https://github.com/dtolnay/unicode-ident",
 "about": "Determine whether characters have the XID_Start or XID_Continue properties according to Unicode Standard Annex #31",
 "texts": [
-94,
-109
+97,
+112
 ]
 },
 {
@@ -2927,7 +3002,7 @@
 "site": "https://github.com/SergioBenitez/version_check",
 "about": "Tiny crate to check the version of the installed/running rustc.",
 "texts": [
-106
+109
 ]
 },
 {
@@ -2937,7 +3012,7 @@
 "site": "https://github.com/bytecodealliance/wasi-rs",
 "about": "WASIp2 API bindings for Rust",
 "texts": [
-94
+97
 ]
 },
 {
@@ -3069,7 +3144,7 @@
 "about": "Generated API for the Plasma wayland protocol extensions",
 "texts": [
 20,
-92
+95
 ]
 },
 {
@@ -3129,7 +3204,7 @@
 "site": "https://github.com/daxpedda/web-time",
 "about": "Drop-in replacement for std::time for Wasm in browsers",
 "texts": [
-81
+84
 ]
 },
 {
@@ -3139,7 +3214,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Linking for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3149,7 +3224,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Linking for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3159,7 +3234,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Linking for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3169,7 +3244,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Rust for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3179,7 +3254,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Rust for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3189,7 +3264,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Rust for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3199,7 +3274,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Rust for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3209,7 +3284,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Rust for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3219,7 +3294,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import libs for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3229,7 +3304,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import libs for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3239,7 +3314,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import lib for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3249,7 +3324,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import lib for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3259,7 +3334,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import lib for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3269,7 +3344,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import lib for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3279,7 +3354,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import lib for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3289,7 +3364,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import lib for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3299,7 +3374,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import lib for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3309,7 +3384,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import lib for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3319,7 +3394,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import lib for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3329,7 +3404,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import lib for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3339,7 +3414,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import lib for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3349,7 +3424,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import lib for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3359,7 +3434,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import lib for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3369,7 +3444,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import lib for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3379,7 +3454,7 @@
 "site": "https://github.com/microsoft/windows-rs",
 "about": "Import lib for Windows",
 "texts": [
-83
+86
 ]
 },
 {
@@ -3399,7 +3474,7 @@
 "site": "https://github.com/winnow-rs/winnow",
 "about": "A byte-oriented, zero-copy, parser combinators library",
 "texts": [
-95
+98
 ]
 },
 {
@@ -3409,7 +3484,7 @@
 "site": "https://github.com/bytecodealliance/wit-bindgen",
 "about": "Rust bindings generator and runtime support for WIT and the component model.\nUsed when compiling Rust programs to the component model.",
 "texts": [
-94
+97
 ]
 },
 {
@@ -3419,7 +3494,7 @@
 "site": "https://github.com/AltF02/x11-rs.git",
 "about": "X11 library bindings for Rust",
 "texts": [
-94
+97
 ]
 },
 {
@@ -3449,7 +3524,7 @@
 "site": "https://github.com/esposm03/xcursor-rs",
 "about": "A library for loading XCursor themes",
 "texts": [
-79
+82
 ]
 },
 {
@@ -3469,7 +3544,7 @@
 "site": "https://github.com/rust-windowing/xkbcommon-dl",
 "about": "Dynamically loaded xkbcommon and xkbcommon-x11 Rust bindings.",
 "texts": [
-105
+108
 ]
 },
 {
@@ -3489,7 +3564,7 @@
 "site": "https://github.com/kornelski/xml-rs",
 "about": "An XML library in pure Rust",
 "texts": [
-100
+103
 ]
 },
 {

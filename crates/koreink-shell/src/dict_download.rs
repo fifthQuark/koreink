@@ -47,9 +47,13 @@ pub struct Entry {
     pub licence: String,
 }
 
-/// The whole list, in the order of the file.
+/// The whole list, in the order of the file. `KOREINK_FREEDICT_LIST` names another list file, for
+/// the simulator and the checks only.
 pub fn list() -> Vec<Entry> {
-    parse(LIST)
+    match std::env::var_os("KOREINK_FREEDICT_LIST") {
+        Some(f) => parse(&std::fs::read_to_string(f).unwrap_or_default()),
+        None => parse(LIST),
+    }
 }
 
 fn parse(text: &str) -> Vec<Entry> {

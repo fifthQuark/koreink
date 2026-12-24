@@ -137,7 +137,7 @@ enum Screen {
     /// Adding a dictionary: the download list at `page`, and Add from a File.
     DictAdd { page: u32 },
     /// Choosing the language the download list shows, of its words (`from`) or definitions.
-    DictLang { from: bool },
+    DictLang { from: bool, page: u32 },
     /// Fonts.
     Fonts,
     /// One of the two font lists.
@@ -380,7 +380,9 @@ impl SettingsTab {
             Some(Screen::Dictionaries) => self.dict_page(ui, &page, height),
             Some(Screen::DictFirst { lang }) => self.dict_first_page(ui, &page, &lang),
             Some(Screen::DictAdd { page: n }) => self.dict_add_page(ui, &page, n, width, height),
-            Some(Screen::DictLang { from }) => self.dict_lang_page(ui, &page, from),
+            Some(Screen::DictLang { from, page: n }) => {
+                self.dict_lang_page(ui, &page, from, n, width, height);
+            }
             Some(Screen::Fonts) => self.fonts_page(ui, &page, height),
             Some(Screen::Font(which)) => self.font_page(ui, &page, which),
             Some(Screen::Size) => self.size_page(ui, &page, height),

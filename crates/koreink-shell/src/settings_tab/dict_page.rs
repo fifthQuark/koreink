@@ -372,7 +372,6 @@ impl SettingsTab {
             };
             let b = gtk4::Button::new();
             b.add_css_class("ki-row");
-            b.add_css_class("ki-group");
             let inner = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
             let l = ui.text_label(&words);
             l.set_hexpand(true);
@@ -382,17 +381,30 @@ impl SettingsTab {
             inner.append(&ui.icon("caret-down", 4.0));
             b.set_child(Some(&inner));
             ui.named(&b, &words);
-            self.opens(&b, Screen::DictLang { from: is_from });
-            filters.append(&b);
+            self.opens(
+                &b,
+                Screen::DictLang {
+                    from: is_from,
+                    page: 1,
+                },
+            );
+            let boxed = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            boxed.add_css_class("ki-group");
+            boxed.append(&b);
+            filters.append(&boxed);
         }
         page.append(&filters);
 
         let dir = dictionaries::data_dir();
-        let shown: Vec<Entry> = dict_download::list()
+        let mut shown: Vec<(String, Entry)> = dict_download::list()
             .into_iter()
             .filter(|e| from.as_ref().is_none_or(|f| *f == e.from))
             .filter(|e| to.as_ref().is_none_or(|w| *w == e.to))
+            .map(|e| (self.pair_name(&e), e))
             .collect();
+        // In the order of their names in this language.
+        shown.sort_by_key(|a| a.0.to_lowercase());
+        let shown: Vec<Entry> = shown.into_iter().map(|(_, e)| e).collect();
         let from_file = ui.row(
             &tr!(t, "shell-dict-from-file"),
             &tr!(t, "shell-dict-stardict"),
@@ -424,7 +436,7 @@ impl SettingsTab {
             .footer(Footer { page: 1, pages: 2 })
             .measure(gtk4::Orientation::Vertical, width)
             .1;
-        let room = height - used - file_h - footer_h - ui.tokens.gap as i32 * 8;
+        let room = height - used - file_h - footer_h - ui.tokens.gap as i32 * 4;
         let per = usize::try_from(room / row_h.max(1)).unwrap_or(1).max(1);
         let pages = u32::try_from(shown.len().div_ceil(per).max(1)).unwrap_or(1);
         let n = n.clamp(1, pages);
@@ -461,21 +473,28 @@ impl SettingsTab {
         }
     }
 
+    /// "English to French".
+    fn pair_name(&self, e: &Entry) -> String {
+        tr!(
+            self.text,
+            "shell-dict-pair",
+            from = self.list_language(&e.from),
+            to = self.list_language(&e.to)
+        )
+    }
+
     /// One dictionary to download: its languages, licence and size, and Download, Downloading
     /// or On This Device.
     fn download_row(self: &Rc<Self>, ui: &Ui, e: &Entry, dir: &Path) -> gtk4::Box {
         let t = &self.text;
         let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
         row.add_css_class("ki-row");
+        row.set_margin_top(ui.tokens.gap as i32 / 2);
+        row.set_margin_bottom(ui.tokens.gap as i32 / 2);
         let words = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         words.set_hexpand(true);
         words.set_valign(gtk4::Align::Center);
-        let pair = tr!(
-            t,
-            "shell-dict-pair",
-            from = self.list_language(&e.from),
-            to = self.list_language(&e.to)
-        );
+        let pair = self.pair_name(e);
         let name = ui.text_label(&pair);
         name.add_css_class("ki-heading");
         name.set_xalign(0.0);
@@ -540,7 +559,15 @@ impl SettingsTab {
     }
 
     /// Choosing the language of the words (`from`) or of the definitions the list shows.
-    pub(super) fn dict_lang_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, from: bool) {
+    pub(super) fn dict_lang_page(
+        self: &Rc<Self>,
+        ui: &Ui,
+        page: &gtk4::Box,
+        from: bool,
+        n: u32,
+        width: i32,
+        height: i32,
+    ) {
         let t = &self.text;
         let title = if from {
             tr!(t, "shell-dict-from-title")
@@ -568,14 +595,34 @@ impl SettingsTab {
             .collect();
         named.sort();
         codes.extend(named.into_iter().map(|(_, c)| Some(c)));
-        let grid = gtk4::FlowBox::new();
-        grid.set_selection_mode(gtk4::SelectionMode::None);
-        grid.set_homogeneous(true);
-        grid.set_min_children_per_line(3);
-        grid.set_max_children_per_line(3);
+        // Two columns, as many lines as fit, then pages.
+        let line_h = ui
+            .choice(
+                &Choice {
+                    name: "M".into(), // text-check: not for people (a measure)
+                    note: String::new(),
+                },
+                false,
+                None,
+            )
+            .measure(gtk4::Orientation::Vertical, width)
+            .1;
+        let used = page.measure(gtk4::Orientation::Vertical, width).1;
+        let footer_h = ui
+            .footer(Footer { page: 1, pages: 2 })
+            .measure(gtk4::Orientation::Vertical, width)
+            .1;
+        let room = height - used - footer_h - ui.tokens.gap as i32 * 6;
+        let per = usize::try_from(room / line_h.max(1)).unwrap_or(1).max(1) * 2;
+        let pages = u32::try_from(codes.len().div_ceil(per).max(1)).unwrap_or(1);
+        let n = n.clamp(1, pages);
+        let skip = usize::try_from(n - 1).unwrap_or(0) * per;
+        let grid = gtk4::Grid::new();
+        grid.set_column_homogeneous(true);
         grid.add_css_class("ki-group");
+        grid.set_valign(gtk4::Align::Start);
         let mut first: Option<gtk4::CheckButton> = None;
-        for code in codes {
+        for (i, code) in codes.into_iter().enumerate().skip(skip).take(per) {
             let shown = code
                 .as_deref()
                 .map_or_else(|| tr!(t, "shell-dict-any"), |c| self.list_language(c));
@@ -609,9 +656,29 @@ impl SettingsTab {
                     me.redraw();
                 }
             });
-            grid.insert(&b, -1);
+            let at = i - skip;
+            let line = i32::try_from(at / 2).unwrap_or(0);
+            let column = i32::try_from(at % 2).unwrap_or(0);
+            grid.attach(&b, column, line, 1, 1);
         }
+        grid.set_vexpand(true);
         page.append(&grid);
+        if pages > 1 {
+            let (footer, prev, next) = ui.footer_parts(Footer { page: n, pages });
+            for (button, to) in [
+                (prev, n.saturating_sub(1).max(1)),
+                (next, (n + 1).min(pages)),
+            ] {
+                let me = Rc::clone(self);
+                button.connect_clicked(move |_| {
+                    if let Some(Screen::DictLang { page, .. }) = me.stack.borrow_mut().last_mut() {
+                        *page = to;
+                    }
+                    me.redraw();
+                });
+            }
+            page.append(&footer);
+        }
     }
 
     /// On the folder picker: add the dictionary in the folder shown, when it holds one.
