@@ -16,6 +16,8 @@
 //! | `ki-field` | Text field |
 //! | `ki-footer` | Page footer |
 //! | `ki-caption` | Small text |
+//! | `ki-continue` | Continue Reading on the Book list home page: one wide bordered row |
+//! | `ki-home-choice`, `ki-home-card`, `ki-home-card.selected` | A home page to choose in Settings: the button, and the page drawn small in its frame |
 //! | `ki-cover` | Cover tile; `ki-cover-art` is the box drawn for a book with no cover, `ki-cover-picture` a book's own cover |
 //! | `ki-bar` | Top bar |
 //! | `ki-segments`, `ki-segment.selected` | A row of choices, such as file formats |
@@ -131,6 +133,10 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
 .ki-cover-art {{ border: {border}px solid {line}; border-radius: {radius}px; padding: {gap}px; background-color: {bg}; }}
 .ki-cover-picture {{ border: {border}px solid {line}; border-radius: {radius}px; }}
 .ki-cover-small {{ padding: 0; }}
+.ki-continue {{ {rows_edge} border-radius: {radius}px; padding: 0; background: none; color: {fg}; }}
+.ki-home-choice {{ background: none; border: none; padding: 0; color: {fg}; }}
+.ki-home-card {{ border: {border}px solid {line}; border-radius: {radius}px; padding: {gap}px; background: none; color: {fg}; }}
+.ki-home-card.selected {{ border: {underline}px solid {accent}; }}
 .ki-bar {{ min-height: {touch}px; padding: 0 {margin}px; background-color: {bg}; color: {fg}; border: none; border-radius: 0; }}
 .ki-segments {{ border: {border}px solid {line}; border-radius: {radius}px; }}
 .ki-segment {{ min-height: {touch}px; border: none; border-radius: 0; background: none; color: {fg}; }}

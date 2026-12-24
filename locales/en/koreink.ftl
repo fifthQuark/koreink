@@ -750,6 +750,10 @@ shell-books-continue-book = Continue { $title }
 shell-books-recent = Recent
 # Books tab: heading above the newest books, when no book has been opened yet.
 shell-books-newest = New Books
+# Book list home page: the words above the last opened book's title, on the row that opens it.
+shell-books-continue-reading = Continue Reading
+# Book list home page: heading above the grid of books opened lately; also a section in Settings > Home Page.
+shell-books-recent-books = Recent Books
 # Books tab when the book folder has no books.
 shell-books-empty = No books yet. Copy books into the Books folder in your home folder, or get them from Catalog.
 # Log line when the library could not be read. $reason is the system's own words.
@@ -1012,6 +1016,24 @@ shell-wifi-not-joined = Could not join { $network }. Check the password and try 
 shell-wifi-failed = Could not join { $network }: { $reason }
 # Settings row and page title: which app opens each kind of book.
 shell-settings-default-reader = Default Reader
+# Settings row and page title: what the Books tab shows.
+shell-settings-home-page = Home Page
+# Settings > Home Page: the page with Continue Reading and a grid of recent books.
+shell-home-book-list = Book List
+# Settings > Home Page: the page with the book being read, large, and four recent books.
+shell-home-current-book = Current Book
+# Settings > Home Page: under a page's name, where the page comes from.
+shell-home-built-in = Built In
+# Settings > Home Page: heading above the switches for each part of the home page.
+shell-home-sections = Sections
+# Settings > Home Page: row and page title for putting the sections in another order.
+shell-home-order = Change the Order
+# Change the Order: name of the button that moves a section one place up.
+shell-home-move-up = Move { $section } Up
+# Change the Order: name of the button that moves a section one place down.
+shell-home-move-down = Move { $section } Down
+# Settings > Home Page, when the choice could not be saved.
+shell-home-not-saved = Could not save the home page. Try again.
 # Settings row and page title: the folders books are found in.
 shell-settings-book-folders = Book Folders
 # Settings > Book folders row value: how many folders. { $count } is a number.

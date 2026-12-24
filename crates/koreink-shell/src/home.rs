@@ -144,6 +144,22 @@ impl Home {
             }
         }));
         let weak = Rc::downgrade(&home);
+        home.books.set_search(Rc::new(move || {
+            if let Some(home) = weak.upgrade() {
+                home.tab.set(Tab::Library);
+                home.library.open_search();
+                glib_idle_draw(&home);
+            }
+        }));
+        let weak = Rc::downgrade(&home);
+        home.books.set_details(Rc::new(move |fp| {
+            if let Some(home) = weak.upgrade() {
+                home.tab.set(Tab::Library);
+                home.library.open_details(fp);
+                glib_idle_draw(&home);
+            }
+        }));
+        let weak = Rc::downgrade(&home);
         sizer.connect_resize(move |_, w, h| {
             if let Some(home) = weak.upgrade()
                 && home.size.replace((w, h)) != (w, h)

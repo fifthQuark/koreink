@@ -690,6 +690,35 @@ impl Ui {
         b
     }
 
+    /// One cover, `width` pixels wide, as a picture and not a button: the book's own cover, or
+    /// an empty bordered box. For a row that is itself the button, such as Continue Reading.
+    pub fn cover(&self, picture: Option<&std::path::Path>, width: i32) -> gtk4::Widget {
+        let height = width * 4 / 3;
+        let w: gtk4::Widget = match picture
+            .and_then(|p| gtk4::gdk::Texture::from_filename(p).ok())
+            .and_then(|t| scaled_cover(&t, width, height))
+        {
+            Some(t) => {
+                let p = gtk4::Picture::for_paintable(&t);
+                p.set_content_fit(gtk4::ContentFit::Fill);
+                p.add_css_class("ki-cover-picture");
+                p.set_overflow(gtk4::Overflow::Hidden);
+                p.upcast()
+            }
+            None => {
+                let b = vbox(0);
+                b.add_css_class("ki-cover-art");
+                b.add_css_class("ki-cover-small");
+                b.upcast()
+            }
+        };
+        w.set_size_request(width, height);
+        w.set_halign(gtk4::Align::Start);
+        w.set_valign(gtk4::Align::Start);
+        self.decorative(&w);
+        w
+    }
+
     /// Up to two small covers, the second peeking out behind the first, for a row that stands for
     /// several books, such as a series. `width` is one cover's width in pixels.
     pub fn cover_stack(&self, pictures: &[Option<&std::path::Path>], width: i32) -> gtk4::Widget {

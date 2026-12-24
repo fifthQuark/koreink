@@ -16,6 +16,7 @@ use koreink_text::{Text, tr};
 mod buttons_page;
 mod dict_page;
 mod fonts_page;
+mod home_page;
 mod keyboard_page;
 mod size_page;
 mod sleep_page;
@@ -121,6 +122,10 @@ impl Format {
 /// A page under the list.
 #[derive(Debug, Clone, PartialEq)]
 enum Screen {
+    /// Home Page: which page the Books tab shows, and its sections.
+    HomePage,
+    /// The order of the home page's sections.
+    HomeOrder,
     /// Default reader, one format at a time.
     Reader(Format),
     /// The book folders.
@@ -414,6 +419,8 @@ impl SettingsTab {
                 page.append(&tabs);
                 self.list(ui, &page, height);
             }
+            Some(Screen::HomePage) => self.home_page(ui, &page),
+            Some(Screen::HomeOrder) => self.home_order_page(ui, &page),
             Some(Screen::Reader(f)) => self.reader_page(ui, &page, f),
             Some(Screen::Folders) => self.folders_page(ui, &page),
             Some(Screen::Pick {
@@ -592,6 +599,13 @@ impl SettingsTab {
 
         // Home and reading.
         let mut rows: Vec<gtk4::Widget> = Vec::new();
+        let b = ui.row(
+            &tr!(t, "shell-settings-home-page"),
+            &self.home_page_name(crate::books::home_choice().page),
+            true,
+        );
+        self.opens(&b, Screen::HomePage);
+        rows.push(b.upcast());
         if Format::ALL.iter().any(|f| !f.readers().is_empty()) {
             let now = Format::Epub
                 .default_reader()

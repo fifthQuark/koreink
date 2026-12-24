@@ -367,6 +367,21 @@ impl LibraryTab {
         self.page.set(1);
     }
 
+    /// Search over every book, from the Books tab.
+    pub fn open_search(self: &Rc<Self>) {
+        self.go_home();
+        self.push(Screen::Search {
+            query: String::new(),
+            page: 1,
+        });
+    }
+
+    /// The details of the book with fingerprint `fp`, from the Books tab.
+    pub fn open_details(self: &Rc<Self>, fp: String) {
+        self.go_home();
+        self.push(Screen::Book { fp });
+    }
+
     fn redraw(&self) {
         let r = self.redraw.borrow().clone();
         if let Some(r) = r {
