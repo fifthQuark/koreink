@@ -150,7 +150,7 @@ In its own repository. It can run beside M5 and later, because KOReader covers r
 - [ ] Presenter bridge for that Kindle, then the M5 measurements again
 - [ ] Measured profile for a real color panel, set to `measured = true`
 - [ ] Re-tune the gamut-fit weights `kL` and `kC` by eye with real covers and comics
-- [ ] **v1** Login-manager session file, `.deb` and `.apk` packages. Notices and `THIRD-PARTY.md` complete
+- [x] **v1** Login-manager session file, `.deb` and `.apk` packages. Notices and `THIRD-PARTY.md` complete (D78; built and installed on x86_64, aarch64 still to build)
 
 ## M7 Theming (v2)
 
