@@ -229,7 +229,7 @@ pub struct Koreink {
     /// How far the picture is turned.
     pub rotation: Rotation,
     /// Size of everything: how many panel pixels each pixel of the layout takes (docs/10).
-    pub size: crate::size::Size,
+    pub size: crate::size::Scale,
     /// Settings > Sleep after: no input for this long asks the shell to sleep (docs/04).
     pub sleep_after: Option<Duration>,
     /// The shell was asked to sleep since the last input.
@@ -422,7 +422,7 @@ impl Koreink {
             fast_rects: Vec::new(),
             focused_app: None,
             rotation: Rotation::R0,
-            size: crate::size::Size::Normal,
+            size: crate::size::Scale::default(),
             sleep_after: None,
             sleep_asked: false,
             cover: None,
@@ -711,7 +711,7 @@ impl Koreink {
 
     /// Make everything larger or smaller together. Windows get the new size; everything is drawn
     /// again with a clean refresh.
-    pub fn set_size(&mut self, size: crate::size::Size) {
+    pub fn set_size(&mut self, size: crate::size::Scale) {
         if size == self.size {
             return;
         }
@@ -1548,7 +1548,7 @@ impl Koreink {
             }),
         );
         m.insert("rotation".into(), json!(self.rotation.degrees()));
-        m.insert("size".into(), json!(self.size.word()));
+        m.insert("scale".into(), json!(self.size.scale()));
         if let Some(closed) = self.cover {
             m.insert(
                 "cover".into(),

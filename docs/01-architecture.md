@@ -107,7 +107,7 @@ Later: session-lock, image copy capture, XWayland for X11-only apps.
 | `{"cmd":"set-tone","value":"natural\|vivid\|gray","strength":50,"contrast":50,"app_id":"..."}` | Color mode (`docs/02`) |
 | `{"cmd":"set-app-mode","app_id":"...","value":"..."}` | Remembered per app |
 | `{"cmd":"home"}`, `focus`, `close`, `rotate` | Window control |
-| `{"cmd":"set-size","value":"small\|normal\|large\|larger\|largest"}` | Size of everything: the output's fractional scale, 90% to 150% (`docs/10`) |
+| `{"cmd":"set-size","value":"small\|normal\|large\|larger\|largest"}` or `{"cmd":"set-size","scale":0.9}` | Size of everything: the output's fractional scale, 90% to 150% by name, or 0.5 to 2 as a number. The shell sends its own steps as numbers (`docs/10`, D80) |
 | `{"cmd":"set-sleep-after","value":600}` | Ask the shell to sleep after this many seconds without input; 0 never (`docs/04`) |
 | `{"cmd":"set-clean-every","value":12}` | Clean the screen fully every this many page turns in readers, 0 off (`docs/10`, Screen panel). The state reports it as `clean_every` |
 | `{"cmd":"key","device":"gpio-keys","code":109}` | A pretend key press and release from an input device, for the simulator and tests. It goes through page button translation like a real one |

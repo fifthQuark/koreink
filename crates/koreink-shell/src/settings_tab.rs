@@ -467,7 +467,10 @@ impl SettingsTab {
 
     /// Show `parts` under what `page` holds, as many as fit in `height`, page `n` of them, with
     /// Previous and Next when they take more than one (docs/10: at larger sizes pages hold fewer
-    /// items, and nothing is cut off).
+    /// items, and nothing is cut off). A list from [`Ui::list`] fills a page row by row and goes
+    /// on at the top of the next one, so lists are as long as the room allows rather than
+    /// moving whole to the next page. Pages are laid out for real while they are filled, so what
+    /// is measured is what is shown.
     fn paged(
         self: &Rc<Self>,
         ui: &Ui,
@@ -485,31 +488,29 @@ impl SettingsTab {
             gtk4::Orientation::Vertical,
             width,
         );
-        let heights: Vec<i32> = parts
-            .iter()
-            .map(|p| natural(p, gtk4::Orientation::Vertical, width) + gap)
-            .collect();
-        let all: i32 = heights.iter().sum();
+        let units = units(parts);
         let room = |footer: bool| height - used - if footer { footer_h + gap } else { 0 };
-        // Which parts go on which page.
-        let mut pages: Vec<Vec<usize>> = vec![Vec::new()];
-        if all > room(false) {
-            let mut left = room(true);
-            for (i, h) in heights.iter().enumerate() {
-                let fits = *h <= left;
-                if let Some(last) = pages.last_mut()
-                    && (fits || last.is_empty())
-                {
-                    last.push(i);
-                    left -= h;
-                } else {
-                    pages.push(vec![i]);
-                    left = room(true) - h;
+        let probe = Probe::new(gap);
+        let all: Vec<usize> = (0..units.len()).collect();
+        // Which units go on which page.
+        let pages: Vec<Vec<usize>> = if probe.height(&units, &all, width) <= room(false) {
+            vec![all]
+        } else {
+            let mut pages: Vec<Vec<usize>> = vec![Vec::new()];
+            for i in 0..units.len() {
+                let fits = pages.last().is_some_and(|p| {
+                    let mut with = p.clone();
+                    with.push(i);
+                    p.is_empty() || probe.height(&units, &with, width) <= room(true)
+                });
+                match pages.last_mut() {
+                    Some(p) if fits => p.push(i),
+                    _ => pages.push(vec![i]),
                 }
             }
-        } else {
-            pages[0] = (0..parts.len()).collect();
-        }
+            pages
+        };
+        probe.close();
         let count = u32::try_from(pages.len()).unwrap_or(1);
         let at = n.get().clamp(1, count);
         n.set(at);
@@ -517,11 +518,7 @@ impl SettingsTab {
             .get(usize::try_from(at - 1).unwrap_or(0))
             .cloned()
             .unwrap_or_default();
-        for (i, p) in parts.into_iter().enumerate() {
-            if shown.contains(&i) {
-                page.append(&p);
-            }
-        }
+        lay_out(&units, &shown, page);
         if count > 1 {
             let spacer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
             spacer.set_vexpand(true);
@@ -1386,6 +1383,153 @@ fn save_credits(all: &[Component]) -> std::io::Result<PathBuf> {
     std::fs::write(&tmp, licenses::as_file(all))?;
     std::fs::rename(&tmp, &file)?;
     Ok(file)
+}
+
+/// A part of a paged page: whole, or one row of a list that may be split between pages.
+enum Unit {
+    Whole(gtk4::Widget),
+    Row {
+        /// Which group of which list.
+        group: usize,
+        row: gtk4::Widget,
+        /// The group's heading, on its first row.
+        heading: Option<gtk4::Widget>,
+    },
+}
+
+/// `parts` as units, with lists taken apart into their rows.
+fn units(parts: Vec<gtk4::Widget>) -> Vec<Unit> {
+    let mut out = Vec::new();
+    let mut group = 0;
+    for part in parts {
+        let body = match part.clone().downcast::<gtk4::Box>() {
+            Ok(b) if part.has_css_class("ki-list") => b,
+            _ => {
+                out.push(Unit::Whole(part));
+                continue;
+            }
+        };
+        let mut heading: Option<gtk4::Widget> = None;
+        let mut child = body.first_child();
+        while let Some(c) = child {
+            child = c.next_sibling();
+            body.remove(&c);
+            let panel = match c.clone().downcast::<gtk4::Box>() {
+                Ok(p) if c.has_css_class("ki-group") => p,
+                _ => {
+                    // A heading, kept with the first row of the group under it.
+                    if let Some(h) = heading.replace(c) {
+                        out.push(Unit::Whole(h));
+                    }
+                    continue;
+                }
+            };
+            let mut r = panel.first_child();
+            let mut first = true;
+            while let Some(row) = r {
+                r = row.next_sibling();
+                panel.remove(&row);
+                out.push(Unit::Row {
+                    group,
+                    row,
+                    heading: if first { heading.take() } else { None },
+                });
+                first = false;
+            }
+            group += 1;
+        }
+        if let Some(h) = heading.take() {
+            out.push(Unit::Whole(h));
+        }
+    }
+    out
+}
+
+/// Append the units `shown` to `page`, putting rows of one group that are shown together back
+/// into one list.
+fn lay_out(units: &[Unit], shown: &[usize], page: &gtk4::Box) {
+    let mut open: Option<(usize, gtk4::Box)> = None;
+    for &i in shown {
+        match units.get(i) {
+            Some(Unit::Whole(w)) => {
+                open = None;
+                page.append(w);
+            }
+            Some(Unit::Row {
+                group,
+                row,
+                heading,
+            }) => {
+                let panel = match &open {
+                    Some((g, panel)) if g == group => panel.clone(),
+                    _ => {
+                        let body = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+                        body.add_css_class("ki-list");
+                        if let Some(h) = heading {
+                            body.append(h);
+                        }
+                        let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+                        panel.add_css_class("ki-group");
+                        body.append(&panel);
+                        page.append(&body);
+                        open = Some((*group, panel.clone()));
+                        panel
+                    }
+                };
+                panel.append(row);
+            }
+            None => {}
+        }
+    }
+}
+
+/// A window that is never shown, where a page is laid out to be measured.
+struct Probe {
+    window: gtk4::Window,
+    holder: gtk4::Box,
+    gap: i32,
+}
+
+impl Probe {
+    fn new(gap: i32) -> Probe {
+        let window = gtk4::Window::new();
+        window.add_css_class("koreink");
+        let holder = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        holder.add_css_class("ki-page");
+        window.set_child(Some(&holder));
+        Probe {
+            window,
+            holder,
+            gap,
+        }
+    }
+
+    /// How tall the units `these` are, laid out as on the page, at `width`.
+    fn height(&self, units: &[Unit], these: &[usize], width: i32) -> i32 {
+        let page = gtk4::Box::new(gtk4::Orientation::Vertical, self.gap);
+        self.holder.append(&page);
+        lay_out(units, these, &page);
+        let h = page.measure(gtk4::Orientation::Vertical, width).1;
+        // Give the widgets back, so they can be laid out again.
+        for &i in these {
+            let (w, heading) = match units.get(i) {
+                Some(Unit::Whole(w)) => (w, None),
+                Some(Unit::Row { row, heading, .. }) => (row, heading.as_ref()),
+                None => continue,
+            };
+            for w in std::iter::once(w).chain(heading) {
+                if let Some(parent) = w.parent().and_downcast::<gtk4::Box>() {
+                    parent.remove(w);
+                }
+            }
+        }
+        self.holder.remove(&page);
+        h
+    }
+
+    fn close(self) {
+        self.window.destroy();
+    }
 }
 
 /// License text with its hard line breaks joined, so it wraps to the screen: lines of one

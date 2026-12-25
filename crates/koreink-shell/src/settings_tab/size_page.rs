@@ -24,6 +24,7 @@ impl SettingsTab {
     pub(super) fn everything_name(&self, size: Everything) -> String {
         let t = &self.text;
         match size {
+            Everything::Smallest => tr!(t, "shell-size-smallest"),
             Everything::Small => tr!(t, "shell-fonts-small"),
             Everything::Normal => tr!(t, "shell-fonts-normal"),
             Everything::Large => tr!(t, "shell-fonts-large"),
@@ -59,7 +60,7 @@ impl SettingsTab {
             .iter()
             .map(|s| self.everything_name(*s))
             .collect();
-        let at = Everything::ALL.iter().position(|s| *s == now).unwrap_or(1);
+        let at = Everything::ALL.iter().position(|s| *s == now).unwrap_or(2);
         let me = Rc::clone(self);
         let choose = self.pick_one(
             ui,
@@ -113,13 +114,14 @@ impl SettingsTab {
         if fits {
             parts.push(sample.upcast());
         }
-        if now == Everything::Small {
+        if matches!(now, Everything::Small | Everything::Smallest) {
             parts.push(self.para(ui, &tr!(t, "shell-size-small-note")).upcast());
         }
 
         // Text alone, on the Fonts page.
         let text_size = self.fonts().text_size;
         let size_name = match text_size {
+            TextSize::Smallest => tr!(t, "shell-size-smallest"),
             TextSize::Small => tr!(t, "shell-fonts-small"),
             TextSize::Normal => tr!(t, "shell-fonts-normal"),
             TextSize::Large => tr!(t, "shell-fonts-large"),

@@ -88,6 +88,8 @@ impl Ui {
     /// List template: groups of rows, each group in one bordered panel with its heading above.
     pub fn list(&self, groups: Vec<Group>) -> gtk4::Box {
         let body = vbox(0);
+        // Marks a list a paged page may split between rows (settings_tab::paged).
+        body.add_css_class("ki-list");
         for g in groups {
             if let Some(h) = g.heading {
                 let l = self.heading(&h);

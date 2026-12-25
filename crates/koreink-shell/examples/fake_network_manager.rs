@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! A pretend NetworkManager on the session bus, with one Wi-Fi device and four networks, for the
+//! A pretend NetworkManager on the session bus, with one Wi-Fi device and ten networks, enough for the list to go on to a second page at
+//! larger sizes, for the
 //! simulator and screenshots: run it, then start the shell with `KOREINK_NM_BUS=session`.
 //! "Harbor Office" is saved and in use. Any password of 8 or more characters joins a network,
 //! except "wrong-password".
@@ -64,7 +65,7 @@ struct Ap {
     secured: bool,
 }
 
-const APS: [Ap; 4] = [
+const APS: [Ap; 10] = [
     Ap {
         ssid: "Harbor Office",
         strength: 82,
@@ -83,6 +84,36 @@ const APS: [Ap; 4] = [
     Ap {
         ssid: "Ferry Guest",
         strength: 23,
+        secured: true,
+    },
+    Ap {
+        ssid: "Pier Library",
+        strength: 20,
+        secured: true,
+    },
+    Ap {
+        ssid: "Boathouse",
+        strength: 18,
+        secured: false,
+    },
+    Ap {
+        ssid: "Dune Cottage",
+        strength: 15,
+        secured: true,
+    },
+    Ap {
+        ssid: "Tide Pool",
+        strength: 12,
+        secured: true,
+    },
+    Ap {
+        ssid: "Gull Point",
+        strength: 9,
+        secured: false,
+    },
+    Ap {
+        ssid: "Signal Tower",
+        strength: 6,
         secured: true,
     },
 ];

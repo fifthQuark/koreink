@@ -14,9 +14,6 @@ use super::{Screen, SettingsTab};
 use crate::ui::{Group, Ui};
 use crate::wifi::{Network, Wifi};
 
-/// Networks shown in one box, so a long list can go on to the next page a box at a time.
-const ROWS_PER_GROUP: usize = 4;
-
 impl SettingsTab {
     /// "Connected to Harbor Office", "On" or "Off", for the Wi-Fi row.
     pub(super) fn wifi_words(&self, w: &Wifi) -> String {
@@ -60,14 +57,15 @@ impl SettingsTab {
             if networks.is_empty() {
                 parts.push(self.para(ui, &tr!(t, "shell-wifi-looking")).upcast());
             }
-            for (i, chunk) in networks.chunks(ROWS_PER_GROUP).enumerate() {
-                let rows = chunk
+            // One list, as long as the page has room for; it goes on at the top of the next.
+            if !networks.is_empty() {
+                let rows = networks
                     .iter()
                     .map(|n| self.network_row(ui, n).upcast())
                     .collect();
                 parts.push(
                     ui.list(vec![Group {
-                        heading: (i == 0).then(|| tr!(t, "shell-wifi-networks")),
+                        heading: Some(tr!(t, "shell-wifi-networks")),
                         rows,
                     }])
                     .upcast(),

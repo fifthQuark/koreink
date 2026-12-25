@@ -48,12 +48,27 @@ pub fn note(font: &str) -> Option<Note> {
     }
 }
 
-/// Kore Ink's text size, apart from the size of everything (docs/10).
+/// Text at Normal, as a share of the designed size (D80).
+pub const NORMAL_TEXT: f64 = 0.9;
+
+/// The size of everything at Normal, as a share of the designed size (D80).
+pub const NORMAL_EVERYTHING: f64 = 0.9;
+
+/// Where the text size is kept. Not `text_size`, which held the sizes before Normal became 90%,
+/// so an old Small is not read as the new, smaller one (D80).
+const TEXT_SIZE_KEY: &str = "ui_text_size";
+/// Where the size of everything is kept, for the same reason not `size`.
+const SIZE_KEY: &str = "everything_size";
+
+/// Kore Ink's text size, apart from the size of everything (docs/10). Normal is 90% of the
+/// designed size (D80); the others step down and up from it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum TextSize {
-    /// 90%.
+    /// 80% of Normal.
+    Smallest,
+    /// 90% of Normal.
     Small,
-    /// As designed.
+    /// 90% of the designed size.
     #[default]
     Normal,
     /// 115%.
@@ -64,25 +79,29 @@ pub enum TextSize {
 
 impl TextSize {
     /// Every size, smallest first.
-    pub const ALL: [TextSize; 4] = [
+    pub const ALL: [TextSize; 5] = [
+        TextSize::Smallest,
         TextSize::Small,
         TextSize::Normal,
         TextSize::Large,
         TextSize::Larger,
     ];
 
-    /// How much larger than Normal.
+    /// How much larger than the designed size.
     pub fn scale(self) -> f64 {
-        match self {
+        let of_normal = match self {
+            TextSize::Smallest => 0.8,
             TextSize::Small => 0.9,
             TextSize::Normal => 1.0,
             TextSize::Large => 1.15,
             TextSize::Larger => 1.3,
-        }
+        };
+        NORMAL_TEXT * of_normal
     }
 
     fn word(self) -> &'static str {
         match self {
+            TextSize::Smallest => "smallest",
             TextSize::Small => "small",
             TextSize::Normal => "normal",
             TextSize::Large => "large",
@@ -99,9 +118,11 @@ impl TextSize {
 /// together in Kore Ink and in apps (docs/10).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Everything {
-    /// 90%. May be below the 9 mm touch minimum.
+    /// 80% of Normal. Below the 9 mm touch minimum.
+    Smallest,
+    /// 90% of Normal. May be below the 9 mm touch minimum.
     Small,
-    /// As designed.
+    /// 90% of the designed size (D80).
     #[default]
     Normal,
     /// 115%.
@@ -114,7 +135,8 @@ pub enum Everything {
 
 impl Everything {
     /// Every size, smallest first.
-    pub const ALL: [Everything; 5] = [
+    pub const ALL: [Everything; 6] = [
+        Everything::Smallest,
         Everything::Small,
         Everything::Normal,
         Everything::Large,
@@ -125,6 +147,7 @@ impl Everything {
     /// The word on the control socket (`set-size`) and in `shell.toml`.
     pub fn word(self) -> &'static str {
         match self {
+            Everything::Smallest => "smallest",
             Everything::Small => "small",
             Everything::Normal => "normal",
             Everything::Large => "large",
@@ -135,19 +158,32 @@ impl Everything {
 
     /// The saved size.
     pub fn load(path: &Path) -> Everything {
-        crate::settings::text_value(path, "size")
+        crate::settings::text_value(path, SIZE_KEY)
             .and_then(|w| Everything::ALL.into_iter().find(|s| s.word() == w))
             .unwrap_or_default()
     }
 
     /// Save this size.
     pub fn save(self, path: &Path) -> std::io::Result<()> {
-        crate::settings::save_text_value(path, "size", self.word())
+        crate::settings::save_text_value(path, SIZE_KEY, self.word())
+    }
+
+    /// The output scale: Normal is 90% of the designed size, and the others step from it (D80).
+    pub fn scale(self) -> f64 {
+        let of_normal = match self {
+            Everything::Smallest => 0.8,
+            Everything::Small => 0.9,
+            Everything::Normal => 1.0,
+            Everything::Large => 1.15,
+            Everything::Larger => 1.3,
+            Everything::Largest => 1.5,
+        };
+        NORMAL_EVERYTHING * of_normal
     }
 
     /// The command that sets it in the compositor.
     pub fn command(self) -> serde_json::Value {
-        serde_json::json!({ "cmd": "set-size", "value": self.word() }) // text-check: not for people (control socket)
+        serde_json::json!({ "cmd": "set-size", "scale": self.scale() }) // text-check: not for people (control socket)
     }
 }
 
@@ -203,7 +239,7 @@ impl Fonts {
         Fonts {
             ui_font: font("ui_font", d.ui_font),
             ui_bold: flag_or(path, "ui_bold", d.ui_bold),
-            text_size: text_value(path, "text_size")
+            text_size: text_value(path, TEXT_SIZE_KEY)
                 .and_then(|w| TextSize::from_word(&w))
                 .unwrap_or(d.text_size),
             book_font: font("book_font", d.book_font),
@@ -217,7 +253,7 @@ impl Fonts {
         use crate::settings::{save_flag, save_text_value};
         save_text_value(path, "ui_font", &self.ui_font)?;
         save_flag(path, "ui_bold", self.ui_bold)?;
-        save_text_value(path, "text_size", self.text_size.word())?;
+        save_text_value(path, TEXT_SIZE_KEY, self.text_size.word())?;
         save_text_value(path, "book_font", &self.book_font)?;
         save_flag(path, "book_bold", self.book_bold)?;
         save_flag(path, "offer_book_font", self.offer)
@@ -287,7 +323,18 @@ mod tests {
         assert_eq!(Everything::load(&p), Everything::Normal);
         Everything::Largest.save(&p).unwrap();
         assert_eq!(Everything::load(&p), Everything::Largest);
-        assert_eq!(Everything::Largest.command()["value"], "largest");
+        assert_eq!(Everything::Largest.command()["scale"], 1.35);
+        assert!(
+            Everything::ALL
+                .windows(2)
+                .all(|w| w[0].scale() < w[1].scale())
+        );
+        // A size kept before Normal moved is not read as one of the new sizes.
+        crate::settings::save_text_value(&p, "size", "small").unwrap();
+        crate::settings::save_text_value(&p, "text_size", "small").unwrap();
+        Everything::Normal.save(&p).unwrap();
+        assert_eq!(Everything::load(&p), Everything::Normal);
+        assert_eq!(Fonts::load(&p).text_size, TextSize::Normal);
         let _ = std::fs::remove_dir_all(&d);
     }
 

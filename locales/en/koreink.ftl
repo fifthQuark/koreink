@@ -1065,9 +1065,11 @@ shell-settings-fonts = Fonts
 shell-settings-everything = Size of Everything
 # Size of everything: the words under the title.
 shell-size-words = Makes buttons, icons and text larger together, here and in apps. Easier to tap, with less on each page.
-# Size of everything: the largest size, 150%.
+# Size of everything: the largest size, 150% of Normal.
 shell-size-largest = Largest
-# Size of everything: shown when Small is chosen.
+# Size of everything and text size: the smallest size, 80% of Normal.
+shell-size-smallest = Smallest
+# Size of everything: shown when Small or Smallest is chosen.
 shell-size-small-note = At this size some buttons are smaller than is easy to tap.
 # Size of everything: row that opens Fonts, for making only the text larger.
 shell-size-text-only = Text Size Only
@@ -1160,7 +1162,7 @@ shell-fonts-bold = Bold Text
 shell-fonts-book-bold = Bold Text for Books
 # Fonts page: row with the sizes of Kore Ink's text.
 shell-fonts-text-size = Text Size
-# Fonts page: a text size, 90%.
+# Fonts page and size of everything: a size, 90% of Normal.
 shell-fonts-small = Small
 # Fonts page: the usual text size.
 shell-fonts-normal = Normal

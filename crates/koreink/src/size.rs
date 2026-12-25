@@ -56,6 +56,51 @@ impl Size {
     }
 }
 
+/// The output scale in use: one of the named sizes, or a number the shell sends, which lets the
+/// shell choose its own steps (D80).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Scale(
+    /// Thousandths.
+    u32,
+);
+
+impl Scale {
+    /// The smallest scale taken.
+    pub const MIN: f64 = 0.5;
+    /// The largest scale taken.
+    pub const MAX: f64 = 2.0;
+
+    /// `value`, if it is a scale that can be used.
+    pub fn new(value: f64) -> Option<Scale> {
+        if !(value.is_finite() && (Scale::MIN..=Scale::MAX).contains(&value)) {
+            return None;
+        }
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "0.5 to 2 checked above"
+        )]
+        Some(Scale((value * 1000.0).round() as u32))
+    }
+
+    /// The output scale.
+    pub fn scale(self) -> f64 {
+        f64::from(self.0) / 1000.0
+    }
+}
+
+impl Default for Scale {
+    fn default() -> Self {
+        Scale(1000)
+    }
+}
+
+impl From<Size> for Scale {
+    fn from(s: Size) -> Self {
+        Scale::new(s.scale()).unwrap_or_default()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -66,6 +111,10 @@ mod tests {
             assert_eq!(Size::from_word(s.word()), Some(s));
         }
         assert_eq!(Size::from_word("huge"), None);
+        assert_eq!(Scale::new(0.81).map(Scale::scale), Some(0.81));
+        assert_eq!(Scale::new(0.1), None);
+        assert_eq!(Scale::new(f64::NAN), None);
+        assert!((Scale::from(Size::Large).scale() - 1.15).abs() < 1e-9);
         assert!(Size::ALL.windows(2).all(|w| w[0].scale() < w[1].scale()));
     }
 }

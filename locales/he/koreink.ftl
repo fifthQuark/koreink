@@ -583,6 +583,7 @@ shell-fonts-note-languages = רוב השפות
 shell-settings-everything = גודל הכול
 shell-size-words = מגדיל יחד כפתורים, סמלים וטקסט, כאן ובאפליקציות. קל יותר להקיש, עם פחות בכל דף.
 shell-size-largest = הכי גדול
+shell-size-smallest = הכי קטן
 shell-size-small-note = בגודל הזה חלק מהכפתורים קטנים מכדי להקיש עליהם בקלות.
 shell-size-text-only = רק גודל הטקסט
 shell-size-books-note = לספרים יש גודל טקסט משלהם, שנקבע בתפריט הקריאה.
