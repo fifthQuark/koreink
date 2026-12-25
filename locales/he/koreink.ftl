@@ -517,7 +517,7 @@ shell-settings-about-name = Kore Ink
 ## Updates from a file (D82, docs/04 "System updates")
 
 shell-update-title = עדכון Kore Ink
-shell-update-words = ‏Kore Ink יכול להתקין עדכון מקובץ במכשיר הזה או בכרטיס זיכרון. שם של קובץ עדכון מתחיל ב־koreink-update ונגמר ב־⁦.tar⁩.
+shell-update-words = ‏Kore Ink יכול להתקין עדכון מקובץ במכשיר הזה או בכרטיס זיכרון. שם של קובץ עדכון מתחיל ב־koreink-update והסיומת שלו היא tar.
 shell-update-choose = בחירת קובץ עדכון
 shell-update-choose-other = בחירת קובץ אחר
 shell-update-none-here = אין כאן תיקיות או קובצי עדכון.
