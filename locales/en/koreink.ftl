@@ -1016,6 +1016,10 @@ shell-wifi-saved = Saved
 shell-wifi-open = No Password
 # Joining a network: the password field.
 shell-wifi-password = Password
+# The eye at the end of a password field, for screen readers: shows what is typed.
+shell-password-show = Show Password
+# The same eye while the password shows: hides it again.
+shell-password-hide = Hide Password
 # Joining a network: the main button.
 shell-wifi-join = Join
 # Title of the message for joining a network. { $network } is its name.

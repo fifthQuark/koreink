@@ -1084,8 +1084,7 @@ impl Catalog {
                         .and_then(|c| c.downcast::<gtk4::Entry>().ok());
                     if let Some(e) = &entry {
                         if *kind == FieldKind::Password {
-                            e.set_visibility(false);
-                            e.set_input_purpose(gtk4::InputPurpose::Password);
+                            ui.password(e);
                         } else if f.id == "url" {
                             e.set_input_purpose(gtk4::InputPurpose::Url);
                         }

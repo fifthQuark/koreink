@@ -1,3 +1,9 @@
+koreink (0.1.0+r4) unstable; urgency=medium
+
+  * Second round of fixes from the Boox (D83).
+
+ -- Kore Ink <koreink@invalid>  Fri, 25 Dec 2026 15:00:00 +0000
+
 koreink (0.1.0+r3) unstable; urgency=medium
 
   * Updates from a file in Settings > About (D82). The version follows the

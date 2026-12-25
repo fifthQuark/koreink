@@ -133,8 +133,7 @@ impl SettingsTab {
         let field = ui.text_field(&tr!(t, "shell-wifi-password"), "");
         let entry = field.last_child().and_downcast::<gtk4::Entry>();
         if let Some(e) = &entry {
-            e.set_visibility(false);
-            e.set_input_purpose(gtk4::InputPurpose::Password);
+            ui.password(e);
         }
         let cancel = ui.button(&tr!(t, "shell-library-cancel"), false);
         let join = ui.button(&tr!(t, "shell-wifi-join"), true);
