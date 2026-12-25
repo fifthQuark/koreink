@@ -709,6 +709,9 @@ shell-dict-already = המילון הזה כבר נמצא במכשיר.
 shell-dict-not-copied = לא ניתן היה להעתיק את קובצי המילון.
 
 shell-action-screen = מסך
+shell-action-power = הפעלה
+shell-power-restart = הפעלה מחדש
+shell-power-off = כיבוי
 shell-screen-title = מסך
 shell-screen-close = סגירת לוח המסך
 shell-screen-refresh = רענון

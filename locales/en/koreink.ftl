@@ -1516,6 +1516,12 @@ shell-dict-not-copied = The dictionary's files could not be copied.
 
 # Quick settings action: opens the Screen panel.
 shell-action-screen = Screen
+# Quick settings action: shows Restart and Turn Off to choose from, or hides them again.
+shell-action-power = Power
+# Quick settings, after Power: turns the device off and on again.
+shell-power-restart = Restart
+# Quick settings, after Power: turns the device off.
+shell-power-off = Turn Off
 # Screen panel title, and its window's name.
 shell-screen-title = Screen
 # Screen panel close button, for screen readers.

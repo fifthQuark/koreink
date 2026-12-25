@@ -514,12 +514,60 @@ pub fn picture(
     page.upcast()
 }
 
+/// Turning off or restarting, from quick settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Power {
+    /// Turn the device off.
+    Off,
+    /// Turn it off and on again.
+    Restart,
+}
+
+impl Power {
+    fn method(self) -> (&'static str, &'static str) {
+        match self {
+            Power::Off => ("CanPowerOff", "PowerOff"),
+            Power::Restart => ("CanReboot", "Reboot"),
+        }
+    }
+}
+
+/// True when logind can do `what` for this session without asking for a password.
+pub fn can(what: Power) -> bool {
+    gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE)
+        .ok()
+        .is_some_and(|c| answer_is_yes(&c, what.method().0))
+}
+
+/// Ask logind to do `what`. Nothing is saved first: settings are saved as they change.
+pub fn power(what: Power) {
+    if let Ok(c) = gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE) {
+        c.call(
+            Some(LOGIND),
+            LOGIND_PATH,
+            MANAGER,
+            what.method().1,
+            Some(&(false,).to_variant()),
+            None,
+            gio::DBusCallFlags::NONE,
+            -1,
+            gio::Cancellable::NONE,
+            |_| {},
+        );
+    }
+}
+
 fn can_suspend(c: &gio::DBusConnection) -> bool {
+    answer_is_yes(c, "CanSuspend")
+}
+
+/// logind's answer to one of its `Can…` questions is "yes".
+fn answer_is_yes(c: &gio::DBusConnection, question: &str) -> bool {
     c.call_sync(
         Some(LOGIND),
         LOGIND_PATH,
         MANAGER,
-        "CanSuspend",
+        question,
         None,
         Some(glib::VariantTy::new("(s)").unwrap_or(glib::VariantTy::ANY)),
         gio::DBusCallFlags::NONE,
