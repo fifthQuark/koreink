@@ -40,7 +40,8 @@ Depends: ${shlibs:Depends}, ${misc:Depends},
          gsettings-desktop-schemas,
          fonts-atkinson-hyperlegible,
          fonts-noto-core,
-         fonts-dejavu-core
+         fonts-dejavu-core,
+         desktop-file-utils
 Recommends: sdcv, bubblewrap, squeekboard | wvkbd
 Description: Wayland session for e-ink devices: shell
  Kore Ink is a Wayland compositor and shell for e-ink tablets and readers.
