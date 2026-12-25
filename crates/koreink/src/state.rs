@@ -50,7 +50,7 @@ use smithay::wayland::input_method::{
     InputMethodHandler, InputMethodManagerState, PopupSurface as ImPopupSurface,
 };
 use smithay::wayland::shell::wlr_layer::{
-    Layer, LayerSurface as WlrLayerSurface, WlrLayerShellHandler, WlrLayerShellState,
+    KeyboardInteractivity, Layer, LayerSurface as WlrLayerSurface, WlrLayerShellHandler, WlrLayerShellState,
 };
 use smithay::wayland::fractional_scale::{
     FractionalScaleHandler, FractionalScaleManagerState, with_fractional_scale,
@@ -120,15 +120,27 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// The tone the table is built for: Gray when color is off.
-    pub fn effective_tone(&self) -> Tone {
+    /// The tone the table is built for, for the app in front: its own tone if it has one, else
+    /// the one for all apps. Gray when color is off.
+    pub fn effective_tone(&self, app: Option<&str>) -> Tone {
+        let tone = app
+            .and_then(|a| self.app_tones.get(a))
+            .copied()
+            .unwrap_or(self.tone);
         match self.color {
             Some(ColorSetting::Off) => Tone {
                 mode: ColorMode::Gray,
-                ..self.tone
+                ..tone
             },
-            _ => self.tone,
+            _ => tone,
         }
+    }
+
+    /// The refresh mode for the app in front: its own if it has one, else the one for all apps.
+    pub fn effective_mode(&self, app: Option<&str>) -> Mode {
+        app.and_then(|a| self.app_modes.get(a))
+            .copied()
+            .unwrap_or(self.mode)
     }
 }
 
@@ -159,6 +171,13 @@ const PX_PER_MM: f64 = 300.0 / 25.4;
 const KEY_BACK: u32 = 158;
 /// Shell actions kept until the shell takes them.
 const MAX_SHELL_ASKS: usize = 32;
+/// A finger held still this long on an app is a right click (docs/04, "Press and hold"), counted
+/// from when the touch reaches the app, which is up to 150 ms after it began.
+pub const LONG_PRESS: Duration = Duration::from_millis(500);
+/// Movement still counted as holding still, in millimetres.
+const HOLD_STILL_MM: f64 = 2.0;
+/// Linux `BTN_RIGHT`.
+const BTN_RIGHT: u32 = 0x111;
 
 /// The whole compositor state, passed to every Smithay handler.
 #[derive(Debug)]
@@ -230,6 +249,9 @@ pub struct Koreink {
     frame_wanted: bool,
     /// Gesture actions for the shell, oldest first, sent to subscribers as `ask` events.
     pub shell_asks: Vec<Action>,
+    /// Presses while a panel of the shell is open, as the namespace of the layer pressed (or
+    /// `None` for anything else), so the shell can close a panel pressed outside (docs/04).
+    pub panel_presses: Vec<Option<String>>,
     /// "Set up by pressing" listens: key presses go to the shell (docs/04). When it started, and
     /// how many presses it took. It stops by itself after two presses or a minute, so keys can
     /// never stay taken.
@@ -273,6 +295,15 @@ pub struct Koreink {
     pub adapter: Option<crate::refresh::Link>,
     /// The next commit is a full clean refresh.
     full: bool,
+    /// A full refresh on a `clean = blank` panel commits a blank screen first (D79).
+    blank_wanted: bool,
+    /// The picture comes back after the blank screen at this time.
+    blank_until: Option<Duration>,
+    /// A finger resting on an app: slot, where, and since when. Held still long enough, it
+    /// becomes a right click (docs/04, "Press and hold").
+    long_press: Option<(i32, Point<f64, Logical>, Duration)>,
+    /// The next commit of the window in front is committed over the whole screen.
+    whole_on_commit: bool,
 }
 
 impl Koreink {
@@ -401,6 +432,7 @@ impl Koreink {
             matcher,
             frame_wanted: false,
             shell_asks: Vec::new(),
+            panel_presses: Vec::new(),
             learning: None,
             learned: Vec::new(),
             learned_held: std::collections::HashSet::new(),
@@ -421,6 +453,10 @@ impl Koreink {
             control: crate::control::Control::default(),
             adapter: None,
             full: false,
+            blank_wanted: false,
+            blank_until: None,
+            long_press: None,
+            whole_on_commit: false,
         })
     }
 
@@ -433,6 +469,8 @@ impl Koreink {
             self.policy.settle_due(now),
             self.matcher.deadline(),
             self.presses.deadline(),
+            self.blank_until,
+            self.long_press.map(|(_, _, since)| since + LONG_PRESS),
             (!self.idle).then(|| self.last_input + IDLE_AFTER),
             self.sleep_after
                 .filter(|_| !self.sleep_asked)
@@ -466,6 +504,12 @@ impl Koreink {
             self.sleep_asked = true;
             self.gesture_action(Action::IdleSleep);
         }
+        if let Some((_, at, since)) = self.long_press
+            && now >= since + LONG_PRESS
+        {
+            self.long_press = None;
+            self.right_click(at);
+        }
         let outs = self.matcher.tick(now);
         if !outs.is_empty() {
             self.gesture_outs(outs);
@@ -473,7 +517,10 @@ impl Koreink {
         }
         let sends = self.presses.tick(now);
         self.send_keys(sends);
-        if self.pending && now >= self.policy.due(now) {
+        if self.blank_until.is_some_and(|t| now < t) {
+            // The blank screen stays a moment, so the driver draws it before the picture.
+        } else if self.pending && now >= self.policy.due(now) {
+            self.blank_until = None;
             self.redraw(now);
         } else if self.policy.settle_due(now).is_some_and(|t| now >= t) {
             self.settle(now);
@@ -547,6 +594,10 @@ impl Koreink {
     /// Combine, map, compare, present, then send frame callbacks.
     fn redraw(&mut self, now: Duration) {
         self.pending = false;
+        if std::mem::take(&mut self.blank_wanted) {
+            self.blank(now);
+            return;
+        }
         let mut damage = self
             .draw
             .render(&self.output, &self.space, self.screen.shadow_mut())
@@ -604,6 +655,33 @@ impl Koreink {
         }
         self.space.refresh();
         self.popups.cleanup();
+    }
+
+    /// Commit a blank screen, for a full refresh on a `clean = blank` panel (D79). The picture is
+    /// drawn again in full after `settle_ms`, so a driver that only redraws what changed redraws
+    /// every pixel twice, which clears the ghosts the way its own clean would.
+    fn blank(&mut self, now: Duration) {
+        let full = self.screen.full();
+        self.screen.shadow_mut().fill(0x00FF_FFFF);
+        self.screen.forget_shown();
+        let update = self.screen.update_measured(&[full], Quality::Full);
+        let mut refresh = self.policy.classify(
+            now,
+            Change {
+                area: update.area,
+                two_level: update.two_level,
+                color: update.color,
+            },
+        );
+        refresh.class = RefreshClass::Full;
+        self.commit(now, &update.rects, refresh);
+        // Everything is rendered and committed again once the blank screen has been shown.
+        self.draw.reset();
+        self.screen.forget_shown();
+        self.remap = true;
+        self.full = true;
+        self.pending = true;
+        self.blank_until = Some(now + self.policy.config().settle.max(Duration::from_millis(200)));
     }
 
     /// Size of the turned and scaled picture, in which windows are laid out.
@@ -800,6 +878,14 @@ impl Koreink {
         }
     }
 
+    /// An app turned a page by itself (`page-turned`, docs/03): a natural break like a page
+    /// button, and the app's next picture goes to the whole screen, not only the lines that
+    /// changed, so the margins and status line are redrawn with the text.
+    pub fn app_page_turned(&mut self) {
+        self.page_turned();
+        self.whole_on_commit = true;
+    }
+
     /// A page turn is a natural break. A clean refresh it calls for waits for the app's new page.
     fn page_turned(&mut self) {
         let now = self.now();
@@ -861,6 +947,9 @@ impl Koreink {
     fn deliver_down(&mut self, slot: i32, at: (f64, f64), time: u32) {
         self.frame_wanted = true;
         let location: Point<f64, Logical> = at.into();
+        self.note_panel_press(location);
+        self.long_press = (self.touches.len() == 1 && self.holds_to_right_click(location))
+            .then(|| (slot, location, self.now()));
         let focus = self.surface_under(location);
         if let Some(window) = self.space.element_under(location).map(|(w, _)| w.clone()) {
             self.focus(Some(window));
@@ -876,6 +965,104 @@ impl Koreink {
                     time,
                 },
             );
+        }
+    }
+
+    /// True when a finger held still at `location` should become a right click: it is on an
+    /// app's window, not on the shell's bar or panels, and the app is not one of Kore Ink's own
+    /// or KOReader, which use press and hold themselves.
+    fn holds_to_right_click(&self, location: Point<f64, Logical>) -> bool {
+        if !self.gestures.hold_right_click {
+            return false;
+        }
+        let on_layer = {
+            let map = layer_map_for_output(&self.output);
+            [Layer::Overlay, Layer::Top]
+                .into_iter()
+                .any(|l| map.layer_under(l, location).is_some())
+        };
+        if on_layer {
+            return false;
+        }
+        let Some((window, _)) = self.space.element_under(location) else {
+            return false;
+        };
+        let app = window
+            .toplevel()
+            .and_then(|t| app_id_of(t.wl_surface()))
+            .unwrap_or_default();
+        !(app.starts_with("org.koreink.") || app.to_ascii_lowercase().contains("koreader"))
+    }
+
+    /// The finger held still: the app gets a right click there instead, and nothing more of
+    /// this touch, so a menu with Copy and Paste opens.
+    fn right_click(&mut self, at: Point<f64, Logical>) {
+        // Told to the surface itself: Smithay's own cancel skips touches already ended with a
+        // frame, which this one is.
+        if let Some((surface, _)) = self.surface_under(at) {
+            let seat = self.seat.clone();
+            smithay::input::touch::TouchTarget::cancel(
+                &surface,
+                &seat,
+                self,
+                SERIAL_COUNTER.next_serial(),
+            );
+        }
+        self.matcher.reset();
+        for to_app in self.touches.values_mut() {
+            *to_app = false;
+        }
+        self.frame_wanted = false;
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        let time = u32::try_from(self.now().as_millis()).unwrap_or(u32::MAX);
+        let focus = self.surface_under(at);
+        pointer.motion(
+            self,
+            focus,
+            &smithay::input::pointer::MotionEvent {
+                location: at,
+                serial: SERIAL_COUNTER.next_serial(),
+                time,
+            },
+        );
+        for state in [
+            smithay::backend::input::ButtonState::Pressed,
+            smithay::backend::input::ButtonState::Released,
+        ] {
+            pointer.button(
+                self,
+                &smithay::input::pointer::ButtonEvent {
+                    button: BTN_RIGHT,
+                    state,
+                    serial: SERIAL_COUNTER.next_serial(),
+                    time,
+                },
+            );
+        }
+        pointer.frame(self);
+    }
+
+    /// While a panel is open (a layer surface that takes the keyboard on demand, such as quick
+    /// settings or the Screen panel), say which layer a press landed on, so the shell can close a
+    /// panel pressed outside.
+    pub fn note_panel_press(&mut self, location: Point<f64, Logical>) {
+        let map = layer_map_for_output(&self.output);
+        let open = map.layers().any(|l| {
+            matches!(l.layer(), Layer::Top | Layer::Overlay)
+                && l.cached_state().keyboard_interactivity == KeyboardInteractivity::OnDemand
+        });
+        if !open {
+            return;
+        }
+        let hit = [Layer::Overlay, Layer::Top]
+            .into_iter()
+            .find_map(|layer| map.layer_under(layer, location))
+            .map(|l| l.namespace().to_owned());
+        drop(map);
+        if self.panel_presses.len() < 16 {
+            self.panel_presses.push(hit);
         }
     }
 
@@ -900,6 +1087,14 @@ impl Koreink {
     fn deliver_motion(&mut self, slot: i32, at: (f64, f64), time: u32) {
         self.frame_wanted = true;
         let location: Point<f64, Logical> = at.into();
+        if let Some((held, from, _)) = self.long_press
+            && held == slot
+        {
+            let slop = HOLD_STILL_MM * PX_PER_MM / self.size.scale();
+            if (location.x - from.x).hypot(location.y - from.y) > slop {
+                self.long_press = None;
+            }
+        }
         let focus = self.surface_under(location);
         if let Some(touch) = self.seat.get_touch() {
             touch.motion(
@@ -931,6 +1126,9 @@ impl Koreink {
 
     fn deliver_up(&mut self, slot: i32, time: u32) {
         self.frame_wanted = true;
+        if self.long_press.is_some_and(|(held, _, _)| held == slot) {
+            self.long_press = None;
+        }
         if let Some(touch) = self.seat.get_touch() {
             touch.up(
                 self,
@@ -955,6 +1153,7 @@ impl Koreink {
 
     /// The touches so far were not meant for the app.
     pub fn touch_cancel(&mut self) {
+        self.long_press = None;
         self.matcher.reset();
         self.frame_wanted = false;
         if let Some(touch) = self.seat.get_touch() {
@@ -1131,7 +1330,8 @@ impl Koreink {
         self.window_zone = zone;
         let windows: Vec<Window> = self.space.elements().cloned().collect();
         for w in windows {
-            self.space.map_element(w.clone(), zone.loc, false);
+            let loc = w.toplevel().map_or(zone.loc, |t| self.area_for(t).loc);
+            self.space.map_element(w.clone(), loc, false);
             if let Some(t) = w.toplevel() {
                 self.configure_full(t);
                 t.send_pending_configure();
@@ -1200,6 +1400,7 @@ impl Koreink {
     /// A full clean refresh: everything is mapped and committed again.
     pub fn full_refresh(&mut self) {
         self.full = true;
+        self.blank_wanted = self.screen.panel().refresh.clean_by_blank;
         self.screen.forget_shown();
         self.draw.reset();
         self.remap = true;
@@ -1209,24 +1410,20 @@ impl Koreink {
     /// The mode for the app in front: its own, or the one for all apps. Tells the policy and the
     /// adapter.
     pub fn mode_changed(&mut self) {
-        let mode = self
-            .focused_app
-            .as_ref()
-            .and_then(|a| self.settings.app_modes.get(a))
-            .copied()
-            .unwrap_or(self.settings.mode);
+        let mode = self.settings.effective_mode(self.focused_app.as_deref());
         self.policy.set_mode(mode);
         if let Some(a) = self.adapter.as_mut()
             && a.mode(mode, self.focused_app.as_deref()).is_err()
         {
             self.adapter = None;
         }
-        self.state_changed = true;
+        // The app in front may have its own colors too.
+        self.settings_changed();
     }
 
     /// Ask for a table for the current settings. The event loop builds it.
     pub fn settings_changed(&mut self) {
-        let tone = self.settings.effective_tone();
+        let tone = self.settings.effective_tone(self.focused_app.as_deref());
         if self.screen.lut().tone() != tone {
             self.table_wanted = Some(tone);
         }
@@ -1235,7 +1432,7 @@ impl Koreink {
 
     /// A table built off the main thread is ready.
     pub fn table_ready(&mut self, lut: Lut) {
-        if lut.tone() != self.settings.effective_tone() {
+        if lut.tone() != self.settings.effective_tone(self.focused_app.as_deref()) {
             return;
         }
         self.screen.set_lut(lut);
@@ -1257,11 +1454,12 @@ impl Koreink {
             .map(|v| (v * 10_000.0).round() / 10_000.0)
             .collect();
         let tone = self.settings.tone;
-        let tone_mode = match tone.mode {
+        let tone_word = |m: ColorMode| match m {
             ColorMode::Natural => "natural",
             ColorMode::Vivid => "vivid",
             ColorMode::Gray => "gray",
         };
+        let tone_mode = tone_word(tone.mode);
         let color = match (panel.kind, self.settings.color) {
             (inkmap::Kind::Mono, _) => "none",
             (_, Some(ColorSetting::Off)) => "off",
@@ -1285,6 +1483,7 @@ impl Koreink {
                     "app_id": app_id,
                     "title": title,
                     "focused": focused.as_ref() == Some(toplevel.wl_surface()),
+                    "fullscreen": is_fullscreen(toplevel),
                 }))
             })
             .collect();
@@ -1299,6 +1498,21 @@ impl Koreink {
             "tone".into(),
             json!({"value": tone_mode, "strength": tone.strength, "contrast": tone.contrast}),
         );
+        // The app in front's own settings, which the Screen panel shows under This App.
+        if let Some(app) = self.focused_app.as_deref() {
+            let mut own = Map::new();
+            own.insert("app_id".into(), json!(app));
+            if let Some(mode) = self.settings.app_modes.get(app) {
+                own.insert("mode".into(), json!(mode.as_str()));
+            }
+            if let Some(t) = self.settings.app_tones.get(app) {
+                own.insert(
+                    "tone".into(),
+                    json!({"value": tone_word(t.mode), "strength": t.strength, "contrast": t.contrast}),
+                );
+            }
+            m.insert("app".into(), Value::Object(own));
+        }
         m.insert(
             "clean_every".into(),
             json!(self.policy.config().full_every_pages),
@@ -1384,9 +1598,42 @@ impl Koreink {
         self.state_changed = true;
     }
 
+    /// Where a window goes: the room the bar and keyboard leave, or the whole screen for an app
+    /// that asked to be full screen (a reader, a video).
+    fn area_for(&self, toplevel: &ToplevelSurface) -> Rectangle<i32, Logical> {
+        if is_fullscreen(toplevel) {
+            self.space
+                .output_geometry(&self.output)
+                .unwrap_or(self.window_zone)
+        } else {
+            self.window_zone
+        }
+    }
+
+    /// An app went into or out of full screen: it moves and is told its new size, and the shell
+    /// hears of it, since it hides the bar over a full-screen app.
+    fn full_screen_changed(&mut self, surface: &ToplevelSurface) {
+        self.configure_full(surface);
+        if surface.is_initial_configure_sent() {
+            surface.send_configure();
+        }
+        let window = self
+            .space
+            .elements()
+            .find(|w| w.toplevel().is_some_and(|t| t == surface))
+            .cloned();
+        if let Some(w) = window {
+            let loc = self.area_for(surface).loc;
+            self.space.map_element(w, loc, false);
+        }
+        self.pending = true;
+        self.state_changed = true;
+    }
+
     /// Size and states every app window gets: the whole panel, maximized and active.
     fn configure_full(&self, toplevel: &ToplevelSurface) {
-        let size = (self.window_zone.size.w, self.window_zone.size.h);
+        let area = self.area_for(toplevel);
+        let size = (area.size.w, area.size.h);
         toplevel.with_pending_state(|s| {
             s.size = Some(size.into());
             s.states.set(xdg_toplevel::State::Maximized);
@@ -1497,6 +1744,15 @@ impl CompositorHandler for Koreink {
             {
                 window.on_commit();
             }
+            let in_front = self
+                .seat
+                .get_keyboard()
+                .and_then(|k| k.current_focus())
+                .is_some_and(|f| f == root);
+            if in_front && std::mem::take(&mut self.whole_on_commit) {
+                self.screen.forget_shown();
+                self.remap = true;
+            }
         }
         self.send_initial_configure(surface);
         self.popups.commit(surface);
@@ -1555,9 +1811,9 @@ impl XdgShellHandler for Koreink {
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
         self.configure_full(&surface);
+        let loc = self.area_for(&surface).loc;
         let window = Window::new_wayland_window(surface);
-        self.space
-            .map_element(window.clone(), self.window_zone.loc, true);
+        self.space.map_element(window.clone(), loc, true);
         self.focus(Some(window));
     }
 
@@ -1587,8 +1843,13 @@ impl XdgShellHandler for Koreink {
     }
 
     fn fullscreen_request(&mut self, surface: ToplevelSurface, _: Option<WlOutput>) {
-        self.configure_full(&surface);
-        surface.send_configure();
+        surface.with_pending_state(|s| s.states.set(xdg_toplevel::State::Fullscreen));
+        self.full_screen_changed(&surface);
+    }
+
+    fn unfullscreen_request(&mut self, surface: ToplevelSurface) {
+        surface.with_pending_state(|s| s.states.unset(xdg_toplevel::State::Fullscreen));
+        self.full_screen_changed(&surface);
     }
 
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
@@ -1795,6 +2056,11 @@ impl WlrLayerShellHandler for Koreink {
 }
 
 impl TabletSeatHandler for Koreink {}
+
+/// True when the app asked for its window to fill the whole screen.
+fn is_fullscreen(toplevel: &ToplevelSurface) -> bool {
+    toplevel.with_pending_state(|s| s.states.contains(xdg_toplevel::State::Fullscreen))
+}
 
 /// The app id of a toplevel surface.
 fn app_id_of(surface: &WlSurface) -> Option<String> {

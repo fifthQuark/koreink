@@ -76,6 +76,12 @@ pub struct State {
     pub clean_every: u32,
     /// Page turn buttons (docs/04).
     pub buttons: PageButtons,
+    /// The window in front asked to fill the whole screen, so the bar is hidden.
+    pub full_screen: bool,
+    /// The app in front's own refresh mode, when it has one.
+    pub app_mode: Option<String>,
+    /// The app in front's own colors (mode, strength, contrast), when it has them.
+    pub app_tone: Option<(String, u8, u8)>,
 }
 
 /// One window.
@@ -232,6 +238,15 @@ impl State {
         };
         let focused_app = field("app_id");
         let focused_title = field("title");
+        let full_screen = focused
+            .and_then(|w| w.get("fullscreen"))
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        // Only when it is about the app in front.
+        let own = v.get("app").filter(|a| {
+            a.get("app_id").and_then(Value::as_str).is_some()
+                && a.get("app_id").and_then(Value::as_str) == focused_app.as_deref()
+        });
         State {
             kind: s("kind"),
             color: s("color"),
@@ -290,6 +305,18 @@ impl State {
                 .and_then(|n| u32::try_from(n).ok())
                 .unwrap_or(0),
             buttons: PageButtons::from_json(v.get("page_buttons")),
+            full_screen,
+            app_mode: own
+                .and_then(|a| a.get("mode"))
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            app_tone: own.and_then(|a| a.get("tone")).and_then(|t| {
+                Some((
+                    t.get("value").and_then(Value::as_str)?.to_owned(),
+                    percent(t.get("strength"), 50),
+                    percent(t.get("contrast"), 50),
+                ))
+            }),
         }
     }
 }
@@ -316,6 +343,9 @@ pub enum Event {
         /// The app in front.
         app_id: Option<String>,
     },
+    /// A press while a panel is open, on the layer named `layer` (such as
+    /// `koreink-quick-settings`), or on anything else when `None`.
+    Press(Option<String>),
     /// While "Set up by pressing" listens: a key pressed on input device `device`.
     Button {
         /// The input device's name.
@@ -344,6 +374,9 @@ pub fn parse_event(line: &[u8]) -> Option<Event> {
                 path: p.to_owned(),
                 app_id: v.get("app_id").and_then(Value::as_str).map(str::to_owned),
             }),
+        Some("press") => Some(Event::Press(
+            v.get("layer").and_then(Value::as_str).map(str::to_owned),
+        )),
         Some("button") => Some(Event::Button {
             device: v.get("device").and_then(Value::as_str)?.to_owned(),
             code: v
@@ -518,6 +551,33 @@ mod tests {
                 device: "Turner".into(),
                 code: 104
             })
+        );
+    }
+
+    #[test]
+    fn reads_full_screen_the_apps_own_settings_and_presses() {
+        let line = br#"{"ok":true,"event":"state","mode":"auto","tone":{"value":"natural"},"app":{"app_id":"koreader","mode":"quality","tone":{"value":"gray","strength":10,"contrast":80}},"windows":[{"app_id":"koreader","focused":true,"fullscreen":true}]}"#;
+        let Some(Event::State(s)) = parse_event(line) else {
+            panic!("not a state");
+        };
+        assert!(s.full_screen);
+        assert_eq!(s.mode, "auto");
+        assert_eq!(s.app_mode.as_deref(), Some("quality"));
+        assert_eq!(s.app_tone, Some(("gray".to_owned(), 10, 80)));
+        // Settings of an app that is not in front are not shown as its own.
+        let line = br#"{"ok":true,"event":"state","app":{"app_id":"other","mode":"fast"},"windows":[{"app_id":"koreader","focused":true}]}"#;
+        let Some(Event::State(s)) = parse_event(line) else {
+            panic!("not a state");
+        };
+        assert!(!s.full_screen);
+        assert_eq!(s.app_mode, None);
+        assert_eq!(
+            parse_event(br#"{"ok":true,"event":"press","layer":"koreink-bar"}"#),
+            Some(Event::Press(Some("koreink-bar".to_owned())))
+        );
+        assert_eq!(
+            parse_event(br#"{"ok":true,"event":"press","layer":null}"#),
+            Some(Event::Press(None))
         );
     }
 

@@ -349,6 +349,12 @@ impl Sleep {
             self.window.set_visible(false);
             self.window.set_child(None::<&gtk4::Widget>);
             self.tell(false);
+            // The whole screen is drawn again cleanly once the sleep picture is gone, so no
+            // trace of it or older pages stays (docs/04).
+            let text = self.text.clone();
+            glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || {
+                crate::shell::send(&text, &serde_json::json!({ "cmd": "refresh" })); // text-check: not for people (control socket)
+            });
         }
     }
 }

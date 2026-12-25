@@ -155,7 +155,8 @@ fn build(text: &Text, command: &str, rest: &[String]) -> Result<Option<Value>, E
             println!("{}", tr!(text, "ctl-version", version = koreink::VERSION));
             return Ok(None);
         }
-        "get-state" | "subscribe" | "refresh" | "home" | "sleep" | "reload-buttons" => {
+        "get-state" | "subscribe" | "refresh" | "home" | "sleep" | "reload-buttons"
+        | "page-turned" => {
             none()?;
             json!({"cmd": command})
         }

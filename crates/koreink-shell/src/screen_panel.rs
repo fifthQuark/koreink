@@ -24,6 +24,8 @@ const MODES: [&str; 4] = ["quality", "auto", "fast", "fastest"];
 const TONES: [&str; 3] = ["natural", "vivid", "gray"];
 /// The choices for a full clean every N pages; 0 is off.
 const CLEAN_EVERY: [u32; 10] = [0, 4, 6, 8, 10, 12, 16, 20, 30, 50];
+/// The panel's layer surface.
+pub const NAMESPACE: &str = "koreink-screen-panel";
 /// A slider sends its value this long after it stops moving.
 const SLIDER_SETTLES: Duration = Duration::from_millis(300);
 
@@ -59,7 +61,7 @@ impl ScreenPanel {
         window.add_css_class("ki-see-through");
         window.init_layer_shell();
         window.set_layer(Layer::Overlay);
-        window.set_namespace(Some("koreink-screen-panel"));
+        window.set_namespace(Some(NAMESPACE));
         for edge in [Edge::Bottom, Edge::Left, Edge::Right] {
             window.set_anchor(edge, true);
         }
@@ -130,6 +132,16 @@ impl ScreenPanel {
         cmd
     }
 
+    /// The colors shown: the app's own under This App, where it has them, else those for all
+    /// apps.
+    fn tone_now(&self) -> (String, u8, u8) {
+        let st = self.state.borrow();
+        match &st.app_tone {
+            Some(own) if !self.all_apps.get() && self.app().is_some() => own.clone(),
+            _ => (st.tone.clone(), st.strength, st.contrast),
+        }
+    }
+
     fn set_tone(&self, tone: &str, strength: u8, contrast: u8) {
         let cmd = self.for_app(json!({
             "cmd": "set-tone", "value": tone, "strength": strength, "contrast": contrast,
@@ -154,7 +166,18 @@ impl ScreenPanel {
     fn draw(self: &Rc<Self>) {
         let ui = self.ui.borrow().clone();
         let t = &self.text;
-        let state = self.state.borrow().clone();
+        let mut state = self.state.borrow().clone();
+        // Under This App the panel shows the app's own settings, where it has them.
+        if !self.all_apps.get() && self.app().is_some() {
+            if let Some(m) = state.app_mode.clone() {
+                state.mode = m;
+            }
+            if let Some((tone, strength, contrast)) = state.app_tone.clone() {
+                state.tone = tone;
+                state.strength = strength;
+                state.contrast = contrast;
+            }
+        }
         let gap = ui.tokens.gap as i32;
         let col = gtk4::Box::new(gtk4::Orientation::Vertical, gap * 2);
         col.add_css_class("ki-message");
@@ -226,8 +249,8 @@ impl ScreenPanel {
             let weak = Rc::downgrade(self);
             each_button(&seg, move |i| {
                 if let Some(s) = weak.upgrade() {
-                    let st = s.state.borrow().clone();
-                    s.set_tone(TONES[i], st.strength, st.contrast);
+                    let (_, strength, contrast) = s.tone_now();
+                    s.set_tone(TONES[i], strength, contrast);
                 }
             });
             col.append(&seg);
@@ -245,8 +268,8 @@ impl ScreenPanel {
             move |p| {
                 if let Some(s) = weak.upgrade() {
                     s.later(move |s| {
-                        let st = s.state.borrow().clone();
-                        s.set_tone(tone, st.strength, p);
+                        let (_, strength, _) = s.tone_now();
+                        s.set_tone(tone, strength, p);
                     });
                 }
             },
@@ -260,8 +283,8 @@ impl ScreenPanel {
                 move |p| {
                     if let Some(s) = weak.upgrade() {
                         s.later(move |s| {
-                            let st = s.state.borrow().clone();
-                            s.set_tone(tone, p, st.contrast);
+                            let (_, _, contrast) = s.tone_now();
+                            s.set_tone(tone, p, contrast);
                         });
                     }
                 },

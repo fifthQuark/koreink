@@ -121,7 +121,8 @@ fn translate(v: &Value, clean: bool) -> Reply {
     let class = v.get("class").and_then(Value::as_str).unwrap_or("");
     let why = v.get("why").and_then(Value::as_str).unwrap_or("");
     let mut lines = Vec::new();
-    if clean && class == "full" && matches!(why, "page" | "switch" | "wake") {
+    // A full hint with no reason is a clean asked for by hand, such as Clean in quick settings.
+    if clean && class == "full" && matches!(why, "page" | "switch" | "wake" | "") {
         lines.push("clean".to_owned());
     }
     Reply::Answer(Some(json!({"id": id, "ok": true})), lines)
