@@ -117,6 +117,13 @@ Later: session-lock, image copy capture, XWayland for X11-only apps.
 | `{"cmd":"sleep"}` | As if the power key were pressed: the shell sleeps or wakes |
 | `{"cmd":"cover","value":"open\|closed"}` | A pretend cover, for the simulator and tests. A real cover reaches the state the same way, as `"cover"` |
 | `{"cmd":"reading","path":"/abs/book.epub"}` | A reader says which book it shows. Subscribers get `{"event":"reading","path":"...","app_id":"<app in front>"}` (`docs/10`, Reading stats) |
+| `{"cmd":"page-turned"}` | An app turned a page by itself, such as a reader after a tap: a natural break like a page button (counted for "clean every N pages"), and the app's next picture is committed over the whole screen (D79) |
+
+The state also reports, for each window, `fullscreen`: true when the app asked to fill the whole screen, which it then
+gets, bar included; the shell hides the bar while such an app is in front. For the app in front it reports `app`, with
+`app_id` and that app's own `mode` and `tone` where it has them (the Screen panel's This App). While a layer surface that
+takes the keyboard on demand is open (quick settings, the Screen panel), each press goes to subscribers as
+`{"event":"press","layer":"<namespace or null>"}`, so the shell can close a panel pressed outside (D79).
 
 Replies are `{"ok":true,...}` or `{"ok":false,"error":"text"}`. Unknown fields are ignored.
 A bad or very long line gets an error reply and never crashes the compositor. A slow

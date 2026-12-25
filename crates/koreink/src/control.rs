@@ -368,6 +368,10 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             }
             Ok(none)
         }
+        Request::PageTurned => {
+            state.app_page_turned();
+            Ok(none)
+        }
         Request::Shot { path, what } => {
             crate::shot::save(&state.screen, what, &path).map_err(|_| ErrorCode::Failed)?;
             Ok(none)
@@ -426,6 +430,26 @@ pub fn after_dispatch(handle: &LoopHandle<'static, Koreink>, state: &mut Koreink
             fields.insert("event".into(), Value::String("button".into()));
             fields.insert("device".into(), Value::String(device));
             fields.insert("code".into(), Value::from(code));
+            let text = ipc::ok_reply(fields);
+            for &id in &ids {
+                state.control.send(id, &text);
+            }
+        }
+    }
+    // Presses while a panel is open; dropped while nobody listens, since they are only for now.
+    let presses = std::mem::take(&mut state.panel_presses);
+    if !presses.is_empty() {
+        let ids: Vec<u64> = state
+            .control
+            .conns
+            .iter()
+            .filter(|(_, c)| c.subscribed)
+            .map(|(&id, _)| id)
+            .collect();
+        for layer in presses {
+            let mut fields = Map::new();
+            fields.insert("event".into(), Value::String("press".into()));
+            fields.insert("layer".into(), layer.map_or(Value::Null, Value::String));
             let text = ipc::ok_reply(fields);
             for &id in &ids {
                 state.control.send(id, &text);

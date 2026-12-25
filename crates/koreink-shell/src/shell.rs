@@ -29,6 +29,12 @@ use crate::ui::{Tile, Ui};
 
 /// The shell's own app id.
 pub const SHELL_APP_ID: &str = "org.koreink.Shell";
+/// The bar's layer surface.
+const BAR_NAMESPACE: &str = "koreink-bar";
+/// Quick settings' layer surface.
+const QUICK_NAMESPACE: &str = "koreink-quick-settings";
+/// How long a closed panel takes to leave the screen before a clean redraws it.
+const CLOSED: std::time::Duration = std::time::Duration::from_millis(300);
 
 /// How the shell sees the screen, fixed at start.
 #[derive(Debug, Clone)]
@@ -106,14 +112,10 @@ impl Shell {
             )),
             start.px_per_mm,
         );
-        let bar = layer_window(app, &tr!(text, "shell-bar-title"), "koreink-bar");
+        let bar = layer_window(app, &tr!(text, "shell-bar-title"), BAR_NAMESPACE);
         bar.auto_exclusive_zone_enable();
         bar.set_keyboard_mode(KeyboardMode::None);
-        let quick = layer_window(
-            app,
-            &tr!(text, "shell-quick-title"),
-            "koreink-quick-settings",
-        );
+        let quick = layer_window(app, &tr!(text, "shell-quick-title"), QUICK_NAMESPACE);
         quick.set_keyboard_mode(KeyboardMode::OnDemand);
         let warm = settings_path
             .as_deref()
@@ -323,6 +325,10 @@ impl Shell {
                         self.sleep.cover(closed);
                     }
                 }
+                // The bar steps aside for an app that fills the whole screen (docs/04).
+                if self.bar.is_visible() == s.full_screen {
+                    self.bar.set_visible(!s.full_screen);
+                }
                 self.screen.update(&s);
                 self.recents.update(&s);
                 self.home.settings().set_page_buttons(&s.buttons);
@@ -337,6 +343,17 @@ impl Shell {
                 }
             }
             Event::Reading { path, app_id } => crate::reading::reported(path, app_id),
+            // A press outside an open panel closes it (docs/04). The bar opens and closes quick
+            // settings itself.
+            Event::Press(layer) => {
+                let on = |name: &str| layer.as_deref() == Some(name);
+                if self.open.get() && !on(QUICK_NAMESPACE) && !on(BAR_NAMESPACE) {
+                    self.set_open(false);
+                }
+                if self.screen.is_open() && !on(crate::screen_panel::NAMESPACE) {
+                    self.screen.hide();
+                }
+            }
             Event::Button { device, code } => self.home.settings().button_pressed(&device, code),
             Event::Ask(action) => match action.as_str() {
                 "quick-settings" => self.set_open(!self.open.get()),
@@ -484,15 +501,23 @@ impl Shell {
         col.append(&tiles);
         let actions = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
         actions.set_homogeneous(true);
-        for (icon, name, cmd) in [
-            ("broom", tr!(t, "shell-action-clean"), "refresh"),
-            ("device-rotate", tr!(t, "shell-action-rotate"), "rotate"),
-        ] {
-            let b = ui.action(icon, &name);
-            let text = self.text.clone();
-            b.connect_clicked(move |_| send(&text, &control::command(cmd)));
-            actions.append(&b);
-        }
+        // Clean closes quick settings first, so what is cleaned is the page under it.
+        let b = ui.action("broom", &tr!(t, "shell-action-clean"));
+        let weak = Rc::downgrade(self);
+        b.connect_clicked(move |_| {
+            if let Some(s) = weak.upgrade() {
+                s.set_open(false);
+                let text = s.text.clone();
+                glib::timeout_add_local_once(CLOSED, move || {
+                    send(&text, &control::command("refresh"));
+                });
+            }
+        });
+        actions.append(&b);
+        let b = ui.action("device-rotate", &tr!(t, "shell-action-rotate"));
+        let text = self.text.clone();
+        b.connect_clicked(move |_| send(&text, &control::command("rotate")));
+        actions.append(&b);
         // Screen opens the Screen panel (docs/10, "Quick settings panel").
         let b = ui.action("faders", &tr!(t, "shell-action-screen"));
         let weak = Rc::downgrade(self);

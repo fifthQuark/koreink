@@ -164,6 +164,7 @@ pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
             };
             if event.state() == smithay::backend::input::ButtonState::Pressed {
                 let location = pointer.current_location();
+                state.note_panel_press(location);
                 let window = state.space.element_under(location).map(|(w, _)| w.clone());
                 if window.is_some() {
                     state.focus(window);

@@ -23,8 +23,9 @@ use koreink::run::{Clock, Compositor};
 
 use wayland_client::event_created_child;
 use wayland_client::protocol::{
-    wl_buffer::WlBuffer, wl_compositor::WlCompositor, wl_registry, wl_seat, wl_seat::WlSeat,
-    wl_shm::WlShm, wl_shm_pool::WlShmPool, wl_surface::WlSurface, wl_touch, wl_touch::WlTouch,
+    wl_buffer::WlBuffer, wl_compositor::WlCompositor, wl_pointer, wl_pointer::WlPointer,
+    wl_registry, wl_seat, wl_seat::WlSeat, wl_shm::WlShm, wl_shm_pool::WlShmPool,
+    wl_surface::WlSurface, wl_touch, wl_touch::WlTouch,
 };
 use wayland_client::{Connection, Dispatch, QueueHandle, delegate_noop};
 use wayland_protocols::wp::tablet::zv2::client::{
@@ -112,6 +113,13 @@ pub enum Cmd {
     Touches(Sender<Vec<(f64, f64)>>),
     /// Send back the tablet-v2 events seen so far, and forget them.
     Pen(Sender<Vec<PenSeen>>),
+    /// Send back the pointer buttons pressed so far, whether a touch was cancelled, and forget
+    /// them.
+    Buttons(Sender<(Vec<u32>, bool)>),
+    /// Ask for the window to fill the whole screen, or not.
+    FullScreen(bool),
+    /// Send back the latest size the compositor gave the window.
+    Size(Sender<(i32, i32)>),
     /// Disconnect.
     Quit,
 }
@@ -183,6 +191,9 @@ struct App {
     seat: Option<WlSeat>,
     touch: Option<WlTouch>,
     touches: Vec<(f64, f64)>,
+    pointer: Option<WlPointer>,
+    buttons: Vec<u32>,
+    cancelled: bool,
     tablets: Option<ZwpTabletManagerV2>,
     tablet_seat: Option<ZwpTabletSeatV2>,
     pen: Vec<PenSeen>,
@@ -202,6 +213,9 @@ fn run_client(stream: UnixStream, rx: Receiver<Cmd>, ready: Sender<()>, done: Se
         seat: None,
         touch: None,
         touches: Vec::new(),
+        pointer: None,
+        buttons: Vec::new(),
+        cancelled: false,
         tablets: None,
         tablet_seat: None,
         pen: Vec::new(),
@@ -292,6 +306,23 @@ fn run_client(stream: UnixStream, rx: Receiver<Cmd>, ready: Sender<()>, done: Se
             Cmd::Pen(s) => {
                 queue.roundtrip(&mut app).unwrap();
                 s.send(std::mem::take(&mut app.pen)).unwrap();
+            }
+            Cmd::Buttons(s) => {
+                queue.roundtrip(&mut app).unwrap();
+                let b = std::mem::take(&mut app.buttons);
+                s.send((b, std::mem::take(&mut app.cancelled))).unwrap();
+            }
+            Cmd::FullScreen(on) => {
+                if on {
+                    toplevel.set_fullscreen(None);
+                } else {
+                    toplevel.unset_fullscreen();
+                }
+                surface.commit();
+            }
+            Cmd::Size(s) => {
+                queue.roundtrip(&mut app).unwrap();
+                s.send(app.size.unwrap_or((0, 0))).unwrap();
             }
             Cmd::Quit => break,
         }
@@ -386,10 +417,13 @@ impl Dispatch<WlSeat, ()> for App {
         if let wl_seat::Event::Capabilities {
             capabilities: wayland_client::WEnum::Value(caps),
         } = event
-            && caps.contains(wl_seat::Capability::Touch)
-            && app.touch.is_none()
         {
-            app.touch = Some(seat.get_touch(qh, ()));
+            if caps.contains(wl_seat::Capability::Touch) && app.touch.is_none() {
+                app.touch = Some(seat.get_touch(qh, ()));
+            }
+            if caps.contains(wl_seat::Capability::Pointer) && app.pointer.is_none() {
+                app.pointer = Some(seat.get_pointer(qh, ()));
+            }
         }
     }
 }
@@ -403,8 +437,30 @@ impl Dispatch<WlTouch, ()> for App {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let wl_touch::Event::Down { x, y, .. } = event {
-            app.touches.push((x, y));
+        match event {
+            wl_touch::Event::Down { x, y, .. } => app.touches.push((x, y)),
+            wl_touch::Event::Cancel => app.cancelled = true,
+            _ => {}
+        }
+    }
+}
+
+impl Dispatch<WlPointer, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &WlPointer,
+        event: wl_pointer::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let wl_pointer::Event::Button {
+            button,
+            state: wayland_client::WEnum::Value(wl_pointer::ButtonState::Pressed),
+            ..
+        } = event
+        {
+            app.buttons.push(button);
         }
     }
 }

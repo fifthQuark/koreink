@@ -73,6 +73,16 @@ Pen strokes never trigger gestures, so writing near an edge is safe.
 Touches that start elsewhere always go straight to the app. If a touch starting on an edge turns out not to be a gesture, pass the whole sequence on to the app.
 Gestures give no moving preview; the result just appears.
 
+**Press and hold** on an app: a finger held still for about half a second (moving less than 2 mm) becomes a right click
+there, so apps open their menu with Copy and Paste. The touch is cancelled for the app first. Kore Ink's own apps and
+KOReader keep press and hold for themselves; `hold-right-click = false` in `gestures.toml` turns it off everywhere (D79).
+
+**Panels close when pressed outside.** A press anywhere but on quick settings (or the bar, which opens and closes it)
+closes quick settings; a press anywhere but on the Screen panel closes the Screen panel.
+
+**Full-screen apps** get the whole screen, and the bar is hidden while one is in front. Quick settings still opens with
+the swipe from the top.
+
 Keyboard: Super (home), Super+Tab (recents), Super+R (refresh), Super+Q (close).
 
 ## Page turn buttons

@@ -85,6 +85,10 @@ pub struct Refresh {
     /// `policy = driver`: the driver picks waveforms itself, so the compositor only passes hints
     /// and natural breaks (docs/03, D46). `policy = desktop` (default): the compositor decides.
     pub driver_policy: bool,
+    /// `clean = blank`: a full refresh first commits a blank screen, then the picture, so a driver
+    /// that picks waveforms by what changed redraws every pixel. `clean = driver` (default): the
+    /// driver or its adapter cleans by itself.
+    pub clean_by_blank: bool,
 }
 
 impl Default for Refresh {
@@ -97,6 +101,7 @@ impl Default for Refresh {
             settle_ms: 400,
             full_after_area: 12.0,
             driver_policy: false,
+            clean_by_blank: false,
         }
     }
 }
@@ -483,6 +488,11 @@ impl Panel {
             None | Some(("desktop", _)) => false,
             Some(("driver", _)) => true,
             Some((_, l)) => return Err(err(l, ProfileErrorKind::BadValue("policy".to_owned()))),
+        };
+        refresh.clean_by_blank = match raw.get("refresh", "clean") {
+            None | Some(("driver", _)) => false,
+            Some(("blank", _)) => true,
+            Some((_, l)) => return Err(err(l, ProfileErrorKind::BadValue("clean".to_owned()))),
         };
 
         let panel = Panel {

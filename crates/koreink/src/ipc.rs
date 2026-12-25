@@ -86,6 +86,9 @@ pub enum Request {
         /// The book file.
         path: PathBuf,
     },
+    /// An app turned a page by itself, such as a reader after a tap (docs/03): a natural break,
+    /// and its next picture is committed over the whole screen.
+    PageTurned,
     /// Save a PNG of the screen at `path`, which must be absolute.
     Shot {
         /// Where to write.
@@ -280,6 +283,7 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
             }
             Request::Reading { path }
         }
+        "page-turned" => Request::PageTurned,
         "focus" => Request::Focus { app_id: app_id()? },
         "close" => Request::Close { app_id: app_id()? },
         "rotate" => match obj.get("value") {
@@ -471,6 +475,7 @@ mod tests {
             Err(ErrorCode::BadValue)
         );
         assert_eq!(parse(br#"{"cmd":"reading"}"#), Err(ErrorCode::BadValue));
+        assert_eq!(parse(br#"{"cmd":"page-turned"}"#), Ok(Request::PageTurned));
         assert_eq!(parse(b"[1]"), Err(ErrorCode::NotAnObject));
         assert_eq!(parse(b"{"), Err(ErrorCode::BadJson));
         assert_eq!(parse(br#"{"cmd":"dance"}"#), Err(ErrorCode::UnknownCommand));

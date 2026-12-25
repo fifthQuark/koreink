@@ -222,6 +222,8 @@ pub struct Problem {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Table {
     pub edge_size: EdgeSize,
+    /// A finger held still on an app is a right click, which opens its menu (docs/04).
+    pub hold_right_click: bool,
     all: Actions,
     apps: HashMap<String, Actions>,
 }
@@ -230,6 +232,7 @@ impl Default for Table {
     fn default() -> Self {
         Table {
             edge_size: EdgeSize::default(),
+            hold_right_click: true,
             all: Actions::standard(),
             apps: HashMap::new(),
         }
@@ -263,6 +266,10 @@ impl Table {
                     Some("normal") => table.edge_size = EdgeSize::Normal,
                     Some("large") => table.edge_size = EdgeSize::Large,
                     _ => problems.push(problem(key)),
+                },
+                "hold-right-click" => match item.as_bool() {
+                    Some(on) => table.hold_right_click = on,
+                    None => problems.push(problem(key)),
                 },
                 "app" => app_sections = Some(item),
                 _ => {

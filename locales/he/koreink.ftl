@@ -25,6 +25,7 @@ ctl-help =
       rotate [0|90|180|270]             סיבוב התמונה עם כיוון השעון, או ברבע סיבוב נוסף
       shot FILE [--source|--simulated]  שמירת המסך כתמונת PNG
       reading FILE                      מסירה ל־Kore Ink איזה ספר מוצג בקורא שבחזית
+      page-turned                       מסירה ל־Kore Ink שהיישום שבחזית הפך דף
     אפשרויות:
       --help     הצגת הטקסט הזה
       --version  הצגת הגרסה
