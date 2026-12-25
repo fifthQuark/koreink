@@ -167,6 +167,10 @@ Translate codes before they reach the keyboard layout, and only for the device t
 - Read it as a normal lid switch (`SW_LID`) through logind or elogind, and take over its handling with an inhibitor, so that nothing else suspends as well. A device that reports something else gets a line in its data file.
 - Closing always wins: it sleeps even with a menu open, but waits for a running system update.
 - Opening wakes only if closing put it to sleep, so the sleep picture chosen with the power button stays. After waking, "After sleep" (`docs/18`) applies.
+- The device sleeps once the sleep picture is drawn: it waits for the clean refresh of the picture to finish
+  (the compositor reports `cleaning`), then a moment for the panel (D83).
+- When the device wakes while asleep under the closed cover (a wake the person did not make), it waits a moment for
+  the cover to open, and otherwise sleeps again with the picture still shown (D83).
 - Ignore changes shorter than half a second. A magnetic cover folded behind the device must not count as closed: check on real hardware, and offer the switch as the way out.
 
 **Low battery.** The person decides when to be told: On or Off, First at (20%) and Again at (10%), in steps of 5. Again is always lower than First.

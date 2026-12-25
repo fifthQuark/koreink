@@ -60,9 +60,17 @@ fn a_clean_on_a_flash_panel_shows_black_then_white_then_everything() {
     let before = c.state.commits.entries.len();
     let start = c.now();
     c.state.full_refresh();
-    assert_eq!(c.state.state_json()["cleaning"], true, "reported while it runs");
+    assert_eq!(
+        c.state.state_json()["cleaning"],
+        true,
+        "reported while it runs"
+    );
     run_for(&mut c, Duration::from_millis(3000));
-    assert_eq!(c.state.state_json()["cleaning"], false, "and no more once done");
+    assert_eq!(
+        c.state.state_json()["cleaning"],
+        false,
+        "and no more once done"
+    );
     assert!(
         c.state.screen.shown() == &picture[..],
         "the picture shows again"
