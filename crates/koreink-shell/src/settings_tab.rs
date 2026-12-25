@@ -20,6 +20,7 @@ mod home_page;
 mod keyboard_page;
 mod size_page;
 mod sleep_page;
+mod update_page;
 mod wifi_page;
 
 use crate::licenses::{self, Component};
@@ -132,12 +133,12 @@ enum Screen {
     Reader(Format),
     /// The book folders.
     Folders,
-    /// Choosing a folder to add, showing `dir`, or the places to start from when `None`. With
-    /// `for_dict`, a folder holding a dictionary to add.
+    /// Choosing a folder or file, showing `dir`, or the places to start from when `None`, for
+    /// `purpose`.
     Pick {
         dir: Option<PathBuf>,
         page: u32,
-        for_dict: bool,
+        purpose: PickFor,
     },
     /// Dictionaries.
     Dictionaries,
@@ -187,10 +188,23 @@ enum Screen {
     Storage,
     /// About.
     About,
+    /// Updating Kore Ink from a file (D82).
+    Update,
     /// Licenses and credits, a page of them at a time.
     Licenses { page: u32 },
     /// One component's license, a page of its text at a time.
     License { index: usize, page: u32 },
+}
+
+/// What the picker chooses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PickFor {
+    /// A book folder.
+    Folder,
+    /// A folder holding a dictionary.
+    Dictionary,
+    /// An update file (D82).
+    Update,
 }
 
 /// A language offered on the Language page: its tag and its name in itself.
@@ -201,6 +215,9 @@ pub struct Language {
     /// Its own name, such as 日本語.
     pub name: String,
 }
+
+/// Told when something starts (true) or ends (false).
+type Changed = Rc<dyn Fn(bool)>;
 
 /// How the Dark mode row reads and sets dark mode.
 type DarkSwitch = (Rc<dyn Fn() -> bool>, Rc<dyn Fn(bool)>);
@@ -247,6 +264,10 @@ pub struct SettingsTab {
     has_cover: Cell<bool>,
     /// The Wi-Fi device, when NetworkManager has one.
     wifi: Option<crate::wifi::Wifi>,
+    /// Where updating from a file is.
+    update: RefCell<update_page::State>,
+    /// Told true while an update installs and false after, so the device does not sleep.
+    updating: RefCell<Option<Changed>>,
 }
 
 impl std::fmt::Debug for SettingsTab {
@@ -283,6 +304,8 @@ impl SettingsTab {
             dict_busy: RefCell::new(std::collections::HashSet::new()),
             has_cover: Cell::new(false),
             wifi: crate::wifi::Wifi::find(),
+            update: RefCell::new(update_page::State::default()),
+            updating: RefCell::new(None),
         })
     }
 
@@ -429,9 +452,9 @@ impl SettingsTab {
             Some(Screen::Pick {
                 dir,
                 page: n,
-                for_dict,
+                purpose,
             }) => {
-                self.pick_page(ui, &page, dir.as_deref(), n, for_dict, width, height);
+                self.pick_page(ui, &page, dir.as_deref(), n, purpose, width, height);
             }
             Some(Screen::Dictionaries) => self.dict_page(ui, &page, height),
             Some(Screen::DictFirst { lang }) => self.dict_first_page(ui, &page, &lang),
@@ -457,6 +480,7 @@ impl SettingsTab {
             Some(Screen::Language) => self.language_page(ui, &page),
             Some(Screen::Storage) => self.storage_page(ui, &page),
             Some(Screen::About) => self.about_page(ui, &page),
+            Some(Screen::Update) => self.update_page(ui, &page),
             Some(Screen::Licenses { page: n }) => self.licenses_page(ui, &page, n, width, height),
             Some(Screen::License { index, page: n }) => {
                 self.license_page(ui, &page, index, n, width, height);
@@ -870,7 +894,7 @@ impl SettingsTab {
             Screen::Pick {
                 dir: None,
                 page: 1,
-                for_dict: false,
+                purpose: PickFor::Folder,
             },
         );
         page.append(&add);
@@ -911,15 +935,15 @@ impl SettingsTab {
         page: &gtk4::Box,
         dir: Option<&Path>,
         n: u32,
-        for_dict: bool,
+        purpose: PickFor,
         width: i32,
         height: i32,
     ) {
         let t = &self.text;
-        let title = if for_dict {
-            tr!(t, "shell-dict-from-file")
-        } else {
-            tr!(t, "shell-settings-folder-add")
+        let title = match purpose {
+            PickFor::Dictionary => tr!(t, "shell-dict-from-file"),
+            PickFor::Folder => tr!(t, "shell-settings-folder-add"),
+            PickFor::Update => tr!(t, "shell-update-choose"),
         };
         page.append(&self.title_row(ui, &title));
         let (places, here): (Vec<(String, PathBuf)>, Option<PathBuf>) = match dir {
@@ -936,9 +960,9 @@ impl SettingsTab {
             let line = ui.text_label(&shown_path(h));
             line.set_ellipsize(gtk4::pango::EllipsizeMode::Start);
             page.append(&line);
-            if for_dict {
+            if purpose == PickFor::Dictionary {
                 page.append(&self.add_dict_button(ui, h));
-            } else {
+            } else if purpose == PickFor::Folder {
                 let main = sources::book_folders();
                 let use_it = ui.button(&tr!(t, "shell-settings-folder-use"), true);
                 if main.contains(h) {
@@ -967,26 +991,44 @@ impl SettingsTab {
             .1;
         let room = height - used - footer_h - ui.tokens.gap as i32 * 6;
         let per = usize::try_from(room / row_h.max(1)).unwrap_or(1).max(1);
-        let pages = u32::try_from(places.len().div_ceil(per).max(1)).unwrap_or(1);
-        let n = n.clamp(1, pages);
-        let first = usize::try_from(n - 1).unwrap_or(0) * per;
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
         panel.set_valign(gtk4::Align::Start);
-        for (name, p) in places.into_iter().skip(first).take(per) {
-            let b = ui.row(&name, "", true);
-            self.opens(
-                &b,
-                Screen::Pick {
-                    dir: Some(p),
-                    page: 1,
-                    for_dict,
-                },
-            );
+        // Update files in the folder shown, after its folders.
+        let files: Vec<PathBuf> = match (&here, purpose) {
+            (Some(h), PickFor::Update) => update_files(h),
+            _ => Vec::new(),
+        };
+        let mut items: Vec<(String, PathBuf, bool)> =
+            places.into_iter().map(|(n, p)| (n, p, true)).collect();
+        items.extend(files.into_iter().map(|p| (file_name(&p), p, false)));
+        let pages = u32::try_from(items.len().div_ceil(per).max(1)).unwrap_or(1);
+        let n = n.clamp(1, pages);
+        let first = usize::try_from(n - 1).unwrap_or(0) * per;
+        for (name, p, folder) in items.into_iter().skip(first).take(per) {
+            let b = ui.row(&name, "", folder);
+            if folder {
+                self.opens(
+                    &b,
+                    Screen::Pick {
+                        dir: Some(p),
+                        page: 1,
+                        purpose,
+                    },
+                );
+            } else {
+                let me = Rc::clone(self);
+                b.connect_clicked(move |_| me.update_chosen(p.clone()));
+            }
             panel.append(&b);
         }
         if panel.first_child().is_none() {
-            page.append(&self.para(ui, &tr!(t, "shell-settings-folder-none-inside")));
+            let none = if purpose == PickFor::Update {
+                tr!(t, "shell-update-none-here")
+            } else {
+                tr!(t, "shell-settings-folder-none-inside")
+            };
+            page.append(&self.para(ui, &none));
         } else {
             panel.set_vexpand(true);
             page.append(&panel);
@@ -1193,9 +1235,12 @@ impl SettingsTab {
         for r in &rows {
             r.set_can_target(false);
         }
+        let update = ui.row(&tr!(t, "shell-update-title"), "", true);
+        self.opens(&update, Screen::Update);
         let credits = ui.row(&tr!(t, "shell-credits-title"), "", true);
         self.opens(&credits, Screen::Licenses { page: 1 });
         let mut rows = rows;
+        rows.push(update.upcast());
         rows.push(credits.upcast());
         page.append(&ui.list(vec![Group {
             heading: None,
@@ -1731,6 +1776,21 @@ fn start_places(t: &Text) -> Vec<(String, PathBuf)> {
             }
         }
     }
+    out
+}
+
+/// Update files inside `dir`, sorted by name (D82).
+fn update_files(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut out: Vec<PathBuf> = entries
+        .flatten()
+        .filter(|e| koreink_update::looks_like_update(&e.file_name().to_string_lossy()))
+        .map(|e| e.path())
+        .filter(|p| p.is_file())
+        .collect();
+    out.sort_by_key(|p| gtk4::glib::CollationKey::from(file_name(p).as_str()));
     out
 }
 

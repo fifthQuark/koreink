@@ -20,6 +20,12 @@ for p in koreink koreinkctl koreink-shell koreink-opds koreink-adapter-epdd; do
     install -m 755 "$build/$p" "$bin/$p"
 done
 install -m 755 "$root/session/koreink-session" "$bin/koreink-session"
+# Updates from Settings > About (D82): the root helper, started only through polkit.
+install -D -m 755 "$build/koreink-update" "$dest$prefix/libexec/koreink/koreink-update"
+install -D -m 644 "$root/data/polkit/org.koreink.update.policy" \
+    "$share/polkit-1/actions/org.koreink.update.policy"
+install -D -m 644 "$root/data/polkit/50-koreink-update.rules" \
+    "$share/polkit-1/rules.d/50-koreink-update.rules"
 install -D -m 644 "$root/session/koreink.desktop" "$share/wayland-sessions/koreink.desktop"
 
 for d in panels buttons themes; do

@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// Administrators may install signed Kore Ink updates without typing a password, until the
+// shell has its own polkit password dialog (docs/18, D82). Remove this file and polkit asks
+// for an administrator's password, as org.koreink.update.policy says.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.koreink.update.install" &&
+        (subject.isInGroup("wheel") || subject.isInGroup("sudo"))) {
+        return polkit.Result.YES;
+    }
+});

@@ -13,10 +13,11 @@ export CARGO_TARGET_DIR = $(CURDIR)/target
 override_dh_auto_build:
 	# The compositor without the nested window, which needs GL (D42).
 	cargo build --release --locked -p koreink --no-default-features --features kms
-	cargo build --release --locked -p koreink-shell -p koreink-opds -p koreink-adapter-epdd
+	cargo build --release --locked -p koreink-shell -p koreink-opds -p koreink-adapter-epdd \
+		-p koreink-update
 
 override_dh_auto_test:
-	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library
+	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library -p koreink-update
 
 override_dh_auto_install:
 	sh scripts/install.sh $(CURDIR)/debian/tmp /usr target/release

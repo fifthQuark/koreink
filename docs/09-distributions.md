@@ -22,6 +22,7 @@ Versions read in December 2026. Check them again before M4.
 | Nura | | systemd or OpenRC, depending on the interface | Same |
 | Suspend, seat, brightness | logind | elogind | One D-Bus interface, `org.freedesktop.login1` |
 | Package service | PackageKit | apk-polkit-rs | Two backends in Get apps |
+| Updates from a file (D82) | `apt-get`, `.deb` | `apk`, `.apk` | `koreink-update` uses whichever package tool is there. Its polkit rule names both admin groups, `sudo` and `wheel` |
 | Session start | greetd on our images, any login manager otherwise | The same | One Wayland session file, plus running `koreink` by hand |
 | Users who may change the device | group `sudo` | group `wheel` | Ask AccountsService whether a user is an administrator. Never name the group in code |
 | Shell scripts | dash | BusyBox | POSIX `sh` only, no bash |

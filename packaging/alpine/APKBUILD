@@ -12,7 +12,9 @@ license="MIT OR Apache-2.0"
 # Unversioned on purpose: pmbootstrap drops a dependency on the package's own
 # subpackage only when the name matches exactly, so "=$pkgver-r$pkgrel" makes it
 # queue koreink-shell as a separate build and fail with a cyclical dependency.
-depends="koreink-shell"
+# polkit and openssl: Settings > About installs updates through pkexec, and checks their
+# signature with openssl (D82).
+depends="koreink-shell polkit openssl"
 makedepends="
 	cargo
 	rust
@@ -45,12 +47,13 @@ build() {
 	cd "$builddir"
 	# The compositor without the nested window, which needs GL (D42).
 	cargo build --release --locked -p koreink --no-default-features --features kms
-	cargo build --release --locked -p koreink-shell -p koreink-opds -p koreink-adapter-epdd
+	cargo build --release --locked -p koreink-shell -p koreink-opds -p koreink-adapter-epdd \
+		-p koreink-update
 }
 
 check() {
 	cd "$builddir"
-	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library
+	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library -p koreink-update
 }
 
 package() {

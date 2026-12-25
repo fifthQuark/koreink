@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "koreink-update"
+description = "Checks and installs a Kore Ink update file (D82)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "koreink-update"
+path = "src/main.rs"
+
+[dependencies]
+sha2.workspace = true
+tar.workspace = true
+toml_edit.workspace = true
+rustix = { workspace = true, features = ["process"] }
+
+
+[dev-dependencies]
+sha2.workspace = true
+tar.workspace = true
+
+[lints]
+workspace = true

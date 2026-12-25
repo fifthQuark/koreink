@@ -1439,6 +1439,7 @@ dependencies = [
  "koreink-opds",
  "koreink-plugin",
  "koreink-text",
+ "koreink-update",
  "lzma-rs",
  "serde_json",
  "sha2",
@@ -1452,6 +1453,16 @@ version = "0.1.0"
 dependencies = [
  "fluent-bundle",
  "unic-langid",
+]
+
+[[package]]
+name = "koreink-update"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.7",
+ "sha2",
+ "tar",
+ "toml_edit",
 ]
 
 [[package]]

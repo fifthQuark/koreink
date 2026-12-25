@@ -6,7 +6,7 @@ distribution's own Rust, offline, from a vendored `CARGO_HOME` (`cargo fetch --l
 
 | Package | Holds |
 |---|---|
-| `koreink` | The compositor, `koreinkctl`, `koreink-session`, the session file for login managers, panel profiles, page button files |
+| `koreink` | The compositor, `koreinkctl`, `koreink-session`, the session file for login managers, panel profiles, page button files, the update helper and its polkit files (D82) |
 | `koreink-shell` | The shell, the OPDS catalog plugin, themes, keyboard app files, English and Hebrew text |
 | `koreink-adapter-epdd` | The refresh adapter for devices that run `epdd`. Only for those devices |
 
@@ -34,3 +34,19 @@ screen, which starts the shell and any installed refresh adapter, and starts eac
 waiting longer after each crash.
 
 The `Maintainer` line in `debian/control` is a placeholder until the owner chooses one.
+
+## Update files
+
+Settings > About > Update Kore Ink installs an update file (D82). Make one from a build's packages:
+
+```sh
+# Alpine and Nura: abuild's key, which abuild-keygen -a -i also put in /etc/apk/keys
+scripts/make-update.sh ~/.abuild/*.rsa ~/packages/packaging/aarch64/koreink-*0.1.0-r4.apk
+# Debian: any RSA key whose public half is in /etc/koreink/update-keys/ on the device
+scripts/make-update.sh update-key.rsa ../koreink*_0.1.0+r4_arm64.deb
+```
+
+Each build that is to update a device needs a higher release: `pkgrel` in `alpine/APKBUILD`, and a new
+`debian/changelog` entry with the same number. Copy the `.tar` it prints to the device and pick it in
+Settings. Leave out a package the device should not have, such as `koreink-adapter-epdd`, or keep it:
+only packages already installed are updated.
