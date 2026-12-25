@@ -517,14 +517,14 @@ shell-settings-about-name = Kore Ink
 ## Updates from a file (D82, docs/04 "System updates")
 
 shell-update-title = עדכון Kore Ink
-shell-update-words = ‏Kore Ink יכול להתקין עדכון מקובץ במכשיר הזה או בכרטיס זיכרון. שם של קובץ עדכון מתחיל ב־koreink-update ונגמר ב־‎.tar.
+shell-update-words = ‏Kore Ink יכול להתקין עדכון מקובץ במכשיר הזה או בכרטיס זיכרון. שם של קובץ עדכון מתחיל ב־koreink-update ונגמר ב־⁦.tar⁩.
 shell-update-choose = בחירת קובץ עדכון
 shell-update-choose-other = בחירת קובץ אחר
 shell-update-none-here = אין כאן תיקיות או קובצי עדכון.
 shell-update-checking = בודקים את העדכון…
 shell-update-replaces = מה מתעדכן
 shell-update-version = עדכון
-shell-update-from-to = { $from } ל־{ $to }
+shell-update-from-to = { $to } במקום { $from }
 shell-update-before = ‏Kore Ink נשאר פתוח בזמן ההתקנה. כדאי לחבר את המכשיר למטען. אם ההתקנה נעצרת באמצע, ייתכן שיהיה צורך במחשב כדי לתקן את המכשיר.
 shell-update-install = התקנה
 shell-update-charge-words = צריך לטעון את הסוללה לפני ההתקנה: נדרשים { $needs }%, או { $charging }% כשהמטען מחובר. עכשיו היא ב־{ $now }%.

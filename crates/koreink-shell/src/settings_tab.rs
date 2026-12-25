@@ -1220,14 +1220,16 @@ impl SettingsTab {
     fn about_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
         let t = &self.text;
         page.append(&self.title_row(ui, &tr!(t, "shell-settings-about")));
+        // The installed package's version, with its release, when the package manager knows it,
+        // so an update shows here (D82).
+        use koreink_update::System as _;
+        let version = koreink_update::Real::new()
+            .installed("koreink") // text-check: not for people (a package name)
+            .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned());
         let rows: Vec<gtk4::Widget> = vec![
             ui.row(
                 &tr!(t, "shell-settings-about-name"),
-                &tr!(
-                    t,
-                    "shell-settings-version",
-                    version = env!("CARGO_PKG_VERSION")
-                ),
+                &tr!(t, "shell-settings-version", version = version),
                 false,
             )
             .upcast(),
