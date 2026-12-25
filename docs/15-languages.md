@@ -103,6 +103,14 @@ unless testing shows that none works on e-ink.
 | Bluetooth and USB keyboards | Their layout, separate from the on-screen one |
 | Try it | A text field |
 
+**Typing in Kore Ink's own pages** (D81)
+
+- A tap anywhere on a text field puts the cursor in it, at the end of what is there, and the keyboard opens.
+- While the keyboard is up, the page keeps its layout and shows the part with the field and its name above the keyboard, moved in one step. Enter moves to the next field; in
+  the last one it puts the keyboard away.
+- A tap outside the fields puts the keyboard away. So does Enter in the last field.
+- If the page is drawn again while the person types, the cursor and what was typed stay.
+
 **Choosing the app**
 
 - A keyboard app is any installed program with a file in `/usr/share/koreink/keyboards/`: name, command, and which rows above it supports. Packages for squeekboard and wvkbd come

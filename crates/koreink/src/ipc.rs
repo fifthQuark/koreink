@@ -67,6 +67,16 @@ pub enum Request {
     Sleep,
     /// A pretend cover, for the simulator and tests: closed or open.
     Cover(bool),
+    /// A pretend finger, for the simulator and tests: put down, moved or lifted at a point of
+    /// the panel, in pixels. It goes through gestures like a real one.
+    Touch {
+        /// `down`, `move` or `up`.
+        phase: TouchPhase,
+        /// Where, in panel pixels.
+        x: u32,
+        /// Where, in panel pixels.
+        y: u32,
+    },
     /// A pretend key press and release from input device `device`, for the simulator and tests.
     Key {
         /// The input device's name.
@@ -96,6 +106,17 @@ pub enum Request {
         /// Which frame.
         what: ShotKind,
     },
+}
+
+/// What a pretend finger does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TouchPhase {
+    /// Put down.
+    Down,
+    /// Moved.
+    Move,
+    /// Lifted.
+    Up,
 }
 
 /// `set-color` values.
@@ -334,6 +355,28 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                 .and_then(Value::as_bool)
                 .ok_or(ErrorCode::BadValue)?,
         ),
+        "touch" => {
+            let coord = |k: &str| {
+                obj.get(k)
+                    .and_then(Value::as_u64)
+                    .filter(|v| *v <= 100_000)
+                    .and_then(|v| u32::try_from(v).ok())
+                    .ok_or(ErrorCode::BadValue)
+            };
+            let phase = match text("phase") {
+                Some("down") => TouchPhase::Down,
+                Some("move") => TouchPhase::Move,
+                Some("up") => TouchPhase::Up,
+                _ => return Err(ErrorCode::BadValue),
+            };
+            // Lifting needs no point.
+            let (x, y) = if phase == TouchPhase::Up {
+                (0, 0)
+            } else {
+                (coord("x")?, coord("y")?)
+            };
+            Request::Touch { phase, x, y }
+        }
         "cover" => Request::Cover(match text("value") {
             Some("closed") => true,
             Some("open") => false,

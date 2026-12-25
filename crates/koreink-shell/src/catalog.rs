@@ -594,8 +594,7 @@ impl Catalog {
     fn sources_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, list: Option<&[Item]>) {
         let t = &self.text;
         // Search every source.
-        let search = gtk4::Entry::new();
-        search.add_css_class("ki-field");
+        let search = ui.field();
         search.set_placeholder_text(Some(&tr!(t, "shell-catalog-search")));
         search.set_primary_icon_name(Some("magnifying-glass-symbolic"));
         ui.named(&search, &tr!(t, "shell-catalog-search"));

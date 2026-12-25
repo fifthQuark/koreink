@@ -169,6 +169,23 @@ fn build(text: &Text, command: &str, rest: &[String]) -> Result<Option<Value>, E
         },
         "set-color" => json!({"cmd": command, "value": one(&["auto", "off"])?}),
         "cover" => json!({"cmd": command, "value": one(&["open", "closed"])?}),
+        "touch" => match free.as_slice() {
+            [phase, x, y] if matches!(*phase, "down" | "move") => {
+                let n = |v: &str| {
+                    v.parse::<u32>()
+                        .map_err(|_| Exit::Usage(tr!(text, "ctl-bad-arguments", command = command)))
+                };
+                json!({"cmd": command, "phase": phase, "x": n(x)?, "y": n(y)?})
+            }
+            [phase] if *phase == "up" => json!({"cmd": command, "phase": "up"}),
+            _ => {
+                return Err(Exit::Usage(tr!(
+                    text,
+                    "ctl-bad-arguments",
+                    command = command
+                )));
+            }
+        },
         "key" => match free.as_slice() {
             [device, code] => {
                 let code: u32 = code

@@ -18,7 +18,7 @@ use koreink_text::{Direction, Text};
 
 use crate::theme::Tokens;
 
-pub use parts::{Choice, Tab, Tile};
+pub use parts::{Choice, Tab, Tile, entry_of, typing_in};
 pub use templates::{Footer, Group};
 
 /// Where the icons are in the program's resources.
@@ -128,6 +128,30 @@ impl Ui {
             widget.upcast_ref::<gtk4::Widget>().downgrade(),
             name.to_owned(),
         ));
+    }
+
+    /// The name given to `widget`, the newest if it was given more than one.
+    pub fn name_of(&self, widget: &gtk4::Widget) -> Option<String> {
+        self.names
+            .borrow()
+            .iter()
+            .rev()
+            .find(|(w, _)| w.upgrade().as_ref() == Some(widget))
+            .map(|(_, n)| n.clone())
+    }
+
+    /// The named text fields shown under `root`, each name once (the newest field with it).
+    pub fn named_fields(&self, root: &impl IsA<gtk4::Widget>) -> Vec<(String, gtk4::Entry)> {
+        let mut out: Vec<(String, gtk4::Entry)> = Vec::new();
+        for (w, name) in self.names.borrow().iter().rev() {
+            let Some(e) = w.upgrade().and_downcast::<gtk4::Entry>() else {
+                continue;
+            };
+            if e.is_ancestor(root) && !out.iter().any(|(n, _)| n == name) {
+                out.push((name.clone(), e));
+            }
+        }
+        out
     }
 
     /// Mark a picture as decoration, so screen readers skip it.

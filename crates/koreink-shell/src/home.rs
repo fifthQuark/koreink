@@ -19,16 +19,29 @@ use crate::library::LibraryTab;
 use crate::settings_tab::SettingsTab;
 use crate::setup::Setup;
 use crate::sources::{self, Source};
-use crate::ui::{Footer, Tab, Ui};
+use crate::ui::{self, Footer, Tab, Ui};
 
 /// The shell's own app id, which the compositor focuses to show Home.
 pub const APP_ID: &str = crate::shell::SHELL_APP_ID;
+
+/// What was typed on a page, kept while it is drawn again.
+#[derive(Debug)]
+struct Typing {
+    /// The field with the cursor, by name, and where the cursor was.
+    cursor: Option<(String, i32)>,
+    /// Each named field's text.
+    texts: Vec<(String, String)>,
+}
 
 /// The Home window.
 #[derive(Debug)]
 pub struct Home {
     window: gtk4::ApplicationWindow,
     holder: gtk4::Box,
+    /// Shows the part of the page with the field being typed in while the keyboard takes the
+    /// bottom of the screen. Moved only by the shell, in one step: no scroll bars, and a finger
+    /// cannot drag it.
+    view: gtk4::ScrolledWindow,
     ui: RefCell<Ui>,
     text: Rc<Text>,
     page: Cell<u32>,
@@ -81,9 +94,24 @@ impl Home {
         sizer.set_vexpand(true);
         ui.decorative(&sizer);
         let holder = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        let port = gtk4::Viewport::new(None::<&gtk4::Adjustment>, None::<&gtk4::Adjustment>);
+        port.set_scroll_to_focus(false);
+        // Holders, not controls: the cursor never lands on them.
+        port.set_focusable(false);
+        port.set_child(Some(&holder));
+        let view = gtk4::ScrolledWindow::new();
+        view.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::External);
+        // No dragging and no gliding: e-ink turns pages, it does not scroll (docs/10).
+        view.set_kinetic_scrolling(false);
+        view.set_overlay_scrolling(false);
+        view.set_focusable(false);
+        // Never shown: the page is moved by the shell, never by a bar.
+        view.hscrollbar().set_visible(false);
+        view.vscrollbar().set_visible(false);
+        view.set_child(Some(&port));
         let overlay = gtk4::Overlay::new();
         overlay.set_child(Some(&sizer));
-        overlay.add_overlay(&holder);
+        overlay.add_overlay(&view);
         window.set_child(Some(&overlay));
         let langs = vec![text.language().to_string()];
         let catalog = Catalog::new(Source::open(sources::OPDS, langs, false), text.clone());
@@ -93,6 +121,7 @@ impl Home {
         let home = Rc::new(Home {
             window,
             holder,
+            view,
             ui: RefCell::new(ui),
             text,
             page: Cell::new(1),
@@ -161,10 +190,25 @@ impl Home {
         }));
         let weak = Rc::downgrade(&home);
         sizer.connect_resize(move |_, w, h| {
-            if let Some(home) = weak.upgrade()
-                && home.size.replace((w, h)) != (w, h)
-            {
-                home.draw();
+            if let Some(home) = weak.upgrade() {
+                home.resized(w, h);
+            }
+        });
+        // A tap outside the text fields puts the keyboard away (docs/15).
+        let tap = gtk4::GestureClick::new();
+        tap.set_button(0);
+        tap.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        let weak = Rc::downgrade(&home);
+        tap.connect_pressed(move |_, _, x, y| {
+            if let Some(home) = weak.upgrade() {
+                home.tapped(x, y);
+            }
+        });
+        home.window.add_controller(tap);
+        let weak = Rc::downgrade(&home);
+        home.window.connect_focus_widget_notify(move |_| {
+            if let Some(home) = weak.upgrade() {
+                home.show_field_later();
             }
         });
         home.reload();
@@ -257,7 +301,138 @@ impl Home {
         self.holder.append(body);
     }
 
+    /// The window got a new size. When the keyboard comes up under a text field, the page
+    /// stays as it is, so nothing typed is lost, and shows the part with the field; when the
+    /// keyboard goes, the whole page shows again. Any other size draws the page for it.
+    fn resized(self: &Rc<Self>, w: i32, h: i32) {
+        let (built_w, built_h) = self.size.get();
+        if (w, h) == (built_w, built_h)
+            || (w == built_w && h < built_h && ui::typing_in(&self.holder).is_some())
+        {
+            self.show_field_later();
+            return;
+        }
+        self.size.set((w, h));
+        self.draw();
+    }
+
+    /// A tap in the window. Outside a text field, while one has the cursor or the keyboard was
+    /// opened with its button, the cursor leaves the field and the keyboard goes away. The tap
+    /// itself still does what it does.
+    fn tapped(&self, x: f64, y: f64) {
+        if ui::typing_in(&self.holder).is_none() && !crate::osk::opened_by_hand() {
+            return;
+        }
+        let on_field = self
+            .window
+            .pick(x, y, gtk4::PickFlags::DEFAULT)
+            .is_some_and(|w| ui::entry_of(&w).is_some());
+        if !on_field {
+            GtkWindowExt::set_focus(&self.window, None::<&gtk4::Widget>);
+            crate::osk::hide();
+        }
+    }
+
+    /// Once the window is laid out, show the part of the page with the field being typed in.
+    fn show_field_later(self: &Rc<Self>) {
+        let weak = Rc::downgrade(self);
+        gtk4::glib::idle_add_local_once(move || {
+            if let Some(home) = weak.upgrade() {
+                home.show_field();
+            }
+        });
+    }
+
+    /// While the keyboard leaves the window shorter than its page, move the page in one step
+    /// so the field being typed in shows, with its name above it. The keyboard never covers
+    /// it, and the fields below it come into view as Enter moves to them (docs/15).
+    fn show_field(&self) {
+        let adj = self.view.vadjustment();
+        let room = f64::from(self.view.height());
+        let page = f64::from(self.size.get().1);
+        if room >= page {
+            adj.set_value(0.0);
+            return;
+        }
+        let Some(field) = ui::typing_in(&self.holder) else {
+            return;
+        };
+        // The field with its name, when it has one above it.
+        let shown: gtk4::Widget = field
+            .parent()
+            .filter(|p| p.height() < field.height() * 3)
+            .unwrap_or_else(|| field.clone().upcast());
+        let Some(b) = shown.compute_bounds(&self.holder) else {
+            return;
+        };
+        let top = f64::from(b.y());
+        let bottom = top + f64::from(b.height());
+        let now = adj.value();
+        if top >= now && bottom <= now + room {
+            return;
+        }
+        let gap = f64::from(self.ui.borrow().tokens.gap);
+        adj.set_value((top - gap).clamp(0.0, (page - room).max(0.0)));
+    }
+
+    /// Draw the page again. A text field being typed in keeps its text and the cursor, and the
+    /// other fields keep what was typed in them, so a page drawn again while the person types
+    /// (a list that changed, the keyboard coming) loses nothing.
     fn draw(self: &Rc<Self>) {
+        let kept = self.typing();
+        self.build();
+        if let Some(kept) = kept {
+            self.restore(kept);
+        }
+        let (_, height) = self.size.get();
+        // The page keeps its height when the keyboard makes the window shorter.
+        self.holder.set_size_request(-1, height);
+        self.show_field_later();
+    }
+
+    /// What is typed on the page now, while a field has the cursor.
+    fn typing(&self) -> Option<Typing> {
+        let field = ui::typing_in(&self.holder)?;
+        let ui = self.ui.borrow();
+        let fields = ui.named_fields(&self.holder);
+        let cursor = ui
+            .name_of(field.upcast_ref())
+            .map(|name| (name, field.position()));
+        Some(Typing {
+            cursor,
+            texts: fields
+                .into_iter()
+                .map(|(name, e)| (name, e.text().to_string()))
+                .collect(),
+        })
+    }
+
+    /// Put back what was typed into the fields of the same names on the page drawn again.
+    fn restore(&self, kept: Typing) {
+        let ui = self.ui.borrow();
+        let fields = ui.named_fields(&self.holder);
+        let find = |name: &str| {
+            fields
+                .iter()
+                .find(|(n, _)| n == name)
+                .map(|(_, e)| e.clone())
+        };
+        for (name, text) in &kept.texts {
+            if let Some(e) = find(name)
+                && e.text() != *text
+            {
+                e.set_text(text);
+            }
+        }
+        if let Some((name, at)) = kept.cursor
+            && let Some(e) = find(&name)
+        {
+            e.grab_focus_without_selecting();
+            e.set_position(at);
+        }
+    }
+
+    fn build(self: &Rc<Self>) {
         let (width, height) = self.size.get();
         if width <= 0 || height <= 0 {
             return;

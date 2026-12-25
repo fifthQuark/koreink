@@ -74,6 +74,66 @@ fn hbox(spacing: i32) -> gtk4::Box {
     gtk4::Box::new(gtk4::Orientation::Horizontal, spacing)
 }
 
+/// The text field that has the cursor in the window of `w`, if any.
+pub fn typing_in(w: &impl IsA<gtk4::Widget>) -> Option<gtk4::Entry> {
+    w.root().and_then(|r| r.focus()).and_then(|f| entry_of(&f))
+}
+
+/// The text field `w` is part of: the field itself or the text inside it.
+pub fn entry_of(w: &gtk4::Widget) -> Option<gtk4::Entry> {
+    w.clone()
+        .downcast::<gtk4::Entry>()
+        .ok()
+        .or_else(|| w.ancestor(gtk4::Entry::static_type()).and_downcast())
+}
+
+/// Put the cursor in `e`, at the end, unless it is there already.
+fn put_cursor(e: &gtk4::Entry) {
+    if typing_in(e).as_ref() != Some(e) {
+        e.grab_focus_without_selecting();
+        e.set_position(-1);
+    }
+}
+
+/// Enter in `e`: the cursor goes to the next text field shown in the window. After the last
+/// one, the cursor leaves and the keyboard goes away, so the page shows whole again.
+fn next_field(e: &gtk4::Entry) {
+    let Some(root) = e.root() else {
+        return;
+    };
+    let mut fields = Vec::new();
+    shown_fields(root.upcast_ref(), &mut fields);
+    let next = fields
+        .iter()
+        .position(|f| f == e)
+        .and_then(|i| fields.get(i + 1));
+    match next {
+        Some(n) => {
+            n.grab_focus_without_selecting();
+            n.set_position(-1);
+        }
+        None => {
+            root.set_focus(None::<&gtk4::Widget>);
+            crate::osk::hide();
+        }
+    }
+}
+
+/// Text fields under `w` that can take typing, in the order they are shown.
+fn shown_fields(w: &gtk4::Widget, out: &mut Vec<gtk4::Entry>) {
+    if let Some(e) = w.downcast_ref::<gtk4::Entry>() {
+        if e.is_mapped() && e.is_sensitive() && e.is_editable() {
+            out.push(e.clone());
+        }
+        return;
+    }
+    let mut c = w.first_child();
+    while let Some(child) = c {
+        shown_fields(&child, out);
+        c = child.next_sibling();
+    }
+}
+
 fn vbox(spacing: i32) -> gtk4::Box {
     gtk4::Box::new(gtk4::Orientation::Vertical, spacing)
 }
@@ -433,12 +493,34 @@ impl Ui {
     pub fn text_field(&self, name: &str, hint: &str) -> gtk4::Box {
         let col = vbox(self.tokens.gap as i32 / 2);
         col.append(&label(name, &[]));
-        let e = gtk4::Entry::new();
-        e.add_css_class("ki-field");
+        let e = self.field();
         e.set_placeholder_text(Some(hint));
         self.named(&e, name);
         col.append(&e);
         col
+    }
+
+    /// A text field. A finger tap anywhere on it puts the cursor in it, at the end of what is
+    /// already typed, so the keyboard opens without aiming at the text inside. Enter moves to
+    /// the next field on the page; on the last one it puts the keyboard away (docs/15).
+    pub fn field(&self) -> gtk4::Entry {
+        let e = gtk4::Entry::new();
+        e.add_css_class("ki-field");
+        let tap = gtk4::GestureClick::new();
+        // Any button and touch, and before the text inside sees it, so the field never misses
+        // a tap that lands on its frame or its empty part.
+        tap.set_button(0);
+        tap.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        let weak = e.downgrade();
+        tap.connect_released(move |_, _, _, _| {
+            if let Some(e) = weak.upgrade() {
+                put_cursor(&e);
+            }
+        });
+        e.add_controller(tap);
+        // Connected first, so a page's own action on Enter (a search) still comes after it.
+        e.connect_activate(next_field);
+        e
     }
 
     /// One option on a Choice page, with a radio mark. Options made with the same `group` are
