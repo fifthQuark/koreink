@@ -4,7 +4,7 @@
 # with a vendored CARGO_HOME, so nothing is fetched during the build.
 pkgname=koreink
 pkgver=0.1.0
-pkgrel=0
+pkgrel=1
 pkgdesc="Wayland session for e-ink devices: compositor"
 url="https://github.com/fifthQuark/koreink"
 arch="all"
@@ -67,9 +67,11 @@ shell() {
 		font-noto-hebrew
 		font-noto-arabic
 		font-dejavu
+		squeekboard
 		"
-	# Suggested, not required: sdcv for dictionaries, bubblewrap for plugins, an on-screen
-	# keyboard. Alpine has no Recommends, so the shell offers what is missing (docs/09).
+	# Squeekboard is the standard on-screen keyboard; without it, a device with no keys has no
+	# way to type. Suggested, not required: sdcv for dictionaries, bubblewrap for plugins.
+	# Alpine has no Recommends, so the shell offers what is missing (docs/09).
 	amove usr/bin/koreink-shell
 	amove usr/bin/koreink-opds
 	amove usr/share/koreink/themes
