@@ -325,6 +325,7 @@ impl Shell {
             Event::State(s) => {
                 let s = *s;
                 crate::reading::state(s.focused_app.as_deref(), s.idle);
+                self.sleep.note_state(s.cover, s.cleaning);
                 let cover_was = self.state.borrow().cover;
                 if let Some(closed) = s.cover
                     && cover_was != Some(closed)

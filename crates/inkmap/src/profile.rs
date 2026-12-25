@@ -85,10 +85,36 @@ pub struct Refresh {
     /// `policy = driver`: the driver picks waveforms itself, so the compositor only passes hints
     /// and natural breaks (docs/03, D46). `policy = desktop` (default): the compositor decides.
     pub driver_policy: bool,
-    /// `clean = blank`: a full refresh first commits a blank screen, then the picture, so a driver
-    /// that picks waveforms by what changed redraws every pixel. `clean = driver` (default): the
-    /// driver or its adapter cleans by itself.
-    pub clean_by_blank: bool,
+    /// How a full refresh cleans the screen: by the driver itself (default), or by committing
+    /// plain screens first, for a driver that picks waveforms by what changed (D79, D83).
+    pub clean: Clean,
+    /// How long each plain screen of a `blank` or `flash` clean is held before the next, so the
+    /// driver has drawn it. 0 (default) holds it for `settle_ms`, at least 200 ms.
+    pub clean_hold_ms: u32,
+}
+
+/// How a full refresh cleans the screen (`[refresh] clean`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Clean {
+    /// `driver`: the picture is committed again; the driver or its adapter cleans by itself.
+    #[default]
+    Driver,
+    /// `blank`: a white screen, then the picture.
+    Blank,
+    /// `flash`: a black screen, a white one, then the picture, so every pixel is driven to both
+    /// ends, as a full flashing refresh does.
+    Flash,
+}
+
+impl Clean {
+    /// The plain screens committed before the picture, as `0x00RRGGBB`, in order.
+    pub fn screens(self) -> &'static [u32] {
+        match self {
+            Clean::Driver => &[],
+            Clean::Blank => &[0x00FF_FFFF],
+            Clean::Flash => &[0x0000_0000, 0x00FF_FFFF],
+        }
+    }
 }
 
 impl Default for Refresh {
@@ -101,7 +127,8 @@ impl Default for Refresh {
             settle_ms: 400,
             full_after_area: 12.0,
             driver_policy: false,
-            clean_by_blank: false,
+            clean: Clean::Driver,
+            clean_hold_ms: 0,
         }
     }
 }
@@ -478,6 +505,7 @@ impl Panel {
         ms("motion_count", &mut refresh.motion_count)?;
         ms("motion_window_ms", &mut refresh.motion_window_ms)?;
         ms("settle_ms", &mut refresh.settle_ms)?;
+        ms("clean_hold_ms", &mut refresh.clean_hold_ms)?;
         if let Some((v, l)) = raw.get("refresh", "motion_area") {
             refresh.motion_area = number(v, l, "motion_area", 0.0, 1.0)?;
         }
@@ -489,9 +517,10 @@ impl Panel {
             Some(("driver", _)) => true,
             Some((_, l)) => return Err(err(l, ProfileErrorKind::BadValue("policy".to_owned()))),
         };
-        refresh.clean_by_blank = match raw.get("refresh", "clean") {
-            None | Some(("driver", _)) => false,
-            Some(("blank", _)) => true,
+        refresh.clean = match raw.get("refresh", "clean") {
+            None | Some(("driver", _)) => Clean::Driver,
+            Some(("blank", _)) => Clean::Blank,
+            Some(("flash", _)) => Clean::Flash,
             Some((_, l)) => return Err(err(l, ProfileErrorKind::BadValue("clean".to_owned()))),
         };
 

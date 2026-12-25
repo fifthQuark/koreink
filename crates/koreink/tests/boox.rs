@@ -43,10 +43,10 @@ fn buttons(c: &mut Compositor, client: &Client) -> (Vec<u32>, bool) {
 }
 
 #[test]
-fn a_clean_on_a_blank_panel_shows_a_blank_screen_then_everything() {
+fn a_clean_on_a_flash_panel_shows_black_then_white_then_everything() {
     let (w, h) = (240, 320);
     let mut c = compositor("onyx-gocolor7-gen2", w, h);
-    assert!(c.state.screen.panel().refresh.clean_by_blank);
+    assert_eq!(c.state.screen.panel().refresh.clean, inkmap::Clean::Flash);
     let client = connect(&mut c);
     send(
         &mut c,
@@ -60,13 +60,19 @@ fn a_clean_on_a_blank_panel_shows_a_blank_screen_then_everything() {
     let before = c.state.commits.entries.len();
     let start = c.now();
     c.state.full_refresh();
-    run_for(&mut c, Duration::from_millis(1000));
+    assert_eq!(c.state.state_json()["cleaning"], true, "reported while it runs");
+    run_for(&mut c, Duration::from_millis(3000));
+    assert_eq!(c.state.state_json()["cleaning"], false, "and no more once done");
     assert!(
         c.state.screen.shown() == &picture[..],
         "the picture shows again"
     );
     let new = &c.state.commits.entries[before..];
-    assert_eq!(new.len(), 2, "a blank screen, then the picture");
+    assert_eq!(
+        new.len(),
+        3,
+        "a black screen, a white one, then the picture"
+    );
     for (_, rects) in new {
         assert_eq!(
             rects.iter().map(|r| r.w * r.h).sum::<usize>(),
@@ -74,14 +80,15 @@ fn a_clean_on_a_blank_panel_shows_a_blank_screen_then_everything() {
             "both are committed whole"
         );
     }
-    let settle = Duration::from_millis(c.state.screen.panel().refresh.settle_ms.into());
-    assert!(new[0].0 >= start && new[1].0 >= new[0].0 + settle);
+    let hold = Duration::from_millis(c.state.screen.panel().refresh.clean_hold_ms.into());
+    assert!(hold >= Duration::from_millis(500));
+    assert!(new[0].0 >= start && new[1].0 >= new[0].0 + hold && new[2].0 >= new[1].0 + hold);
 }
 
 #[test]
 fn a_clean_elsewhere_has_no_blank_screen() {
     let mut c = compositor("generic-mono16", 240, 320);
-    assert!(!c.state.screen.panel().refresh.clean_by_blank);
+    assert_eq!(c.state.screen.panel().refresh.clean, inkmap::Clean::Driver);
     let client = connect(&mut c);
     send(
         &mut c,
