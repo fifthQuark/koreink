@@ -250,6 +250,10 @@ fn one(
         set.and_then(|()| transfer.perform())
     };
     if let Err(e) = result {
+        if !stopped && !over && !write_failed {
+            // The shell keeps this line in its log, so a failure can be told apart there.
+            eprintln!("{}: {e}", url.host); // text-check: not for people (log)
+        }
         return Err(if stopped {
             HttpError::Cancelled
         } else if over {
