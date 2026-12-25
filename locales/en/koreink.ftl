@@ -1275,6 +1275,73 @@ shell-settings-mb = { $size } MB
 # Settings > About: the first row, Kore Ink's name; its value is the version.
 shell-settings-about-name = Kore Ink
 
+## Updates from a file (D82, docs/04 "System updates")
+
+# Settings > About row, and the title of its page.
+shell-update-title = Update Kore Ink
+# Update page: the words before a file is chosen.
+shell-update-words = Kore Ink can install an update from a file on this device or a memory card. An update file's name starts with koreink-update and ends in .tar.
+# Update page: the button that opens the file picker, and the picker's title.
+shell-update-choose = Choose an Update File
+# Update page: the button that picks a different file.
+shell-update-choose-other = Choose Another File
+# File picker: when the folder shown has no folders and no update files.
+shell-update-none-here = There are no folders or update files in this one.
+# Update page: while the chosen file is read and checked.
+shell-update-checking = Checking the update…
+# Update page: heading over what the update replaces.
+shell-update-replaces = What It Updates
+# Update page: the row with the update's version; its value is the version.
+shell-update-version = Update
+# Update page: a package's value, as in "0.1.0-r2 to 0.1.0-r3". { $from } is the version installed now, { $to } the one the update brings.
+shell-update-from-to = { $from } to { $to }
+# Update page: above the Install button.
+shell-update-before = Kore Ink stays open while the update installs. Keep the device plugged in if you can. If installing stops halfway, the device may need a computer to repair.
+# Update page: the button that installs the update.
+shell-update-install = Install
+# Update page: when the battery is too low. { $needs } and { $charging } are percentages, { $now } is the battery level now.
+shell-update-charge-words = Charge the battery before installing: it needs { $needs }%, or { $charging }% with the charger connected. It is at { $now }% now.
+# Update page: the button shown, not usable, while the battery is too low.
+shell-update-charge-first = Charge First
+# Update page: while installing.
+shell-update-installing = Installing the update. Keep the device on and plugged in. This page changes when it is done.
+# Update page: after installing. { $version } is the version.
+shell-update-done = Kore Ink is updated to { $version }. Start Kore Ink again to use it. Some parts change only the next time the device starts.
+# Update page: the button that starts Kore Ink's pages again after an update.
+shell-update-start-again = Start Again
+# Update page: after installing stopped before anything was replaced.
+shell-update-nothing-changed = Nothing on the device was changed.
+# Update page: after installing stopped while packages were being replaced.
+shell-update-stopped-halfway = It stopped while replacing files, so some parts may be updated and others not. Install the update again.
+# Update page: the button that installs the same file again.
+shell-update-try-again = Try Again
+# Why an update was not installed: the file could not be read.
+shell-update-unreadable = The file could not be read.
+# Why an update was not installed: the file is too large.
+shell-update-too-large = This file is too large to be an update.
+# Why an update was not installed: not an update file.
+shell-update-not-an-update = This file is not a Kore Ink update.
+# Why an update was not installed: a part does not match.
+shell-update-damaged = The update is damaged: a part of it does not match. Copy it to the device again.
+# Why an update was not installed: no trusted signature.
+shell-update-not-signed = The update is not signed by a key this device trusts, so it cannot be installed.
+# Why an update was not installed: openssl, which checks signatures, is missing. Keep the name openssl.
+shell-update-no-checker = The update's signature cannot be checked, because openssl is not installed.
+# Why an update was not installed: made for another distribution or processor.
+shell-update-wrong-system = This update is for another kind of device or system.
+# Why an update was not installed: everything in it is installed already.
+shell-update-nothing-new = Everything in this update is installed already.
+# Why an update was not installed: it is older than what is installed. { $name } is a package.
+shell-update-older = This update is older than what is installed ({ $name }), so it cannot be installed.
+# Why an update was not installed: not enough free space.
+shell-update-no-space = There is not enough free space to install the update.
+# Why an update was not installed: polkit is missing or said no. Keep the name polkit.
+shell-update-not-allowed = This device did not allow the update. Installing updates needs polkit and an administrator's account.
+# Why an update was not installed: another update is being installed.
+shell-update-busy = Another update is being installed. Try again when it is done.
+# Why an update was not installed: apk or apt failed.
+shell-update-install-failed = The system could not install the update.
+
 ## Licenses and credits (docs/14, Licenses.png, LicenseText.png)
 
 # Settings > About row, and the title of its page.

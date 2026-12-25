@@ -1,3 +1,10 @@
+koreink (0.1.0+r3) unstable; urgency=medium
+
+  * Updates from a file in Settings > About (D82). The version follows the
+    Alpine package's release, so an update can tell newer from older.
+
+ -- Kore Ink <koreink@invalid>  Fri, 25 Dec 2026 15:00:00 +0200
+
 koreink (0.1.0) unstable; urgency=medium
 
   * First package.

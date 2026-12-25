@@ -201,6 +201,9 @@ pub struct Sleep {
     resumed: RefCell<Option<gio::SignalSubscription>>,
     /// Told true when the device goes to sleep and false when it wakes, such as for the light.
     changed: RefCell<Option<Changed>>,
+    /// An update is being installed: the power key, the cover and the idle time do not sleep
+    /// (docs/04, "closing waits for a running system update").
+    held: Cell<bool>,
 }
 
 impl std::fmt::Debug for Sleep {
@@ -248,6 +251,7 @@ impl Sleep {
             ui: RefCell::new(ui),
             resumed: RefCell::new(None),
             changed: RefCell::new(None),
+            held: Cell::new(false),
         });
         if let Some(c) = &sleep.logind {
             let weak = Rc::downgrade(&sleep);
@@ -326,8 +330,16 @@ impl Sleep {
         }
     }
 
+    /// While `on`, only an empty battery sleeps the device, as while an update installs.
+    pub fn hold(&self, on: bool) {
+        self.held.set(on);
+    }
+
     /// Show the sleep picture, then suspend when the system can.
     pub fn sleep(self: &Rc<Self>, why: Why) {
+        if self.held.get() && why != Why::Empty {
+            return;
+        }
         let s = settings();
         self.asleep.set(Some(why));
         let ui = self.ui.borrow().clone();

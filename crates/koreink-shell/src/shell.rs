@@ -206,6 +206,13 @@ impl Shell {
             .map(crate::fonts::Everything::load)
             .unwrap_or_default();
         send(&shell.text, &size.command());
+        // The device stays awake while Settings installs an update (D82).
+        let weak = Rc::downgrade(&shell);
+        shell.home.settings().on_updating(Rc::new(move |on| {
+            if let Some(s) = weak.upgrade() {
+                s.sleep.hold(on);
+            }
+        }));
         // Settings > Fonts changes the look.
         let weak = Rc::downgrade(&shell);
         shell.home.settings().on_look_changed(Rc::new(move || {

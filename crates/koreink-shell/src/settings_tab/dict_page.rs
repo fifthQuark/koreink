@@ -406,7 +406,7 @@ impl SettingsTab {
             Screen::Pick {
                 dir: None,
                 page: 1,
-                for_dict: true,
+                purpose: super::PickFor::Dictionary,
             },
         );
         let file_group = ui.list(vec![Group {
