@@ -53,7 +53,7 @@ build() {
 
 check() {
 	cd "$builddir"
-	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library -p koreink-update
+	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library -p koreink-sync -p koreink-update
 }
 
 package() {

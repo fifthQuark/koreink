@@ -18,6 +18,7 @@ koreink-plugin = { path = "../koreink-plugin" }
 serde_json.workspace = true
 toml_edit = { workspace = true, features = ["display"] }
 koreink-opds = { path = "../koreink-opds" }
+koreink-sync = { path = "../koreink-sync" }
 koreink-update = { path = "../koreink-update" }
 sha2.workspace = true
 tar.workspace = true

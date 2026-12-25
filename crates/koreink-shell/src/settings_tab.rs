@@ -13,6 +13,7 @@ use gtk4::gio;
 use gtk4::prelude::*;
 use koreink_text::{Text, tr};
 
+mod accounts_page;
 mod buttons_page;
 mod dict_page;
 mod fonts_page;
@@ -182,6 +183,10 @@ enum Screen {
     WifiJoin { ssid: String },
     /// Forgetting the network in use, over the Wi-Fi page.
     WifiForget { ssid: String },
+    /// CrossPoint Sync / KOReader Sync account.
+    Accounts,
+    /// Confirmation before signing out of the sync account.
+    AccountsSignOut,
     /// The interface language.
     Language,
     /// Storage and time.
@@ -265,6 +270,8 @@ pub struct SettingsTab {
     /// The Wi-Fi device, when NetworkManager has one. Looked for again while there is none, so
     /// Wi-Fi shows once NetworkManager comes up after the shell.
     wifi: RefCell<Option<crate::wifi::Wifi>>,
+    /// State for the Accounts page (CrossPoint Sync / KOReader Sync).
+    accounts: RefCell<accounts_page::State>,
     /// Where updating from a file is.
     update: RefCell<update_page::State>,
     /// Told true while an update installs and false after, so the device does not sleep.
@@ -305,6 +312,7 @@ impl SettingsTab {
             dict_busy: RefCell::new(std::collections::HashSet::new()),
             has_cover: Cell::new(false),
             wifi: RefCell::new(crate::wifi::Wifi::find()),
+            accounts: RefCell::new(accounts_page::State::new()),
             update: RefCell::new(update_page::State::default()),
             updating: RefCell::new(None),
         })
@@ -478,6 +486,8 @@ impl SettingsTab {
             Some(Screen::Wifi) => self.wifi_page(ui, &page, height),
             Some(Screen::WifiJoin { ssid }) => self.wifi_join_page(ui, &page, &ssid, height),
             Some(Screen::WifiForget { ssid }) => self.wifi_forget_page(ui, &page, &ssid, height),
+            Some(Screen::Accounts) => self.accounts_page(ui, &page, width, height),
+            Some(Screen::AccountsSignOut) => self.accounts_sign_out_page(ui, &page, height),
             Some(Screen::Language) => self.language_page(ui, &page),
             Some(Screen::Storage) => self.storage_page(ui, &page),
             Some(Screen::About) => self.about_page(ui, &page),
@@ -703,14 +713,23 @@ impl SettingsTab {
         });
 
         // Connections.
+        let mut conn_rows: Vec<gtk4::Widget> = Vec::new();
         if let Some(w) = &self.wifi() {
             let b = ui.row(&tr!(t, "shell-tile-wifi"), &self.wifi_words(w), true);
             self.opens(&b, Screen::Wifi);
-            groups.push(Group {
-                heading: Some(tr!(t, "shell-settings-connections")),
-                rows: vec![b.upcast()],
-            });
+            conn_rows.push(b.upcast());
         }
+        let acct = ui.row(
+            &tr!(t, "shell-accounts-title"),
+            &self.accounts_words(),
+            true,
+        );
+        self.opens(&acct, Screen::Accounts);
+        conn_rows.push(acct.upcast());
+        groups.push(Group {
+            heading: Some(tr!(t, "shell-settings-connections")),
+            rows: conn_rows,
+        });
 
         // This device.
         let mut rows: Vec<gtk4::Widget> = Vec::new();

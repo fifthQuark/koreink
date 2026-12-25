@@ -1438,6 +1438,7 @@ dependencies = [
  "koreink-library",
  "koreink-opds",
  "koreink-plugin",
+ "koreink-sync",
  "koreink-text",
  "koreink-update",
  "lzma-rs",
@@ -1445,6 +1446,16 @@ dependencies = [
  "sha2",
  "tar",
  "toml_edit",
+]
+
+[[package]]
+name = "koreink-sync"
+version = "0.1.0"
+dependencies = [
+ "curl",
+ "koreink-library",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
