@@ -111,6 +111,7 @@ Later: session-lock, image copy capture, XWayland for X11-only apps.
 | `{"cmd":"set-sleep-after","value":600}` | Ask the shell to sleep after this many seconds without input; 0 never (`docs/04`) |
 | `{"cmd":"set-clean-every","value":12}` | Clean the screen fully every this many page turns in readers, 0 off (`docs/10`, Screen panel). The state reports it as `clean_every` |
 | `{"cmd":"key","device":"gpio-keys","code":109}` | A pretend key press and release from an input device, for the simulator and tests. It goes through page button translation like a real one |
+| `{"cmd":"touch","phase":"down\|move\|up","x":600,"y":400}` | A pretend finger at a panel point, for the simulator and tests. It goes through gestures like a real one |
 | `{"cmd":"reload-buttons"}` | Read the page buttons' data files and `buttons.toml` again, after the shell changes it (`docs/04`) |
 | `{"cmd":"set-keyboard-layout","value":"us,il"}` | Use these XKB layouts for real keyboards now, switched with Alt and Shift when there are several (`docs/15`). At start the compositor reads `hardware_layout` from `~/.config/koreink/keyboard.toml` |
 | `{"cmd":"learn-buttons","value":true}` | For "Set up by pressing": the next two key presses go to subscribers as `{"event":"button","device":…,"code":…}` and not to apps. Stops by itself after two presses or a minute; `false` stops it sooner. The state reports page buttons as `page_buttons`: `built_in` and `devices` (names), `follow`, `chosen` and `learning` |

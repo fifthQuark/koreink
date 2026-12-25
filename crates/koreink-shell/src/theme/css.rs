@@ -100,7 +100,8 @@ pub fn css(t: &Tokens) -> String {
         o,
         "/* Kore Ink theme: {name}. Generated from theme tokens; do not edit. */
 * {{ transition: none; animation: none; box-shadow: none; text-shadow: none; outline-style: none; background-image: none; }}
-*:focus-visible {{ outline: {focus}px solid {fg}; outline-offset: -{focus}px; }}
+*:focus:focus-visible {{ outline: {focus}px solid {fg}; outline-offset: -{focus}px; }}
+.ki-field text:focus-visible {{ outline-style: none; }}
 window.koreink, window.koreink .ki-page {{ background-color: {bg}; color: {fg}; font-size: {body}px; font-weight: {weight}; {font} }}
 window.koreink button, window.koreink entry {{ color: {fg}; font-weight: {weight}; }}
 window.koreink.ki-see-through {{ background-color: transparent; }}

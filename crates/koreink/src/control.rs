@@ -307,6 +307,17 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             state.set_cover(closed);
             Ok(none)
         }
+        Request::Touch { phase, x, y } => {
+            let (x, y) = (f64::from(x), f64::from(y));
+            let time = u32::try_from(state.now().as_millis()).unwrap_or(u32::MAX);
+            match phase {
+                crate::ipc::TouchPhase::Down => state.touch_down(PRETEND_SLOT, (x, y), time),
+                crate::ipc::TouchPhase::Move => state.touch_motion(PRETEND_SLOT, (x, y), time),
+                crate::ipc::TouchPhase::Up => state.touch_up(PRETEND_SLOT, time),
+            }
+            state.touch_frame();
+            Ok(none)
+        }
         Request::Key { device, code } => {
             for pressed in [true, false] {
                 if !state.page_key(&device, code, pressed) && pressed {
@@ -378,6 +389,9 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
         }
     }
 }
+
+/// The touch slot of a pretend finger, apart from real ones.
+const PRETEND_SLOT: i32 = 9;
 
 /// Send the state to subscribers if it changed, and write waiting replies. Called once per loop.
 pub fn after_dispatch(handle: &LoopHandle<'static, Koreink>, state: &mut Koreink) {
