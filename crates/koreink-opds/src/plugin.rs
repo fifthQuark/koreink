@@ -400,10 +400,22 @@ fn setup<W: Write>(ctx: &mut Ctx, id: u64, msg: &Value, out: &mut W) -> Answer {
         password,
         plain_ok: plain_ok && url.is_local() && !url.is_secure(),
     };
-    let (_, feed) = fetch_feed(&ctx.text, &catalog, &url, id, out, &ctx.cancelled)?;
+    // `check: false` saves the catalog without reading it first, for catalogs added on the
+    // person's word before the network may be up, as the free ones chosen during setup.
+    let check = answers
+        .get("check")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let feed_title = if check {
+        fetch_feed(&ctx.text, &catalog, &url, id, out, &ctx.cancelled)?
+            .1
+            .title
+    } else {
+        None
+    };
     catalog.title = get("title")
         .map(str::to_owned)
-        .or(feed.title)
+        .or(feed_title)
         .unwrap_or_else(|| url.host.clone());
     let (store, text) = state(ctx)?;
     let before = store.catalogs.clone();

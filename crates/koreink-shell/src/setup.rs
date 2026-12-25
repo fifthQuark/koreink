@@ -48,14 +48,26 @@ impl Step {
 /// What to do once first start is over.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Done {
-    /// Add the free books catalog.
+    /// Add the free catalogs.
     pub free_books: bool,
     /// Open Catalog's Add source page.
     pub own_server: bool,
 }
 
-/// The free books catalog offered at first start: Project Gutenberg's OPDS feed (D61).
-pub const FREE_BOOKS: &str = "https://www.gutenberg.org/ebooks.opds/";
+/// The free catalogs offered at first start: Project Gutenberg (D61) and Wikisource (D83).
+pub const FREE_BOOKS: [(&str, &str); 2] = [
+    // text-check: not for people (an address and a name of its own)
+    (
+        "https://www.gutenberg.org/ebooks.opds/",
+        "Project Gutenberg",
+    ),
+    // Wikisource's public domain books, as its export service lists them.
+    // text-check: not for people (an address and a name of its own)
+    (
+        "https://ws-export.wmcloud.org/opds/en/Ready_for_export.xml",
+        "Wikisource",
+    ),
+];
 
 /// Text sizes for books, in points, as the built-in reader has them.
 const SIZES: std::ops::RangeInclusive<u32> = 6..=40;

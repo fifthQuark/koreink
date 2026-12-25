@@ -158,12 +158,41 @@ impl Catalog {
 
     /// Add the catalog at `url` without asking anything, as the free books chosen at first
     /// start. A failure shows on the tab, as for Add source.
-    pub fn add_source(self: &Rc<Self>, url: &str) {
+    /// Add free catalogs chosen during setup, one after another, by address and name. They are
+    /// saved without being read first, so they are added even when the network is not up yet
+    /// during setup (the owner, 2026-12-25); one that is there already is left as it is.
+    pub fn add_sources(self: &Rc<Self>, list: &[(&str, &str)]) {
+        let mut rest: Vec<(String, String)> = list
+            .iter()
+            .map(|(u, t)| ((*u).to_owned(), (*t).to_owned()))
+            .collect();
+        rest.reverse();
+        self.add_next(rest);
+    }
+
+    fn add_next(self: &Rc<Self>, mut rest: Vec<(String, String)>) {
+        let Some((url, title)) = rest.pop() else {
+            return;
+        };
         let mut answers = Map::new();
-        answers.insert("url".to_owned(), Value::String(url.to_owned())); // text-check: not for people (a field id)
-        self.ask(protocol::setup(Some(&answers)), |me, r| match r {
-            Ok(v) => me.setup_answer(&v),
-            Err(e) => me.fail(e),
+        answers.insert("url".to_owned(), Value::String(url)); // text-check: not for people (a field id)
+        answers.insert("title".to_owned(), Value::String(title)); // text-check: not for people (a field id)
+        answers.insert("check".to_owned(), Value::Bool(false)); // text-check: not for people (a field id)
+        let Some(source) = self.source.clone() else {
+            return;
+        };
+        let me = Rc::clone(self);
+        // Not tied to the page shown: the person may move on while these are added.
+        glib::spawn_future_local(async move {
+            let _ = source.call(protocol::setup(Some(&answers))).await;
+            if rest.is_empty() {
+                // The sources list is read again when next shown.
+                if let Some(Screen::Sources { list }) = me.stack.borrow_mut().first_mut() {
+                    *list = None;
+                }
+                me.redraw();
+            }
+            me.add_next(rest);
         });
     }
 
