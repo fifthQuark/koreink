@@ -124,6 +124,8 @@ impl Format {
 enum Screen {
     /// Home Page: which page the Books tab shows, and its sections.
     HomePage,
+    /// How large covers are in the Library.
+    LibraryCovers,
     /// The order of the home page's sections.
     HomeOrder,
     /// Default reader, one format at a time.
@@ -420,6 +422,7 @@ impl SettingsTab {
                 self.list(ui, &page, height);
             }
             Some(Screen::HomePage) => self.home_page(ui, &page),
+            Some(Screen::LibraryCovers) => self.covers_page(ui, &page),
             Some(Screen::HomeOrder) => self.home_order_page(ui, &page),
             Some(Screen::Reader(f)) => self.reader_page(ui, &page, f),
             Some(Screen::Folders) => self.folders_page(ui, &page),
@@ -600,6 +603,13 @@ impl SettingsTab {
             true,
         );
         self.opens(&b, Screen::HomePage);
+        rows.push(b.upcast());
+        let b = ui.row(
+            &tr!(t, "shell-settings-library-covers"),
+            &self.covers_name(crate::fonts::CoverSize::load_saved()),
+            true,
+        );
+        self.opens(&b, Screen::LibraryCovers);
         rows.push(b.upcast());
         if Format::ALL.iter().any(|f| !f.readers().is_empty()) {
             let now = Format::Epub
@@ -1007,6 +1017,53 @@ impl SettingsTab {
             self.languages.replace(Some(found));
         }
         self.languages.borrow().clone().unwrap_or_default()
+    }
+
+    fn covers_name(&self, size: crate::fonts::CoverSize) -> String {
+        use crate::fonts::CoverSize;
+        let t = &self.text;
+        match size {
+            CoverSize::Small => tr!(t, "shell-covers-small"),
+            CoverSize::Medium => tr!(t, "shell-covers-medium"),
+            CoverSize::Large => tr!(t, "shell-covers-large"),
+        }
+    }
+
+    /// Settings > Library Covers: how large covers are in the Library's grid.
+    fn covers_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
+        use crate::fonts::CoverSize;
+        let t = &self.text;
+        page.append(&self.title_row(ui, &tr!(t, "shell-settings-library-covers")));
+        page.append(&self.para(ui, &tr!(t, "shell-covers-words")));
+        let now = CoverSize::load_saved();
+        let names: Vec<String> = CoverSize::ALL
+            .iter()
+            .map(|s| self.covers_name(*s))
+            .collect();
+        let at = CoverSize::ALL.iter().position(|s| *s == now).unwrap_or(1);
+        let me = Rc::clone(self);
+        page.append(&self.pick_one(
+            ui,
+            &names,
+            at,
+            self.width.get(),
+            Rc::new(move |i| {
+                let Some(size) = CoverSize::ALL.get(i) else {
+                    return;
+                };
+                let saved = crate::settings::path()
+                    .ok_or_else(|| std::io::Error::other("HOME")) // text-check: not for people (an error kind)
+                    .and_then(|p| size.save(&p));
+                if let Err(e) = saved {
+                    me.note.replace(Some(tr!(
+                        me.text,
+                        "shell-not-saved",
+                        reason = e.to_string()
+                    )));
+                }
+                me.redraw();
+            }),
+        ));
     }
 
     fn language_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {

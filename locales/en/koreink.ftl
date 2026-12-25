@@ -660,6 +660,8 @@ opds-field-password = Password
 opds-field-plain = Send the password without encryption. Only do this on your own network.
 # A command on a catalog in the list of catalogs.
 opds-action-remove = Remove Catalog
+# Action on a catalog, shown when it is pressed and held: change its address, name or sign-in.
+opds-action-edit = Edit Catalog
 # Shown while a catalog page loads.
 opds-progress-reading = Reading the catalog
 # Shown while a book or cover downloads.
@@ -731,6 +733,13 @@ shell-catalog-not-found = Nothing found for “{ $query }”.
 shell-catalog-add-title = Add Catalog
 # Button that adds the catalog with the answers given.
 shell-catalog-add = Add
+# Button at the end of the page that changes a source, such as a catalog's address.
+shell-catalog-save = Save
+# Question before a source's action that cannot be taken back, such as removing it. { $action } is the
+# action's own name, such as "Remove Catalog".
+shell-catalog-confirm-title = { $action }?
+# Under the question: { $name } is the source's name.
+shell-catalog-confirm-words = This can’t be undone for { $name }. Books you got from it stay in your Library.
 # Add catalog page, when bubblewrap is not installed (docs/12).
 shell-catalog-unfenced = Catalogs run without a fence on this device, so they could read your files. The network a catalog says it uses is not checked.
 # Add catalog page, for a source that signs in on another device. { $url } is a web address, { $code } a code.
@@ -1030,6 +1039,16 @@ shell-wifi-failed = Could not join { $network }: { $reason }
 shell-settings-default-reader = Default Reader
 # Settings row and page title: what the Books tab shows.
 shell-settings-home-page = Home Page
+# Settings row and page title: how large book covers are in the Library tab's grid.
+shell-settings-library-covers = Library Covers
+# Library Covers: a size.
+shell-covers-small = Small
+# Library Covers: a size, the usual one.
+shell-covers-medium = Medium
+# Library Covers: a size, as large as on the Books tab.
+shell-covers-large = Large
+# Library Covers: the words under the title.
+shell-covers-words = How large book covers are in the Library. Smaller covers fit more books on each page.
 # Settings > Home Page: the page with Continue Reading and a grid of recent books.
 shell-home-book-list = Book List
 # Settings > Home Page: the page with the book being read, large, and four recent books.
@@ -1126,6 +1145,8 @@ shell-battery-again = Again At
 shell-sleep-screen = Sleep Screen
 # Sleep screen: the cover of the book being read.
 shell-sleep-picture-cover = Book Cover
+# Sleep screen: the cover of the book being read, filling the screen, with no words over it.
+shell-sleep-picture-cover-alone = Book Cover Alone
 # Sleep screen: the screen stays as it was.
 shell-sleep-picture-page = The Page I Was On
 # Sleep screen: note under The page I was on.

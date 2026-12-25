@@ -110,23 +110,33 @@ impl Ui {
     /// Columns for a grid `width` pixels wide, and the width of each, so that a column is about a
     /// cover wide (docs/10). Rounded, so covers stay near that width rather than always growing.
     pub fn grid_cell(&self, width: i32) -> (i32, i32) {
+        self.grid_cell_with(width, self.tokens.cover_width as i32)
+    }
+
+    /// [`Ui::grid_cell`] for covers about `cover` pixels wide, such as the Library's own size.
+    pub fn grid_cell_with(&self, width: i32, cover: i32) -> (i32, i32) {
         let gap = self.tokens.gap as i32;
-        let cell = self.tokens.cover_width as i32 + gap;
+        let cell = cover + gap;
         let columns = (f64::from(width + gap) / f64::from(cell.max(1))).round();
-        #[expect(clippy::cast_possible_truncation, reason = "clamped to 2..=8 next")]
-        let columns = (columns as i32).clamp(2, 8);
+        #[expect(clippy::cast_possible_truncation, reason = "clamped to 2..=12 next")]
+        let columns = (columns as i32).clamp(2, 12);
         (columns, (width - gap * (columns - 1)) / columns)
     }
 
     /// Grid template: tiles in as many columns as fit, each about a cover wide.
     pub fn grid(&self, tiles: Vec<gtk4::Widget>, width: i32) -> gtk4::Grid {
+        self.grid_with(tiles, width, self.tokens.cover_width as i32)
+    }
+
+    /// [`Ui::grid`] for covers about `cover` pixels wide.
+    pub fn grid_with(&self, tiles: Vec<gtk4::Widget>, width: i32, cover: i32) -> gtk4::Grid {
         let g = gtk4::Grid::new();
         let gap = self.tokens.gap as i32;
         g.set_row_spacing(gap as u32 * 2);
         g.set_column_spacing(gap as u32);
         g.set_column_homogeneous(true);
         g.set_valign(gtk4::Align::Start);
-        let (columns, _) = self.grid_cell(width);
+        let (columns, _) = self.grid_cell_with(width, cover);
         for (i, t) in tiles.into_iter().enumerate() {
             let i = i32::try_from(i).unwrap_or(i32::MAX);
             g.attach(&t, i % columns, i / columns, 1, 1);

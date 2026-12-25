@@ -6,19 +6,26 @@
 use std::path::Path;
 
 /// Fonts for Kore Ink, in the order offered, when installed. The first is the default.
-pub const UI_FONTS: [&str; 4] = [
+pub const UI_FONTS: [&str; 6] = [
     "Atkinson Hyperlegible",
     "OpenDyslexic",
     "Lexend",
     "Noto Sans",
+    // Serif fonts that come with the distributions' own font packages (D80).
+    "Noto Serif",
+    "DejaVu Serif",
 ];
 
 /// Fonts for books and articles, in the order offered, when installed. The first is the default.
-pub const BOOK_FONTS: [&str; 7] = [
+pub const BOOK_FONTS: [&str; 9] = [
     "Literata",
     "Bitter",
     "Merriweather",
     "Source Serif 4",
+    // Serif fonts that come with the distributions' own font packages, so a serif is offered
+    // even where none of the above is installed (D80).
+    "Noto Serif",
+    "DejaVu Serif",
     "Atkinson Hyperlegible",
     "OpenDyslexic",
     "Lexend",
@@ -187,6 +194,61 @@ impl Everything {
     }
 }
 
+/// How large covers are in the Library's grid (Settings > Library Covers). Medium by default:
+/// Large is the size of the Books tab's covers, which shows few books on a 7-inch screen (D80).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CoverSize {
+    /// About 16 mm wide.
+    Small,
+    /// About 21 mm wide.
+    #[default]
+    Medium,
+    /// About 28 mm wide, as on the Books tab.
+    Large,
+}
+
+impl CoverSize {
+    /// Every size, smallest first.
+    pub const ALL: [CoverSize; 3] = [CoverSize::Small, CoverSize::Medium, CoverSize::Large];
+
+    /// Width of a cover in millimetres.
+    pub fn mm(self) -> f64 {
+        match self {
+            CoverSize::Small => 16.0,
+            CoverSize::Medium => 21.0,
+            CoverSize::Large => 28.0,
+        }
+    }
+
+    fn word(self) -> &'static str {
+        match self {
+            CoverSize::Small => "small",
+            CoverSize::Medium => "medium",
+            CoverSize::Large => "large",
+        }
+    }
+
+    /// The size kept in `path`.
+    pub fn load(path: &Path) -> CoverSize {
+        crate::settings::text_value(path, "library_covers")
+            .and_then(|w| CoverSize::ALL.into_iter().find(|s| s.word() == w))
+            .unwrap_or_default()
+    }
+
+    /// The size kept in `shell.toml`.
+    pub fn load_saved() -> CoverSize {
+        crate::settings::path()
+            .as_deref()
+            .map(CoverSize::load)
+            .unwrap_or_default()
+    }
+
+    /// Keep this size.
+    pub fn save(self, path: &Path) -> std::io::Result<()> {
+        crate::settings::save_text_value(path, "library_covers", self.word())
+    }
+}
+
 /// The Fonts page's settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Fonts {
@@ -335,6 +397,18 @@ mod tests {
         Everything::Normal.save(&p).unwrap();
         assert_eq!(Everything::load(&p), Everything::Normal);
         assert_eq!(Fonts::load(&p).text_size, TextSize::Normal);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn the_library_cover_size_is_kept() {
+        let d = std::env::temp_dir().join(format!("koreink-covers-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let p = d.join("shell.toml");
+        assert_eq!(CoverSize::load(&p), CoverSize::Medium);
+        CoverSize::Small.save(&p).unwrap();
+        assert_eq!(CoverSize::load(&p), CoverSize::Small);
+        assert!(CoverSize::ALL.windows(2).all(|w| w[0].mm() < w[1].mm()));
         let _ = std::fs::remove_dir_all(&d);
     }
 

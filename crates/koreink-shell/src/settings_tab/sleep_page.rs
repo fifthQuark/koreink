@@ -27,6 +27,7 @@ impl SettingsTab {
         let t = &self.text;
         match p {
             Picture::Cover => tr!(t, "shell-sleep-picture-cover"),
+            Picture::CoverAlone => tr!(t, "shell-sleep-picture-cover-alone"),
             Picture::Page => tr!(t, "shell-sleep-picture-page"),
             Picture::Blank => tr!(t, "shell-sleep-picture-blank"),
         }
@@ -300,7 +301,8 @@ impl SettingsTab {
             top.append(&preview);
         }
 
-        // Extra information, each part with its own switch under the main one.
+        // Extra information, each part with its own switch under the main one. The cover alone
+        // has none.
         let mut rows: Vec<gtk4::Widget> = Vec::new();
         let extra = self.sleep_switch(ui, &tr!(t, "shell-sleep-extra"), s.extra, |s, on| {
             s.extra = on;
@@ -335,14 +337,16 @@ impl SettingsTab {
                 rows.push(row.upcast());
             }
         }
-        let parts = vec![
-            top.upcast(),
-            ui.list(vec![Group {
-                heading: None,
-                rows,
-            }])
-            .upcast(),
-        ];
+        let mut parts = vec![top.upcast()];
+        if s.picture != Picture::CoverAlone {
+            parts.push(
+                ui.list(vec![Group {
+                    heading: None,
+                    rows,
+                }])
+                .upcast(),
+            );
+        }
         let me = Rc::clone(self);
         let go: Rc<dyn Fn(u32)> = Rc::new(move |n| {
             me.sub_page.set(n);

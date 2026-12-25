@@ -42,10 +42,19 @@ enum Screen {
         format: usize,
         saved: Option<PathBuf>,
     },
-    /// Adding a catalog: the plugin's setup fields.
+    /// Adding a catalog: the plugin's setup fields. With `item`, changing that one, from its
+    /// action `label`.
     Add {
         fields: Option<Vec<protocol::Field>>,
         code: Option<(String, String)>,
+        item: Option<(String, String)>,
+    },
+    /// A source's actions, at the bottom over the tab, after a press and hold (D80).
+    Actions { item: Box<Item> },
+    /// The question before an action marked `confirm`, such as removing a catalog.
+    Confirm {
+        item: Box<Item>,
+        action: protocol::ItemAction,
     },
 }
 
@@ -143,6 +152,7 @@ impl Catalog {
         self.push(Screen::Add {
             fields: None,
             code: None,
+            item: None,
         });
     }
 
@@ -307,11 +317,16 @@ impl Catalog {
             Some(Screen::Add {
                 fields: None,
                 code: None,
+                item,
             }) => {
-                self.ask(protocol::setup(None), |me, r| match r {
-                    Ok(v) => me.setup_answer(&v),
-                    Err(e) => me.fail(e),
-                });
+                let item = item.map(|(id, _)| id);
+                self.ask(
+                    protocol::setup_for(item.as_deref(), None),
+                    |me, r| match r {
+                        Ok(v) => me.setup_answer(&v),
+                        Err(e) => me.fail(e),
+                    },
+                );
             }
             _ => {}
         }
@@ -405,12 +420,155 @@ impl Catalog {
                     width,
                 );
             }
-            Screen::Add { fields, code } => {
-                page.append(&title(&tr!(self.text, "shell-catalog-add-title")));
-                self.add_page(ui, &page, fields.as_deref(), code.as_ref());
+            Screen::Add { fields, code, item } => {
+                let heading = match item {
+                    Some((_, label)) => label.clone(),
+                    None => tr!(self.text, "shell-catalog-add-title"),
+                };
+                page.append(&title(&heading));
+                let item = item.as_ref().map(|(id, _)| id.as_str());
+                self.add_page(ui, &page, fields.as_deref(), code.as_ref(), item);
+            }
+            Screen::Actions { item } => {
+                return self.over_sources(ui, tabs, self.actions_sheet(ui, item));
+            }
+            Screen::Confirm { item, action } => {
+                return self.over_sources(ui, tabs, self.confirm(ui, item, action));
             }
         }
         page
+    }
+
+    /// `message` at the bottom over the tab's list of sources, which stays seen but takes no
+    /// touches.
+    fn over_sources(self: &Rc<Self>, ui: &Ui, tabs: gtk4::Box, message: gtk4::Box) -> gtk4::Box {
+        let below = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32 * 2);
+        below.add_css_class("ki-page");
+        below.set_vexpand(true);
+        below.append(&tabs);
+        let list = match self.stack.borrow().first() {
+            Some(Screen::Sources { list }) => list.clone(),
+            _ => None,
+        };
+        // Drawn as the tab is, with nothing waiting.
+        let note = self.note.replace(None);
+        self.sources_page(ui, &below, list.as_deref());
+        self.note.replace(note);
+        below.set_can_target(false);
+        let overlay = gtk4::Overlay::new();
+        overlay.set_child(Some(&below));
+        message.set_valign(gtk4::Align::End);
+        overlay.add_overlay(&message);
+        overlay.set_vexpand(true);
+        let outer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        outer.set_vexpand(true);
+        outer.append(&overlay);
+        outer
+    }
+
+    /// A source's actions, as rows in a sheet with a close button.
+    fn actions_sheet(self: &Rc<Self>, ui: &Ui, item: &Item) -> gtk4::Box {
+        let gap = ui.tokens.gap as i32;
+        let sheet = gtk4::Box::new(gtk4::Orientation::Vertical, gap * 2);
+        sheet.add_css_class("ki-bottom-sheet");
+        let top = gtk4::Box::new(gtk4::Orientation::Horizontal, gap);
+        let h = ui.heading(&item.title);
+        h.add_css_class("ki-message-title");
+        h.set_accessible_role(gtk4::AccessibleRole::Heading);
+        h.set_hexpand(true);
+        h.set_xalign(0.0);
+        top.append(&h);
+        let close = ui.icon_button("x", &tr!(self.text, "shell-library-cancel"));
+        close.set_css_classes(&["ki-action"]);
+        let me = Rc::clone(self);
+        close.connect_clicked(move |_| me.back());
+        top.append(&close);
+        sheet.append(&top);
+        let rows: Vec<gtk4::Widget> = item
+            .actions
+            .iter()
+            .map(|a| {
+                let r = ui.row(&a.label, "", !a.confirm);
+                let me = Rc::clone(self);
+                let (item, action) = (item.clone(), a.clone());
+                r.connect_clicked(move |_| me.choose(&item, &action));
+                r.upcast()
+            })
+            .collect();
+        sheet.append(&ui.list(vec![Group {
+            heading: None,
+            rows,
+        }]));
+        let outer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        outer.set_vexpand(true);
+        outer.append(&sheet);
+        outer
+    }
+
+    /// An action chosen: setup opens the page that changes the item, `confirm` asks first, and
+    /// anything else runs.
+    fn choose(self: &Rc<Self>, item: &Item, action: &protocol::ItemAction) {
+        self.stack.borrow_mut().pop();
+        if action.setup {
+            self.push(Screen::Add {
+                fields: None,
+                code: None,
+                item: Some((item.id.clone(), action.label.clone())),
+            });
+        } else if action.confirm {
+            self.push(Screen::Confirm {
+                item: Box::new(item.clone()),
+                action: action.clone(),
+            });
+        } else {
+            self.run(item, action);
+        }
+    }
+
+    /// The question before an action marked `confirm`.
+    fn confirm(self: &Rc<Self>, ui: &Ui, item: &Item, action: &protocol::ItemAction) -> gtk4::Box {
+        let t = &self.text;
+        let cancel = ui.button(&tr!(t, "shell-library-cancel"), false);
+        let me = Rc::clone(self);
+        cancel.connect_clicked(move |_| me.back());
+        let go = ui.button(&action.label, true);
+        let me = Rc::clone(self);
+        let (it, a) = (item.clone(), action.clone());
+        go.connect_clicked(move |_| {
+            me.stack.borrow_mut().pop();
+            me.run(&it, &a);
+        });
+        let m = ui.message(
+            &tr!(
+                t,
+                "shell-catalog-confirm-title",
+                action = action.label.as_str()
+            ),
+            &tr!(t, "shell-catalog-confirm-words", name = item.title.as_str()),
+            None,
+            Some(&cancel),
+            &go,
+        );
+        m.add_css_class("ki-page");
+        m
+    }
+
+    /// Run `action` on `item`, then show the sources again, as they are now.
+    fn run(self: &Rc<Self>, item: &Item, action: &protocol::ItemAction) {
+        self.ask(protocol::action(&action.id, &item.id), |me, r| {
+            match r {
+                Ok(v) => {
+                    if let Some(m) = protocol::action_reply(&v).message {
+                        me.note.replace(Some(m));
+                    }
+                }
+                Err(e) => me.fail(e),
+            }
+            let mut st = me.stack.borrow_mut();
+            st.truncate(1);
+            st[0] = Screen::Sources { list: None };
+        });
+        self.redraw();
     }
 
     /// Height of one list row, measured in the theme's font.
@@ -470,6 +628,7 @@ impl Catalog {
                 me.push(Screen::Add {
                     fields: None,
                     code: None,
+                    item: None,
                 })
             });
         }
@@ -498,6 +657,20 @@ impl Catalog {
             .iter()
             .map(|item| {
                 let r = ui.row(&item.title, &tr!(t, "shell-catalog-kind-opds"), true);
+                // Press and hold shows what can be done with the source, such as editing it.
+                if !item.actions.is_empty() {
+                    let me = Rc::clone(self);
+                    let it = item.clone();
+                    ui.on_hold(
+                        &r,
+                        &item.title,
+                        Rc::new(move || {
+                            me.push(Screen::Actions {
+                                item: Box::new(it.clone()),
+                            });
+                        }),
+                    );
+                }
                 let me = Rc::clone(self);
                 let item = item.clone();
                 r.connect_clicked(move |_| {
@@ -857,6 +1030,7 @@ impl Catalog {
         page: &gtk4::Box,
         fields: Option<&[protocol::Field]>,
         code: Option<&(String, String)>,
+        item: Option<&str>,
     ) {
         let t = &self.text;
         if self.source.as_ref().is_some_and(Source::unfenced) {
@@ -940,7 +1114,15 @@ impl Catalog {
         }
         page.append(&form);
         self.note_or_wait(ui, page);
-        let add = ui.button(&tr!(t, "shell-catalog-add"), true);
+        let add = ui.button(
+            &if item.is_some() {
+                tr!(t, "shell-catalog-save")
+            } else {
+                tr!(t, "shell-catalog-add")
+            },
+            true,
+        );
+        let item = item.map(str::to_owned);
         add.set_sensitive(!self.busy.get());
         let me = Rc::clone(self);
         add.connect_clicked(move |_| {
@@ -956,13 +1138,16 @@ impl Catalog {
                 .map(|(k, v)| (k.clone(), v.clone()))
                 .collect();
             me.note.replace(None);
-            me.ask(protocol::setup(Some(&answers)), |me, r| match r {
-                Ok(v) => me.setup_answer(&v),
-                Err(CallError::Plugin(e)) if e.kind == ErrorKind::SignIn => {
-                    me.fail(CallError::Plugin(e))
-                }
-                Err(e) => me.fail(e),
-            });
+            me.ask(
+                protocol::setup_for(item.as_deref(), Some(&answers)),
+                |me, r| match r {
+                    Ok(v) => me.setup_answer(&v),
+                    Err(CallError::Plugin(e)) if e.kind == ErrorKind::SignIn => {
+                        me.fail(CallError::Plugin(e))
+                    }
+                    Err(e) => me.fail(e),
+                },
+            );
             me.redraw();
         });
         let spacer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
