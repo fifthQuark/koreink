@@ -15,11 +15,13 @@ A reader is an app, not a plugin.
 Use the freedesktop standard and nothing else. A reader is any app whose `.desktop` file lists the
 book's type in `MimeType`. The choice is saved in `~/.config/mimeapps.list`, so other apps and
 `xdg-open` follow it too. A newly installed reader appears by itself. No plugin system and no
-Kore Ink-specific registration.
+Kore Ink-specific registration. Until the person chooses, the preinstalled defaults below come from
+`/usr/share/applications/koreink-mimeapps.list`, which the freedesktop rules read in sessions whose
+`XDG_CURRENT_DESKTOP` is `KoreInk` (D83).
 
 | Format | MIME type | Preinstalled default |
 |---|---|---|
-| EPUB | `application/epub+zip` | Built-in reader (`koreink-reader`). KOReader until it is ready |
+| EPUB | `application/epub+zip` | Built-in reader (`koreink-reader`), then KOReader when it is not installed |
 | PDF | `application/pdf` | KOReader |
 | Comics | `application/vnd.comicbook+zip`, `application/x-cbz` | KOReader |
 | FB2, MOBI, DjVu and others | as listed in KOReader's `.desktop` file | KOReader |

@@ -6,7 +6,7 @@ distribution's own Rust, offline, from a vendored `CARGO_HOME` (`cargo fetch --l
 
 | Package | Holds |
 |---|---|
-| `koreink` | The compositor, `koreinkctl`, `koreink-session`, the session file for login managers, panel profiles, page button files, the update helper and its polkit files (D82) |
+| `koreink` | The compositor, `koreinkctl`, `koreink-session`, the session file for login managers, the default readers list, panel profiles, page button files, the update helper and its polkit files (D82) |
 | `koreink-shell` | The shell, the OPDS catalog plugin, themes, keyboard app files, English and Hebrew text |
 | `koreink-adapter-epdd` | The refresh adapter for devices that run `epdd`. Only for those devices |
 

@@ -27,6 +27,7 @@ install -D -m 644 "$root/data/polkit/org.koreink.update.policy" \
 install -D -m 644 "$root/data/polkit/50-koreink-update.rules" \
     "$share/polkit-1/rules.d/50-koreink-update.rules"
 install -D -m 644 "$root/session/koreink.desktop" "$share/wayland-sessions/koreink.desktop"
+install -D -m 644 "$root/session/koreink-mimeapps.list" "$share/applications/koreink-mimeapps.list"
 
 for d in panels buttons themes; do
     install -d "$share/koreink/$d"
