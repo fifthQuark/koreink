@@ -199,12 +199,13 @@ impl Shell {
         // The compositor asks to sleep after the time in Settings; it keeps no settings.
         send(&shell.text, &crate::sleep::settings().command());
         // The size of everything is the compositor's scale, which it does not keep.
-        if let Some(p) = shell.settings_path.as_deref() {
-            let size = crate::fonts::Everything::load(p);
-            if size != crate::fonts::Everything::Normal {
-                send(&shell.text, &size.command());
-            }
-        }
+        // Always sent, since even Normal is not the compositor's own 100% (D80).
+        let size = shell
+            .settings_path
+            .as_deref()
+            .map(crate::fonts::Everything::load)
+            .unwrap_or_default();
+        send(&shell.text, &size.command());
         // Settings > Fonts changes the look.
         let weak = Rc::downgrade(&shell);
         shell.home.settings().on_look_changed(Rc::new(move || {

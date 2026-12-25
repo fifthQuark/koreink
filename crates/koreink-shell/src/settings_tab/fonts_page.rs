@@ -72,6 +72,7 @@ impl SettingsTab {
         let sizes: Vec<String> = TextSize::ALL
             .iter()
             .map(|s| match s {
+                TextSize::Smallest => tr!(t, "shell-size-smallest"),
                 TextSize::Small => tr!(t, "shell-fonts-small"),
                 TextSize::Normal => tr!(t, "shell-fonts-normal"),
                 TextSize::Large => tr!(t, "shell-fonts-large"),
@@ -81,7 +82,7 @@ impl SettingsTab {
         let at = TextSize::ALL
             .iter()
             .position(|s| *s == now.text_size)
-            .unwrap_or(1);
+            .unwrap_or(2);
         let me = Rc::clone(self);
         let pick: Rc<dyn Fn(usize)> = Rc::new(move |i| {
             if let Some(size) = TextSize::ALL.get(i) {

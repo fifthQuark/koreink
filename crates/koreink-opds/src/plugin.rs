@@ -294,9 +294,32 @@ fn field(id: &str, label: String, kind: &str, value: Option<&Value>) -> Value {
 }
 
 fn setup<W: Write>(ctx: &mut Ctx, id: u64, msg: &Value, out: &mut W) -> Answer {
+    // With `item`, an existing catalog is changed rather than one added (docs/13, D80).
+    let editing = match msg.get("item").and_then(Value::as_str) {
+        Some(item) => {
+            let (store, text) = state(ctx)?;
+            let c = store.catalog(item).cloned().ok_or_else(|| Fail {
+                kind: "not_found",
+                message: tr!(text, "opds-error-unknown"),
+            })?;
+            Some(c)
+        }
+        None => None,
+    };
     let text = &ctx.text;
     let Some(answers) = msg.get("answers").and_then(Value::as_object) else {
-        return Ok(json!({"fields": setup_fields(text, None, false)}));
+        // The catalog's fields filled in; its password is never sent back, and an empty one
+        // keeps it.
+        let filled = editing.as_ref().map(|c| {
+            let mut m = Map::new();
+            m.insert("url".into(), Value::String(c.url.to_string()));
+            m.insert("title".into(), Value::String(c.title.clone()));
+            if let Some(u) = &c.user {
+                m.insert("user".into(), Value::String(u.clone()));
+            }
+            m
+        });
+        return Ok(json!({"fields": setup_fields(text, filled.as_ref(), false)}));
     };
     let get = |k: &str| {
         answers
@@ -319,14 +342,25 @@ fn setup<W: Write>(ctx: &mut Ctx, id: u64, msg: &Value, out: &mut W) -> Answer {
         });
     };
     let user = get("user").map(str::to_owned);
-    let password = answers
+    let typed_password = answers
         .get("password")
         .and_then(Value::as_str)
+        .filter(|p| !p.is_empty())
         .map(str::to_owned);
+    // Editing with the password left empty keeps the one saved, for the same user.
+    let password = typed_password.or_else(|| {
+        editing
+            .as_ref()
+            .filter(|c| c.user == user)
+            .and_then(|c| c.password.clone())
+    });
     let plain_ok = answers
         .get("plain_ok")
         .and_then(Value::as_bool)
-        .unwrap_or(false);
+        .unwrap_or(false)
+        || editing
+            .as_ref()
+            .is_some_and(|c| c.plain_ok && c.url == url && c.user == user);
     if user.is_some() && !url.is_secure() {
         if !url.is_local() {
             return Err(Fail {
@@ -339,20 +373,25 @@ fn setup<W: Write>(ctx: &mut Ctx, id: u64, msg: &Value, out: &mut W) -> Answer {
             return Ok(json!({"fields": setup_fields(text, Some(answers), true)}));
         }
     }
+    let editing_id = editing.as_ref().map(|c| c.id.clone());
     let (store, text) = state(ctx)?;
-    if store.catalogs.iter().any(|c| c.url == url) {
+    if store
+        .catalogs
+        .iter()
+        .any(|c| c.url == url && Some(&c.id) != editing_id.as_ref())
+    {
         return Err(Fail {
             kind: "other",
             message: tr!(text, "opds-error-already"),
         });
     }
-    if store.catalogs.len() >= crate::store::MAX_CATALOGS {
+    if editing.is_none() && store.catalogs.len() >= crate::store::MAX_CATALOGS {
         return Err(Fail {
             kind: "limit",
             message: tr!(text, "opds-error-too-many"),
         });
     }
-    let new_id = store.new_id();
+    let new_id = editing_id.clone().unwrap_or_else(|| store.new_id());
     let mut catalog = Catalog {
         id: new_id,
         title: String::new(),
@@ -367,13 +406,26 @@ fn setup<W: Write>(ctx: &mut Ctx, id: u64, msg: &Value, out: &mut W) -> Answer {
         .or(feed.title)
         .unwrap_or_else(|| url.host.clone());
     let (store, text) = state(ctx)?;
-    store.catalogs.push(catalog);
+    let before = store.catalogs.clone();
+    match store
+        .catalogs
+        .iter_mut()
+        .find(|c| Some(&c.id) == editing_id.as_ref())
+    {
+        Some(c) => *c = catalog.clone(),
+        None => store.catalogs.push(catalog.clone()),
+    }
     if store.save_catalogs().is_err() {
-        store.catalogs.pop();
+        store.catalogs = before;
         return Err(Fail {
             kind: "other",
             message: tr!(text, "opds-error-save"),
         });
+    }
+    // A new address makes what was remembered from the old one useless.
+    if editing.as_ref().is_some_and(|c| c.url != url) {
+        store.forget(&catalog.id);
+        let _ = store.save_items();
     }
     Ok(json!({}))
 }
@@ -569,12 +621,14 @@ fn list<W: Write>(ctx: &mut Ctx, id: u64, msg: &Value, out: &mut W) -> Answer {
         // The top: the catalogs.
         let (store, text) = state(ctx)?;
         let remove = tr!(text, "opds-action-remove");
+        let edit = tr!(text, "opds-action-edit");
         let items: Vec<Value> = store
             .catalogs
             .iter()
             .map(|c| {
                 json!({"id": c.id, "type": "folder", "title": c.title,
-                            "actions": [{"id": "remove", "label": remove}]})
+                            "actions": [{"id": "edit", "label": edit, "setup": true},
+                                        {"id": "remove", "label": remove, "confirm": true}]})
             })
             .collect();
         return Ok(json!({"items": items, "next": null}));

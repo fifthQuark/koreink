@@ -86,7 +86,7 @@ sends `hello` first. **Unknown fields and events are ignored on both sides**, so
 | Method | Ability | Purpose |
 |---|---|---|
 | `hello` | always | Versions, languages in order of preference (BCP 47, such as `he` or `zh-Hans`), folders to use, screen size, color or not |
-| `setup` | always | Returns the fields to ask for, or a code and web address. Called again with answers |
+| `setup` | always | Returns the fields to ask for, or a code and web address. Called again with answers. With `item`, changes that item (fields come back filled in), from an action marked `setup` |
 | `list`, `search` | `list`, `search` | Items, a page at a time |
 | `cover` | `list` | Picture for an item, written to a given folder |
 | `content` | `content` | Produce what opens for an item, in one of its `formats` if the person chose one (D53) |
@@ -107,6 +107,10 @@ whole protocol is written down as a JSON schema in `crates/koreink-plugin/schema
  "note": "4 min", "expires": null,
  "actions": [{"id": "star", "label": "Star"}]}
 ```
+
+An action may say `"setup": true`: choosing it calls `setup` with the item's id as `item`, to change it, such as
+editing a catalog's address. `"confirm": true` makes the shell ask before running it, as for removing. The shell
+shows an item's actions when it is pressed and held (D80).
 
 `type` is `folder`, `book`, `article`, `issue` or `file`. It affects only the icon and default choices.
 An unknown type is shown as `file`. `id` must stay the same when the item changes, because reading

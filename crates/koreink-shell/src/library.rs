@@ -626,7 +626,9 @@ impl LibraryTab {
             }
             return;
         }
-        let (columns, cell) = ui.grid_cell(width);
+        // Covers at the size chosen in Settings > Library Covers.
+        let cover = ui.px(crate::fonts::CoverSize::load_saved().mm());
+        let (columns, cell) = ui.grid_cell_with(width, cover);
         let probe = ui.book_cover(None, "M", "", true, cell);
         let tile_h = probe.measure(gtk4::Orientation::Vertical, cell).1.max(1);
         let per_row = usize::try_from(columns).unwrap_or(1);
@@ -645,7 +647,7 @@ impl LibraryTab {
             .iter()
             .map(|b| self.cover(ui, b, cell).upcast())
             .collect();
-        let grid = ui.grid(tiles, width);
+        let grid = ui.grid_with(tiles, width, cover);
         grid.set_vexpand(true);
         page.append(&grid);
         if let Some(f) = footer {

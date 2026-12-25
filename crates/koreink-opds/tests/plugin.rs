@@ -262,6 +262,62 @@ fn browse_search_and_download() {
 }
 
 #[test]
+fn a_catalog_is_edited_and_removed_through_its_actions() {
+    let server = serve(catalog);
+    let d = dirs("edit");
+    let mut p = start(&d);
+    add(&mut p, &format!("{}/opds", server.base));
+    let top = protocol::page(&call(&mut p, protocol::list(None, None)).unwrap());
+    let cat = top.items[0].clone();
+    let edit = cat.actions.iter().find(|a| a.setup).unwrap();
+    assert_eq!(edit.id, "edit");
+    let remove = cat.actions.iter().find(|a| a.confirm).unwrap();
+    assert_eq!(remove.id, "remove");
+
+    // Its fields come back filled in, without the password.
+    let SetupReply::Fields(fields) =
+        protocol::setup_reply(&call(&mut p, protocol::setup_for(Some(&cat.id), None)).unwrap())
+    else {
+        panic!("fields expected")
+    };
+    let value = |id: &str| {
+        fields
+            .iter()
+            .find(|f| f.id == id)
+            .and_then(|f| f.value.clone())
+    };
+    assert_eq!(value("url"), Some(json!(format!("{}/opds", server.base))));
+    assert_eq!(value("user"), Some(json!("me")));
+    assert_eq!(value("password"), None);
+
+    // A new name, with the password left empty: the saved one is kept, so the feed still opens.
+    let a = answers(
+        json!({"url": format!("{}/opds", server.base), "title": "Home Books",
+        "user": "me", "password": ""}),
+    );
+    let r =
+        protocol::setup_reply(&call(&mut p, protocol::setup_for(Some(&cat.id), Some(&a))).unwrap());
+    assert_eq!(r, SetupReply::Done);
+    let top = protocol::page(&call(&mut p, protocol::list(None, None)).unwrap());
+    assert_eq!(top.items.len(), 1, "changed, not added");
+    assert_eq!(top.items[0].id, cat.id);
+    assert_eq!(top.items[0].title, "Home Books");
+    assert!(call(&mut p, protocol::list(Some(&cat.id), None)).is_ok());
+
+    // An unknown catalog cannot be edited.
+    assert_eq!(
+        kind_of(call(&mut p, protocol::setup_for(Some("c99"), None))),
+        ErrorKind::NotFound
+    );
+
+    let r = protocol::action_reply(&call(&mut p, protocol::action("remove", &cat.id)).unwrap());
+    assert_eq!(r.removed, vec![cat.id.clone()]);
+    let top = protocol::page(&call(&mut p, protocol::list(None, None)).unwrap());
+    assert!(top.items.is_empty());
+    p.stop();
+}
+
+#[test]
 fn sign_in_stays_with_its_catalog() {
     // A second server stands for another host: covers there must not get the password.
     let other = serve(|_| Answer::ok("image/jpeg", JPEG));

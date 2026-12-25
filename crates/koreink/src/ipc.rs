@@ -58,7 +58,7 @@ pub enum Request {
     /// Turn the picture to this many degrees clockwise, or a further quarter turn.
     Rotate(Option<u32>),
     /// Size of everything (docs/10).
-    SetSize(crate::size::Size),
+    SetSize(crate::size::Scale),
     /// Settings > Sleep after, in seconds; 0 never sleeps.
     SetSleepAfter(u32),
     /// The Screen panel's "Full clean every N pages" for readers (docs/10); 0 turns it off.
@@ -339,11 +339,17 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
             Some("open") => false,
             _ => return Err(ErrorCode::BadValue),
         }),
-        "set-size" => Request::SetSize(
-            text("value")
-                .and_then(crate::size::Size::from_word)
+        // A named size, or the shell's own scale as a number (D80).
+        "set-size" => Request::SetSize(match obj.get("scale") {
+            Some(v) => v
+                .as_f64()
+                .and_then(crate::size::Scale::new)
                 .ok_or(ErrorCode::BadValue)?,
-        ),
+            None => text("value")
+                .and_then(crate::size::Size::from_word)
+                .map(crate::size::Scale::from)
+                .ok_or(ErrorCode::BadValue)?,
+        }),
         "shot" => {
             let path = PathBuf::from(text("path").ok_or(ErrorCode::BadValue)?);
             if !path.is_absolute() {

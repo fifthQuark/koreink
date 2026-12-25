@@ -31,7 +31,7 @@ quick settings open over the reader as over any app. If an entry would make sens
 | Tab | Rows |
 |---|---|
 | Text | Font, size, thickness, contrast |
-| Spacing | Between lines, between words, side margins, top and bottom |
+| Spacing | Between lines, between words, side margins, top and bottom: each a number with less and more (D80) |
 | Page | Direction, columns, line ends (even or ragged), status line |
 | Style | Book's own style, book's own fonts, split long words, style changes |
 

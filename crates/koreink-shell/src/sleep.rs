@@ -24,6 +24,9 @@ pub enum Picture {
     /// The cover of the book being read.
     #[default]
     Cover,
+    /// The cover alone, filling the screen, with no words over it whatever Extra Information
+    /// says (D80).
+    CoverAlone,
     /// The screen as it was, under the extra information.
     Page,
     /// A white screen.
@@ -32,11 +35,22 @@ pub enum Picture {
 
 impl Picture {
     /// Every choice, in the order offered.
-    pub const ALL: [Picture; 3] = [Picture::Cover, Picture::Page, Picture::Blank];
+    pub const ALL: [Picture; 4] = [
+        Picture::Cover,
+        Picture::CoverAlone,
+        Picture::Page,
+        Picture::Blank,
+    ];
+
+    /// True for the choices that show the book's cover.
+    pub fn shows_cover(self) -> bool {
+        matches!(self, Picture::Cover | Picture::CoverAlone)
+    }
 
     fn word(self) -> &'static str {
         match self {
             Picture::Cover => "cover",
+            Picture::CoverAlone => "cover-alone",
             Picture::Page => "page",
             Picture::Blank => "blank",
         }
@@ -399,7 +413,7 @@ pub fn picture(
     if s.picture != Picture::Page {
         back.add_css_class("ki-page");
     }
-    if s.picture == Picture::Cover
+    if s.picture.shows_cover()
         && let Some(b) = &book
     {
         let pic = b
@@ -425,18 +439,20 @@ pub fn picture(
         }
     }
     page.set_child(Some(&back));
-    if s.extra || why == Why::Empty {
+    // The cover alone has no words over it, but an empty battery is still said.
+    let extra = s.extra && s.picture != Picture::CoverAlone;
+    if extra || why == Why::Empty {
         let mut lines: Vec<(String, bool)> = Vec::new();
         if why == Why::Empty {
             lines.push((tr!(text, "shell-battery-charge"), true));
         }
-        if s.extra
+        if extra
             && s.title
             && let Some(b) = &book
         {
             lines.push((b.title.clone(), true));
         }
-        if s.extra && s.how_to_wake && why != Why::Empty {
+        if extra && s.how_to_wake && why != Why::Empty {
             lines.push((
                 match why {
                     Why::Cover if s.cover_wakes => tr!(text, "shell-sleep-wake-cover"),
@@ -445,7 +461,7 @@ pub fn picture(
                 false,
             ));
         }
-        if s.extra
+        if extra
             && s.battery
             && let Some(b) = crate::power::battery(&crate::power::supply_dir())
         {
@@ -454,7 +470,7 @@ pub fn picture(
                 false,
             ));
         }
-        if s.extra
+        if extra
             && s.when
             && let Some(now) = glib::DateTime::now_local().ok()
         {

@@ -34,7 +34,7 @@
                                  "screen": {"type": "object", "properties": {"width": {"type": "integer"}, "height": {"type": "integer"}}},
                                  "color": {"type": "boolean"}, "dark": {"type": "boolean"}}}},
         {"if": {"properties": {"method": {"const": "setup"}}},
-         "then": {"properties": {"answers": {"type": "object"}}}},
+         "then": {"properties": {"answers": {"type": "object"}, "item": {"$ref": "#/$defs/itemId"}}}},
         {"if": {"properties": {"method": {"enum": ["list"]}}},
          "then": {"properties": {"folder": {"type": ["string", "null"]}, "page": {"type": ["string", "null"]}}}},
         {"if": {"properties": {"method": {"const": "search"}}},
@@ -124,7 +124,8 @@
                      "size": {"type": "integer", "minimum": 0}, "state": {"type": "array", "items": {"type": "string"}},
                      "note": {"type": "string"}, "expires": {"type": ["string", "null"]},
                      "actions": {"type": "array", "maxItems": 8, "items": {"type": "object", "required": ["id", "label"],
-                       "properties": {"id": {"type": "string"}, "label": {"type": "string"}}}},
+                       "properties": {"id": {"type": "string"}, "label": {"type": "string"},
+                                      "setup": {"type": "boolean"}, "confirm": {"type": "boolean"}}}},
                      "prefetch": {"type": "boolean"}, "lang": {"$ref": "#/$defs/lang"},
                      "formats": {"type": "array", "items": {"type": "string"}},
                      "series": {"type": "string"}, "series_index": {"type": "number"}, "summary": {"type": "string"}}

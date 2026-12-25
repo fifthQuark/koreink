@@ -128,7 +128,7 @@ Dark mode is described in `docs/11`. Covers are not inverted.
 
 ## Size and labels, for everyone
 
-**Size of everything** (Settings > Text and size): Small 90%, Normal, Large 115%, Larger 130%, Largest 150%. It makes buttons, icons and text larger together, in Kore Ink and in apps, with a sample that changes at once.
+**Size of everything** (Settings > Text and size): Smallest 80%, Small 90%, Normal, Large 115%, Larger 130%, Largest 150%, all of Normal, which is 90% of the designed size (D80). It makes buttons, icons and text larger together, in Kore Ink and in apps, with a sample that changes at once. Kore Ink's text size alone (Fonts) steps the same way from a Normal of 90%.
 
 - It is the compositor's scale (`fractional-scale`), so apps follow it without changes. Text size in Fonts is separate and only for text.
 - Normal already meets the 9 mm touch minimum on every device. Small may not, and says so.

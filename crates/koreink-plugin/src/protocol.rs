@@ -79,7 +79,16 @@ pub fn hello(h: &Hello) -> Value {
 
 /// `setup`: with no answers, asks what to ask the person; with answers, sends them.
 pub fn setup(answers: Option<&Map<String, Value>>) -> Value {
+    setup_for(None, answers)
+}
+
+/// `setup` for an item that is already there, such as a catalog, to change it: `item` is its id,
+/// taken from an action marked `setup`.
+pub fn setup_for(item: Option<&str>, answers: Option<&Map<String, Value>>) -> Value {
     let mut m = Map::new();
+    if let Some(i) = item {
+        m.insert("item".into(), Value::String(i.to_owned()));
+    }
     if let Some(a) = answers {
         m.insert("answers".into(), Value::Object(a.clone()));
     }
@@ -504,6 +513,10 @@ pub struct ItemAction {
     pub id: String,
     /// Its label, in the person's language.
     pub label: String,
+    /// Choosing it opens the plugin's setup for this item, to change it (`setup` with `item`).
+    pub setup: bool,
+    /// The shell asks before running it, as for removing something.
+    pub confirm: bool,
 }
 
 /// Anything shown in a list (docs/13, "Items").
@@ -561,6 +574,8 @@ pub fn item(v: &Value) -> Option<Item> {
                     Some(ItemAction {
                         id: x.get("id").and_then(id_of)?,
                         label: text(x, "label")?,
+                        setup: x.get("setup").and_then(Value::as_bool).unwrap_or(false),
+                        confirm: x.get("confirm").and_then(Value::as_bool).unwrap_or(false),
                     })
                 })
                 .collect()
