@@ -1429,8 +1429,9 @@ shell-setup-comfort-words = This is how your books will look.
 shell-setup-sample = The clock over the harbor office had been wrong for eleven years, and nobody in the town would hear of mending it. Boats left by it. Children were called home by it. When the new harbormaster climbed the stair with a key in her hand, the whole quay came out to watch.
 # Step: reading comfort, a row: text size of books.
 shell-setup-text-size = Text Size
-# Step: reading comfort, a text size, as in "12 pt". { $size } is a number.
-shell-setup-points = { $size } pt
+# Step: reading comfort, a text size as a plain number, as in "22", in the unit the built-in reader
+# and KOReader use, so it has no unit after it. { $size } is a number.
+shell-setup-size-value = { $size }
 # Step: reading comfort, a row: the font of books.
 shell-setup-font = Font
 # Step: reading comfort, a row: light or dark.
