@@ -1,3 +1,10 @@
+koreink (0.1.0+r11) unstable; urgency=medium
+
+  * Updates from a zip file as well as a tar file (D89).
+  * The book font page fits the screen again (D88).
+
+ -- Kore Ink <koreink@invalid>  Sat, 26 Dec 2026 21:10:00 +0000
+
 koreink (0.1.0+r10) unstable; urgency=medium
 
   * The Fonts page (D88): room around the sample, and the font in use is
