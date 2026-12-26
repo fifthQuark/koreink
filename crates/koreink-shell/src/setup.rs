@@ -25,6 +25,8 @@ pub enum Step {
     Language,
     /// Joining a Wi-Fi network, on a device that has Wi-Fi.
     Wifi,
+    /// Signing in to the owner's own sync server (D85).
+    Sync,
     /// Where books come from.
     Catalogs,
     /// How books look.
@@ -38,6 +40,7 @@ impl Step {
         match self {
             Step::Language => "language",
             Step::Wifi => "wifi",
+            Step::Sync => "sync",
             Step::Catalogs => "catalogs",
             Step::Comfort => "comfort",
             Step::Tour => "tour",
@@ -137,6 +140,7 @@ impl Setup {
         if wifi.is_some() {
             steps.push(Step::Wifi);
         }
+        steps.push(Step::Sync);
         if catalog {
             steps.push(Step::Catalogs);
         }
@@ -284,6 +288,10 @@ impl Setup {
             ),
             // The Wi-Fi step needs no words under its title (the owner, 2026-12-24).
             Step::Wifi => (tr!(t, "shell-setup-wifi-title"), String::new()),
+            Step::Sync => (
+                tr!(t, "shell-setup-sync-title"),
+                tr!(t, "shell-setup-sync-words"),
+            ),
             Step::Catalogs => (
                 tr!(t, "shell-setup-catalogs-title"),
                 tr!(t, "shell-setup-catalogs-words"),
@@ -320,6 +328,7 @@ impl Setup {
         match step {
             Step::Language => self.language(ui, &content),
             Step::Wifi => self.wifi_step(ui, &content),
+            Step::Sync => self.sync_step(ui, &content, width),
             Step::Catalogs => self.catalogs(ui, &content),
             Step::Comfort => self.comfort(ui, &content, width),
             Step::Tour => self.tour(ui, &content),
@@ -563,6 +572,19 @@ impl Setup {
                 }));
             me.redraw();
         });
+    }
+
+    /// Sign in to the owner's own sync server, as in Settings > Accounts (D85).
+    fn sync_step(self: &Rc<Self>, ui: &Ui, content: &gtk4::Box, width: i32) {
+        let weak = Rc::downgrade(self);
+        let redraw: Rc<dyn Fn()> = Rc::new(move || {
+            if let Some(me) = weak.upgrade() {
+                me.redraw();
+            }
+        });
+        for part in self.settings.setup_sync_parts(ui, width, redraw) {
+            content.append(&part);
+        }
     }
 
     fn redraw_in(self: &Rc<Self>, wait: std::time::Duration) {
