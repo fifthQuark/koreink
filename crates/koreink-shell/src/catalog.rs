@@ -76,6 +76,10 @@ pub struct Catalog {
     typed: RefCell<HashMap<String, Value>>,
     /// Changes each time another page is shown, so a late answer never lands on the wrong page.
     serial: Cell<u64>,
+    /// A source was added from first start's own-server step (D86).
+    added_in_setup: Cell<bool>,
+    /// The Add form is shown inside first start.
+    in_setup: Cell<bool>,
 }
 
 impl std::fmt::Debug for Catalog {
@@ -119,6 +123,8 @@ impl Catalog {
             redraw: RefCell::new(None),
             typed: RefCell::new(HashMap::new()),
             serial: Cell::new(0),
+            added_in_setup: Cell::new(false),
+            in_setup: Cell::new(false),
         })
     }
 
@@ -146,14 +152,42 @@ impl Catalog {
         }
     }
 
-    /// Open the Add source page, as after first start with My own server turned on.
-    pub fn open_add(self: &Rc<Self>) {
-        self.stack.borrow_mut().truncate(1);
-        self.push(Screen::Add {
-            fields: None,
-            code: None,
-            item: None,
-        });
+    /// First start's own-server step: the Add source form, inside first start (D86). Once the
+    /// server is added it says so instead.
+    pub fn setup_add(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, redraw: Rc<dyn Fn()>) {
+        self.redraw.replace(Some(redraw));
+        self.in_setup.set(true);
+        if self.added_in_setup.get() {
+            page.append(&ui.paragraph(&tr!(self.text, "shell-setup-own-added")));
+            return;
+        }
+        if !matches!(
+            self.stack.borrow().last(),
+            Some(Screen::Add { item: None, .. })
+        ) {
+            let mut st = self.stack.borrow_mut();
+            st.truncate(1);
+            st.push(Screen::Add {
+                fields: None,
+                code: None,
+                item: None,
+            });
+        }
+        self.load();
+        let top = self.stack.borrow().last().cloned();
+        if let Some(Screen::Add { fields, code, .. }) = top {
+            self.add_page(ui, page, fields.as_deref(), code.as_ref(), None);
+        }
+    }
+
+    /// First start is over: the Catalog tab starts from its list of sources.
+    pub fn setup_over(&self) {
+        if self.in_setup.replace(false) {
+            self.typed.borrow_mut().clear();
+            let mut st = self.stack.borrow_mut();
+            st.truncate(1);
+            st[0] = Screen::Sources { list: None };
+        }
     }
 
     /// Add the catalog at `url` without asking anything, as the free books chosen at first
@@ -378,6 +412,9 @@ impl Catalog {
                 });
             }
             SetupReply::Done => {
+                if self.in_setup.get() {
+                    self.added_in_setup.set(true);
+                }
                 self.typed.borrow_mut().clear();
                 let mut st = self.stack.borrow_mut();
                 st.truncate(1);
@@ -625,7 +662,7 @@ impl Catalog {
         // Search every source.
         let search = ui.field();
         search.set_placeholder_text(Some(&tr!(t, "shell-catalog-search")));
-        search.set_primary_icon_name(Some("magnifying-glass-symbolic"));
+        search.set_primary_icon_name(Some("ki-magnifying-glass-symbolic")); // text-check: not for people
         ui.named(&search, &tr!(t, "shell-catalog-search"));
         {
             let me = Rc::clone(self);
@@ -714,10 +751,17 @@ impl Catalog {
                 r.upcast()
             })
             .collect();
+        let can_change = list.iter().any(|i| !i.actions.is_empty());
         page.append(&ui.list(vec![Group {
             heading: None,
             rows,
         }]));
+        // How to edit or remove a source, which a press and hold does (D86).
+        if can_change {
+            let hint = ui.paragraph(&tr!(t, "shell-catalog-hold-hint"));
+            hint.add_css_class("ki-note");
+            page.append(&hint);
+        }
     }
 
     #[expect(
@@ -1177,9 +1221,12 @@ impl Catalog {
             );
             me.redraw();
         });
-        let spacer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-        spacer.set_vexpand(true);
-        page.append(&spacer);
+        // At the bottom of Catalog's page; in first start, right under the form, above Next.
+        if !self.in_setup.get() {
+            let spacer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            spacer.set_vexpand(true);
+            page.append(&spacer);
+        }
         page.append(&add);
     }
 }

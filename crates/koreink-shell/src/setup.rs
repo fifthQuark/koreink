@@ -15,6 +15,7 @@ use gtk4::glib;
 use gtk4::prelude::*;
 use koreink_text::{Text, tr};
 
+use crate::catalog::Catalog;
 use crate::settings_tab::{SettingsTab, offered_languages};
 use crate::ui::{Choice, Ui};
 
@@ -29,6 +30,8 @@ pub enum Step {
     Sync,
     /// Where books come from.
     Catalogs,
+    /// Adding the owner's own OPDS server, when My Own Server is on in Catalogs (D86).
+    OwnServer,
     /// How books look.
     Comfort,
     /// A few slides about Home and the reader.
@@ -42,6 +45,7 @@ impl Step {
             Step::Wifi => "wifi",
             Step::Sync => "sync",
             Step::Catalogs => "catalogs",
+            Step::OwnServer => "own-server",
             Step::Comfort => "comfort",
             Step::Tour => "tour",
         }
@@ -53,8 +57,6 @@ impl Step {
 pub struct Done {
     /// Add the free catalogs.
     pub free_books: bool,
-    /// Open Catalog's Add source page.
-    pub own_server: bool,
 }
 
 /// The free catalogs offered at first start: Project Gutenberg (D61) and Wikisource (D83).
@@ -100,7 +102,9 @@ type OnDone = Rc<dyn Fn(Done)>;
 pub struct Setup {
     text: Rc<Text>,
     settings: Rc<SettingsTab>,
-    steps: Vec<Step>,
+    steps: RefCell<Vec<Step>>,
+    /// The catalog plugin, for adding the owner's own server.
+    catalog: Option<Rc<Catalog>>,
     at: Cell<usize>,
     slide: Cell<usize>,
     free: Cell<bool>,
@@ -131,7 +135,11 @@ pub fn needed(path: &Path) -> bool {
 impl Setup {
     /// First start, with the steps that work here. `catalog` says whether a catalog plugin is
     /// installed.
-    pub fn new(text: Rc<Text>, settings: Rc<SettingsTab>, catalog: bool) -> Rc<Setup> {
+    pub fn new(
+        text: Rc<Text>,
+        settings: Rc<SettingsTab>,
+        catalog: Option<Rc<Catalog>>,
+    ) -> Rc<Setup> {
         let mut steps = Vec::new();
         if offered_languages(&koreink_text::locale_dirs()).len() > 1 {
             steps.push(Step::Language);
@@ -141,24 +149,31 @@ impl Setup {
             steps.push(Step::Wifi);
         }
         steps.push(Step::Sync);
-        if catalog {
+        if catalog.is_some() {
             steps.push(Step::Catalogs);
+        }
+        // Back on the own-server step after a restart: My Own Server was on.
+        let saved =
+            crate::settings::path().and_then(|p| crate::settings::text_value(&p, "setup_step"));
+        let own = catalog.is_some() && saved.as_deref() == Some(Step::OwnServer.key());
+        if own && let Some(i) = steps.iter().position(|s| *s == Step::Catalogs) {
+            steps.insert(i + 1, Step::OwnServer);
         }
         steps.push(Step::Comfort);
         steps.push(Step::Tour);
         // Back where it was, after a restart.
-        let at = crate::settings::path()
-            .and_then(|p| crate::settings::text_value(&p, "setup_step"))
+        let at = saved
             .and_then(|k| steps.iter().position(|s| s.key() == k))
             .unwrap_or(0);
         Rc::new(Setup {
             text,
             settings,
-            steps,
+            steps: RefCell::new(steps),
+            catalog,
             at: Cell::new(at),
             slide: Cell::new(0),
             free: Cell::new(true),
-            own: Cell::new(false),
+            own: Cell::new(own),
             redraw: RefCell::new(None),
             finished: RefCell::new(None),
             note: RefCell::new(None),
@@ -180,10 +195,14 @@ impl Setup {
     }
 
     fn go(self: &Rc<Self>, at: usize) {
-        self.at.set(at.min(self.steps.len().saturating_sub(1)));
+        self.at
+            .set(at.min(self.steps.borrow().len().saturating_sub(1)));
         self.slide.set(0);
         self.note.replace(None);
-        if let (Some(p), Some(step)) = (crate::settings::path(), self.steps.get(self.at.get())) {
+        if let (Some(p), Some(step)) = (
+            crate::settings::path(),
+            self.steps.borrow().get(self.at.get()),
+        ) {
             let _ = crate::settings::save_text_value(&p, "setup_step", step.key());
         }
         self.redraw();
@@ -191,7 +210,7 @@ impl Setup {
 
     fn next(self: &Rc<Self>) {
         let at = self.at.get();
-        if at + 1 >= self.steps.len() {
+        if at + 1 >= self.steps.borrow().len() {
             self.finish(false);
         } else {
             self.go(at + 1);
@@ -216,7 +235,6 @@ impl Setup {
         } else {
             Done {
                 free_books: self.free.get(),
-                own_server: self.own.get(),
             }
         };
         let f = self.finished.borrow().clone();
@@ -233,7 +251,7 @@ impl Setup {
         let page = gtk4::Box::new(gtk4::Orientation::Vertical, gap * 2);
         page.add_css_class("ki-page");
         page.set_vexpand(true);
-        let Some(step) = self.steps.get(self.at.get()).copied() else {
+        let Some(step) = self.steps.borrow().get(self.at.get()).copied() else {
             return page.upcast();
         };
         let in_tour = step == Step::Tour;
@@ -252,7 +270,7 @@ impl Setup {
                 t,
                 "shell-setup-step-count",
                 step = self.at.get() + 1,
-                steps = self.steps.len()
+                steps = self.steps.borrow().len()
             )
         };
         let where_ = ui.text_label(&count);
@@ -296,6 +314,8 @@ impl Setup {
                 tr!(t, "shell-setup-catalogs-title"),
                 tr!(t, "shell-setup-catalogs-words"),
             ),
+            // The form says what to type; words under the title would push Next off the screen.
+            Step::OwnServer => (tr!(t, "shell-setup-own-title"), String::new()),
             Step::Comfort => (
                 tr!(t, "shell-setup-comfort-title"),
                 tr!(t, "shell-setup-comfort-words"),
@@ -330,6 +350,7 @@ impl Setup {
             Step::Wifi => self.wifi_step(ui, &content),
             Step::Sync => self.sync_step(ui, &content, width),
             Step::Catalogs => self.catalogs(ui, &content),
+            Step::OwnServer => self.own_server(ui, &content),
             Step::Comfort => self.comfort(ui, &content, width),
             Step::Tour => self.tour(ui, &content),
         }
@@ -392,7 +413,7 @@ impl Setup {
         bar.add_css_class("ki-progress");
         bar.set_homogeneous(true);
         bar.set_overflow(gtk4::Overflow::Hidden);
-        for i in 0..self.steps.len() {
+        for i in 0..self.steps.borrow().len() {
             let part = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
             if i <= self.at.get() {
                 part.add_css_class("done");
@@ -587,6 +608,38 @@ impl Setup {
         }
     }
 
+    /// My Own Server on or off: the step that adds it comes right after Catalogs (D86).
+    fn set_own(self: &Rc<Self>, on: bool) {
+        self.own.set(on);
+        let mut steps = self.steps.borrow_mut();
+        let there = steps.iter().position(|s| *s == Step::OwnServer);
+        match (on, there) {
+            (true, None) => {
+                if let Some(i) = steps.iter().position(|s| *s == Step::Catalogs) {
+                    steps.insert(i + 1, Step::OwnServer);
+                }
+            }
+            (false, Some(i)) => {
+                steps.remove(i);
+            }
+            _ => {}
+        }
+        drop(steps);
+        self.redraw();
+    }
+
+    /// Add the owner's own OPDS server, with the same form as Add Source in Catalog.
+    fn own_server(self: &Rc<Self>, ui: &Ui, content: &gtk4::Box) {
+        let Some(catalog) = &self.catalog else { return };
+        let weak = Rc::downgrade(self);
+        let redraw: Rc<dyn Fn()> = Rc::new(move || {
+            if let Some(me) = weak.upgrade() {
+                me.redraw();
+            }
+        });
+        catalog.setup_add(ui, content, redraw);
+    }
+
     fn redraw_in(self: &Rc<Self>, wait: std::time::Duration) {
         let me = Rc::clone(self);
         glib::timeout_add_local_once(wait, move || me.redraw());
@@ -630,7 +683,7 @@ impl Setup {
                 if is_free {
                     me.free.set(b.is_active());
                 } else {
-                    me.own.set(b.is_active());
+                    me.set_own(b.is_active());
                 }
             });
             row.append(&sw);

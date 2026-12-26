@@ -196,6 +196,12 @@ enum Screen {
     PluginRemove { id: String },
     /// Installing a plugin from a file that was chosen.
     PluginInstall,
+    /// The plugin sources: web addresses of lists of plugins to download (D86).
+    PluginSources,
+    /// Adding a plugin source.
+    PluginSourceAdd,
+    /// The plugins on one source's list, by its place in the list of sources.
+    PluginSource { at: usize },
     /// The interface language.
     Language,
     /// Storage and time.
@@ -294,6 +300,8 @@ pub struct SettingsTab {
     update: RefCell<update_page::State>,
     /// Installing a plugin from a file.
     plugins: RefCell<plugins_page::State>,
+    /// The lists read from plugin sources, by address (D86).
+    plugin_lists: RefCell<std::collections::HashMap<String, plugins_page::ListState>>,
     /// Told true while an update installs and false after, so the device does not sleep.
     updating: RefCell<Option<Changed>>,
 }
@@ -335,6 +343,7 @@ impl SettingsTab {
             accounts: RefCell::new(accounts_page::State::new()),
             update: RefCell::new(update_page::State::default()),
             plugins: RefCell::new(plugins_page::State::default()),
+            plugin_lists: RefCell::new(std::collections::HashMap::new()),
             updating: RefCell::new(None),
         })
     }
@@ -518,6 +527,9 @@ impl SettingsTab {
             Some(Screen::Plugin { id }) => self.plugin_page(ui, &page, &id, height),
             Some(Screen::PluginRemove { id }) => self.plugin_remove_page(ui, &page, &id),
             Some(Screen::PluginInstall) => self.plugin_install_page(ui, &page, height),
+            Some(Screen::PluginSources) => self.plugin_sources_page(ui, &page, height),
+            Some(Screen::PluginSourceAdd) => self.plugin_source_add_page(ui, &page),
+            Some(Screen::PluginSource { at }) => self.plugin_source_page(ui, &page, at, height),
             Some(Screen::Language) => self.language_page(ui, &page),
             Some(Screen::Storage) => self.storage_page(ui, &page),
             Some(Screen::About) => self.about_page(ui, &page),

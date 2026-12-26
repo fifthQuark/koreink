@@ -35,7 +35,8 @@ Plugins extend Kore Ink's library. They are not apps; `docs/13` defines the diff
 - Installed as distribution packages, or from a file with **Settings > Plugins > Install a Plugin**
   (D84): a `.tar` or `.tar.xz` holding the plugin's folder, unpacked and checked first, shown with
   what it adds, its network and whether it is kept apart, with a warning that plugins are programs,
-  then installed into `~/.local/share/koreink/plugins/<id>`. No plugin store. How to write and pack
+  then installed into `~/.local/share/koreink/plugins/<id>`. No plugin store is built in, but the
+  owner can add plugin sources, lists of plugins to download (D86). How to write, pack and list
   one is in `docs/21`.
 
 ## The index: searching every source at once

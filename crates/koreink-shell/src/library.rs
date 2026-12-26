@@ -638,7 +638,7 @@ impl LibraryTab {
             books,
             per_row,
             tile_h,
-            ui.tokens.gap as i32 * 2,
+            ui.tokens.gap as i32,
             width,
             height,
             n,
@@ -648,6 +648,9 @@ impl LibraryTab {
             .map(|b| self.cover(ui, b, cell).upcast())
             .collect();
         let grid = ui.grid_with(tiles, width, cover);
+        // Rows closer together than on Home, so one more fits (D86); the title under each
+        // cover already keeps them apart.
+        grid.set_row_spacing(ui.tokens.gap);
         grid.set_vexpand(true);
         page.append(&grid);
         if let Some(f) = footer {
