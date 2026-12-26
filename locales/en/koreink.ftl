@@ -1461,8 +1461,6 @@ shell-setup-own-server = My Own Server
 shell-setup-own-server-note = OPDS address
 # Setup step: adding the owner's own OPDS server, title (D86).
 shell-setup-own-title = Add Your Server
-# Setup step: adding the owner's own server, under the title.
-shell-setup-own-words = Type your OPDS catalog's address, and its user name and password if it has them.
 # Setup step: once the owner's server was added.
 shell-setup-own-added = Your server was added. You'll find it in Catalog.
 # Step: reading comfort, title.

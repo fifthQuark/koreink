@@ -590,7 +590,6 @@ shell-setup-free-books-note = נחלת הכלל, בלי חשבון
 shell-setup-own-server = השרת שלי
 shell-setup-own-server-note = כתובת OPDS
 shell-setup-own-title = הוספת השרת שלך
-shell-setup-own-words = יש להקליד את הכתובת של קטלוג ה־OPDS שלך, ואת שם המשתמש והסיסמה אם יש לו.
 shell-setup-own-added = השרת שלך נוסף. אפשר למצוא אותו בקטלוג.
 shell-setup-comfort-title = שיהיה נוח
 shell-setup-comfort-words = כך ייראו הספרים שלך.

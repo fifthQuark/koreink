@@ -1236,9 +1236,12 @@ impl Catalog {
             );
             me.redraw();
         });
-        let spacer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-        spacer.set_vexpand(true);
-        page.append(&spacer);
+        // At the bottom of Catalog's page; in first start, right under the form, above Next.
+        if !self.in_setup.get() {
+            let spacer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            spacer.set_vexpand(true);
+            page.append(&spacer);
+        }
         page.append(&add);
     }
 }

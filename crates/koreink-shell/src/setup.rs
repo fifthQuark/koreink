@@ -317,10 +317,8 @@ impl Setup {
                 tr!(t, "shell-setup-catalogs-title"),
                 tr!(t, "shell-setup-catalogs-words"),
             ),
-            Step::OwnServer => (
-                tr!(t, "shell-setup-own-title"),
-                tr!(t, "shell-setup-own-words"),
-            ),
+            // The form says what to type; words under the title would push Next off the screen.
+            Step::OwnServer => (tr!(t, "shell-setup-own-title"), String::new()),
             Step::Comfort => (
                 tr!(t, "shell-setup-comfort-title"),
                 tr!(t, "shell-setup-comfort-words"),
