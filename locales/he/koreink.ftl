@@ -929,3 +929,51 @@ shell-accounts-synced = { $books ->
     [one] סונכרן ספר אחד: התקבלו { $pulled } מיקומים, נשלחו { $pushed }, סונכרנו { $notes } הערות וסימניות, הועלו { $sessions } סשנים.
    *[other] סונכרנו { $books } ספרים: התקבלו { $pulled } מיקומים, נשלחו { $pushed }, סונכרנו { $notes } הערות וסימניות, הועלו { $sessions } סשנים.
 }
+
+shell-plugins-title = תוספים
+shell-plugins-count = { $count ->
+    [0] אין
+    [one] אחד מותקן
+   *[other] { $count } מותקנים
+}
+shell-plugins-none = אין תוספים מותקנים.
+shell-plugins-yours = הותקן על ידך
+shell-plugins-built-in = מובנה
+shell-plugins-installed = מותקן
+shell-plugins-install = התקנת תוסף
+shell-plugins-about = תוסף מוסיף ל־Kore Ink, למשל מקור של ספרים. כדי להתקין תוסף, קודם מעתיקים את הקובץ שלו, שמסתיים ב־‎.tar או ב־‎.tar.xz, למכשיר הזה, למשל לתיקיית הספרים.
+shell-plugins-choose = בחירת קובץ תוסף
+shell-plugins-none-here = אין כאן קובצי תוספים. קובצי תוספים מסתיימים ב־‎.tar או ב־‎.tar.xz.
+shell-plugins-gone = התוסף הזה כבר לא מותקן.
+shell-plugins-remove = הסרה
+shell-plugins-remove-title = להסיר את { $name }?
+shell-plugins-remove-words = ספרים שהוא כבר הוסיף נשארים בספרייה. ההגדרות שלו נשמרות למקרה שיותקן שוב.
+shell-plugins-removed = { $name } הוסר.
+shell-plugins-built-in-words = התוסף הזה הגיע עם Kore Ink או עם המערכת, ומוסר יחד איתן.
+shell-plugins-checking = בודק את הקובץ…
+shell-plugins-ready = בקובץ הזה נמצא { $name }.
+shell-plugins-replaces = הוא מחליף את העותק שהתקנת קודם.
+shell-plugins-replaces-built-in = הוא ישמש במקום התוסף המובנה מאותו סוג.
+shell-plugins-warning = תוסף הוא תוכנה. כדאי להתקין רק תוספים מאנשים שסומכים עליהם.
+shell-plugins-install-button = התקנה
+shell-plugins-installed-now = { $name } הותקן.
+shell-plugins-adds = מה הוא מוסיף
+shell-plugins-adds-books = ספרים ממקור, בקטלוג
+shell-plugins-adds-search = חיפוש במקור הזה
+shell-plugins-adds-opens = פתיחת קבצים מהסוגים האלה: { $types }
+shell-plugins-adds-home = מקטע או עמוד בלשונית הספרים
+shell-plugins-adds-reader = פקודות בקורא המובנה
+shell-plugins-adds-nothing = שום דבר שהגרסה הזו של Kore Ink משתמשת בו
+shell-plugins-network-none = לדבריו הוא לא משתמש ברשת. Kore Ink לא בודק את זה.
+shell-plugins-network-any = לדבריו הוא עשוי להתחבר לכל מקום ברשת. Kore Ink לא בודק את זה.
+shell-plugins-network = לדבריו הוא מתחבר אל { $places }. Kore Ink לא בודק את זה.
+shell-plugins-kept-apart = הוא רץ בנפרד מהקבצים שלך: הוא רואה רק את התיקיות שלו ואת תיקיית ההורדות.
+shell-plugins-not-kept-apart = הוא יכול לקרוא את הקבצים שלך, כי bubblewrap לא מותקן כדי להפריד תוספים.
+shell-plugins-not-a-plugin = הקובץ הזה אינו תוסף ש־Kore Ink יכול להתקין. ייתכן שהוא פגום, או שיש בו קישורים או דברים אחרים שאסור שיהיו בתוסף.
+shell-plugins-no-manifest = אין בקובץ הזה plugin.toml, ולכן הוא אינו תוסף.
+shell-plugins-bad-manifest = אי אפשר לקרוא את ה־plugin.toml של התוסף הזה.
+shell-plugins-newer = התוסף הזה צריך גרסה חדשה יותר של Kore Ink.
+shell-plugins-no-program = התוכנה שהתוסף הזה צריך לא נמצאת בקובץ.
+shell-plugins-too-large = הקובץ הזה גדול מדי בשביל תוסף.
+shell-plugins-no-space = אין מספיק מקום במכשיר.
+shell-plugins-unreadable = לא ניתן היה לקרוא את הקובץ, או לכתוב לתיקיית התוספים.

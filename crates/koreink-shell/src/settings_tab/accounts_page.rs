@@ -152,11 +152,7 @@ impl SettingsTab {
         page.append(&m);
     }
 
-    fn accounts_signed_out_parts(
-        self: &Rc<Self>,
-        ui: &Ui,
-        snapshot: &State,
-    ) -> Vec<gtk4::Widget> {
+    fn accounts_signed_out_parts(self: &Rc<Self>, ui: &Ui, snapshot: &State) -> Vec<gtk4::Widget> {
         let t = &self.text;
         let mut parts: Vec<gtk4::Widget> = Vec::new();
         parts.push(self.para(ui, &tr!(t, "shell-accounts-about")).upcast());

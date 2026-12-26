@@ -399,11 +399,17 @@ last_sync = 1752345678
 
     #[test]
     fn how_often_and_before_sleep_are_kept() {
-        let mut a = Account::parse("server = https://s.example.org\nuser = a\nkey = k\non = true\nsync_every = 15\nsync_on_sleep = false\n");
+        let mut a = Account::parse(
+            "server = https://s.example.org\nuser = a\nkey = k\non = true\nsync_every = 15\nsync_on_sleep = false\n",
+        );
         assert_eq!(a.every, 15);
         assert!(!a.on_sleep);
         assert_eq!(Account::parse(&a.format()), a);
-        assert_eq!(Account::parse("sync_every = 7\n").every, EVERY_DEFAULT, "only the offered choices");
+        assert_eq!(
+            Account::parse("sync_every = 7\n").every,
+            EVERY_DEFAULT,
+            "only the offered choices"
+        );
 
         // Due once that long has passed since the last sync, and never when set to 0.
         assert!(a.due(1_000), "never synced");

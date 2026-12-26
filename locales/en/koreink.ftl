@@ -1944,3 +1944,96 @@ shell-accounts-synced = { $books ->
     [one] Synced 1 book: { $pulled } places received, { $pushed } sent, { $notes } notes and bookmarks synced, { $sessions } sessions uploaded.
    *[other] Synced { $books } books: { $pulled } places received, { $pushed } sent, { $notes } notes and bookmarks synced, { $sessions } sessions uploaded.
 }
+
+## Plugins (Settings > Plugins, D84)
+
+# Settings row and page title.
+shell-plugins-title = Plugins
+# Settings row value: how many plugins are installed.
+shell-plugins-count = { $count ->
+    [0] None
+    [one] 1 Installed
+   *[other] { $count } Installed
+}
+# Shown when no plugin is installed.
+shell-plugins-none = No plugins are installed.
+# Where a plugin came from: installed by the person.
+shell-plugins-yours = Installed by You
+# Where a plugin came from: part of Kore Ink or the system.
+shell-plugins-built-in = Built In
+# Row label on a plugin's page: where it came from.
+shell-plugins-installed = Installed
+# Button: choose a plugin file to install.
+shell-plugins-install = Install a Plugin
+# Words under the list.
+shell-plugins-about = A plugin adds to Kore Ink, such as a source of books. To install one, copy its file, ending in .tar or .tar.xz, to this device first, for example into your Books folder.
+# Title of the file picker, and a button to choose another file.
+shell-plugins-choose = Choose a Plugin File
+# The picker found no plugin files in this folder.
+shell-plugins-none-here = No plugin files here. Plugin files end in .tar or .tar.xz.
+# The plugin's page when it was removed meanwhile.
+shell-plugins-gone = This plugin is no longer installed.
+# Button and confirmation: remove a plugin.
+shell-plugins-remove = Remove
+# Confirmation title. { $name } is the plugin's name.
+shell-plugins-remove-title = Remove { $name }?
+# Confirmation words.
+shell-plugins-remove-words = Books it already added stay in your library. Its settings are kept in case you install it again.
+# Note after removing. { $name } is the plugin's name.
+shell-plugins-removed = { $name } was removed.
+# On a built-in plugin's page.
+shell-plugins-built-in-words = This plugin came with Kore Ink or the system, and is removed with them.
+# While a file is checked.
+shell-plugins-checking = Checking the file…
+# A checked file. { $name } is the plugin's name.
+shell-plugins-ready = This file holds { $name }.
+# The plugin would replace one installed before.
+shell-plugins-replaces = It replaces the copy you installed before.
+# The plugin would be used in place of a built-in one with the same id.
+shell-plugins-replaces-built-in = It will be used in place of the built-in plugin of the same kind.
+# Warning before installing.
+shell-plugins-warning = A plugin is a program. Install only plugins from people you trust.
+# Button: install the checked plugin.
+shell-plugins-install-button = Install
+# After installing. { $name } is the plugin's name.
+shell-plugins-installed-now = { $name } is installed.
+# Heading of the list of what a plugin adds.
+shell-plugins-adds = What It Adds
+# What a plugin adds: books from a source, shown in Catalog.
+shell-plugins-adds-books = Books from a source, in Catalog
+# What a plugin adds: searching its source.
+shell-plugins-adds-search = Searching that source
+# { $types } is a list of file types, such as application/x-example.
+shell-plugins-adds-opens = Opening files of these types: { $types }
+# What a plugin adds: a section or page on the Books tab.
+shell-plugins-adds-home = A section or page on the Books tab
+# What a plugin adds: commands in the built-in reader.
+shell-plugins-adds-reader = Commands in the built-in reader
+# What a plugin adds, when it adds nothing this version uses.
+shell-plugins-adds-nothing = Nothing that this version of Kore Ink uses
+# The network a plugin says it uses. Kore Ink does not check it.
+shell-plugins-network-none = It says it uses no network. Kore Ink does not check this.
+# The plugin says it may connect anywhere.
+shell-plugins-network-any = It says it may connect anywhere on the network. Kore Ink does not check this.
+# { $places } is a list of web addresses.
+shell-plugins-network = It says it connects to { $places }. Kore Ink does not check this.
+# Whether the plugin is kept apart from the person's files (bubblewrap).
+shell-plugins-kept-apart = It runs apart from your files: it sees only its own folders and the download folder.
+# Without bubblewrap, the plugin can read the person's files.
+shell-plugins-not-kept-apart = It can read your files, because bubblewrap is not installed to keep plugins apart.
+# Reasons a file cannot be installed.
+shell-plugins-not-a-plugin = This file is not a plugin Kore Ink can install. It may be damaged, or hold links or other things a plugin may not.
+# Install refused: no plugin.toml in the file.
+shell-plugins-no-manifest = This file has no plugin.toml, so it is not a plugin.
+# Install refused: plugin.toml cannot be read.
+shell-plugins-bad-manifest = This plugin’s plugin.toml cannot be read.
+# Install refused: the plugin needs a newer protocol.
+shell-plugins-newer = This plugin needs a newer Kore Ink.
+# Install refused: the program is missing from the file.
+shell-plugins-no-program = The program this plugin needs is not in the file.
+# Install refused: the file is too large.
+shell-plugins-too-large = This file is too large for a plugin.
+# Install refused: the disk is full.
+shell-plugins-no-space = There is not enough room on this device.
+# Install refused: the file or folder could not be read or written.
+shell-plugins-unreadable = The file could not be read, or the plugins folder could not be written.

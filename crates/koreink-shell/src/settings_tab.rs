@@ -19,6 +19,7 @@ mod dict_page;
 mod fonts_page;
 mod home_page;
 mod keyboard_page;
+mod plugins_page;
 mod size_page;
 mod sleep_page;
 mod update_page;
@@ -187,6 +188,14 @@ enum Screen {
     Accounts,
     /// Confirmation before signing out of the sync account.
     AccountsSignOut,
+    /// Plugins: installed ones, and installing one from a file (D84).
+    Plugins,
+    /// One installed plugin.
+    Plugin { id: String },
+    /// Asking before removing a plugin.
+    PluginRemove { id: String },
+    /// Installing a plugin from a file that was chosen.
+    PluginInstall,
     /// The interface language.
     Language,
     /// Storage and time.
@@ -210,6 +219,8 @@ pub enum PickFor {
     Dictionary,
     /// An update file (D82).
     Update,
+    /// A plugin package (D84).
+    Plugin,
 }
 
 /// A language offered on the Language page: its tag and its name in itself.
@@ -279,6 +290,8 @@ pub struct SettingsTab {
     accounts: RefCell<accounts_page::State>,
     /// Where updating from a file is.
     update: RefCell<update_page::State>,
+    /// Installing a plugin from a file.
+    plugins: RefCell<plugins_page::State>,
     /// Told true while an update installs and false after, so the device does not sleep.
     updating: RefCell<Option<Changed>>,
 }
@@ -319,6 +332,7 @@ impl SettingsTab {
             wifi: RefCell::new(crate::wifi::Wifi::find()),
             accounts: RefCell::new(accounts_page::State::new()),
             update: RefCell::new(update_page::State::default()),
+            plugins: RefCell::new(plugins_page::State::default()),
             updating: RefCell::new(None),
         })
     }
@@ -498,6 +512,10 @@ impl SettingsTab {
             Some(Screen::WifiForget { ssid }) => self.wifi_forget_page(ui, &page, &ssid, height),
             Some(Screen::Accounts) => self.accounts_page(ui, &page, width, height),
             Some(Screen::AccountsSignOut) => self.accounts_sign_out_page(ui, &page, height),
+            Some(Screen::Plugins) => self.plugins_page(ui, &page, height),
+            Some(Screen::Plugin { id }) => self.plugin_page(ui, &page, &id, height),
+            Some(Screen::PluginRemove { id }) => self.plugin_remove_page(ui, &page, &id),
+            Some(Screen::PluginInstall) => self.plugin_install_page(ui, &page, height),
             Some(Screen::Language) => self.language_page(ui, &page),
             Some(Screen::Storage) => self.storage_page(ui, &page),
             Some(Screen::About) => self.about_page(ui, &page),
@@ -680,6 +698,9 @@ impl SettingsTab {
         rows.push(b.upcast());
         let b = ui.row(&tr!(t, "shell-dict-title"), &self.dict_count_words(), true);
         self.opens(&b, Screen::Dictionaries);
+        rows.push(b.upcast());
+        let b = ui.row(&tr!(t, "shell-plugins-title"), &self.plugins_words(), true);
+        self.opens(&b, Screen::Plugins);
         rows.push(b.upcast());
         groups.push(Group {
             heading: Some(tr!(t, "shell-settings-home-reading")),
@@ -974,6 +995,7 @@ impl SettingsTab {
             PickFor::Dictionary => tr!(t, "shell-dict-from-file"),
             PickFor::Folder => tr!(t, "shell-settings-folder-add"),
             PickFor::Update => tr!(t, "shell-update-choose"),
+            PickFor::Plugin => tr!(t, "shell-plugins-choose"),
         };
         page.append(&self.title_row(ui, &title));
         let (places, here): (Vec<(String, PathBuf)>, Option<PathBuf>) = match dir {
@@ -1027,6 +1049,7 @@ impl SettingsTab {
         // Update files in the folder shown, after its folders.
         let files: Vec<PathBuf> = match (&here, purpose) {
             (Some(h), PickFor::Update) => update_files(h),
+            (Some(h), PickFor::Plugin) => plugins_page::plugin_files(h),
             _ => Vec::new(),
         };
         let mut items: Vec<(String, PathBuf, bool)> =
@@ -1048,13 +1071,21 @@ impl SettingsTab {
                 );
             } else {
                 let me = Rc::clone(self);
-                b.connect_clicked(move |_| me.update_chosen(p.clone()));
+                b.connect_clicked(move |_| {
+                    if purpose == PickFor::Plugin {
+                        me.plugin_chosen(p.clone());
+                    } else {
+                        me.update_chosen(p.clone());
+                    }
+                });
             }
             panel.append(&b);
         }
         if panel.first_child().is_none() {
             let none = if purpose == PickFor::Update {
                 tr!(t, "shell-update-none-here")
+            } else if purpose == PickFor::Plugin {
+                tr!(t, "shell-plugins-none-here")
             } else {
                 tr!(t, "shell-settings-folder-none-inside")
             };

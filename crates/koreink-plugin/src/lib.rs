@@ -4,6 +4,7 @@
 //! ability.
 #![forbid(unsafe_code)]
 
+pub mod install;
 pub mod manifest;
 pub mod protocol;
 pub mod runner;
