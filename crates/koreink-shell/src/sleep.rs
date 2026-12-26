@@ -209,6 +209,8 @@ pub struct Sleep {
     cover_closed: Cell<Option<bool>>,
     /// A clean refresh is under way in the compositor, so the device waits for it to sleep.
     cleaning: Cell<bool>,
+    /// A sync pass runs before the device sleeps (Settings > Accounts, Sync Before Sleep).
+    syncing: Cell<bool>,
 }
 
 impl std::fmt::Debug for Sleep {
@@ -230,6 +232,8 @@ const POLL: Duration = Duration::from_millis(250);
 const MAX_WAIT: Duration = Duration::from_secs(8);
 /// After the clean: time for the panel to finish drawing the picture.
 const DRAWN: Duration = Duration::from_millis(800);
+/// The longest the device waits, asleep on the screen, for sync before it sleeps.
+const SYNC_WAIT: Duration = Duration::from_secs(30);
 
 /// logind on the system bus.
 const LOGIND: &str = "org.freedesktop.login1"; // text-check: not for people (a D-Bus name)
@@ -270,6 +274,7 @@ impl Sleep {
             held: Cell::new(false),
             cover_closed: Cell::new(None),
             cleaning: Cell::new(false),
+            syncing: Cell::new(false),
         });
         if let Some(c) = &sleep.logind {
             let weak = Rc::downgrade(&sleep);
@@ -323,7 +328,8 @@ impl Sleep {
 
     /// Suspend, or turn off for an empty battery, once the sleep picture is drawn: after a
     /// moment for the clean refresh to start, then for as long as it runs, then a moment more for
-    /// the panel to finish drawing the picture (D83). Never if the device woke meanwhile.
+    /// the panel to finish drawing the picture (D83). Also for as long as sync before sleep runs,
+    /// up to `SYNC_WAIT` (D84). Never if the device woke meanwhile.
     fn stop_when_drawn(self: &Rc<Self>, c: gio::DBusConnection, waited: Duration) {
         let weak = Rc::downgrade(self);
         let step = if waited.is_zero() { FIRST_WAIT } else { POLL };
@@ -332,7 +338,10 @@ impl Sleep {
             let waited = waited + step;
             match s.asleep.get() {
                 None => {}
-                Some(_) if s.cleaning.get() && waited < MAX_WAIT => {
+                Some(_)
+                    if (s.cleaning.get() && waited < MAX_WAIT)
+                        || (s.syncing.get() && waited < SYNC_WAIT) =>
+                {
                     s.stop_when_drawn(c, waited);
                 }
                 Some(_) => {
@@ -430,6 +439,16 @@ impl Sleep {
         self.tell(true);
         // The picture is drawn once, cleanly, before the device stops.
         crate::shell::send(&self.text, &serde_json::json!({ "cmd": "refresh" })); // text-check: not for people (control socket)
+        // Sync first, if Settings > Accounts says so; not for an empty battery (D84).
+        if why != Why::Empty && koreink_sync::Account::load().on_sleep {
+            self.syncing.set(true);
+            let weak = Rc::downgrade(self);
+            crate::sync_run::syncer().run(Some(Box::new(move || {
+                if let Some(s) = weak.upgrade() {
+                    s.syncing.set(false);
+                }
+            })));
+        }
         if let Some(c) = self.logind.clone() {
             self.stop_when_drawn(c, Duration::ZERO);
         }

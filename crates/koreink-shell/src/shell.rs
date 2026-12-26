@@ -75,6 +75,8 @@ pub struct Shell {
     open: Cell<bool>,
     /// Power was pressed in quick settings: Restart and Turn Off show, to choose or cancel.
     power_asked: Cell<bool>,
+    /// Sync was pressed in quick settings: how the pass ends shows under the actions.
+    sync_asked: Cell<bool>,
     /// The front light, when the device has one.
     light: Option<crate::light::Lights>,
     level: Cell<crate::light::Level>,
@@ -159,6 +161,7 @@ impl Shell {
             settings_path,
             open: Cell::new(false),
             power_asked: Cell::new(false),
+            sync_asked: Cell::new(false),
             light,
             level: Cell::new(level),
             logind,
@@ -173,9 +176,26 @@ impl Shell {
                 send(&s.text, &json!({"cmd": "focus", "app_id": SHELL_APP_ID}));
             }
         }));
+        // Sync by itself every so often while awake, and show passes in quick settings.
+        let weak = Rc::downgrade(&shell);
+        crate::sync_run::syncer().start_timer(Rc::new(move || {
+            weak.upgrade().is_some_and(|s| !s.sleep.asleep())
+        }));
+        let weak = Rc::downgrade(&shell);
+        crate::sync_run::syncer().watch(Rc::new(move || {
+            if let Some(s) = weak.upgrade()
+                && s.open.get()
+            {
+                s.draw_quick();
+            }
+        }));
         // The front light goes off while the device sleeps, and comes back as it was.
         let weak = Rc::downgrade(&shell);
         shell.sleep.on_change(Rc::new(move |asleep| {
+            if !asleep {
+                // The timer does not count time asleep.
+                crate::sync_run::syncer().schedule();
+            }
             if !asleep && let Some(s) = weak.upgrade() {
                 s.check_battery();
             }
@@ -461,6 +481,7 @@ impl Shell {
             self.quick.present();
         } else {
             self.power_asked.set(false);
+            self.sync_asked.set(false);
             self.quick.set_visible(false);
         }
         self.draw_bar();
@@ -541,6 +562,25 @@ impl Shell {
             }
         });
         actions.append(&b);
+        // Sync, when an account is signed in and sync is on (Settings > Accounts).
+        let syncer = crate::sync_run::syncer();
+        if koreink_sync::Account::load().active() {
+            let words = if syncer.running() {
+                tr!(t, "shell-action-syncing")
+            } else {
+                tr!(t, "shell-action-sync")
+            };
+            let b = ui.action("arrows-clockwise", &words);
+            b.set_sensitive(!syncer.running());
+            let weak = Rc::downgrade(self);
+            b.connect_clicked(move |_| {
+                if let Some(s) = weak.upgrade() {
+                    s.sync_asked.set(true);
+                    crate::sync_run::syncer().run(None);
+                }
+            });
+            actions.append(&b);
+        }
         // Power, where logind lets this session restart or turn off: it asks first, with
         // Restart and Turn Off, so a stray tap does nothing (the owner, 2026-12-25).
         let can_restart = crate::sleep::can(crate::sleep::Power::Restart);
@@ -557,6 +597,15 @@ impl Shell {
             actions.append(&b);
         }
         col.append(&actions);
+        if self.sync_asked.get()
+            && !syncer.running()
+            && let Some(o) = syncer.last()
+        {
+            let words = crate::settings_tab::sync_outcome_words(t, &o);
+            let l = ui.paragraph(&words);
+            l.set_accessible_role(gtk4::AccessibleRole::Status);
+            col.append(&l);
+        }
         if self.power_asked.get() && (can_restart || can_off) {
             let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
             row.set_homogeneous(true);

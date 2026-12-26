@@ -228,6 +228,11 @@ type Changed = Rc<dyn Fn(bool)>;
 type DarkSwitch = (Rc<dyn Fn() -> bool>, Rc<dyn Fn(bool)>);
 
 /// The Settings tab.
+/// How a sync pass ended, in words, as Settings > Accounts says it.
+pub fn sync_outcome_words(t: &Text, o: &crate::sync_run::Outcome) -> String {
+    accounts_page::outcome_words(t, o)
+}
+
 pub struct SettingsTab {
     text: Rc<Text>,
     stack: RefCell<Vec<Screen>>,
@@ -393,6 +398,11 @@ impl SettingsTab {
         if let Some(r) = r {
             r();
         }
+    }
+
+    /// `s` is the page Settings shows now.
+    fn showing(&self, s: Screen) -> bool {
+        self.stack.borrow().last() == Some(&s)
     }
 
     fn open(self: &Rc<Self>, s: Screen) {

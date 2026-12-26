@@ -1517,6 +1517,10 @@ shell-dict-not-copied = The dictionary's files could not be copied.
 
 # Quick settings action: opens the Screen panel.
 shell-action-screen = Screen
+# Quick settings action: sync reading places and notes now (Settings > Accounts).
+shell-action-sync = Sync
+# The Sync action while a sync runs.
+shell-action-syncing = Syncing…
 # Quick settings action: shows Restart and Turn Off to choose from, or hides them again.
 shell-action-power = Power
 # Quick settings, after Power: turns the device off and on again.
@@ -1839,14 +1843,8 @@ shell-accounts-title = Accounts
 # Settings Accounts row value when no account is signed in.
 shell-accounts-not-signed-in = Not Signed In
 # Accounts page description when signed out.
-shell-accounts-about = Sign in to a CrossPoint Sync or KOReader Sync account to sync your reading places, bookmarks, highlights, and reading stats using KOReader .sdr folders.
-# Server choice: CrossPoint Sync.
-shell-accounts-crosspoint = CrossPoint Sync
-# Server choice: KOReader Sync.
-shell-accounts-koreader = KOReader Sync
-# Server choice: a self-hosted server.
-shell-accounts-own = Own Server
-# Label for the custom server URL field.
+shell-accounts-about = Sign in to your own sync server, one that speaks KOReader Sync or CrossPoint Sync, to sync your reading places, bookmarks, highlights, and reading stats using KOReader .sdr folders.
+# Label for the server URL field. There is no built-in server.
 shell-accounts-server-address = Server Address
 # Label for the username field and row.
 shell-accounts-user = User Name
@@ -1888,6 +1886,16 @@ shell-accounts-kind-place = Place only
 shell-accounts-last-sync = Last Synced
 # Value when no sync has finished yet.
 shell-accounts-never = Never
+# Words above the choice of how often sync runs by itself.
+shell-accounts-every = Sync by itself
+# Choice: sync never runs by itself.
+shell-accounts-every-never = Never
+# Choice: sync runs every so many minutes. { $minutes } is 15 or 30.
+shell-accounts-every-minutes = Every { $minutes } min
+# Choice: sync runs every hour.
+shell-accounts-every-hour = Every Hour
+# Switch row: sync before the device sleeps.
+shell-accounts-on-sleep = Sync Before Sleep
 # Heading above the sync content options.
 shell-accounts-what-heading = What to Sync
 # Switch row for syncing bookmarks and highlights.

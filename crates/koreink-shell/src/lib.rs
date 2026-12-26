@@ -29,6 +29,7 @@ pub mod setup;
 pub mod shell;
 pub mod sleep;
 pub mod sources;
+pub mod sync_run;
 pub mod theme;
 pub mod ui;
 pub mod wifi;

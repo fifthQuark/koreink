@@ -8,40 +8,20 @@
 
 use std::path::{Path, PathBuf};
 
-/// KOReader's public KOSync server.
-pub const KOREADER_SERVER: &str = "https://sync.koreader.rocks";
-/// CrossPoint Sync's public server (supports progress, bookmarks, clippings, and reading stats).
-pub const CROSSPOINT_SERVER: &str = "https://sync.crosspointreader.com";
-
 /// Largest account file read.
 const MAX_FILE: u64 = 64 * 1024;
 
-/// Which kind of server URL is configured.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ServerKind {
-    /// CrossPoint Sync (`https://sync.crosspointreader.com`).
-    CrossPoint,
-    /// KOReader Sync (`https://sync.koreader.rocks`).
-    KoReader,
-    /// A custom self-hosted server URL.
-    Own,
-}
+/// How often sync can run by itself, in minutes; 0 is never.
+pub const EVERY_CHOICES: [u32; 4] = [0, 15, 30, 60];
 
-impl ServerKind {
-    /// Classify `url`. Empty defaults to [`ServerKind::CrossPoint`].
-    pub fn of(url: &str) -> ServerKind {
-        match url.trim().trim_end_matches('/') {
-            "" | CROSSPOINT_SERVER => ServerKind::CrossPoint,
-            KOREADER_SERVER => ServerKind::KoReader,
-            _ => ServerKind::Own,
-        }
-    }
-}
+/// How often sync runs by itself unless changed, in minutes.
+pub const EVERY_DEFAULT: u32 = 30;
 
 /// Sync account and preferences stored in `reader-sync.conf`.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Account {
-    /// Server root URL with no trailing slash (e.g. `https://sync.crosspointreader.com`).
+    /// Server root URL with no trailing slash (e.g. `https://sync.example.org`). There is no
+    /// built-in server: the owner types the address of their own (D84).
     pub server: String,
     /// Account user name.
     pub user: String,
@@ -61,6 +41,10 @@ pub struct Account {
     pub share_sdr: bool,
     /// Unix timestamp (seconds) of the last completed sync.
     pub last_sync: Option<i64>,
+    /// Sync by itself this often, in minutes, while the device is awake; 0 is never.
+    pub every: u32,
+    /// Sync before the device sleeps.
+    pub on_sleep: bool,
     /// Unrecognized `key = value` lines kept verbatim so future keys are never lost.
     extra: Vec<(String, String)>,
 }
@@ -79,6 +63,8 @@ impl std::fmt::Debug for Account {
             .field("sync_stats", &self.sync_stats)
             .field("share_sdr", &self.share_sdr)
             .field("last_sync", &self.last_sync)
+            .field("every", &self.every)
+            .field("on_sleep", &self.on_sleep)
             .finish_non_exhaustive()
     }
 }
@@ -96,6 +82,8 @@ impl Default for Account {
             sync_stats: true,
             share_sdr: true,
             last_sync: None,
+            every: EVERY_DEFAULT,
+            on_sleep: true,
             extra: Vec::new(),
         }
     }
@@ -191,6 +179,14 @@ impl Account {
                 "sync_stats" => a.sync_stats = v != "false",
                 "share_sdr" => a.share_sdr = v != "false",
                 "last_sync" => a.last_sync = v.parse::<i64>().ok().filter(|t| *t > 0),
+                "sync_every" => {
+                    a.every = v
+                        .parse::<u32>()
+                        .ok()
+                        .filter(|m| EVERY_CHOICES.contains(m))
+                        .unwrap_or(EVERY_DEFAULT);
+                }
+                "sync_on_sleep" => a.on_sleep = v != "false",
                 other => a.extra.push((other.to_owned(), v.to_owned())),
             }
         }
@@ -202,7 +198,7 @@ impl Account {
         let mut out = String::new();
         // text-check: not for people (config file format)
         out.push_str(&format!(
-            "server = {}\nuser = {}\nkey = {}\ndevice_id = {}\non = {}\nextended = {}\nsync_highlights = {}\nsync_stats = {}\nshare_sdr = {}\n",
+            "server = {}\nuser = {}\nkey = {}\ndevice_id = {}\non = {}\nextended = {}\nsync_highlights = {}\nsync_stats = {}\nshare_sdr = {}\nsync_every = {}\nsync_on_sleep = {}\n",
             self.server.trim_end_matches('/'),
             self.user,
             self.key,
@@ -212,6 +208,8 @@ impl Account {
             self.sync_highlights,
             self.sync_stats,
             self.share_sdr,
+            self.every,
+            self.on_sleep,
         ));
         if let Some(ts) = self.last_sync {
             // text-check: not for people (config file format)
@@ -256,6 +254,16 @@ impl Account {
     }
 
     /// Clear credentials while keeping `server`, `user`, and `device_id` for easy re-sign-in.
+    /// Whether sync should run by itself at `now` (Unix seconds): on, signed in, set to run
+    /// every so often, and that long since the last sync.
+    pub fn due(&self, now: i64) -> bool {
+        self.active()
+            && self.every > 0
+            && self
+                .last_sync
+                .is_none_or(|t| now.saturating_sub(t) >= i64::from(self.every) * 60)
+    }
+
     pub fn sign_out(&mut self) {
         self.key.clear();
         self.on = false;
@@ -347,7 +355,7 @@ mod tests {
     #[test]
     fn round_trip_preserves_unknown_keys_and_matches_reader_format() {
         let input = "\
-server = https://sync.crosspointreader.com/
+server = https://sync.example.org/
 user = alice
 key = 5ebe2294ecd0e0f08eab7690d2a6ee69
 device_id = abc123
@@ -358,7 +366,9 @@ future_key = keep_me
 last_sync = 1752345678
 ";
         let a = Account::parse(input);
-        assert_eq!(a.server, CROSSPOINT_SERVER);
+        assert_eq!(a.server, "https://sync.example.org");
+        assert_eq!(a.every, EVERY_DEFAULT, "not in the file yet");
+        assert!(a.on_sleep);
         assert_eq!(a.user, "alice");
         assert!(a.signed_in());
         assert!(a.active());
@@ -385,6 +395,26 @@ last_sync = 1752345678
             assert_eq!(mode, 0o600);
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn how_often_and_before_sleep_are_kept() {
+        let mut a = Account::parse("server = https://s.example.org\nuser = a\nkey = k\non = true\nsync_every = 15\nsync_on_sleep = false\n");
+        assert_eq!(a.every, 15);
+        assert!(!a.on_sleep);
+        assert_eq!(Account::parse(&a.format()), a);
+        assert_eq!(Account::parse("sync_every = 7\n").every, EVERY_DEFAULT, "only the offered choices");
+
+        // Due once that long has passed since the last sync, and never when set to 0.
+        assert!(a.due(1_000), "never synced");
+        a.last_sync = Some(1_000);
+        assert!(!a.due(1_000 + 14 * 60));
+        assert!(a.due(1_000 + 15 * 60));
+        a.every = 0;
+        assert!(!a.due(1_000_000));
+        a.every = 15;
+        a.on = false;
+        assert!(!a.due(1_000_000), "sync is off");
     }
 
     #[test]

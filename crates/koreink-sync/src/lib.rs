@@ -15,8 +15,8 @@ pub mod sdr;
 pub mod state;
 
 pub use account::{
-    Account, CROSSPOINT_SERVER, KOREADER_SERVER, ServerKind, config_path, device_name,
-    normalize_server, reader_notes_root, state_path, valid_user,
+    Account, EVERY_CHOICES, EVERY_DEFAULT, config_path, device_name, normalize_server,
+    reader_notes_root, state_path, valid_user,
 };
 pub use client::{
     BookMetadata, BookmarkItem, BookmarkPage, Client, ClippingItem, ClippingPage, ProgressChanges,
