@@ -32,13 +32,16 @@ pub enum Picture {
     Page,
     /// A white screen.
     Blank,
+    /// A picture of the owner's own, chosen on the Sleep screen page (D85).
+    Photo,
 }
 
 impl Picture {
     /// Every choice, in the order offered.
-    pub const ALL: [Picture; 4] = [
+    pub const ALL: [Picture; 5] = [
         Picture::Cover,
         Picture::CoverAlone,
+        Picture::Photo,
         Picture::Page,
         Picture::Blank,
     ];
@@ -48,12 +51,18 @@ impl Picture {
         matches!(self, Picture::Cover | Picture::CoverAlone)
     }
 
+    /// True for the choices that fill the screen with a picture, as Cover on the Screen says.
+    pub fn is_fitted(self) -> bool {
+        self.shows_cover() || self == Picture::Photo
+    }
+
     fn word(self) -> &'static str {
         match self {
             Picture::Cover => "cover",
             Picture::CoverAlone => "cover-alone",
             Picture::Page => "page",
             Picture::Blank => "blank",
+            Picture::Photo => "photo",
         }
     }
 }
@@ -521,6 +530,33 @@ impl Sleep {
     }
 }
 
+/// A picture drawn as Cover on the Screen says.
+fn fitted(t: &gtk4::gdk::Texture, fit: CoverFit) -> gtk4::Picture {
+    let p = gtk4::Picture::for_paintable(t);
+    p.set_content_fit(fit.content_fit());
+    p.set_hexpand(true);
+    p.set_vexpand(true);
+    p
+}
+
+/// Where the owner's own sleep picture is kept: a copy, so it stays when the file it came
+/// from is moved or deleted (D85).
+pub fn photo_path() -> Option<std::path::PathBuf> {
+    let p = glib::user_data_dir().join("koreink/sleep-picture"); // text-check: not for people
+    p.is_file().then_some(p)
+}
+
+/// Keep a copy of `from` as the owner's own sleep picture, if it is a picture that can be
+/// shown.
+pub fn set_photo(from: &Path) -> Result<(), String> {
+    gtk4::gdk::Texture::from_filename(from).map_err(|e| e.to_string())?;
+    let dir = glib::user_data_dir().join("koreink"); // text-check: not for people
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let tmp = dir.join(".sleep-picture.new"); // text-check: not for people
+    std::fs::copy(from, &tmp).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, dir.join("sleep-picture")).map_err(|e| e.to_string()) // text-check: not for people
+}
+
 /// The saved sleep settings.
 pub fn settings() -> SleepSettings {
     crate::settings::path()
@@ -559,25 +595,43 @@ pub fn picture(
     back.set_hexpand(true);
     back.set_vexpand(true);
     if s.picture != Picture::Page {
-        back.add_css_class("ki-page");
+        // The page's colour without its margin, so a picture fills the whole screen (D87).
+        back.add_css_class("ki-sleep-page");
     }
-    if s.picture.shows_cover()
+    if s.picture == Picture::Photo {
+        // The owner's own picture; with none chosen, or one gone, the screen stays white.
+        let pic = photo_path().and_then(|p| gtk4::gdk::Texture::from_filename(p).ok());
+        if let Some(t) = pic {
+            back.append(&fitted(&t, s.fit));
+        }
+    } else if s.picture.shows_cover()
         && let Some(b) = &book
     {
-        let pic = b
-            .cover
-            .as_deref()
-            .and_then(|p| gtk4::gdk::Texture::from_filename(p).ok());
+        let pic = match b.cover.as_deref() {
+            Some(p) => gtk4::gdk::Texture::from_filename(p).map_err(|e| e.to_string()),
+            None => Err(tr!(text, "shell-sleep-no-cover-found")),
+        };
         match pic {
-            Some(t) => {
-                let p = gtk4::Picture::for_paintable(&t);
-                p.set_content_fit(s.fit.content_fit());
-                p.set_hexpand(true);
-                p.set_vexpand(true);
-                back.append(&p);
-            }
-            None => {
-                let tile = ui.cover_tile(&b.title, &b.authors.join(", "), false, width * 3 / 5);
+            Ok(t) => back.append(&fitted(&t, s.fit)),
+            Err(reason) => {
+                // Said in the log, so a cover that does not show can be looked into.
+                eprintln!(
+                    "{}",
+                    tr!(
+                        text,
+                        "shell-sleep-no-cover-log",
+                        title = b.title.as_str(),
+                        reason = reason
+                    )
+                );
+                // The drawn cover follows Cover on the Screen too: filling the screen, or as
+                // large as fits, or the size it has on Home (D85).
+                let tile_w = match s.fit {
+                    CoverFit::Crop | CoverFit::Stretch => width.max(height * 3 / 4),
+                    CoverFit::Fit => width.min(height * 3 / 4),
+                    CoverFit::Original => width * 3 / 5,
+                };
+                let tile = ui.cover_tile(&b.title, &b.authors.join(", "), false, tile_w);
                 tile.set_halign(gtk4::Align::Center);
                 tile.set_valign(gtk4::Align::Center);
                 tile.set_vexpand(true);

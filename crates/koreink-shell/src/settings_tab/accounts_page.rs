@@ -84,27 +84,12 @@ impl SettingsTab {
         let t = &self.text;
         page.append(&self.title_row(ui, &tr!(t, "shell-accounts-title")));
         self.follow_sync();
-        // Refresh from disk if idle, in case `koreink-reader` changed the account.
-        if !self.accounts.borrow().busy {
-            let mut st = self.accounts.borrow_mut();
-            let disk = Account::load();
-            if disk.signed_in() != st.account.signed_in()
-                || disk.user != st.account.user
-                || disk.server != st.account.server
-                || disk.on != st.account.on
-                || disk.extended != st.account.extended
-                || disk.last_sync != st.account.last_sync
-                || disk.every != st.account.every
-                || disk.on_sleep != st.account.on_sleep
-            {
-                st.reload_account();
-            }
-        }
+        self.accounts_refresh();
         let snapshot = self.accounts.borrow().clone();
         let parts = if snapshot.account.signed_in() {
             self.accounts_signed_in_parts(ui, &snapshot, width)
         } else {
-            self.accounts_signed_out_parts(ui, &snapshot)
+            self.accounts_signed_out_parts(ui, &snapshot, true)
         };
         let me = Rc::clone(self);
         let go: Rc<dyn Fn(u32)> = Rc::new(move |n| {
@@ -152,15 +137,20 @@ impl SettingsTab {
         page.append(&m);
     }
 
-    fn accounts_signed_out_parts(self: &Rc<Self>, ui: &Ui, snapshot: &State) -> Vec<gtk4::Widget> {
+    fn accounts_signed_out_parts(
+        self: &Rc<Self>,
+        ui: &Ui,
+        snapshot: &State,
+        about: bool,
+    ) -> Vec<gtk4::Widget> {
         let t = &self.text;
         let mut parts: Vec<gtk4::Widget> = Vec::new();
-        parts.push(self.para(ui, &tr!(t, "shell-accounts-about")).upcast());
+        if about {
+            parts.push(self.para(ui, &tr!(t, "shell-accounts-about")).upcast());
+        }
 
-        let server_field = ui.text_field(
-            &tr!(t, "shell-accounts-server-address"),
-            "https://sync.example.org", // text-check: not for people (example URL)
-        );
+        // No address, not even an example in grey: the owner types their own (D84, D85).
+        let server_field = ui.text_field(&tr!(t, "shell-accounts-server-address"), "");
         let server_entry = server_field.last_child().and_downcast::<gtk4::Entry>();
         if let Some(e) = &server_entry {
             e.set_text(&snapshot.typed_server);
@@ -304,62 +294,7 @@ impl SettingsTab {
             .upcast(),
         );
 
-        // When to sync: by itself every so often, and before the device sleeps.
-        let mut when_rows: Vec<gtk4::Widget> = Vec::new();
-        let names: Vec<String> = EVERY_CHOICES
-            .iter()
-            .map(|&m| match m {
-                0 => tr!(t, "shell-accounts-every-never"),
-                60 => tr!(t, "shell-accounts-every-hour"),
-                m => tr!(t, "shell-accounts-every-minutes", minutes = m),
-            })
-            .collect();
-        let at = EVERY_CHOICES
-            .iter()
-            .position(|&m| m == acct.every)
-            .unwrap_or(0);
-        let me = Rc::clone(self);
-        let every = self.pick_one(
-            ui,
-            &names,
-            at,
-            width,
-            Rc::new(move |i| {
-                let mut st = me.accounts.borrow_mut();
-                st.account.every = EVERY_CHOICES.get(i).copied().unwrap_or(0);
-                if let Err(e) = st.account.save() {
-                    st.status = Some(tr!(me.text, "shell-not-saved", reason = e.to_string()));
-                }
-                drop(st);
-                crate::sync_run::syncer().schedule();
-                me.redraw();
-            }),
-        );
-        let every_box = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
-        every_box.append(&self.para(ui, &tr!(t, "shell-accounts-every")));
-        every_box.append(&every);
-        parts.push(every_box.upcast());
-        let on_sleep = ui.switch_row(&tr!(t, "shell-accounts-on-sleep"), acct.on_sleep);
-        if let Some(sw) = on_sleep.last_child().and_downcast::<gtk4::ToggleButton>() {
-            let me = Rc::clone(self);
-            sw.connect_toggled(move |b| {
-                let mut st = me.accounts.borrow_mut();
-                st.account.on_sleep = b.is_active();
-                if let Err(e) = st.account.save() {
-                    st.status = Some(tr!(me.text, "shell-not-saved", reason = e.to_string()));
-                }
-                drop(st);
-                me.redraw();
-            });
-        }
-        when_rows.push(on_sleep.upcast());
-        parts.push(
-            ui.list(vec![Group {
-                heading: None,
-                rows: when_rows,
-            }])
-            .upcast(),
-        );
+        parts.extend(self.accounts_when_parts(ui, acct, width));
 
         // What to sync (highlights, stats, and beside-book .sdr sharing).
         let mut opt_rows: Vec<gtk4::Widget> = Vec::new();
@@ -445,6 +380,124 @@ impl SettingsTab {
 
         parts.push(self.para(ui, &tr!(t, "shell-accounts-sdr-note")).upcast());
 
+        parts
+    }
+
+    /// Read the account again if idle, in case `koreink-reader` changed it.
+    fn accounts_refresh(&self) {
+        if !self.accounts.borrow().busy {
+            let mut st = self.accounts.borrow_mut();
+            let disk = Account::load();
+            if disk.signed_in() != st.account.signed_in()
+                || disk.user != st.account.user
+                || disk.server != st.account.server
+                || disk.on != st.account.on
+                || disk.extended != st.account.extended
+                || disk.last_sync != st.account.last_sync
+                || disk.every != st.account.every
+                || disk.on_sleep != st.account.on_sleep
+            {
+                st.reload_account();
+            }
+        }
+    }
+
+    /// When to sync: by itself every so often, and before the device sleeps.
+    fn accounts_when_parts(
+        self: &Rc<Self>,
+        ui: &Ui,
+        acct: &Account,
+        width: i32,
+    ) -> Vec<gtk4::Widget> {
+        let t = &self.text;
+        let mut parts: Vec<gtk4::Widget> = Vec::new();
+        let mut when_rows: Vec<gtk4::Widget> = Vec::new();
+        let names: Vec<String> = EVERY_CHOICES
+            .iter()
+            .map(|&m| match m {
+                0 => tr!(t, "shell-accounts-every-never"),
+                60 => tr!(t, "shell-accounts-every-hour"),
+                m => tr!(t, "shell-accounts-every-minutes", minutes = m),
+            })
+            .collect();
+        let at = EVERY_CHOICES
+            .iter()
+            .position(|&m| m == acct.every)
+            .unwrap_or(0);
+        let me = Rc::clone(self);
+        let every = self.pick_one(
+            ui,
+            &names,
+            at,
+            width,
+            Rc::new(move |i| {
+                let mut st = me.accounts.borrow_mut();
+                st.account.every = EVERY_CHOICES.get(i).copied().unwrap_or(0);
+                if let Err(e) = st.account.save() {
+                    st.status = Some(tr!(me.text, "shell-not-saved", reason = e.to_string()));
+                }
+                drop(st);
+                crate::sync_run::syncer().schedule();
+                me.redraw();
+            }),
+        );
+        let every_box = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
+        every_box.append(&self.para(ui, &tr!(t, "shell-accounts-every")));
+        every_box.append(&every);
+        parts.push(every_box.upcast());
+        let on_sleep = ui.switch_row(&tr!(t, "shell-accounts-on-sleep"), acct.on_sleep);
+        if let Some(sw) = on_sleep.last_child().and_downcast::<gtk4::ToggleButton>() {
+            let me = Rc::clone(self);
+            sw.connect_toggled(move |b| {
+                let mut st = me.accounts.borrow_mut();
+                st.account.on_sleep = b.is_active();
+                if let Err(e) = st.account.save() {
+                    st.status = Some(tr!(me.text, "shell-not-saved", reason = e.to_string()));
+                }
+                drop(st);
+                me.redraw();
+            });
+        }
+        when_rows.push(on_sleep.upcast());
+        parts.push(
+            ui.list(vec![Group {
+                heading: None,
+                rows: when_rows,
+            }])
+            .upcast(),
+        );
+        parts
+    }
+
+    /// The sync step of first start: the sign-in form, or once signed in, when to sync
+    /// (D85). `redraw` draws first start again.
+    pub(crate) fn setup_sync_parts(
+        self: &Rc<Self>,
+        ui: &Ui,
+        width: i32,
+        redraw: Rc<dyn Fn()>,
+    ) -> Vec<gtk4::Widget> {
+        self.redraw.replace(Some(redraw));
+        self.follow_sync();
+        self.accounts_refresh();
+        let snapshot = self.accounts.borrow().clone();
+        if !snapshot.account.signed_in() {
+            return self.accounts_signed_out_parts(ui, &snapshot, false);
+        }
+        let t = &self.text;
+        let mut parts: Vec<gtk4::Widget> = vec![
+            self.para(
+                ui,
+                &tr!(
+                    t,
+                    "shell-setup-sync-signed-in",
+                    user = snapshot.account.user.clone(),
+                    server = server_label(&snapshot.account.server)
+                ),
+            )
+            .upcast(),
+        ];
+        parts.extend(self.accounts_when_parts(ui, &snapshot.account, width));
         parts
     }
 

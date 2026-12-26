@@ -274,7 +274,71 @@ fn epub(path: &Path) -> Option<Details> {
             d.cover = Some((bytes, ext));
         }
     }
+    // A book that names no cover picture, or names one that is not a plain picture, such as
+    // an SVG: the picture on its cover page (D85).
+    if d.cover.is_none() {
+        let mut pages: Vec<(String, bool)> = Vec::new();
+        if let Some(item) = cover
+            && let Some(href) = item.attr("href")
+        {
+            pages.push((join(&opf_path, href), false));
+        }
+        let guide = package
+            .first(OPF, "guide")
+            .and_then(|g| {
+                g.all(OPF, "reference")
+                    .find(|r| r.attr("type") == Some("cover"))
+            })
+            .and_then(|r| r.attr("href"));
+        if let Some(href) = guide {
+            pages.push((join(&opf_path, href), false));
+        }
+        let first = package
+            .first(OPF, "spine")
+            .and_then(|s| s.all(OPF, "itemref").next())
+            .and_then(|r| r.attr("idref"))
+            .and_then(|id| items.iter().find(|i| i.attr("id") == Some(id)))
+            .and_then(|i| i.attr("href"));
+        if let Some(href) = first {
+            // The first page only counts as a cover page when it is mostly a picture.
+            pages.push((join(&opf_path, href), true));
+        }
+        d.cover = pages
+            .into_iter()
+            .find_map(|(page, first)| picture_on_page(&mut zip, &page, first));
+    }
     Some(d)
+}
+
+/// Longest text a first page may have and still be taken for a cover page.
+const COVER_PAGE_WORDS: usize = 200;
+
+/// The first plain picture on an XHTML or SVG page: an `img`, or an SVG `image`.
+fn picture_on_page(
+    zip: &mut Zip<std::io::BufReader<std::fs::File>>,
+    page: &str,
+    only_if_little_text: bool,
+) -> Option<(Vec<u8>, String)> {
+    let doc = parse(&zip.read(page).ok()?)?;
+    if only_if_little_text && doc.text().len() > COVER_PAGE_WORDS {
+        return None;
+    }
+    let href = first_picture(&doc)?;
+    let name = join(page, href);
+    let ext = image_ext(&name, None)?;
+    let bytes = zip.read(&name).ok()?;
+    Some((bytes, ext))
+}
+
+fn first_picture(e: &Element) -> Option<&str> {
+    const XLINK: &str = "http://www.w3.org/1999/xlink";
+    let here = match e.name.as_str() {
+        "img" => e.attr("src"),
+        "image" => e.attr_ns(XLINK, "href").or_else(|| e.attr("href")),
+        _ => None,
+    };
+    here.filter(|h| !h.starts_with("data:"))
+        .or_else(|| e.elements().find_map(first_picture))
 }
 
 fn cbz(path: &Path) -> Option<Details> {
@@ -445,6 +509,75 @@ mod tests {
         assert_eq!(read(&p).title, "North Light");
         assert_eq!(format_of(Path::new("x.EPUB")).as_deref(), Some("epub"));
         assert_eq!(format_of(Path::new("x.zip")), None);
+    }
+
+    #[test]
+    fn a_cover_page_picture_is_found_when_none_is_named() {
+        let opf = r#"<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+ <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>T</dc:title>
+  <meta name="cover" content="svgc"/></metadata>
+ <manifest>
+  <item id="svgc" href="cover.svg" media-type="image/svg+xml"/>
+  <item id="p" href="text/title.xhtml" media-type="application/xhtml+xml"/>
+ </manifest>
+ <spine><itemref idref="p"/></spine>
+</package>"#;
+        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><image xlink:href="images/c.jpg"/></svg>"#;
+        let path = temp(
+            "svgcover.epub",
+            &make(&[
+                ("mimetype", b"application/epub+zip", false),
+                ("META-INF/container.xml", CONTAINER_XML, true),
+                ("OEBPS/content.opf", opf.as_bytes(), true),
+                ("OEBPS/cover.svg", svg.as_bytes(), true),
+                ("OEBPS/images/c.jpg", b"JPEG", false),
+            ]),
+        );
+        let d = read(&path);
+        assert_eq!(d.cover, Some((b"JPEG".to_vec(), "jpg".to_owned())));
+    }
+
+    #[test]
+    fn a_first_page_that_is_mostly_a_picture_gives_the_cover() {
+        let opf = r#"<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+ <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>T</dc:title></metadata>
+ <manifest>
+  <item id="p" href="titlepage.xhtml" media-type="application/xhtml+xml"/>
+  <item id="q" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+ </manifest>
+ <spine><itemref idref="p"/><itemref idref="q"/></spine>
+</package>"#;
+        let page = r#"<html xmlns="http://www.w3.org/1999/xhtml"><body><div><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 600 800"><image width="600" height="800" xlink:href="cover.png"/></svg></div></body></html>"#;
+        let path = temp(
+            "firstpage.epub",
+            &make(&[
+                ("mimetype", b"application/epub+zip", false),
+                ("META-INF/container.xml", CONTAINER_XML, true),
+                ("OEBPS/content.opf", opf.as_bytes(), true),
+                ("OEBPS/titlepage.xhtml", page.as_bytes(), true),
+                ("OEBPS/cover.png", b"PNG", false),
+            ]),
+        );
+        assert_eq!(read(&path).cover, Some((b"PNG".to_vec(), "png".to_owned())));
+
+        // A first page full of words is a chapter, and its picture is not the cover.
+        let long = format!(
+            r#"<html xmlns="http://www.w3.org/1999/xhtml"><body><p>{}</p><img src="cover.png"/></body></html>"#,
+            "Words. ".repeat(60)
+        );
+        let path = temp(
+            "chapterfirst.epub",
+            &make(&[
+                ("mimetype", b"application/epub+zip", false),
+                ("META-INF/container.xml", CONTAINER_XML, true),
+                ("OEBPS/content.opf", opf.as_bytes(), true),
+                ("OEBPS/titlepage.xhtml", long.as_bytes(), true),
+                ("OEBPS/cover.png", b"PNG", false),
+            ]),
+        );
+        assert_eq!(read(&path).cover, None);
     }
 
     #[test]

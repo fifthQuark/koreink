@@ -716,6 +716,8 @@ shell-catalog-search = Search every source
 shell-catalog-sources = Sources
 # Catalog tab: button that opens the page for adding a source.
 shell-catalog-add-source = Add Source
+# Under the list of sources: holding a source shows what can be done with it (D86).
+shell-catalog-hold-hint = Press and hold a source to edit or remove it.
 # Catalog tab: the second line of a source in the list.
 shell-catalog-kind-opds = OPDS Catalog
 # Catalog tab: shown when no source was added yet.
@@ -1158,6 +1160,26 @@ shell-sleep-picture-page = The Page I Was On
 shell-sleep-picture-page-note = Anyone nearby can read it.
 # Sleep screen: a white screen.
 shell-sleep-picture-blank = Blank
+# Sleep screen: a picture of the owner's own, chosen from a file (D85).
+shell-sleep-picture-photo = A Picture of My Own
+# Under that choice, when no picture has been chosen yet.
+shell-sleep-photo-none = No picture chosen yet.
+# Title of the page for choosing the picture file.
+shell-sleep-photo-choose = Choose a Picture
+# Button under the choices, to choose another picture file.
+shell-sleep-photo-change = Choose Another Picture
+# In the file chooser, when a folder holds no picture files.
+shell-sleep-photo-none-here = No pictures in this folder.
+# When a chosen file cannot be used. { $reason } is the system's own words.
+shell-sleep-photo-cannot = That picture could not be used: { $reason }
+# Words above the choice of how the owner's picture fills the sleep screen.
+shell-sleep-fit-photo = Picture on the Screen
+# Choice, for the owner's picture: the whole picture, as large as fits.
+shell-sleep-fit-fit-photo = Whole Picture
+# In the log only: the book names no cover picture.
+shell-sleep-no-cover-found = the book names no cover picture
+# In the log only, when the sleep screen draws a cover because the picture cannot be shown.
+shell-sleep-no-cover-log = No cover picture for { $title } on the sleep screen: { $reason }
 # Words above the choice of how the book's cover fills the sleep screen.
 shell-sleep-fit = Cover on the Screen
 # Choice: the cover fills the screen; edges of a cover of another shape are cut off.
@@ -1216,12 +1238,10 @@ shell-fonts-readers = Readers
 shell-fonts-uses-this = Uses this font
 # Fonts page: beside a reader that has its own font setting.
 shell-fonts-uses-own = Uses its own setting
+# Under a font list, when the chosen font is not on this device (D88). { $wanted } is that font, { $used } the one used instead.
+shell-fonts-not-installed = { $wanted } is not installed on this device, so { $used } is used.
 # Title of the list of fonts for Kore Ink.
 shell-fonts-ui-title = Font for Kore Ink
-# Font list for Kore Ink: a sample line in the chosen font, using tab names.
-shell-fonts-ui-sample = Books, Library, Settings
-# Font list for Kore Ink: letters and digits that some fonts make look alike. Keep as it is unless your script has its own lookalikes.
-shell-fonts-ui-letters = 0O 1lI 5S 8B
 # Title of the list of fonts for books and articles.
 shell-fonts-book-title = Font for Books and Articles
 # Note beside Atkinson Hyperlegible.
@@ -1294,7 +1314,7 @@ shell-settings-about-name = Kore Ink
 # Settings > About row, and the title of its page.
 shell-update-title = Update Kore Ink
 # Update page: the words before a file is chosen.
-shell-update-words = Kore Ink can install an update from a file on this device or a memory card. An update file's name starts with koreink-update and ends in .tar.
+shell-update-words = Kore Ink can install an update from a file on this device or a memory card. An update file's name starts with koreink-update and ends in .tar or .zip.
 # Update page: the button that opens the file picker, and the picker's title.
 shell-update-choose = Choose an Update File
 # Update page: the button that picks a different file.
@@ -1419,6 +1439,12 @@ shell-setup-language-words = You can change everything here later in Settings.
 shell-setup-wifi-title = Connect to Wi-Fi
 # Step: Wi-Fi, the button shown while Wi-Fi is off.
 shell-setup-wifi-on = Turn On Wi-Fi
+# Step: sync, title (D85).
+shell-setup-sync-title = Sync Your Reading
+# Step: sync, under the title.
+shell-setup-sync-words = Sign in to your own KOReader Sync or CrossPoint Sync server to keep your place, bookmarks, and highlights the same on every device. You can also do this later in Settings > Accounts.
+# Step: sync, once signed in. { $user } is the user name, { $server } the server's address without https://.
+shell-setup-sync-signed-in = Signed in as { $user } at { $server }.
 # Step: catalogs, title.
 shell-setup-catalogs-title = Where do your books come from?
 # Step: catalogs, under the title.
@@ -1431,6 +1457,10 @@ shell-setup-free-books-note = Public domain, no account
 shell-setup-own-server = My Own Server
 # Step: catalogs, under My own server.
 shell-setup-own-server-note = OPDS address
+# Setup step: adding the owner's own OPDS server, title (D86).
+shell-setup-own-title = Add Your Server
+# Setup step: once the owner's server was added.
+shell-setup-own-added = Your server was added. You'll find it in Catalog.
 # Step: reading comfort, title.
 shell-setup-comfort-title = Make It Comfortable
 # Step: reading comfort, under the title.
@@ -1999,6 +2029,48 @@ shell-plugins-install-button = Install
 shell-plugins-installed-now = { $name } is installed.
 # Heading of the list of what a plugin adds.
 shell-plugins-adds = What It Adds
+# Settings > Plugins: the row that opens the plugin sources (D86).
+shell-plugins-sources = Plugin Sources
+# Value on that row. { $count } is how many sources.
+shell-plugins-sources-count = { $count ->
+    [0] None
+    [one] 1 source
+   *[other] { $count } sources
+}
+# Plugin Sources page, when there are none.
+shell-plugins-sources-none = No plugin sources yet.
+# Plugin Sources page: under the list.
+shell-plugins-sources-about = A plugin source is a web address of a list of plugins to download. Kore Ink has none built in: add the ones you trust.
+# Button: add a plugin source; also the page's title.
+shell-plugins-source-add = Add a Source
+# Field: the address of a plugin source.
+shell-plugins-source-address = Address of the List
+# Add a Source page: under the field.
+shell-plugins-source-add-about = The address of a plugins.json file, starting with https://. Addresses on your own network may start with http://.
+# Button on the Add a Source page.
+shell-plugins-source-add-button = Add
+# While a source's list is read.
+shell-plugins-source-reading = Reading the list…
+# The address typed cannot be used.
+shell-plugins-source-bad-address = Type an address starting with https://, or http:// on your own network.
+# The source could not be reached.
+shell-plugins-source-offline = Could not reach the source. Check Wi-Fi and the address.
+# The source answered with something that is not a list of plugins.
+shell-plugins-source-not-a-list = There is no list of plugins at that address.
+# A download is not the file the list describes.
+shell-plugins-source-not-the-file = The download is not the file the list describes, so it was not used.
+# A source's list has no plugins.
+shell-plugins-source-empty = This list has no plugins.
+# Button: remove a plugin source.
+shell-plugins-source-remove = Remove This Source
+# A listed plugin: its name and version.
+shell-plugins-name-version = { $name } { $version }
+# Button: download a listed plugin and show it before installing.
+shell-plugins-get-button = Get
+# Button: download a listed plugin that is installed already, to install it again.
+shell-plugins-again-button = Get Again
+# On a listed plugin's button while it downloads.
+shell-plugins-downloading = Downloading…
 # What a plugin adds: a source of books.
 shell-plugins-adds-books = A source of books
 # What a plugin adds: searching its source.

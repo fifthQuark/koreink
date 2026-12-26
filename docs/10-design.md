@@ -86,7 +86,7 @@ Sizes are physical, converted using the panel's real ppi, so 6 and 13 inch scree
 | Text weight | Regular and bold only |
 
 The person's text-size setting scales all text. Rows grow and pages hold fewer items. The grid picks
-its number of columns from the width: a cover is about 28 mm wide.
+its number of columns from the width: a cover is about 28 mm wide on Home, and in the Library as Settings > Library Covers says: about 10, 13 (the default) or 19 mm (D86, D87). A short row keeps its covers' size and starts at the reading side.
 
 ## Icons
 
@@ -282,9 +282,11 @@ color panels. Terms and effects are in `docs/02` and `docs/03`.
 
 - **Picture:** book cover, my picture, the page I was on, or blank. A small preview shows the result.
 - **Cover on the screen:** for the cover, how it fills the screen: **Fill, Cut Edges** (the default), **Whole Cover**,
-  **Stretch** or **Own Size** (D84).
-- **My picture:** chosen from a folder, with "New picture each time" as an option. Pictures are scaled to fill the
-  screen and mapped with error diffusion, since they are drawn once.
+  **Stretch** or **Own Size** (D84). A book with no cover picture gets the drawn cover, which follows the same choice
+  (D85). For my picture the same choice is called **Picture on the screen**, with **Whole Picture**.
+- **My picture** ("A Picture of My Own", D85): chosen from a file, and a copy is kept so it stays when the file is
+  moved. "New picture each time" (a folder) is still to come. Pictures are mapped with error diffusion where the panel
+  does that, since they are drawn once.
 - **Extra information:** one switch, then book title, how to wake, battery, and when it went to sleep. There is no
   clock, because the picture cannot change while the device sleeps.
 - "The page I was on" leaves the text readable by anyone nearby. Say so beside the choice.

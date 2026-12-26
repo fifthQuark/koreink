@@ -18,6 +18,7 @@ pub mod library_prefs;
 pub mod licenses;
 pub mod light;
 pub mod osk;
+pub mod plugin_repo;
 pub mod power;
 pub mod reading;
 pub mod recents;

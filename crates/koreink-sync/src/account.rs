@@ -128,6 +128,12 @@ pub fn reader_notes_root() -> Option<PathBuf> {
     Some(base.join("koreink-reader").join("notes"))
 }
 
+/// Servers that versions before D84 filled in by themselves.
+const OLD_BUILT_IN: [&str; 2] = [
+    "https://sync.koreader.rocks", // text-check: not for people (an address)
+    "https://sync.crosspointreader.com", // text-check: not for people (an address)
+];
+
 impl Account {
     /// Load the account from the default `reader-sync.conf`, generating a `device_id` if missing.
     pub fn load() -> Account {
@@ -189,6 +195,11 @@ impl Account {
                 "sync_on_sleep" => a.on_sleep = v != "false",
                 other => a.extra.push((other.to_owned(), v.to_owned())),
             }
+        }
+        // Older versions filled in another project's server before anyone signed in. With no
+        // sign-in behind it, that address is not the owner's choice, so it is not shown (D85).
+        if a.key.is_empty() && OLD_BUILT_IN.contains(&a.server.as_str()) {
+            a.server.clear();
         }
         a
     }
@@ -395,6 +406,20 @@ last_sync = 1752345678
             assert_eq!(mode, 0o600);
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_old_built_in_server_with_no_sign_in_is_dropped() {
+        let a = Account::parse("server = https://sync.crosspointreader.com/\ndevice_id = d\n");
+        assert_eq!(a.server, "");
+        let a = Account::parse("server = https://sync.koreader.rocks\n");
+        assert_eq!(a.server, "");
+        // Signed in there: the owner chose it, so it stays.
+        let a = Account::parse("server = https://sync.koreader.rocks\nuser = a\nkey = k\n");
+        assert_eq!(a.server, "https://sync.koreader.rocks");
+        // Their own server stays, signed in or not.
+        let a = Account::parse("server = https://sync.example.org\n");
+        assert_eq!(a.server, "https://sync.example.org");
     }
 
     #[test]

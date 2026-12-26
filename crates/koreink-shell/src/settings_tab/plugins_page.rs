@@ -16,7 +16,21 @@ use koreink_plugin::runner::Sandbox;
 use koreink_text::{Text, tr};
 
 use super::{PickFor, Screen, SettingsTab};
+use crate::plugin_repo::{self, Failed, Index, Listed};
 use crate::ui::{Group, Ui};
+
+/// A plugin source's list, as read so far.
+#[derive(Debug, Clone)]
+pub(super) enum ListState {
+    /// Being read.
+    Reading,
+    /// Read.
+    Got(Index),
+    /// It could not be read.
+    Failed(Failed),
+    /// A plugin on it is being downloaded: its id.
+    Downloading(Index, String),
+}
 
 /// Where installing a plugin from a file stands.
 #[derive(Debug, Default)]
@@ -135,6 +149,21 @@ impl SettingsTab {
                 .upcast(),
             );
         }
+        // Plugins to download, from the owner's own sources (D86).
+        let n = plugin_repo::sources().len();
+        let sources = ui.row(
+            &tr!(t, "shell-plugins-sources"),
+            &tr!(t, "shell-plugins-sources-count", count = n),
+            true,
+        );
+        self.opens(&sources, Screen::PluginSources);
+        parts.push(
+            ui.list(vec![Group {
+                heading: None,
+                rows: vec![sources.upcast()],
+            }])
+            .upcast(),
+        );
         let add = ui.button(&tr!(t, "shell-plugins-install"), true);
         let me = Rc::clone(self);
         add.connect_clicked(move |_| me.choose_plugin_file());
@@ -467,6 +496,363 @@ impl SettingsTab {
         id.add_css_class("ki-caption");
         parts.push(id.upcast());
         parts
+    }
+}
+
+impl SettingsTab {
+    /// Settings > Plugins > Plugin Sources: the owner's sources, and Add a Source (D86).
+    pub(super) fn plugin_sources_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, height: i32) {
+        let t = &self.text;
+        page.append(&self.title_row(ui, &tr!(t, "shell-plugins-sources")));
+        let mut parts: Vec<gtk4::Widget> = Vec::new();
+        let list = plugin_repo::sources();
+        if list.is_empty() {
+            parts.push(
+                self.para(ui, &tr!(t, "shell-plugins-sources-none"))
+                    .upcast(),
+            );
+        } else {
+            let lists = self.plugin_lists.borrow();
+            let rows: Vec<gtk4::Widget> = list
+                .iter()
+                .enumerate()
+                .map(|(at, url)| {
+                    let name = match lists.get(url) {
+                        Some(ListState::Got(i) | ListState::Downloading(i, _)) => {
+                            i.name.as_ref().map(|n| self.words(n))
+                        }
+                        _ => None,
+                    };
+                    let shown = shown_address(url);
+                    let b = match name {
+                        Some(n) => ui.row(&n, &shown, true),
+                        None => ui.row(&shown, "", true),
+                    };
+                    self.opens(&b, Screen::PluginSource { at });
+                    b.upcast()
+                })
+                .collect();
+            parts.push(
+                ui.list(vec![Group {
+                    heading: None,
+                    rows,
+                }])
+                .upcast(),
+            );
+        }
+        let add = ui.button(&tr!(t, "shell-plugins-source-add"), true);
+        self.opens(&add, Screen::PluginSourceAdd);
+        parts.push(add.upcast());
+        parts.push(
+            self.para(ui, &tr!(t, "shell-plugins-sources-about"))
+                .upcast(),
+        );
+        let me = Rc::clone(self);
+        let go: Rc<dyn Fn(u32)> = Rc::new(move |n| {
+            me.sub_page.set(n);
+            me.redraw();
+        });
+        self.paged(ui, page, parts, height, &self.sub_page, go);
+    }
+
+    /// Typing a source's address. Add reads its list first, so a mistyped address is said at
+    /// once.
+    pub(super) fn plugin_source_add_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
+        let t = &self.text;
+        page.append(&self.title_row(ui, &tr!(t, "shell-plugins-source-add")));
+        let field = ui.text_field(&tr!(t, "shell-plugins-source-address"), "");
+        let entry = field.last_child().and_downcast::<gtk4::Entry>();
+        if let Some(e) = &entry {
+            e.set_input_purpose(gtk4::InputPurpose::Url);
+        }
+        page.append(&field);
+        page.append(&self.para(ui, &tr!(t, "shell-plugins-source-add-about")));
+        let add = ui.button(&tr!(t, "shell-plugins-source-add-button"), true);
+        let me = Rc::clone(self);
+        add.connect_clicked(move |b| {
+            let typed = entry
+                .as_ref()
+                .map(|e| e.text().to_string())
+                .unwrap_or_default();
+            let url = match plugin_repo::address(&typed) {
+                Ok(u) => u,
+                Err(e) => {
+                    me.note.replace(Some(failed_words(&me.text, e)));
+                    me.redraw();
+                    return;
+                }
+            };
+            b.set_sensitive(false);
+            me.note
+                .replace(Some(tr!(me.text, "shell-plugins-source-reading")));
+            me.redraw();
+            let me = Rc::clone(&me);
+            glib::MainContext::default().spawn_local(async move {
+                let u = url.clone();
+                let got = gio::spawn_blocking(move || plugin_repo::fetch(&u))
+                    .await
+                    .unwrap_or(Err(Failed::Offline));
+                match got {
+                    Ok(index) => {
+                        let key = url.to_string();
+                        let mut all = plugin_repo::sources();
+                        if !all.contains(&key) {
+                            all.push(key.clone());
+                        }
+                        if let Err(e) = plugin_repo::save(&all) {
+                            me.note.replace(Some(tr!(
+                                me.text,
+                                "shell-not-saved",
+                                reason = e.to_string()
+                            )));
+                            me.redraw();
+                            return;
+                        }
+                        me.plugin_lists
+                            .borrow_mut()
+                            .insert(key.clone(), ListState::Got(index));
+                        let at = all.iter().position(|a| *a == key).unwrap_or(0);
+                        me.stack
+                            .borrow_mut()
+                            .retain(|s| !matches!(s, Screen::PluginSourceAdd));
+                        me.open(Screen::PluginSource { at });
+                    }
+                    Err(e) => {
+                        me.note.replace(Some(failed_words(&me.text, e)));
+                        me.redraw();
+                    }
+                }
+            });
+        });
+        let spacer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        spacer.set_vexpand(true);
+        page.append(&spacer);
+        page.append(&add);
+    }
+
+    /// One source: its plugins, each with Install, and Remove This Source.
+    pub(super) fn plugin_source_page(
+        self: &Rc<Self>,
+        ui: &Ui,
+        page: &gtk4::Box,
+        at: usize,
+        height: i32,
+    ) {
+        let t = &self.text;
+        let Some(url) = plugin_repo::sources().get(at).cloned() else {
+            page.append(&self.title_row(ui, &tr!(t, "shell-plugins-sources")));
+            return;
+        };
+        let state = self.plugin_lists.borrow().get(&url).cloned();
+        let title = match &state {
+            Some(ListState::Got(i) | ListState::Downloading(i, _)) => {
+                i.name.as_ref().map(|n| self.words(n))
+            }
+            _ => None,
+        }
+        .unwrap_or_else(|| shown_address(&url));
+        page.append(&self.title_row(ui, &title));
+        let mut parts: Vec<gtk4::Widget> = Vec::new();
+        match state {
+            None => {
+                self.read_list(&url);
+                parts.push(
+                    self.para(ui, &tr!(t, "shell-plugins-source-reading"))
+                        .upcast(),
+                );
+            }
+            Some(ListState::Reading) => {
+                parts.push(
+                    self.para(ui, &tr!(t, "shell-plugins-source-reading"))
+                        .upcast(),
+                );
+            }
+            Some(ListState::Failed(e)) => {
+                parts.push(self.para(ui, &failed_words(t, e)).upcast());
+                let again = ui.button(&tr!(t, "shell-catalog-again"), false);
+                let me = Rc::clone(self);
+                let u = url.clone();
+                again.connect_clicked(move |_| me.read_list(&u));
+                parts.push(again.upcast());
+            }
+            Some(ListState::Got(index)) => {
+                parts.extend(self.listed_plugins(ui, &url, &index, None));
+            }
+            Some(ListState::Downloading(index, id)) => {
+                parts.extend(self.listed_plugins(ui, &url, &index, Some(&id)));
+            }
+        }
+        let remove = ui.button(&tr!(t, "shell-plugins-source-remove"), false);
+        let me = Rc::clone(self);
+        let u = url.clone();
+        remove.connect_clicked(move |_| {
+            let left: Vec<String> = plugin_repo::sources()
+                .into_iter()
+                .filter(|a| *a != u)
+                .collect();
+            if let Err(e) = plugin_repo::save(&left) {
+                me.note.replace(Some(tr!(
+                    me.text,
+                    "shell-not-saved",
+                    reason = e.to_string()
+                )));
+                me.redraw();
+                return;
+            }
+            me.plugin_lists.borrow_mut().remove(&u);
+            me.back();
+        });
+        parts.push(remove.upcast());
+        let me = Rc::clone(self);
+        let go: Rc<dyn Fn(u32)> = Rc::new(move |n| {
+            me.sub_page.set(n);
+            me.redraw();
+        });
+        self.paged(ui, page, parts, height, &self.sub_page, go);
+    }
+
+    /// Each plugin on a list: name and version, what it does, and Install, Update or
+    /// Installed.
+    fn listed_plugins(
+        self: &Rc<Self>,
+        ui: &Ui,
+        url: &str,
+        index: &Index,
+        downloading: Option<&str>,
+    ) -> Vec<gtk4::Widget> {
+        let t = &self.text;
+        if index.plugins.is_empty() {
+            return vec![
+                self.para(ui, &tr!(t, "shell-plugins-source-empty"))
+                    .upcast(),
+            ];
+        }
+        let have = installed();
+        let mut parts: Vec<gtk4::Widget> = Vec::new();
+        for p in &index.plugins {
+            let card = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32 / 2);
+            card.add_css_class("ki-group");
+            card.add_css_class("ki-row");
+            let name = ui.text_label(&tr!(
+                t,
+                "shell-plugins-name-version",
+                name = self.words(&p.name),
+                version = p.version.clone()
+            ));
+            name.add_css_class("ki-heading");
+            name.set_xalign(0.0);
+            card.append(&name);
+            if let Some(d) = &p.description {
+                // Not as wide as the page: the card's own padding is inside it.
+                card.append(&ui.paragraph(&self.words(d)));
+            }
+            let there = have.iter().find(|i| i.manifest.id == p.id);
+            let (words, can) = match (downloading, there) {
+                (Some(id), _) if id == p.id => (tr!(t, "shell-plugins-downloading"), false),
+                // A plugin says no version of its own, so one installed may be older.
+                (_, Some(_)) => (tr!(t, "shell-plugins-again-button"), downloading.is_none()),
+                (_, None) => (tr!(t, "shell-plugins-get-button"), downloading.is_none()),
+            };
+            let b = ui.button(&words, false);
+            b.set_sensitive(can);
+            let me = Rc::clone(self);
+            let u = url.to_owned();
+            let listed = p.clone();
+            b.connect_clicked(move |_| me.download_plugin(&u, &listed));
+            card.append(&b);
+            parts.push(card.upcast());
+        }
+        parts
+    }
+
+    fn words(&self, w: &koreink_plugin::manifest::Text) -> String {
+        let langs = self.langs();
+        let l: Vec<&str> = langs.iter().map(String::as_str).collect();
+        w.get(&l).to_owned()
+    }
+
+    /// Read a source's list again.
+    fn read_list(self: &Rc<Self>, url: &str) {
+        let Ok(u) = plugin_repo::address(url) else {
+            self.plugin_lists
+                .borrow_mut()
+                .insert(url.to_owned(), ListState::Failed(Failed::Address));
+            self.redraw();
+            return;
+        };
+        self.plugin_lists
+            .borrow_mut()
+            .insert(url.to_owned(), ListState::Reading);
+        self.redraw();
+        let me = Rc::clone(self);
+        let key = url.to_owned();
+        glib::MainContext::default().spawn_local(async move {
+            let got = gio::spawn_blocking(move || plugin_repo::fetch(&u))
+                .await
+                .unwrap_or(Err(Failed::Offline));
+            me.plugin_lists.borrow_mut().insert(
+                key,
+                match got {
+                    Ok(i) => ListState::Got(i),
+                    Err(e) => ListState::Failed(e),
+                },
+            );
+            me.redraw();
+        });
+    }
+
+    /// Download a listed plugin, check it against the list, then show it on the Install page,
+    /// as for a file.
+    fn download_plugin(self: &Rc<Self>, url: &str, p: &Listed) {
+        let Some(dir) = install_work_dir().map(|d| d.with_file_name("plugin-downloads")) else {
+            return;
+        };
+        let index = match self.plugin_lists.borrow().get(url) {
+            Some(ListState::Got(i)) => i.clone(),
+            _ => return,
+        };
+        self.plugin_lists.borrow_mut().insert(
+            url.to_owned(),
+            ListState::Downloading(index.clone(), p.id.clone()),
+        );
+        self.note.replace(None);
+        self.redraw();
+        let me = Rc::clone(self);
+        let key = url.to_owned();
+        let listed = p.clone();
+        glib::MainContext::default().spawn_local(async move {
+            let d = dir.clone();
+            // Only the latest download is kept.
+            let _ = std::fs::remove_dir_all(&d);
+            let got = gio::spawn_blocking(move || plugin_repo::download(&listed, &d))
+                .await
+                .unwrap_or(Err(Failed::Offline));
+            me.plugin_lists
+                .borrow_mut()
+                .insert(key, ListState::Got(index));
+            match got {
+                Ok(file) => me.plugin_chosen(file),
+                Err(e) => {
+                    me.note.replace(Some(failed_words(&me.text, e)));
+                    me.redraw();
+                }
+            }
+        });
+    }
+}
+
+/// A source's address as shown: without `https://`.
+fn shown_address(url: &str) -> String {
+    url.trim_start_matches("https://").to_owned() // text-check: not for people (a scheme)
+}
+
+fn failed_words(t: &Text, e: Failed) -> String {
+    match e {
+        Failed::Address => tr!(t, "shell-plugins-source-bad-address"),
+        Failed::Offline => tr!(t, "shell-plugins-source-offline"),
+        Failed::NotAList => tr!(t, "shell-plugins-source-not-a-list"),
+        Failed::NotTheFile => tr!(t, "shell-plugins-source-not-the-file"),
+        Failed::Write => tr!(t, "shell-plugins-no-space"),
     }
 }
 

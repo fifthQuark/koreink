@@ -2,19 +2,25 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Makes a Kore Ink update file from built packages, for Settings > About > Update Kore Ink (D82):
 #
-#   scripts/make-update.sh KEY PACKAGE...
+#   scripts/make-update.sh [--zip] KEY PACKAGE...
 #
 # KEY is an RSA private key, such as the one abuild-keygen made in ~/.abuild/. PACKAGEs are the
 # .apk or .deb files of one build, all for the same distribution and processor. The update file,
-# koreink-update-VERSION-ARCH.tar, is written in the current folder.
+# koreink-update-VERSION-ARCH.tar, is written in the current folder; with --zip it is
+# koreink-update-VERSION-ARCH.zip instead, which needs the zip program (D89).
 #
 # Devices trust the matching public key when it is in /etc/koreink/update-keys/, or, on Alpine
 # and Nura, in /etc/apk/keys/ (where abuild-keygen -i puts it). POSIX sh, BusyBox or GNU tools,
 # openssl, sha256sum, and dpkg-deb for .deb files.
 set -eu
 
+zip=
+if [ "${1:-}" = --zip ]; then
+    zip=1
+    shift
+fi
 if [ $# -lt 2 ]; then
-    echo "usage: scripts/make-update.sh KEY PACKAGE..." >&2 # text-check: not for people
+    echo "usage: scripts/make-update.sh [--zip] KEY PACKAGE..." >&2 # text-check: not for people
     exit 2
 fi
 key=$1
@@ -105,7 +111,15 @@ fi
 } > "$work/update.toml"
 openssl dgst -sha256 -sign "$key" -out "$work/update.toml.sig" "$work/update.toml"
 
-out="koreink-update-$version-$arch.tar"
-# shellcheck disable=SC2086 # file names are plain words, checked above
-tar -C "$work" -cf "$out" update.toml update.toml.sig $packages
+if [ -n "$zip" ]; then
+    out="koreink-update-$version-$arch.zip"
+    here=$(pwd)
+    rm -f "$out"
+    # shellcheck disable=SC2086 # file names are plain words, checked above
+    (cd "$work" && zip -q -X "$here/$out" update.toml update.toml.sig $packages)
+else
+    out="koreink-update-$version-$arch.tar"
+    # shellcheck disable=SC2086 # file names are plain words, checked above
+    tar -C "$work" -cf "$out" update.toml update.toml.sig $packages
+fi
 echo "$out"

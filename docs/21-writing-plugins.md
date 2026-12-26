@@ -259,6 +259,41 @@ same `id` again replaces the older copy. Remove it on its page in Settings > Plu
 A distribution package installs the folder into `/usr/share/koreink/plugins/<id>` instead. A plugin the person
 installed with the same `id` is used in its place. `KOREINK_PLUGIN_DIR` adds a folder before both, for development.
 
+## Publishing plugins in a list
+
+To let people download plugins, put the archives on a web server beside a `plugins.json` (D86). People add its
+address in **Settings > Plugins > Plugin Sources > Add a Source**; Kore Ink has no source built in. Each plugin then
+has **Get**, which downloads it, checks it, and shows the same Install page as a file.
+
+```json
+{
+  "koreink-plugins": 1,
+  "name": { "en": "Harbor Plugins", "he": "תוספי הנמל" },
+  "plugins": [
+    {
+      "id": "org.example.tide-tables",
+      "name": { "en": "Tide Tables", "he": "לוחות גאות" },
+      "version": "1.0",
+      "description": "High and low tide times for harbors near you.",
+      "file": "tide-tables-1.0.tar.xz",
+      "size": 1840,
+      "sha256": "…64 hex digits…"
+    }
+  ]
+}
+```
+
+- `koreink-plugins` is the list's version, 1. Anything else is not read as a list.
+- `name` and `description` are a text, or a table of texts by language with `en` as the fallback.
+- `file` is relative to the list's address, or a whole address. The list and the files must be `https`, or plain
+  `http` on the device or the local network (`localhost`, private addresses and `.local` names).
+- `size` and `sha256` must match the file exactly; a download that does not is thrown away. An entry without them, or
+  larger than 64 MB, is left out of the list.
+- The archive's own `plugin.toml` decides what is installed. A list can say anything about a plugin, so the Install
+  page shows what the archive says, as for a file.
+
+`sha256sum tide-tables-1.0.tar.xz` and `stat -c %s tide-tables-1.0.tar.xz` give the two values.
+
 ## What this version shows
 
 Version 1 of Kore Ink speaks all of protocol 1 (D52), and Settings > Plugins installs any plugin (D84). The pages that

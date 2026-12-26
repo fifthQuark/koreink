@@ -241,6 +241,13 @@ impl Shell {
         shell.home.settings().on_look_changed(Rc::new(move || {
             if let Some(s) = weak.upgrade() {
                 s.restyle();
+                // Every line on the screen moves with a new font or size, and a partial
+                // refresh left a trace of the old page on the Boox; one full refresh clears
+                // it, as for dark mode (D87).
+                let text = s.text.clone();
+                glib::timeout_add_local_once(CLOSED, move || {
+                    send(&text, &control::command("refresh"));
+                });
             }
         }));
         // Settings > Dark mode is the same switch as the quick settings tile.
