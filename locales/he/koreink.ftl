@@ -295,6 +295,7 @@ opds-error-other = משהו השתבש בקטלוג.
 shell-catalog-search = חיפוש בכל המקורות
 shell-catalog-sources = מקורות
 shell-catalog-add-source = הוספת מקור
+shell-catalog-hold-hint = כדי לערוך או להסיר מקור, יש ללחוץ עליו לחיצה ארוכה.
 shell-catalog-kind-opds = קטלוג OPDS
 shell-catalog-none = עדיין אין קטלוגים. אפשר להוסיף אחד כדי להשיג ספרים.
 shell-catalog-wait = רגע…
@@ -588,6 +589,9 @@ shell-setup-free-books = ספרים חינם
 shell-setup-free-books-note = נחלת הכלל, בלי חשבון
 shell-setup-own-server = השרת שלי
 shell-setup-own-server-note = כתובת OPDS
+shell-setup-own-title = הוספת השרת שלך
+shell-setup-own-words = יש להקליד את הכתובת של קטלוג ה־OPDS שלך, ואת שם המשתמש והסיסמה אם יש לו.
+shell-setup-own-added = השרת שלך נוסף. אפשר למצוא אותו בקטלוג.
 shell-setup-comfort-title = שיהיה נוח
 shell-setup-comfort-words = כך ייראו הספרים שלך.
 shell-setup-sample = השעון שמעל משרד הנמל פיגר כבר אחת עשרה שנים, ואיש בעיירה לא הסכים לשמוע על תיקונו. סירות יצאו לפיו. ילדים נקראו הביתה לפיו. כשמנהלת הנמל החדשה עלתה במדרגות ובידה מפתח, כל הרציף יצא לראות.
@@ -971,6 +975,29 @@ shell-plugins-warning = תוסף הוא תוכנה. כדאי להתקין רק �
 shell-plugins-install-button = התקנה
 shell-plugins-installed-now = { $name } הותקן.
 shell-plugins-adds = מה הוא מוסיף
+shell-plugins-sources = מקורות תוספים
+shell-plugins-sources-count = { $count ->
+    [0] אין
+    [one] מקור אחד
+   *[other] { $count } מקורות
+}
+shell-plugins-sources-none = עדיין אין מקורות תוספים.
+shell-plugins-sources-about = מקור תוספים הוא כתובת אינטרנט של רשימת תוספים להורדה. ב־Kore Ink אין מקור מובנה: כדאי להוסיף רק מקורות שסומכים עליהם.
+shell-plugins-source-add = הוספת מקור
+shell-plugins-source-address = כתובת הרשימה
+shell-plugins-source-add-about = הכתובת של קובץ plugins.json, שמתחילה ב־https://‎. כתובות ברשת שלך יכולות להתחיל ב־http://‎.
+shell-plugins-source-add-button = הוספה
+shell-plugins-source-reading = קורא את הרשימה…
+shell-plugins-source-bad-address = יש להקליד כתובת שמתחילה ב־https://‎, או ב־http://‎ ברשת שלך.
+shell-plugins-source-offline = לא ניתן להגיע למקור. כדאי לבדוק את ה־Wi-Fi ואת הכתובת.
+shell-plugins-source-not-a-list = אין רשימת תוספים בכתובת הזו.
+shell-plugins-source-not-the-file = ההורדה אינה הקובץ שהרשימה מתארת, ולכן לא נעשה בה שימוש.
+shell-plugins-source-empty = אין תוספים ברשימה הזו.
+shell-plugins-source-remove = הסרת המקור הזה
+shell-plugins-name-version = { $name } { $version }
+shell-plugins-get-button = הורדה
+shell-plugins-again-button = הורדה מחדש
+shell-plugins-downloading = מוריד…
 shell-plugins-adds-books = מקור של ספרים
 shell-plugins-adds-search = חיפוש במקור הזה
 shell-plugins-adds-opens = פתיחת קבצים מהסוגים האלה: { $types }

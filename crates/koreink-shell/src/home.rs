@@ -138,7 +138,7 @@ impl Home {
             let setup = Setup::new(
                 home.text.clone(),
                 Rc::clone(&home.settings),
-                home.catalog.available(),
+                home.catalog.available().then(|| Rc::clone(&home.catalog)),
             );
             let weak = Rc::downgrade(&home);
             setup.on_finished(Rc::new(move |done| {
@@ -148,7 +148,11 @@ impl Home {
                     if done.free_books {
                         home.catalog.add_sources(&crate::setup::FREE_BOOKS);
                     }
-                    if done.own_server {
+                    // The own server was added in first start, or, if that step was
+                    // skipped, Add Source opens now.
+                    let added = home.catalog.added_in_setup();
+                    home.catalog.setup_over();
+                    if done.own_server && !added {
                         home.tab.set(Tab::Catalog);
                         home.catalog.open_add();
                     }

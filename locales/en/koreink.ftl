@@ -716,6 +716,8 @@ shell-catalog-search = Search every source
 shell-catalog-sources = Sources
 # Catalog tab: button that opens the page for adding a source.
 shell-catalog-add-source = Add Source
+# Under the list of sources: holding a source shows what can be done with it (D86).
+shell-catalog-hold-hint = Press and hold a source to edit or remove it.
 # Catalog tab: the second line of a source in the list.
 shell-catalog-kind-opds = OPDS Catalog
 # Catalog tab: shown when no source was added yet.
@@ -1457,6 +1459,12 @@ shell-setup-free-books-note = Public domain, no account
 shell-setup-own-server = My Own Server
 # Step: catalogs, under My own server.
 shell-setup-own-server-note = OPDS address
+# Setup step: adding the owner's own OPDS server, title (D86).
+shell-setup-own-title = Add Your Server
+# Setup step: adding the owner's own server, under the title.
+shell-setup-own-words = Type your OPDS catalog's address, and its user name and password if it has them.
+# Setup step: once the owner's server was added.
+shell-setup-own-added = Your server was added. You'll find it in Catalog.
 # Step: reading comfort, title.
 shell-setup-comfort-title = Make It Comfortable
 # Step: reading comfort, under the title.
@@ -2025,6 +2033,48 @@ shell-plugins-install-button = Install
 shell-plugins-installed-now = { $name } is installed.
 # Heading of the list of what a plugin adds.
 shell-plugins-adds = What It Adds
+# Settings > Plugins: the row that opens the plugin sources (D86).
+shell-plugins-sources = Plugin Sources
+# Value on that row. { $count } is how many sources.
+shell-plugins-sources-count = { $count ->
+    [0] None
+    [one] 1 source
+   *[other] { $count } sources
+}
+# Plugin Sources page, when there are none.
+shell-plugins-sources-none = No plugin sources yet.
+# Plugin Sources page: under the list.
+shell-plugins-sources-about = A plugin source is a web address of a list of plugins to download. Kore Ink has none built in: add the ones you trust.
+# Button: add a plugin source; also the page's title.
+shell-plugins-source-add = Add a Source
+# Field: the address of a plugin source.
+shell-plugins-source-address = Address of the List
+# Add a Source page: under the field.
+shell-plugins-source-add-about = The address of a plugins.json file, starting with https://. Addresses on your own network may start with http://.
+# Button on the Add a Source page.
+shell-plugins-source-add-button = Add
+# While a source's list is read.
+shell-plugins-source-reading = Reading the list…
+# The address typed cannot be used.
+shell-plugins-source-bad-address = Type an address starting with https://, or http:// on your own network.
+# The source could not be reached.
+shell-plugins-source-offline = Could not reach the source. Check Wi-Fi and the address.
+# The source answered with something that is not a list of plugins.
+shell-plugins-source-not-a-list = There is no list of plugins at that address.
+# A download is not the file the list describes.
+shell-plugins-source-not-the-file = The download is not the file the list describes, so it was not used.
+# A source's list has no plugins.
+shell-plugins-source-empty = This list has no plugins.
+# Button: remove a plugin source.
+shell-plugins-source-remove = Remove This Source
+# A listed plugin: its name and version.
+shell-plugins-name-version = { $name } { $version }
+# Button: download a listed plugin and show it before installing.
+shell-plugins-get-button = Get
+# Button: download a listed plugin that is installed already, to install it again.
+shell-plugins-again-button = Get Again
+# On a listed plugin's button while it downloads.
+shell-plugins-downloading = Downloading…
 # What a plugin adds: a source of books.
 shell-plugins-adds-books = A source of books
 # What a plugin adds: searching its source.
