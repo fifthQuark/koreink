@@ -58,6 +58,49 @@ impl Picture {
     }
 }
 
+/// How the cover fills the sleep screen (Settings > Sleep screen, D84).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CoverFit {
+    /// Fills the whole screen; the edges of a cover of another shape are cut off.
+    #[default]
+    Crop,
+    /// The whole cover, as large as fits, with the page around it.
+    Fit,
+    /// Fills the whole screen, stretched to its shape.
+    Stretch,
+    /// The cover's own size, or smaller if it is larger than the screen.
+    Original,
+}
+
+impl CoverFit {
+    /// Every choice, in the order offered.
+    pub const ALL: [CoverFit; 4] = [
+        CoverFit::Crop,
+        CoverFit::Fit,
+        CoverFit::Stretch,
+        CoverFit::Original,
+    ];
+
+    fn word(self) -> &'static str {
+        match self {
+            CoverFit::Crop => "crop",
+            CoverFit::Fit => "fit",
+            CoverFit::Stretch => "stretch",
+            CoverFit::Original => "original",
+        }
+    }
+
+    /// How GTK draws it.
+    pub fn content_fit(self) -> gtk4::ContentFit {
+        match self {
+            CoverFit::Crop => gtk4::ContentFit::Cover,
+            CoverFit::Fit => gtk4::ContentFit::Contain,
+            CoverFit::Stretch => gtk4::ContentFit::Fill,
+            CoverFit::Original => gtk4::ContentFit::ScaleDown,
+        }
+    }
+}
+
 /// Minutes offered for Sleep after; 0 is Never.
 pub const SLEEP_AFTER: [u32; 6] = [5, 10, 15, 30, 60, 0];
 
@@ -72,6 +115,8 @@ pub struct SleepSettings {
     pub cover_wakes: bool,
     /// The sleep picture.
     pub picture: Picture,
+    /// How the cover fills the screen.
+    pub fit: CoverFit,
     /// Extra information on the sleep picture.
     pub extra: bool,
     /// The book's title.
@@ -97,6 +142,7 @@ impl Default for SleepSettings {
             cover_sleeps: true,
             cover_wakes: true,
             picture: Picture::Cover,
+            fit: CoverFit::Crop,
             extra: true,
             title: true,
             how_to_wake: true,
@@ -124,6 +170,9 @@ impl SleepSettings {
             picture: text_value(path, "sleep_picture")
                 .and_then(|w| Picture::ALL.into_iter().find(|p| p.word() == w))
                 .unwrap_or(d.picture),
+            fit: text_value(path, "sleep_cover_fit")
+                .and_then(|w| CoverFit::ALL.into_iter().find(|f| f.word() == w))
+                .unwrap_or(d.fit),
             extra: flag_or(path, "sleep_extra", d.extra),
             title: flag_or(path, "sleep_title", d.title),
             how_to_wake: flag_or(path, "sleep_how_to_wake", d.how_to_wake),
@@ -150,6 +199,7 @@ impl SleepSettings {
         save_flag(path, "cover_sleeps", self.cover_sleeps)?;
         save_flag(path, "cover_wakes", self.cover_wakes)?;
         save_text_value(path, "sleep_picture", self.picture.word())?;
+        save_text_value(path, "sleep_cover_fit", self.fit.word())?;
         save_flag(path, "sleep_extra", self.extra)?;
         save_flag(path, "sleep_title", self.title)?;
         save_flag(path, "sleep_how_to_wake", self.how_to_wake)?;
@@ -521,7 +571,7 @@ pub fn picture(
         match pic {
             Some(t) => {
                 let p = gtk4::Picture::for_paintable(&t);
-                p.set_content_fit(gtk4::ContentFit::Cover);
+                p.set_content_fit(s.fit.content_fit());
                 p.set_hexpand(true);
                 p.set_vexpand(true);
                 back.append(&p);
@@ -734,6 +784,7 @@ mod tests {
             after: 30,
             cover_sleeps: false,
             picture: Picture::Page,
+            fit: CoverFit::Stretch,
             battery: true,
             ..SleepSettings::default()
         };

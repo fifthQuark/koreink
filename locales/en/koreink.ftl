@@ -1158,6 +1158,16 @@ shell-sleep-picture-page = The Page I Was On
 shell-sleep-picture-page-note = Anyone nearby can read it.
 # Sleep screen: a white screen.
 shell-sleep-picture-blank = Blank
+# Words above the choice of how the book's cover fills the sleep screen.
+shell-sleep-fit = Cover on the Screen
+# Choice: the cover fills the screen; edges of a cover of another shape are cut off.
+shell-sleep-fit-crop = Fill, Cut Edges
+# Choice: the whole cover, as large as fits, with the page around it.
+shell-sleep-fit-fit = Whole Cover
+# Choice: the cover fills the screen, stretched to its shape.
+shell-sleep-fit-stretch = Stretch
+# Choice: the cover's own size, or smaller if it is larger than the screen.
+shell-sleep-fit-original = Own Size
 # Sleep screen: switch for the box of information on the picture.
 shell-sleep-extra = Extra Information
 # Sleep screen: show the book's title.

@@ -8,7 +8,7 @@ use gtk4::prelude::*;
 use koreink_text::tr;
 
 use super::{Screen, SettingsTab};
-use crate::sleep::{Picture, SLEEP_AFTER, SleepSettings, Why};
+use crate::sleep::{CoverFit, Picture, SLEEP_AFTER, SleepSettings, Why};
 use crate::ui::{Choice, Group, Ui};
 
 impl SettingsTab {
@@ -338,6 +338,34 @@ impl SettingsTab {
             }
         }
         let mut parts = vec![top.upcast()];
+        // How the cover fills the screen, for the choices that show it (D84).
+        if s.picture.shows_cover() {
+            let names: Vec<String> = CoverFit::ALL
+                .iter()
+                .map(|f| match f {
+                    CoverFit::Crop => tr!(t, "shell-sleep-fit-crop"),
+                    CoverFit::Fit => tr!(t, "shell-sleep-fit-fit"),
+                    CoverFit::Stretch => tr!(t, "shell-sleep-fit-stretch"),
+                    CoverFit::Original => tr!(t, "shell-sleep-fit-original"),
+                })
+                .collect();
+            let at = CoverFit::ALL.iter().position(|f| *f == s.fit).unwrap_or(0);
+            let me = Rc::clone(self);
+            let pick = self.pick_one(
+                ui,
+                &names,
+                at,
+                self.width.get(),
+                Rc::new(move |i| {
+                    let fit = CoverFit::ALL.get(i).copied().unwrap_or_default();
+                    me.change_sleep(|s| s.fit = fit);
+                }),
+            );
+            let col = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
+            col.append(&self.para(ui, &tr!(t, "shell-sleep-fit")));
+            col.append(&pick);
+            parts.push(col.upcast());
+        }
         if s.picture != Picture::CoverAlone {
             parts.push(
                 ui.list(vec![Group {
