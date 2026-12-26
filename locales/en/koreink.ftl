@@ -1242,10 +1242,6 @@ shell-fonts-uses-own = Uses its own setting
 shell-fonts-not-installed = { $wanted } is not installed on this device, so { $used } is used.
 # Title of the list of fonts for Kore Ink.
 shell-fonts-ui-title = Font for Kore Ink
-# Font list for Kore Ink: a sample line in the chosen font, using tab names.
-shell-fonts-ui-sample = Books, Library, Settings
-# Font list for Kore Ink: letters and digits that some fonts make look alike. Keep as it is unless your script has its own lookalikes.
-shell-fonts-ui-letters = 0O 1lI 5S 8B
 # Title of the list of fonts for books and articles.
 shell-fonts-book-title = Font for Books and Articles
 # Note beside Atkinson Hyperlegible.

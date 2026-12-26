@@ -281,32 +281,22 @@ impl SettingsTab {
             Which::Books => now.book_font.clone(),
         };
 
-        // How the chosen font looks, with room inside its box (D88).
-        let gap = ui.tokens.gap as i32;
-        let sample = gtk4::Box::new(gtk4::Orientation::Vertical, gap);
-        sample.set_margin_top(gap * 2);
-        sample.set_margin_bottom(gap * 2);
-        sample.set_margin_start(gap * 2);
-        sample.set_margin_end(gap * 2);
-        match which {
-            Which::Ui => {
-                let a = ui.text_label(&tr!(t, "shell-fonts-ui-sample"));
-                a.add_css_class("ki-message-title");
-                let b = ui.text_label(&tr!(t, "shell-fonts-ui-letters"));
-                for l in [&a, &b] {
-                    let attrs = gtk4::pango::AttrList::new();
-                    attrs.insert(gtk4::pango::AttrString::new_family(&chosen));
-                    l.set_attributes(Some(&attrs));
-                    sample.append(l);
-                }
-            }
-            Which::Books => sample.append(&self.book_sample(ui, &now)),
+        // How a book font looks. The Kore Ink font list has no sample: each name is shown in
+        // its own font, which is enough, and the owner asked for the box to go (D88).
+        if which == Which::Books {
+            let gap = ui.tokens.gap as i32;
+            let sample = gtk4::Box::new(gtk4::Orientation::Vertical, gap);
+            sample.set_margin_top(gap * 2);
+            sample.set_margin_bottom(gap * 2);
+            sample.set_margin_start(gap * 2);
+            sample.set_margin_end(gap * 2);
+            sample.append(&self.book_sample(ui, &now));
+            ui.decorative(&sample);
+            page.append(&ui.list(vec![Group {
+                heading: None,
+                rows: vec![sample.upcast()],
+            }]));
         }
-        ui.decorative(&sample);
-        page.append(&ui.list(vec![Group {
-            heading: None,
-            rows: vec![sample.upcast()],
-        }]));
 
         // The fonts, each in itself.
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
