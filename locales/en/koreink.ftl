@@ -1158,6 +1158,26 @@ shell-sleep-picture-page = The Page I Was On
 shell-sleep-picture-page-note = Anyone nearby can read it.
 # Sleep screen: a white screen.
 shell-sleep-picture-blank = Blank
+# Sleep screen: a picture of the owner's own, chosen from a file (D85).
+shell-sleep-picture-photo = A Picture of My Own
+# Under that choice, when no picture has been chosen yet.
+shell-sleep-photo-none = No picture chosen yet.
+# Title of the page for choosing the picture file.
+shell-sleep-photo-choose = Choose a Picture
+# Button under the choices, to choose another picture file.
+shell-sleep-photo-change = Choose Another Picture
+# In the file chooser, when a folder holds no picture files.
+shell-sleep-photo-none-here = No pictures in this folder.
+# When a chosen file cannot be used. { $reason } is the system's own words.
+shell-sleep-photo-cannot = That picture could not be used: { $reason }
+# Words above the choice of how the owner's picture fills the sleep screen.
+shell-sleep-fit-photo = Picture on the Screen
+# Choice, for the owner's picture: the whole picture, as large as fits.
+shell-sleep-fit-fit-photo = Whole Picture
+# In the log only: the book names no cover picture.
+shell-sleep-no-cover-found = the book names no cover picture
+# In the log only, when the sleep screen draws a cover because the picture cannot be shown.
+shell-sleep-no-cover-log = No cover picture for { $title } on the sleep screen: { $reason }
 # Words above the choice of how the book's cover fills the sleep screen.
 shell-sleep-fit = Cover on the Screen
 # Choice: the cover fills the screen; edges of a cover of another shape are cut off.
@@ -1419,6 +1439,12 @@ shell-setup-language-words = You can change everything here later in Settings.
 shell-setup-wifi-title = Connect to Wi-Fi
 # Step: Wi-Fi, the button shown while Wi-Fi is off.
 shell-setup-wifi-on = Turn On Wi-Fi
+# Step: sync, title (D85).
+shell-setup-sync-title = Sync Your Reading
+# Step: sync, under the title.
+shell-setup-sync-words = Sign in to your own KOReader Sync or CrossPoint Sync server to keep your place, bookmarks, and highlights the same on every device. You can also do this later in Settings > Accounts.
+# Step: sync, once signed in. { $user } is the user name, { $server } the server's address without https://.
+shell-setup-sync-signed-in = Signed in as { $user } at { $server }.
 # Step: catalogs, title.
 shell-setup-catalogs-title = Where do your books come from?
 # Step: catalogs, under the title.

@@ -221,6 +221,8 @@ pub enum PickFor {
     Update,
     /// A plugin package (D84).
     Plugin,
+    /// The owner's own sleep picture (D85).
+    Photo,
 }
 
 /// A language offered on the Language page: its tag and its name in itself.
@@ -996,6 +998,7 @@ impl SettingsTab {
             PickFor::Folder => tr!(t, "shell-settings-folder-add"),
             PickFor::Update => tr!(t, "shell-update-choose"),
             PickFor::Plugin => tr!(t, "shell-plugins-choose"),
+            PickFor::Photo => tr!(t, "shell-sleep-photo-choose"),
         };
         page.append(&self.title_row(ui, &title));
         let (places, here): (Vec<(String, PathBuf)>, Option<PathBuf>) = match dir {
@@ -1050,6 +1053,7 @@ impl SettingsTab {
         let files: Vec<PathBuf> = match (&here, purpose) {
             (Some(h), PickFor::Update) => update_files(h),
             (Some(h), PickFor::Plugin) => plugins_page::plugin_files(h),
+            (Some(h), PickFor::Photo) => sleep_page::picture_files(h),
             _ => Vec::new(),
         };
         let mut items: Vec<(String, PathBuf, bool)> =
@@ -1074,6 +1078,8 @@ impl SettingsTab {
                 b.connect_clicked(move |_| {
                     if purpose == PickFor::Plugin {
                         me.plugin_chosen(p.clone());
+                    } else if purpose == PickFor::Photo {
+                        me.photo_chosen(&p);
                     } else {
                         me.update_chosen(p.clone());
                     }
@@ -1086,6 +1092,8 @@ impl SettingsTab {
                 tr!(t, "shell-update-none-here")
             } else if purpose == PickFor::Plugin {
                 tr!(t, "shell-plugins-none-here")
+            } else if purpose == PickFor::Photo {
+                tr!(t, "shell-sleep-photo-none-here")
             } else {
                 tr!(t, "shell-settings-folder-none-inside")
             };
