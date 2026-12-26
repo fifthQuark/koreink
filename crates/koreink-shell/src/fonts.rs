@@ -195,16 +195,17 @@ impl Everything {
 }
 
 /// How large covers are in the Library's grid (Settings > Library Covers). Medium by default.
-/// All three were made smaller after the owner found the default too large on the Boox (D86):
-/// on its 7-inch screen Medium fits three rows of six.
+/// All three were made smaller after the owner found the default too large on the Boox (D86,
+/// D87): on its 7-inch screen Medium puts seven covers in a row, about a quarter of the width
+/// they had when a short row was spread across the page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CoverSize {
-    /// About 13 mm wide.
+    /// About 10 mm wide.
     Small,
-    /// About 16 mm wide.
+    /// About 13 mm wide.
     #[default]
     Medium,
-    /// About 21 mm wide.
+    /// About 19 mm wide.
     Large,
 }
 
@@ -215,9 +216,9 @@ impl CoverSize {
     /// Width of a cover in millimetres.
     pub fn mm(self) -> f64 {
         match self {
-            CoverSize::Small => 13.0,
-            CoverSize::Medium => 16.0,
-            CoverSize::Large => 21.0,
+            CoverSize::Small => 10.0,
+            CoverSize::Medium => 13.0,
+            CoverSize::Large => 19.0,
         }
     }
 

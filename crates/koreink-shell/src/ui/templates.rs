@@ -137,9 +137,18 @@ impl Ui {
         g.set_column_homogeneous(true);
         g.set_valign(gtk4::Align::Start);
         let (columns, _) = self.grid_cell_with(width, cover);
+        let n = tiles.len();
         for (i, t) in tiles.into_iter().enumerate() {
             let i = i32::try_from(i).unwrap_or(i32::MAX);
             g.attach(&t, i % columns, i / columns, 1, 1);
+        }
+        // A short first row keeps its covers' size and starts at the reading side: the empty
+        // places are filled, so the columns do not spread a few covers across the page (D87).
+        let n = i32::try_from(n).unwrap_or(i32::MAX);
+        for i in n..columns {
+            let empty = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            empty.set_hexpand(true);
+            g.attach(&empty, i, 0, 1, 1);
         }
         g
     }
