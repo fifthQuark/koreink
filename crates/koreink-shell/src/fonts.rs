@@ -194,16 +194,17 @@ impl Everything {
     }
 }
 
-/// How large covers are in the Library's grid (Settings > Library Covers). Medium by default:
-/// Large is the size of the Books tab's covers, which shows few books on a 7-inch screen (D80).
+/// How large covers are in the Library's grid (Settings > Library Covers). Medium by default.
+/// All three were made smaller after the owner found the default too large on the Boox (D86):
+/// on its 7-inch screen Medium fits three rows of six.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CoverSize {
-    /// About 16 mm wide.
+    /// About 13 mm wide.
     Small,
-    /// About 21 mm wide.
+    /// About 16 mm wide.
     #[default]
     Medium,
-    /// About 28 mm wide, as on the Books tab.
+    /// About 21 mm wide.
     Large,
 }
 
@@ -214,9 +215,9 @@ impl CoverSize {
     /// Width of a cover in millimetres.
     pub fn mm(self) -> f64 {
         match self {
-            CoverSize::Small => 16.0,
-            CoverSize::Medium => 21.0,
-            CoverSize::Large => 28.0,
+            CoverSize::Small => 13.0,
+            CoverSize::Medium => 16.0,
+            CoverSize::Large => 21.0,
         }
     }
 
