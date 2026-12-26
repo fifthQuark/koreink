@@ -1238,6 +1238,8 @@ shell-fonts-readers = Readers
 shell-fonts-uses-this = Uses this font
 # Fonts page: beside a reader that has its own font setting.
 shell-fonts-uses-own = Uses its own setting
+# Under a font list, when the chosen font is not on this device (D88). { $wanted } is that font, { $used } the one used instead.
+shell-fonts-not-installed = { $wanted } is not installed on this device, so { $used } is used.
 # Title of the list of fonts for Kore Ink.
 shell-fonts-ui-title = Font for Kore Ink
 # Font list for Kore Ink: a sample line in the chosen font, using tab names.

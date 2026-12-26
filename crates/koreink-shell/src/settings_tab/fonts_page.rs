@@ -261,8 +261,33 @@ impl SettingsTab {
         };
         page.append(&self.title_row(ui, &title));
 
-        // How the chosen font looks.
-        let sample = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
+        // The fonts on this device, and the one in use: the chosen font, or when it is not
+        // installed, the first offered font that is, which is what the page then shows (D88).
+        let families: Vec<String> = page
+            .pango_context()
+            .list_families()
+            .iter()
+            .map(|f| f.name().to_string())
+            .collect();
+        let shown = fonts::installed(&families, offered, &chosen);
+        let missing = !families.iter().any(|f| *f == chosen);
+        let chosen = if missing {
+            shown.first().cloned().unwrap_or(chosen)
+        } else {
+            chosen
+        };
+        let wanted = match which {
+            Which::Ui => now.ui_font.clone(),
+            Which::Books => now.book_font.clone(),
+        };
+
+        // How the chosen font looks, with room inside its box (D88).
+        let gap = ui.tokens.gap as i32;
+        let sample = gtk4::Box::new(gtk4::Orientation::Vertical, gap);
+        sample.set_margin_top(gap * 2);
+        sample.set_margin_bottom(gap * 2);
+        sample.set_margin_start(gap * 2);
+        sample.set_margin_end(gap * 2);
         match which {
             Which::Ui => {
                 let a = ui.text_label(&tr!(t, "shell-fonts-ui-sample"));
@@ -284,13 +309,6 @@ impl SettingsTab {
         }]));
 
         // The fonts, each in itself.
-        let families: Vec<String> = page
-            .pango_context()
-            .list_families()
-            .iter()
-            .map(|f| f.name().to_string())
-            .collect();
-        let shown = fonts::installed(&families, offered, &chosen);
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
         let mut first: Option<gtk4::CheckButton> = None;
@@ -328,6 +346,17 @@ impl SettingsTab {
             panel.append(&b);
         }
         page.append(&panel);
+        if missing && wanted != chosen {
+            page.append(&self.para(
+                ui,
+                &tr!(
+                    t,
+                    "shell-fonts-not-installed",
+                    wanted = wanted.clone(),
+                    used = chosen.clone()
+                ),
+            ));
+        }
 
         let bold = match which {
             Which::Ui => self.bold_row(ui, &tr!(t, "shell-fonts-bold"), now.ui_bold, |f, on| {

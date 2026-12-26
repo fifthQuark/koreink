@@ -625,6 +625,7 @@ shell-fonts-offer = להציע את הגופן הזה לקוראים
 shell-fonts-readers = קוראים
 shell-fonts-uses-this = משתמש בגופן הזה
 shell-fonts-uses-own = משתמש בהגדרה משלו
+shell-fonts-not-installed = הגופן { $wanted } לא מותקן במכשיר הזה, ולכן נעשה שימוש בגופן { $used }.
 shell-fonts-ui-title = גופן ל־Kore Ink
 shell-fonts-ui-sample = ספרים, ספרייה, הגדרות
 shell-fonts-ui-letters = 0O 1lI 5S 8B
