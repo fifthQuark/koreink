@@ -86,7 +86,7 @@ Sizes are physical, converted using the panel's real ppi, so 6 and 13 inch scree
 | Text weight | Regular and bold only |
 
 The person's text-size setting scales all text. Rows grow and pages hold fewer items. The grid picks
-its number of columns from the width: a cover is about 28 mm wide.
+its number of columns from the width: a cover is about 28 mm wide on Home, and in the Library as Settings > Library Covers says: about 13, 16 (the default) or 21 mm (D86).
 
 ## Icons
 

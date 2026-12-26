@@ -106,7 +106,7 @@ For typing on a slow screen. Optional, for each user, 4 to 8 digits. The passwor
 
 ## First start
 
-On a full image with no users, setup runs as a temporary account that is removed at the end. **Ten steps, each with Back, Next and Skip.** Choices apply at once, so the rest of setup is already in the right language.
+On a full image with no users, setup runs as a temporary account that is removed at the end. **Ten steps, each with Back, Next and Skip, and one more when My Own Server is on.** Choices apply at once, so the rest of setup is already in the right language.
 
 | # | Step | If skipped |
 |---|---|---|
@@ -117,6 +117,7 @@ On a full image with no users, setup runs as a temporary account that is removed
 | 5 | Wi-Fi | Offline |
 | 6 | Sync: sign in to the owner's own KOReader Sync or CrossPoint Sync server, as in Settings > Accounts (D85) | No sync |
 | 7 | Catalogs: free books, own server, cloud, feeds | None. Books by cable |
+| 7a | Add Your Server, only when My Own Server is on in step 7: the same form as Add Source in Catalog (D86) | Catalog opens Add Source after setup |
 | 8 | Turning pages: buttons and tap areas, with a test | Standard |
 | 9 | Reading comfort: text size, font, light or dark, light and warmth | Standard |
 | 10 | Tour | Goes to Home |

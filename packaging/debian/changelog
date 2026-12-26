@@ -1,3 +1,11 @@
+koreink (0.1.0+r8) unstable; urgency=medium
+
+  * Fifth round from the Boox (D86): Sleep screen settings in Hebrew match
+    English, an Add Your Server step in setup, how to edit a catalog
+    source, smaller Library covers, and plugin sources to download from.
+
+ -- Kore Ink <koreink@invalid>  Sat, 26 Dec 2026 16:30:00 +0000
+
 koreink (0.1.0+r7) unstable; urgency=medium
 
   * Fourth round from the Boox (D85): no address shown in Settings >
