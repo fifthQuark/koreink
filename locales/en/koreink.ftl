@@ -1314,7 +1314,7 @@ shell-settings-about-name = Kore Ink
 # Settings > About row, and the title of its page.
 shell-update-title = Update Kore Ink
 # Update page: the words before a file is chosen.
-shell-update-words = Kore Ink can install an update from a file on this device or a memory card. An update file's name starts with koreink-update and ends in .tar.
+shell-update-words = Kore Ink can install an update from a file on this device or a memory card. An update file's name starts with koreink-update and ends in .tar or .zip.
 # Update page: the button that opens the file picker, and the picker's title.
 shell-update-choose = Choose an Update File
 # Update page: the button that picks a different file.
