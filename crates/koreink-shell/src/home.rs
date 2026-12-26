@@ -148,14 +148,9 @@ impl Home {
                     if done.free_books {
                         home.catalog.add_sources(&crate::setup::FREE_BOOKS);
                     }
-                    // The own server was added in first start, or, if that step was
-                    // skipped, Add Source opens now.
-                    let added = home.catalog.added_in_setup();
+                    // The own server is added in its own step of first start; Catalog does
+                    // not open Add Source again after the tour (D87).
                     home.catalog.setup_over();
-                    if done.own_server && !added {
-                        home.tab.set(Tab::Catalog);
-                        home.catalog.open_add();
-                    }
                     glib_idle_draw(&home);
                 }
             }));

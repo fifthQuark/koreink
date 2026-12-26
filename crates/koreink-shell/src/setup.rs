@@ -57,8 +57,6 @@ impl Step {
 pub struct Done {
     /// Add the free catalogs.
     pub free_books: bool,
-    /// Open Catalog's Add source page.
-    pub own_server: bool,
 }
 
 /// The free catalogs offered at first start: Project Gutenberg (D61) and Wikisource (D83).
@@ -237,7 +235,6 @@ impl Setup {
         } else {
             Done {
                 free_books: self.free.get(),
-                own_server: self.own.get(),
             }
         };
         let f = self.finished.borrow().clone();
