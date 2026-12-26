@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# A small example plugin for docs/21-writing-plugins.md: a source with one folder of two short
+# articles, written in Python with no libraries outside its standard library.
+id = "org.example.tide-tables"
+name = "Tide Tables"
+name_translations = { he = "לוחות גאות" }
+description = "Two short example articles, to show how a plugin works."
+protocol = 1
+exec = "./tide-tables.py"
+abilities = ["list", "search", "content"]
+network = []
+index = "full"

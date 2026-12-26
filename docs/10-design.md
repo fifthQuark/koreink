@@ -107,6 +107,7 @@ design). Do not draw, trace, edit or generate icons. If an idea has no icon in t
 | Airplane | `airplane` | Back, forward | `caret-left`, `caret-right` |
 | Front light, warmth | `sun`, `sun-horizon` | Clean, rotate | `broom`, `device-rotate` |
 | Power | `power` | Show and hide a password | `eye`, `eye-slash` |
+| Sync | `arrows-clockwise` | | |
 | Color, dark, fast | `palette`, `circle-half`, `lightning` | Sleep, screen | `moon`, `device-tablet` |
 | Status | `book`, `book-open`, `pause-circle`, `check-circle`, `x-circle` | Close, add, less | `x`, `plus`, `minus` |
 | Home tabs when names do not fit | `book-open`, `books`, `globe`, `squares-four` | Open and close quick settings, check | `caret-down`, `caret-up`, `check` |
@@ -266,8 +267,9 @@ From top to bottom:
    shaded with one real gray level of the panel, with a bold name and the word On. Off is unshaded, with the
    word Off. Tiles for missing hardware are left out. Airplane mode turns Wi-Fi and Bluetooth off.
 2. **Actions**, without a box so they do not look like tiles: Clean, Rotate, Sleep, Screen, which opens the Screen panel,
-   and Power, which shows Restart and Turn Off to choose from, so a stray tap does nothing (D83). Power shows only
-   where logind lets the session restart or turn off.
+   Sync, which syncs now and says how it ended, shown while signed in with sync on (D84), and Power, which shows
+   Restart and Turn Off to choose from, so a stray tap does nothing (D83). Power shows only where logind lets the
+   session restart or turn off.
 3. **Sliders** at the bottom, near the thumb: Front light and Warmth.
 
 ## Screen panel
@@ -279,6 +281,8 @@ color panels. Terms and effects are in `docs/02` and `docs/03`.
 ## Sleep screen settings
 
 - **Picture:** book cover, my picture, the page I was on, or blank. A small preview shows the result.
+- **Cover on the screen:** for the cover, how it fills the screen: **Fill, Cut Edges** (the default), **Whole Cover**,
+  **Stretch** or **Own Size** (D84).
 - **My picture:** chosen from a folder, with "New picture each time" as an option. Pictures are scaled to fill the
   screen and mapped with error diffusion, since they are drawn once.
 - **Extra information:** one switch, then book title, how to wake, battery, and when it went to sleep. There is no

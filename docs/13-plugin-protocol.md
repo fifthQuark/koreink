@@ -1,5 +1,8 @@
 # 13 Plugin protocol 1
 
+The design and its reasons. To write a plugin, start with `docs/21`, which gives every message as Kore Ink
+sends and reads it, and a working example.
+
 The interface is built from a few general ideas, so new kinds of plugin fit without changes to Kore Ink.
 **Nothing in it may be specific to one service.** A new need is first checked against the table at the
 end. The protocol is extended only if no combination of existing abilities covers it.

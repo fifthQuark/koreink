@@ -83,7 +83,7 @@ Rows for hardware that is missing are hidden, as always. A setting outside this 
 4. **People:** users, PIN, permission dialog, Reading mode as part of each user, the whole first start and tour, ready-made images.
 5. **Apps:** Get apps, Just me or Everyone, app details and looks, battery use by app.
 6. **Library:** edit details, several books at once, the Reading stats page.
-7. **Plugins:** the rest of the protocol, Plugins page, feeds, WebDAV and Dropbox, home pages from plugins, Anki with the open book.
+7. **Plugins:** the rest of the protocol, Plugins page, feeds, WebDAV and Dropbox, home pages from plugins, Anki with the open book. Settings > Plugins, with installing from a file, came early, at the owner's request (D84).
 8. **Making it yours:** other themes and own themes, changing gestures, editing keyboard layouts, top bar choices.
 9. **Reader, second part:** the "Second version" column, as chosen with the owner, and sharing notes with KOReader.
 10. **Pen:** test and calibration pages, and Rnote compared with Xournal++.

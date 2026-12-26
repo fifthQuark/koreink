@@ -1,3 +1,11 @@
+koreink (0.1.0+r5) unstable; urgency=medium
+
+  * Third round from the Boox (D84): sync with your own server, by itself
+    and before sleep, Sync in quick settings, the sleep cover's fit,
+    Settings > Plugins with installing from a file, and plugin docs.
+
+ -- Kore Ink <koreink@invalid>  Sat, 26 Dec 2026 13:00:00 +0000
+
 koreink (0.1.0+r4) unstable; urgency=medium
 
   * Second round of fixes from the Boox (D83).

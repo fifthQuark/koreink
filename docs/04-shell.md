@@ -171,6 +171,7 @@ Translate codes before they reach the keyboard layout, and only for the device t
   (the compositor reports `cleaning`), then a moment for the panel (D83).
 - When the device wakes while asleep under the closed cover (a wake the person did not make), it waits a moment for
   the cover to open, and otherwise sleeps again with the picture still shown (D83).
+- With Sync Before Sleep on (Settings > Accounts), it also waits for a sync pass, up to 30 seconds (D84).
 - Ignore changes shorter than half a second. A magnetic cover folded behind the device must not count as closed: check on real hardware, and offer the switch as the way out.
 
 **Low battery.** The person decides when to be told: On or Off, First at (20%) and Again at (10%), in steps of 5. Again is always lower than First.
@@ -178,6 +179,15 @@ Translate codes before they reach the keyboard layout, and only for the device t
 - Levels come from UPower. Each notice appears once until the device has been charged.
 - The notice covers the bottom of the page, never the whole page, and waits for a page turn if someone is reading. Buttons: Change this, Keep reading.
 - **At 3% it saves the place and turns off**, with the sleep picture and "Charge to continue". This cannot be switched off, because losing power while writing can damage files. While asleep, check the level when the device wakes by itself, if the hardware allows.
+
+## Sync
+
+Reading places, notes and reading statistics sync with **the person's own server**, one that speaks KOReader Sync or
+CrossPoint Sync; Kore Ink names no server of its own or of another project (D84). Settings > Accounts signs in and
+chooses what to sync, how often it syncs by itself (never, every 15, 30 or 60 minutes), and whether it syncs before
+the device sleeps. Sync in quick settings runs it now. One pass runs at a time (`sync_run.rs`), through
+`koreink-sync`, over KOReader `.sdr` folders. Kore Ink Reader keeps the open book's place in step too, with the same
+two settings.
 
 ## System updates
 
