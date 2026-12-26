@@ -270,7 +270,7 @@ impl SettingsTab {
             .map(|f| f.name().to_string())
             .collect();
         let shown = fonts::installed(&families, offered, &chosen);
-        let missing = !families.iter().any(|f| *f == chosen);
+        let missing = !families.contains(&chosen);
         let chosen = if missing {
             shown.first().cloned().unwrap_or(chosen)
         } else {
