@@ -870,3 +870,53 @@ shell-recents-more = { $count ->
 }
 shell-recents-open = מעבר אל { $name }
 shell-recents-close-app = סגירת { $name }
+
+shell-accounts-title = חשבונות
+shell-accounts-not-signed-in = לא מחובר
+shell-accounts-about = התחברות לחשבון CrossPoint Sync או KOReader Sync כדי לסנכרן מקומות קריאה, סימניות, הדגשות וסטטיסטיקת קריאה באמצעות תיקיות ‎.sdr של KOReader.
+shell-accounts-crosspoint = CrossPoint Sync
+shell-accounts-koreader = KOReader Sync
+shell-accounts-own = שרת פרטי
+shell-accounts-server-address = כתובת השרת
+shell-accounts-user = שם משתמש
+shell-accounts-password = סיסמה
+shell-accounts-create = יצירת חשבון
+shell-accounts-sign-in = התחברות
+shell-accounts-sign-out = התנתקות
+shell-accounts-sign-out-title = להתנתק מ־{ $user }?
+shell-accounts-sign-out-words = הספרים, ההדגשות וההערות נשארים במכשיר הזה. הסנכרון ייעצר עד שתתחברו שוב.
+shell-accounts-signed-out = התנתקת.
+shell-accounts-signed-in = התחברת. הסנכרון פועל עכשיו.
+shell-accounts-checking = בודק את החשבון…
+shell-accounts-fill-in = יש להזין שם משתמש וסיסמה תקינים.
+shell-accounts-bad-server = יש להזין כתובת שרת שמתחילה ב־https:// או ב־http://.
+shell-accounts-group = חשבון
+shell-accounts-sync = סנכרון
+shell-accounts-server = שרת
+shell-accounts-syncs = מה מסונכרן
+shell-accounts-kind-full = מיקום, הדגשות וסטטיסטיקה
+shell-accounts-kind-place = מיקום בלבד
+shell-accounts-last-sync = סנכרון אחרון
+shell-accounts-never = אף פעם
+shell-accounts-what-heading = מה לסנכרן
+shell-accounts-highlights = הדגשות וסימניות
+shell-accounts-stats = סטטיסטיקת קריאה
+shell-accounts-share-sdr = שיתוף ‎.sdr עם KOReader
+shell-accounts-sync-now = סנכרון עכשיו
+shell-accounts-syncing = מסנכרן את הספרייה…
+shell-accounts-sdr-note = ההערות נשמרות בפורמט ‎.sdr של KOReader, המשותף לקורא המובנה ול־KOReader. קבצים קודמים נשמרים כגיבוי ‎.old, ושדות לא מוכרים אינם משתנים.
+shell-accounts-offline = לא ניתן להגיע לשרת. כדאי לבדוק את החיבור ולנסות שוב.
+shell-accounts-certificate = תעודת האבטחה של השרת לא התקבלה.
+shell-accounts-wrong = שם המשתמש או הסיסמה לא התקבלו.
+shell-accounts-taken = שם המשתמש הזה כבר תפוס.
+shell-accounts-forbidden = השרת לא אישר את הבקשה הזו.
+shell-accounts-server-error = השרת החזיר שגיאה ({ $code }).
+shell-accounts-bad-response = השרת החזיר תשובה ש־Kore Ink לא הצליח לקרוא.
+shell-accounts-up-to-date = { $books ->
+    [one] הכול מעודכן (ספר אחד נבדק).
+   *[other] הכול מעודכן ({ $books } ספרים נבדקו).
+}
+shell-accounts-synced = { $books ->
+    [one] סונכרן ספר אחד: התקבלו { $pulled } מיקומים, נשלחו { $pushed }, סונכרנו { $notes } הערות וסימניות, הועלו { $sessions } סשנים.
+   *[other] סונכרנו { $books } ספרים: התקבלו { $pulled } מיקומים, נשלחו { $pushed }, סונכרנו { $notes } הערות וסימניות, הועלו { $sessions } סשנים.
+}

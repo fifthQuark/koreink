@@ -1831,3 +1831,98 @@ shell-recents-more = { $count ->
 shell-recents-open = Go to { $name }
 # Recents close button, for screen readers. { $name } is the window's title.
 shell-recents-close-app = Close { $name }
+
+## Accounts and CrossPoint Sync (Settings > Accounts)
+
+# Settings row and Accounts page title.
+shell-accounts-title = Accounts
+# Settings Accounts row value when no account is signed in.
+shell-accounts-not-signed-in = Not Signed In
+# Accounts page description when signed out.
+shell-accounts-about = Sign in to a CrossPoint Sync or KOReader Sync account to sync your reading places, bookmarks, highlights, and reading stats using KOReader .sdr folders.
+# Server choice: CrossPoint Sync.
+shell-accounts-crosspoint = CrossPoint Sync
+# Server choice: KOReader Sync.
+shell-accounts-koreader = KOReader Sync
+# Server choice: a self-hosted server.
+shell-accounts-own = Own Server
+# Label for the custom server URL field.
+shell-accounts-server-address = Server Address
+# Label for the username field and row.
+shell-accounts-user = User Name
+# Label for the password field.
+shell-accounts-password = Password
+# Secondary button to register a new account.
+shell-accounts-create = Create Account
+# Primary button to sign in to an existing account.
+shell-accounts-sign-in = Sign In
+# Button and confirmation action to sign out.
+shell-accounts-sign-out = Sign Out
+# Confirmation title when signing out. { $user } is the username.
+shell-accounts-sign-out-title = Sign out of { $user }?
+# Confirmation text when signing out.
+shell-accounts-sign-out-words = Your books, highlights, and notes stay on this device. Sync stops until you sign in again.
+# Status shown after signing out.
+shell-accounts-signed-out = Signed out.
+# Status shown after signing in.
+shell-accounts-signed-in = Signed in. Sync is now on.
+# Status shown while verifying credentials.
+shell-accounts-checking = Checking your account…
+# Error shown when username or password is missing or invalid.
+shell-accounts-fill-in = Enter a valid user name and password.
+# Error shown when the custom server URL is invalid.
+shell-accounts-bad-server = Enter a server address starting with https:// or http://.
+# Heading above the signed-in account rows.
+shell-accounts-group = Account
+# Switch row turning sync on or off.
+shell-accounts-sync = Sync
+# Info row label for the server.
+shell-accounts-server = Server
+# Info row label for what the server supports.
+shell-accounts-syncs = Syncs
+# Value when connected to a CrossPoint Sync compatible server.
+shell-accounts-kind-full = Place, highlights, and stats
+# Value when connected to a plain KOReader Sync server.
+shell-accounts-kind-place = Place only
+# Info row label for the last sync time.
+shell-accounts-last-sync = Last Synced
+# Value when no sync has finished yet.
+shell-accounts-never = Never
+# Heading above the sync content options.
+shell-accounts-what-heading = What to Sync
+# Switch row for syncing bookmarks and highlights.
+shell-accounts-highlights = Highlights and Bookmarks
+# Switch row for uploading reading stats.
+shell-accounts-stats = Reading Stats
+# Switch row for writing .sdr folders beside books for KOReader.
+shell-accounts-share-sdr = Share .sdr with KOReader
+# Primary button to run a sync now.
+shell-accounts-sync-now = Sync Now
+# Status shown while a sync is running.
+shell-accounts-syncing = Syncing your library…
+# Explanation under the Accounts page controls when signed in.
+shell-accounts-sdr-note = Notes stay in KOReader’s .sdr format, shared with the built-in reader and KOReader. Earlier files are kept as .old backups, and unknown fields are left untouched.
+# Error when the server cannot be reached.
+shell-accounts-offline = Could not reach the server. Check your connection and try again.
+# Error when TLS certificate check fails.
+shell-accounts-certificate = The server’s security certificate was not accepted.
+# Error when username or password is rejected.
+shell-accounts-wrong = The user name or password was not accepted.
+# Error when creating an account with an existing username.
+shell-accounts-taken = That user name is already taken.
+# Error when registration is disabled or request was refused.
+shell-accounts-forbidden = The server did not allow that request.
+# Error for other HTTP error codes. { $code } is the status code.
+shell-accounts-server-error = The server returned an error ({ $code }).
+# Error when server response cannot be parsed.
+shell-accounts-bad-response = The server sent an answer Kore Ink could not read.
+# Summary when nothing needed syncing. { $books } is the number of books checked.
+shell-accounts-up-to-date = { $books ->
+    [one] Everything is up to date (1 book checked).
+   *[other] Everything is up to date ({ $books } books checked).
+}
+# Summary after a sync made changes.
+shell-accounts-synced = { $books ->
+    [one] Synced 1 book: { $pulled } places received, { $pushed } sent, { $notes } notes and bookmarks synced, { $sessions } sessions uploaded.
+   *[other] Synced { $books } books: { $pulled } places received, { $pushed } sent, { $notes } notes and bookmarks synced, { $sessions } sessions uploaded.
+}

@@ -1,0 +1,922 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! KOSync and CrossPoint Sync (`/api/v1`) REST client.
+
+use serde_json::{Value, json};
+
+use crate::account::{Account, device_name};
+use crate::http::{SyncError, request};
+
+/// Batch limits mandated by the CrossPoint Sync API.
+pub const MAX_PROGRESS_BATCH: usize = 20;
+pub const MAX_BOOKMARK_BATCH: usize = 50;
+pub const MAX_CLIPPING_BATCH: usize = 50;
+pub const MAX_STATS_BATCH: usize = 20;
+pub const MAX_SESSION_BATCH: usize = 20;
+
+/// Reading progress returned by `GET /syncs/progress/{doc}` or `/api/v1/progress`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RemoteProgress {
+    /// Book document ID (KOReader 32-hex partial MD5).
+    pub document: String,
+    /// XPointer string.
+    pub progress: String,
+    /// Completion fraction in `0.0..=1.0`.
+    pub percentage: f64,
+    /// Name of the device that saved this progress.
+    pub device: String,
+    /// ID of the device that saved this progress.
+    pub device_id: String,
+    /// Unix timestamp (seconds) when this progress was saved.
+    pub timestamp: i64,
+    /// Canonical document ID aliases (from `/api/v1/progress/changes`).
+    pub aliases: Vec<String>,
+}
+
+/// Optional book metadata sent alongside progress to CrossPoint Sync.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BookMetadata {
+    /// File name (e.g. `Harbor.epub`).
+    pub filename: Option<String>,
+    /// Book title.
+    pub title: Option<String>,
+    /// Authors string.
+    pub authors: Option<String>,
+    /// BCP 47 language tag.
+    pub language: Option<String>,
+}
+
+/// Progress upload payload.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProgressPush {
+    /// Book document ID (32-hex partial MD5).
+    pub document: String,
+    /// XPointer string.
+    pub progress: String,
+    /// Fraction in `0.0..=1.0`.
+    pub percentage: f64,
+    /// Device name.
+    pub device: String,
+    /// Device ID.
+    pub device_id: String,
+    /// Optional metadata (sent only to extended servers).
+    pub metadata: Option<BookMetadata>,
+}
+
+/// Incremental change feed page from `GET /api/v1/progress/changes`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProgressChanges {
+    /// Cursor to pass as `since` on the next request.
+    pub cursor: i64,
+    /// True when more pages follow.
+    pub more: bool,
+    /// Changed documents.
+    pub changes: Vec<RemoteProgress>,
+}
+
+/// Bookmark item in `/api/v1/bookmarks/{document}`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BookmarkItem {
+    /// Deterministic ID: first 16 lowercase hex chars of SHA-256(xpath).
+    pub id: String,
+    /// XPointer (empty when `deleted`).
+    pub xpath: String,
+    /// Percentage in `0.0..=1.0`.
+    pub percentage: f64,
+    /// Short summary or chapter text.
+    pub summary: String,
+    /// Optional label.
+    pub name: Option<String>,
+    /// Optional layout hints.
+    pub si: Option<u32>,
+    /// Optional page count hint.
+    pub pc: Option<u32>,
+    /// Optional page-in-chapter hint.
+    pub pp: Option<u32>,
+    /// True for a tombstone.
+    pub deleted: bool,
+    /// Server-side update timestamp (unix seconds).
+    pub updated_at: i64,
+}
+
+/// A page returned by `GET /api/v1/bookmarks/{document}`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BookmarkPage {
+    /// Cursor for the next `since`.
+    pub until: i64,
+    /// True if more pages follow.
+    pub more: bool,
+    /// Returned items (including tombstones).
+    pub items: Vec<BookmarkItem>,
+}
+
+/// Highlight/clipping item in `/api/v1/clippings/{document}`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClippingItem {
+    /// Deterministic ID: first 16 lowercase hex chars of SHA-256(created_at_decimal + text).
+    pub id: String,
+    /// Spine index hint.
+    pub spine: u32,
+    /// Start page hint.
+    pub start_page: u32,
+    /// End page hint.
+    pub end_page: u32,
+    /// Total pages hint.
+    pub pages: u32,
+    /// Start word hint.
+    pub start_word: u32,
+    /// End word hint.
+    pub end_word: u32,
+    /// Total words hint.
+    pub words: u32,
+    /// Optional paragraph index.
+    pub para: Option<u32>,
+    /// Chapter name (≤ 64 chars).
+    pub chapter: String,
+    /// Highlighted quote text (≤ 4096 UTF-8 bytes).
+    pub text: String,
+    /// Optional user note (≤ 4096 UTF-8 bytes).
+    pub note: Option<String>,
+    /// Optional color name (KOReader color name).
+    pub color: Option<String>,
+    /// Optional display order from the source reader.
+    pub source_order: Option<u32>,
+    /// Creation timestamp (unix seconds).
+    pub created_at: i64,
+    /// True for a tombstone.
+    pub deleted: bool,
+    /// Server-side update timestamp (unix seconds).
+    pub updated_at: i64,
+}
+
+/// A page returned by `GET /api/v1/clippings/{document}`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClippingPage {
+    /// True when the server uses cursor-based v2 sync.
+    pub v2: bool,
+    /// Next cursor (v2) or `until` timestamp (v1).
+    pub cursor: i64,
+    /// True if more pages follow.
+    pub more: bool,
+    /// Returned items (including tombstones).
+    pub items: Vec<ClippingItem>,
+}
+
+/// One measured reading session uploaded to `PUT /api/v1/stats/sessions`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionUpload {
+    /// Stable ID (1..=64 ASCII alphanumeric, `_`, or `-`).
+    pub session_id: String,
+    /// 32-hex partial MD5 book ID.
+    pub document: String,
+    /// Start time (unix UTC seconds).
+    pub started_at: i64,
+    /// End time (unix UTC seconds).
+    pub ended_at: i64,
+    /// Active reading seconds (must be `>= 10` and `<= ended_at - started_at`).
+    pub seconds: i64,
+    /// Local timezone UTC offset in minutes at capture.
+    pub utc_offset_minutes: i32,
+}
+
+/// Acknowledgment from `PUT /api/v1/stats/sessions`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SessionAck {
+    /// Session IDs the server acknowledged (stored, duplicate, or permanently refused).
+    pub accepted_session_ids: Vec<String>,
+}
+
+/// Client bound to an [`Account`].
+#[derive(Debug, Clone)]
+pub struct Client {
+    server: String,
+    user: String,
+    key: String,
+    extended: bool,
+}
+
+impl Client {
+    /// Build a client from an account.
+    pub fn new(account: &Account) -> Client {
+        Client {
+            server: account.server.trim_end_matches('/').to_owned(),
+            user: account.user.clone(),
+            key: account.key.clone(),
+            extended: account.extended,
+        }
+    }
+
+    fn call(
+        &self,
+        method: &str,
+        path: &str,
+        body: Option<&str>,
+    ) -> Result<(u32, String), SyncError> {
+        request(&self.server, &self.user, &self.key, method, path, body)
+    }
+
+    /// `GET /users/auth`: verify username and MD5 key.
+    pub fn check_auth(&self) -> Result<(), SyncError> {
+        let (code, _) = self.call("GET", "/users/auth", None)?;
+        match code {
+            200 => Ok(()),
+            401 | 403 => Err(SyncError::Unauthorized),
+            c => Err(SyncError::Server(c)),
+        }
+    }
+
+    /// `POST /users/create`: register a new account using the MD5 key as password.
+    pub fn create_account(&self) -> Result<(), SyncError> {
+        let body = json!({ "username": self.user, "password": self.key });
+        let (code, _) = request(
+            &self.server,
+            "",
+            "",
+            "POST",
+            "/users/create",
+            Some(&body.to_string()),
+        )?;
+        match code {
+            200 | 201 => Ok(()),
+            402 | 409 => Err(SyncError::Taken),
+            403 => Err(SyncError::Forbidden),
+            401 => Err(SyncError::Unauthorized),
+            c => Err(SyncError::Server(c)),
+        }
+    }
+
+    /// Probe whether the server implements CrossPoint Sync's `/api/v1` surface.
+    pub fn speaks_extended(&self) -> bool {
+        matches!(
+            self.call("GET", "/api/v1/progress?limit=1", None),
+            Ok((200, _))
+        )
+    }
+
+    /// `GET /syncs/progress/{document}`: newest progress across all devices.
+    pub fn pull_progress(&self, document: &str) -> Result<Option<RemoteProgress>, SyncError> {
+        // text-check: not for people (URL path)
+        let (code, body) = self.call("GET", &format!("/syncs/progress/{document}"), None)?;
+        match code {
+            200 => {
+                let v: Value =
+                    serde_json::from_str(&body).map_err(|_| SyncError::InvalidResponse)?;
+                Ok(parse_progress(&v, Some(document)))
+            }
+            401 | 403 => Err(SyncError::Unauthorized),
+            404 => Ok(None),
+            c => Err(SyncError::Server(c)),
+        }
+    }
+
+    /// `PUT /syncs/progress`: upload progress for one book (with optional metadata on extended servers).
+    pub fn push_progress(&self, item: &ProgressPush) -> Result<i64, SyncError> {
+        let body = progress_push_json(item, self.extended);
+        let (code, resp) = self.call("PUT", "/syncs/progress", Some(&body.to_string()))?;
+        match code {
+            200..=202 => Ok(serde_json::from_str::<Value>(&resp)
+                .ok()
+                .and_then(|v| v.get("timestamp").and_then(Value::as_i64))
+                .unwrap_or(0)),
+            401 | 403 => Err(SyncError::Unauthorized),
+            c => Err(SyncError::Server(c)),
+        }
+    }
+
+    /// `PUT /api/v1/progress/batch`: upload up to 20 books at once; falls back to per-book PUT on 404.
+    pub fn push_progress_batch(
+        &self,
+        items: &[ProgressPush],
+    ) -> Result<Vec<(String, i64)>, SyncError> {
+        let mut out = Vec::with_capacity(items.len());
+        for chunk in items.chunks(MAX_PROGRESS_BATCH) {
+            if chunk.is_empty() {
+                continue;
+            }
+            if !self.extended {
+                for item in chunk {
+                    let ts = self.push_progress(item)?;
+                    out.push((item.document.clone(), ts));
+                }
+                continue;
+            }
+            let payload = json!({
+                "items": chunk.iter().map(|i| progress_push_json(i, true)).collect::<Vec<_>>()
+            });
+            let (code, resp) =
+                self.call("PUT", "/api/v1/progress/batch", Some(&payload.to_string()))?;
+            match code {
+                200..=202 => {
+                    let v: Value =
+                        serde_json::from_str(&resp).map_err(|_| SyncError::InvalidResponse)?;
+                    if let Some(arr) = v.get("items").and_then(Value::as_array) {
+                        for entry in arr {
+                            if let (Some(doc), Some(ts)) = (
+                                entry.get("document").and_then(Value::as_str),
+                                entry.get("timestamp").and_then(Value::as_i64),
+                            ) {
+                                out.push((doc.to_owned(), ts));
+                            }
+                        }
+                    }
+                }
+                404 | 405 => {
+                    for item in chunk {
+                        let ts = self.push_progress(item)?;
+                        out.push((item.document.clone(), ts));
+                    }
+                }
+                401 => return Err(SyncError::Unauthorized),
+                c => return Err(SyncError::Server(c)),
+            }
+        }
+        Ok(out)
+    }
+
+    /// `GET /api/v1/progress`: list all synced documents on an extended server.
+    pub fn list_progress(&self) -> Result<Vec<RemoteProgress>, SyncError> {
+        let mut all = Vec::new();
+        let mut cursor: Option<String> = None;
+        for _ in 0..50 {
+            let path = match &cursor {
+                // text-check: not for people (URL query)
+                Some(c) => format!("/api/v1/progress?limit=200&cursor={}", percent_encode(c)),
+                None => "/api/v1/progress?limit=200".to_owned(),
+            };
+            let (code, body) = self.call("GET", &path, None)?;
+            match code {
+                200 => {
+                    let v: Value =
+                        serde_json::from_str(&body).map_err(|_| SyncError::InvalidResponse)?;
+                    if let Some(items) = v.get("items").and_then(Value::as_array) {
+                        for item in items {
+                            if let Some(p) = parse_progress(item, None) {
+                                all.push(p);
+                            }
+                        }
+                    }
+                    cursor = v
+                        .get("next")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned);
+                    if cursor.is_none() {
+                        break;
+                    }
+                }
+                401 | 403 => return Err(SyncError::Unauthorized),
+                404 => return Ok(Vec::new()),
+                c => return Err(SyncError::Server(c)),
+            }
+        }
+        Ok(all)
+    }
+
+    /// `GET /api/v1/progress/changes`: incremental change feed. Returns `Ok(None)` if route is absent.
+    pub fn pull_progress_changes(
+        &self,
+        since: i64,
+        device_id: &str,
+    ) -> Result<Option<ProgressChanges>, SyncError> {
+        // text-check: not for people (URL query)
+        let path = format!(
+            "/api/v1/progress/changes?since={since}&limit=50&device={}",
+            percent_encode(device_id)
+        );
+        let (code, body) = self.call("GET", &path, None)?;
+        match code {
+            200 => {
+                let v: Value =
+                    serde_json::from_str(&body).map_err(|_| SyncError::InvalidResponse)?;
+                let cursor = v.get("cursor").and_then(Value::as_i64).unwrap_or(since);
+                let more = v.get("more").and_then(Value::as_bool).unwrap_or(false);
+                let changes = v
+                    .get("changes")
+                    .and_then(Value::as_array)
+                    .map(|arr| arr.iter().filter_map(|i| parse_progress(i, None)).collect())
+                    .unwrap_or_default();
+                Ok(Some(ProgressChanges {
+                    cursor,
+                    more,
+                    changes,
+                }))
+            }
+            404 | 405 => Ok(None),
+            401 | 403 => Err(SyncError::Unauthorized),
+            c => Err(SyncError::Server(c)),
+        }
+    }
+
+    /// `GET /api/v1/bookmarks/{document}?since=&limit=100`.
+    pub fn pull_bookmarks(&self, document: &str, since: i64) -> Result<BookmarkPage, SyncError> {
+        // text-check: not for people (URL query)
+        let path = format!("/api/v1/bookmarks/{document}?since={since}&limit=100");
+        let (code, body) = self.call("GET", &path, None)?;
+        match code {
+            200 => {
+                let v: Value =
+                    serde_json::from_str(&body).map_err(|_| SyncError::InvalidResponse)?;
+                let until = v.get("until").and_then(Value::as_i64).unwrap_or(since);
+                let more = v.get("more").and_then(Value::as_bool).unwrap_or(false);
+                let items = v
+                    .get("items")
+                    .and_then(Value::as_array)
+                    .map(|arr| arr.iter().filter_map(parse_bookmark).collect())
+                    .unwrap_or_default();
+                Ok(BookmarkPage { until, more, items })
+            }
+            404 => Ok(BookmarkPage {
+                until: since,
+                more: false,
+                items: Vec::new(),
+            }),
+            401 | 403 => Err(SyncError::Unauthorized),
+            c => Err(SyncError::Server(c)),
+        }
+    }
+
+    /// `PUT /api/v1/bookmarks/{document}` in batches of up to 50 items.
+    pub fn push_bookmarks(&self, document: &str, items: &[BookmarkItem]) -> Result<i64, SyncError> {
+        let mut until = 0i64;
+        // text-check: not for people (URL path)
+        let path = format!("/api/v1/bookmarks/{document}");
+        for chunk in items.chunks(MAX_BOOKMARK_BATCH) {
+            let payload = json!({
+                "items": chunk.iter().map(bookmark_json).collect::<Vec<_>>()
+            });
+            let (code, body) = self.call("PUT", &path, Some(&payload.to_string()))?;
+            match code {
+                200..=202 => {
+                    if let Ok(v) = serde_json::from_str::<Value>(&body)
+                        && let Some(u) = v.get("until").and_then(Value::as_i64)
+                    {
+                        until = until.max(u);
+                    }
+                }
+                401 | 403 => return Err(SyncError::Unauthorized),
+                c => return Err(SyncError::Server(c)),
+            }
+        }
+        Ok(until)
+    }
+
+    /// `GET /api/v1/clippings/{document}` using v2 cursor (falling back to v1 `since` if absent).
+    pub fn pull_clippings(&self, document: &str, cursor: i64) -> Result<ClippingPage, SyncError> {
+        // text-check: not for people (URL query)
+        let path = format!("/api/v1/clippings/{document}?cursor={cursor}&limit=50");
+        let (code, body) = self.call("GET", &path, None)?;
+        match code {
+            200 => {
+                let v: Value =
+                    serde_json::from_str(&body).map_err(|_| SyncError::InvalidResponse)?;
+                let v2 = v.get("sync_version").and_then(Value::as_u64) == Some(2);
+                let next_cursor = if v2 {
+                    v.get("cursor").and_then(Value::as_i64).unwrap_or(cursor)
+                } else {
+                    v.get("until").and_then(Value::as_i64).unwrap_or(cursor)
+                };
+                let more = v.get("more").and_then(Value::as_bool).unwrap_or(false);
+                let items = v
+                    .get("items")
+                    .and_then(Value::as_array)
+                    .map(|arr| arr.iter().filter_map(parse_clipping).collect())
+                    .unwrap_or_default();
+                Ok(ClippingPage {
+                    v2,
+                    cursor: next_cursor,
+                    more,
+                    items,
+                })
+            }
+            404 => Ok(ClippingPage {
+                v2: false,
+                cursor,
+                more: false,
+                items: Vec::new(),
+            }),
+            401 | 403 => Err(SyncError::Unauthorized),
+            c => Err(SyncError::Server(c)),
+        }
+    }
+
+    /// `PUT /api/v1/clippings/{document}` in batches of up to 50 items.
+    pub fn push_clippings(&self, document: &str, items: &[ClippingItem]) -> Result<i64, SyncError> {
+        let mut until = 0i64;
+        // text-check: not for people (URL path)
+        let path = format!("/api/v1/clippings/{document}");
+        for chunk in items.chunks(MAX_CLIPPING_BATCH) {
+            let payload = json!({
+                "items": chunk.iter().map(clipping_json).collect::<Vec<_>>()
+            });
+            let (code, body) = self.call("PUT", &path, Some(&payload.to_string()))?;
+            match code {
+                200..=202 => {
+                    if let Ok(v) = serde_json::from_str::<Value>(&body)
+                        && let Some(u) = v.get("until").and_then(Value::as_i64)
+                    {
+                        until = until.max(u);
+                    }
+                }
+                401 | 403 => return Err(SyncError::Unauthorized),
+                c => return Err(SyncError::Server(c)),
+            }
+        }
+        Ok(until)
+    }
+
+    /// `PUT /api/v1/stats/sessions` in batches of up to 20 items.
+    pub fn push_sessions(
+        &self,
+        device_id: &str,
+        device_time: i64,
+        items: &[SessionUpload],
+    ) -> Result<SessionAck, SyncError> {
+        let mut ack = SessionAck::default();
+        for chunk in items.chunks(MAX_SESSION_BATCH) {
+            let payload = json!({
+                "device_id": device_id,
+                "device_time": device_time,
+                "items": chunk.iter().map(|s| json!({
+                    "session_id": s.session_id,
+                    "document": s.document,
+                    "started_at": s.started_at,
+                    "ended_at": s.ended_at,
+                    "seconds": s.seconds,
+                    "utc_offset_minutes": s.utc_offset_minutes,
+                })).collect::<Vec<_>>(),
+            });
+            let (code, body) =
+                self.call("PUT", "/api/v1/stats/sessions", Some(&payload.to_string()))?;
+            match code {
+                200..=202 => {
+                    if let Ok(v) = serde_json::from_str::<Value>(&body)
+                        && let Some(ids) = v.get("accepted_session_ids").and_then(Value::as_array)
+                    {
+                        for id in ids {
+                            if let Some(s) = id.as_str() {
+                                ack.accepted_session_ids.push(s.to_owned());
+                            }
+                        }
+                    }
+                }
+                404 | 405 => return Ok(ack),
+                401 => return Err(SyncError::Unauthorized),
+                c => return Err(SyncError::Server(c)),
+            }
+        }
+        Ok(ack)
+    }
+
+    /// `DELETE /api/v1/progress/{document}`: forget a book on CrossPoint Sync.
+    pub fn forget_document(&self, document: &str) -> Result<(), SyncError> {
+        // text-check: not for people (URL path)
+        let (code, _) = self.call("DELETE", &format!("/api/v1/progress/{document}"), None)?;
+        match code {
+            200..=204 | 404 => Ok(()),
+            401 | 403 => Err(SyncError::Unauthorized),
+            c => Err(SyncError::Server(c)),
+        }
+    }
+}
+
+/// Build a `ProgressPush` using this device's name and ID.
+pub fn make_progress_push(
+    account: &Account,
+    document: String,
+    progress: String,
+    percentage: f64,
+    metadata: Option<BookMetadata>,
+) -> ProgressPush {
+    ProgressPush {
+        document,
+        progress,
+        percentage: (percentage.clamp(0.0, 1.0) * 10_000.0).round() / 10_000.0,
+        device: device_name(),
+        device_id: account.device_id.clone(),
+        metadata,
+    }
+}
+
+fn progress_push_json(item: &ProgressPush, include_metadata: bool) -> Value {
+    let mut obj = json!({
+        "document": item.document,
+        "progress": item.progress,
+        "percentage": (item.percentage.clamp(0.0, 1.0) * 10_000.0).round() / 10_000.0,
+        "device": item.device,
+        "device_id": item.device_id,
+    });
+    if include_metadata
+        && let Some(meta) = &item.metadata
+        && let Some(map) = obj.as_object_mut()
+    {
+        let mut m = serde_json::Map::new();
+        if let Some(f) = &meta.filename {
+            m.insert("filename".into(), json!(truncate_bytes(f, 512)));
+        }
+        if let Some(t) = &meta.title {
+            m.insert("title".into(), json!(truncate_bytes(t, 512)));
+        }
+        if let Some(a) = &meta.authors {
+            m.insert("authors".into(), json!(truncate_bytes(a, 512)));
+        }
+        if let Some(l) = &meta.language {
+            m.insert("language".into(), json!(truncate_bytes(l, 64)));
+        }
+        if !m.is_empty() {
+            map.insert("metadata".into(), Value::Object(m));
+        }
+    }
+    obj
+}
+
+fn parse_progress(v: &Value, fallback_doc: Option<&str>) -> Option<RemoteProgress> {
+    let document = v
+        .get("document")
+        .and_then(Value::as_str)
+        .or(fallback_doc)?
+        .to_owned();
+    let progress = v.get("progress").and_then(Value::as_str)?.to_owned();
+    if progress.is_empty() {
+        return None;
+    }
+    let percentage = v
+        .get("percentage")
+        .and_then(|p| {
+            p.as_f64()
+                .or_else(|| p.as_str().and_then(|s| s.parse().ok()))
+        })?
+        .clamp(0.0, 1.0);
+    let aliases = v
+        .get("aliases")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default();
+    Some(RemoteProgress {
+        document,
+        progress,
+        percentage,
+        device: v
+            .get("device")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned(),
+        device_id: v
+            .get("device_id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned(),
+        timestamp: v.get("timestamp").and_then(Value::as_i64).unwrap_or(0),
+        aliases,
+    })
+}
+
+fn parse_bookmark(v: &Value) -> Option<BookmarkItem> {
+    let id = v.get("id").and_then(Value::as_str)?.to_owned();
+    let deleted = v.get("deleted").and_then(Value::as_i64).unwrap_or(0) != 0;
+    Some(BookmarkItem {
+        id,
+        xpath: v
+            .get("xpath")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned(),
+        percentage: v
+            .get("percentage")
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0)
+            .clamp(0.0, 1.0),
+        summary: v
+            .get("summary")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned(),
+        name: v
+            .get("name")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned),
+        si: v
+            .get("si")
+            .and_then(Value::as_u64)
+            .and_then(|n| u32::try_from(n).ok()),
+        pc: v
+            .get("pc")
+            .and_then(Value::as_u64)
+            .and_then(|n| u32::try_from(n).ok()),
+        pp: v
+            .get("pp")
+            .and_then(Value::as_u64)
+            .and_then(|n| u32::try_from(n).ok()),
+        deleted,
+        updated_at: v.get("updated_at").and_then(Value::as_i64).unwrap_or(0),
+    })
+}
+
+fn bookmark_json(b: &BookmarkItem) -> Value {
+    if b.deleted {
+        return json!({ "id": b.id, "deleted": 1 });
+    }
+    let mut obj = json!({
+        "id": b.id,
+        "xpath": b.xpath,
+        "percentage": b.percentage.clamp(0.0, 1.0),
+        "summary": truncate_bytes(&b.summary, 256),
+    });
+    if let Some(map) = obj.as_object_mut() {
+        if let Some(n) = &b.name {
+            map.insert("name".into(), json!(truncate_bytes(n, 128)));
+        }
+        if let Some(si) = b.si {
+            map.insert("si".into(), json!(si));
+        }
+        if let Some(pc) = b.pc {
+            map.insert("pc".into(), json!(pc));
+        }
+        if let Some(pp) = b.pp {
+            map.insert("pp".into(), json!(pp));
+        }
+    }
+    obj
+}
+
+fn parse_clipping(v: &Value) -> Option<ClippingItem> {
+    let id = v.get("id").and_then(Value::as_str)?.to_owned();
+    let deleted = v.get("deleted").and_then(Value::as_i64).unwrap_or(0) != 0;
+    let u = |k: &str| {
+        v.get(k)
+            .and_then(Value::as_u64)
+            .and_then(|n| u32::try_from(n).ok())
+            .unwrap_or(0)
+    };
+    Some(ClippingItem {
+        id,
+        spine: u("spine"),
+        start_page: u("start_page"),
+        end_page: u("end_page"),
+        pages: u("pages"),
+        start_word: u("start_word"),
+        end_word: u("end_word"),
+        words: u("words"),
+        para: v
+            .get("para")
+            .and_then(Value::as_u64)
+            .and_then(|n| u32::try_from(n).ok()),
+        chapter: v
+            .get("chapter")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned(),
+        text: v
+            .get("text")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned(),
+        note: v
+            .get("note")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned),
+        color: v
+            .get("color")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned),
+        source_order: v
+            .get("source_order")
+            .and_then(Value::as_u64)
+            .and_then(|n| u32::try_from(n).ok()),
+        created_at: v.get("created_at").and_then(Value::as_i64).unwrap_or(0),
+        deleted,
+        updated_at: v.get("updated_at").and_then(Value::as_i64).unwrap_or(0),
+    })
+}
+
+fn clipping_json(c: &ClippingItem) -> Value {
+    if c.deleted {
+        return json!({ "id": c.id, "deleted": 1 });
+    }
+    let mut obj = json!({
+        "id": c.id,
+        "spine": c.spine,
+        "start_page": c.start_page,
+        "end_page": c.end_page,
+        "pages": c.pages,
+        "start_word": c.start_word,
+        "end_word": c.end_word,
+        "words": c.words,
+        "chapter": truncate_chars(&c.chapter, 64),
+        "text": truncate_bytes(&c.text, 4096),
+        "created_at": c.created_at,
+    });
+    if let Some(map) = obj.as_object_mut() {
+        if let Some(p) = c.para {
+            map.insert("para".into(), json!(p));
+        }
+        if let Some(n) = &c.note {
+            map.insert("note".into(), json!(truncate_bytes(n, 4096)));
+        }
+        if let Some(col) = &c.color {
+            map.insert("color".into(), json!(col));
+        }
+        if let Some(ord) = c.source_order {
+            map.insert("source_order".into(), json!(ord));
+        }
+    }
+    obj
+}
+
+fn truncate_bytes(s: &str, max: usize) -> &str {
+    if s.len() <= max {
+        return s;
+    }
+    let mut end = max;
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}
+
+fn truncate_chars(s: &str, max: usize) -> &str {
+    match s.char_indices().nth(max) {
+        Some((idx, _)) => &s[..idx],
+        None => s,
+    }
+}
+
+fn percent_encode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            // text-check: not for people (URL encoding)
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)]
+    use super::*;
+
+    #[test]
+    fn parses_progress_bookmarks_and_clippings() {
+        let p = parse_progress(
+            &json!({
+                "document": "abc",
+                "progress": "/body/DocFragment[2]/body/p[1]/text().0",
+                "percentage": 0.42,
+                "device": "boox",
+                "device_id": "d1",
+                "timestamp": 100
+            }),
+            None,
+        )
+        .unwrap();
+        assert_eq!(p.percentage, 0.42);
+        assert_eq!(p.device, "boox");
+        assert!(parse_progress(&json!({}), Some("abc")).is_none());
+
+        let bm = parse_bookmark(&json!({
+            "id": "0123456789abcdef",
+            "xpath": "/a",
+            "percentage": 0.3,
+            "summary": "Hello",
+            "name": "",
+            "deleted": 0,
+            "updated_at": 50
+        }))
+        .unwrap();
+        assert_eq!(bm.name, None);
+        assert!(!bm.deleted);
+
+        let cl = parse_clipping(&json!({
+            "id": "fedcba9876543210",
+            "spine": 2,
+            "chapter": "Ch 2",
+            "text": "quote",
+            "note": "thought",
+            "color": "yellow",
+            "created_at": 1700000000,
+            "deleted": 0,
+            "updated_at": 1700000001
+        }))
+        .unwrap();
+        assert_eq!(cl.text, "quote");
+        assert_eq!(cl.note.as_deref(), Some("thought"));
+    }
+
+    #[test]
+    fn truncates_on_utf8_boundaries() {
+        let s = "שלום עולם";
+        let t = truncate_bytes(s, 5);
+        assert!(std::str::from_utf8(t.as_bytes()).is_ok());
+        assert!(t.len() <= 5);
+    }
+}
