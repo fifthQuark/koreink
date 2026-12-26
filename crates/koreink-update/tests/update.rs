@@ -404,3 +404,217 @@ fn the_shell_reads_what_the_helper_says() {
     let got = koreink_update::run_with("/nonexistent/pkexec".as_ref(), &[], &file, |_| {});
     assert_eq!(got, Err(Problem::NotAllowed));
 }
+
+// Zip update files (D89).
+
+/// The files of an update signed by `private`: the list, its signature and the packages.
+fn signed_files(private: &Path, dir: &Path, pkgs: &[(Package, Vec<u8>)]) -> Vec<(String, Vec<u8>)> {
+    let m = manifest(pkgs.iter().map(|p| p.0.clone()).collect()).to_toml();
+    let sig = sign(private, m.as_bytes(), dir);
+    let mut files = vec![
+        (koreink_update::MANIFEST.to_owned(), m.into_bytes()),
+        (koreink_update::SIGNATURE.to_owned(), sig),
+    ];
+    for (p, body) in pkgs {
+        files.push((p.file.clone(), body.clone()));
+    }
+    files
+}
+
+/// One entry of a zip made by hand: its name, data, whether to deflate it and its Unix mode.
+struct Z<'a> {
+    name: &'a str,
+    data: &'a [u8],
+    deflate: bool,
+    mode: u32,
+}
+
+fn z<'a>(name: &'a str, data: &'a [u8]) -> Z<'a> {
+    Z {
+        name,
+        data,
+        deflate: true,
+        mode: 0o100_644,
+    }
+}
+
+/// A zip archive of `entries`, as zip tools write one.
+fn zip(entries: &[Z<'_>], flags: u16) -> Vec<u8> {
+    use std::io::Write as _;
+    let mut out = Vec::new();
+    let mut central = Vec::new();
+    for e in entries {
+        let mut crc = flate2::Crc::new();
+        crc.update(e.data);
+        let (method, packed): (u16, Vec<u8>) = if e.deflate {
+            let mut d =
+                flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::default());
+            d.write_all(e.data).unwrap();
+            (8, d.finish().unwrap())
+        } else {
+            (0, e.data.to_vec())
+        };
+        let offset = out.len() as u32;
+        let mut common = Vec::new();
+        common.extend_from_slice(&20u16.to_le_bytes());
+        common.extend_from_slice(&flags.to_le_bytes());
+        common.extend_from_slice(&method.to_le_bytes());
+        common.extend_from_slice(&[0, 0, 0, 0]); // time and date
+        common.extend_from_slice(&crc.sum().to_le_bytes());
+        common.extend_from_slice(&(packed.len() as u32).to_le_bytes());
+        common.extend_from_slice(&(e.data.len() as u32).to_le_bytes());
+        common.extend_from_slice(&(e.name.len() as u16).to_le_bytes());
+        common.extend_from_slice(&0u16.to_le_bytes()); // extra
+        out.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
+        out.extend_from_slice(&common);
+        out.extend_from_slice(e.name.as_bytes());
+        out.extend_from_slice(&packed);
+        central.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
+        central.extend_from_slice(&[20, 3]); // made by: Unix
+        central.extend_from_slice(&common);
+        central.extend_from_slice(&0u16.to_le_bytes()); // comment
+        central.extend_from_slice(&0u16.to_le_bytes()); // disk
+        central.extend_from_slice(&0u16.to_le_bytes()); // inside attributes
+        central.extend_from_slice(&(e.mode << 16).to_le_bytes());
+        central.extend_from_slice(&offset.to_le_bytes());
+        central.extend_from_slice(e.name.as_bytes());
+    }
+    let at = out.len() as u32;
+    out.extend_from_slice(&central);
+    out.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
+    out.extend_from_slice(&[0, 0, 0, 0]);
+    let n = entries.len() as u16;
+    out.extend_from_slice(&n.to_le_bytes());
+    out.extend_from_slice(&n.to_le_bytes());
+    out.extend_from_slice(&(central.len() as u32).to_le_bytes());
+    out.extend_from_slice(&at.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes());
+    out
+}
+
+fn read_zip(archive: &[u8]) -> Result<koreink_update::Contents, Problem> {
+    koreink_update::read_file(&mut std::io::Cursor::new(archive), None)
+}
+
+fn check_zip(s: &Setup, archive: &[u8], sys: &Fake) -> Result<koreink_update::Plan, Problem> {
+    let c = read_zip(archive)?;
+    koreink_update::check(&c, &s.keys, &s.scratch, sys)
+}
+
+#[test]
+fn a_zip_update_works_like_a_tar_one() {
+    let s = setup("zip");
+    let files = signed_files(&s.private, &s.dir, &s.pkgs);
+    let flat: Vec<Z<'_>> = files.iter().map(|(n, d)| z(n, d)).collect();
+    let plan = check_zip(&s, &zip(&flat, 0), &Fake::alpine(R2)).unwrap();
+    let names: Vec<&str> = plan.steps.iter().map(|x| x.name.as_str()).collect();
+    assert_eq!(names, ["koreink", "koreink-shell"]);
+    assert_eq!(plan.bytes(), 15);
+
+    // Stored rather than deflated, too.
+    let stored: Vec<Z<'_>> = files
+        .iter()
+        .map(|(n, d)| Z {
+            deflate: false,
+            ..z(n, d)
+        })
+        .collect();
+    assert!(check_zip(&s, &zip(&stored, 0), &Fake::alpine(R2)).is_ok());
+
+    // A zipped folder, with the folder's own entry and a public key beside the packages.
+    let names: Vec<String> = files.iter().map(|(n, _)| format!("round7/{n}")).collect();
+    let mut nested = vec![Z {
+        mode: 0o040_755,
+        ..z("round7/", b"")
+    }];
+    nested.extend(names.iter().zip(&files).map(|(n, (_, d))| z(n, d)));
+    nested.push(z("round7/koreink-test.rsa.pub", b"not a trusted key"));
+    let plan = check_zip(&s, &zip(&nested, 0), &Fake::alpine(R2)).unwrap();
+    assert_eq!(plan.steps.len(), 2);
+}
+
+#[test]
+fn the_helper_reads_a_zip_from_its_input() {
+    let s = setup("zip-stream");
+    let files = signed_files(&s.private, &s.dir, &s.pkgs);
+    let flat: Vec<Z<'_>> = files.iter().map(|(n, d)| z(n, d)).collect();
+    let archive = zip(&flat, 0);
+    let out = s.dir.join("out");
+    std::fs::create_dir(&out).unwrap();
+    let spill = s.dir.join("update.zip");
+    let c = koreink_update::read_stream(&archive[..], &spill, Some(&out)).unwrap();
+    assert_eq!(c.files.len(), 3);
+    assert_eq!(
+        std::fs::read(out.join("koreink-shell-0.1.0-r3.apk")).unwrap(),
+        b"shell"
+    );
+    assert!(koreink_update::check(&c, &s.keys, &s.scratch, &Fake::alpine(R2)).is_ok());
+    // A tar update still comes through the same door.
+    let tar_update = update(&s.private, &s.dir, &s.pkgs, &[]);
+    let c = koreink_update::read_stream(&tar_update[..], &s.dir.join("unused.zip"), None).unwrap();
+    assert_eq!(c.files.len(), 3);
+    assert!(!s.dir.join("unused.zip").exists());
+    assert!(koreink_update::looks_like_update(
+        "koreink-update-0.1.0-r11-aarch64.zip"
+    ));
+    assert!(!koreink_update::looks_like_update("photos.zip"));
+}
+
+#[track_caller]
+fn nope(a: &[u8]) {
+    assert_eq!(read_zip(a).map(|_| ()), Err(Problem::NotAnUpdate));
+}
+
+#[test]
+fn odd_zips_are_not_updates() {
+    let s = setup("zip-odd");
+    let files = signed_files(&s.private, &s.dir, &s.pkgs);
+    let flat: Vec<Z<'_>> = files.iter().map(|(n, d)| z(n, d)).collect();
+    // Encrypted.
+    nope(&zip(&flat, 1));
+    // A link.
+    let mut link: Vec<Z<'_>> = files.iter().map(|(n, d)| z(n, d)).collect();
+    link.push(Z {
+        mode: 0o120_777,
+        ..z("koreink-extra-0.1.0-r3.apk", b"/etc/shadow")
+    });
+    nope(&zip(&link, 0));
+    // A name that climbs out, and a folder inside the folder.
+    nope(&zip(&[z("../update.toml", b"x")], 0));
+    nope(&zip(&[z("a/b/update.toml", b"x")], 0));
+    // Files in two folders, or some in a folder and some not.
+    nope(&zip(
+        &[z("a/update.toml", b"x"), z("b/update.toml.sig", b"x")],
+        0,
+    ));
+    nope(&zip(
+        &[z("a/update.toml", b"x"), z("update.toml.sig", b"x")],
+        0,
+    ));
+    // No list.
+    nope(&zip(&[z("koreink-0.1.0-r3.apk", b"x")], 0));
+    // A damaged entry: its bytes no longer match its CRC.
+    let mut bad = zip(
+        &files
+            .iter()
+            .map(|(n, d)| Z {
+                deflate: false,
+                ..z(n, d)
+            })
+            .collect::<Vec<_>>(),
+        0,
+    );
+    let at = bad.windows(10).position(|w| w == b"compositor").unwrap();
+    bad[at] ^= 1;
+    nope(&bad);
+    // Not a zip at all, though it starts like one.
+    nope(b"PK\x03\x04 and then nothing");
+    // A package changed after signing is damage, as in a tar.
+    let mut changed = files.clone();
+    changed[2].1 = b"something else".to_vec();
+    let flat: Vec<Z<'_>> = changed.iter().map(|(n, d)| z(n, d)).collect();
+    assert_eq!(
+        check_zip(&s, &zip(&flat, 0), &Fake::alpine(R2)),
+        Err(Problem::Damaged)
+    );
+}
