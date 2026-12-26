@@ -78,7 +78,10 @@ fn unpack_and_install(dir: &Path) -> Result<String, Problem> {
         std::fs::create_dir(d).map_err(|_| Problem::Unreadable)?;
     }
     let stdin = std::io::stdin().lock();
-    let contents = koreink_update::read(std::io::BufReader::new(stdin), Some(&unpacked))?;
+    // A zip update is copied here first, in the folder only root can write (D89).
+    let spill = dir.join("update.zip"); // text-check: not for people (a file name)
+    let contents =
+        koreink_update::read_stream(std::io::BufReader::new(stdin), &spill, Some(&unpacked))?;
     let sys = Real::new();
     let keys = koreink_update::keys_for(sys.kind());
     let plan = koreink_update::check(&contents, &keys, &scratch, &sys)?;

@@ -520,7 +520,7 @@ shell-settings-about-name = Kore Ink
 ## Updates from a file (D82, docs/04 "System updates")
 
 shell-update-title = עדכון Kore Ink
-shell-update-words = ‏Kore Ink יכול להתקין עדכון מקובץ במכשיר הזה או בכרטיס זיכרון. שם של קובץ עדכון מתחיל ב־koreink-update והסיומת שלו היא tar.
+shell-update-words = ‏Kore Ink יכול להתקין עדכון מקובץ במכשיר הזה או בכרטיס זיכרון. שם של קובץ עדכון מתחיל ב־koreink-update והסיומת שלו היא tar או zip.
 shell-update-choose = בחירת קובץ עדכון
 shell-update-choose-other = בחירת קובץ אחר
 shell-update-none-here = אין כאן תיקיות או קובצי עדכון.
@@ -625,9 +625,8 @@ shell-fonts-offer = להציע את הגופן הזה לקוראים
 shell-fonts-readers = קוראים
 shell-fonts-uses-this = משתמש בגופן הזה
 shell-fonts-uses-own = משתמש בהגדרה משלו
+shell-fonts-not-installed = הגופן { $wanted } לא מותקן במכשיר הזה, ולכן נעשה שימוש בגופן { $used }.
 shell-fonts-ui-title = גופן ל־Kore Ink
-shell-fonts-ui-sample = ספרים, ספרייה, הגדרות
-shell-fonts-ui-letters = 0O 1lI 5S 8B
 shell-fonts-book-title = גופן לספרים ולמאמרים
 shell-fonts-note-clear = אותיות ברורות
 shell-fonts-note-dyslexia = מיועד לדיסלקציה

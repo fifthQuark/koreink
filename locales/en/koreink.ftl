@@ -1238,12 +1238,10 @@ shell-fonts-readers = Readers
 shell-fonts-uses-this = Uses this font
 # Fonts page: beside a reader that has its own font setting.
 shell-fonts-uses-own = Uses its own setting
+# Under a font list, when the chosen font is not on this device (D88). { $wanted } is that font, { $used } the one used instead.
+shell-fonts-not-installed = { $wanted } is not installed on this device, so { $used } is used.
 # Title of the list of fonts for Kore Ink.
 shell-fonts-ui-title = Font for Kore Ink
-# Font list for Kore Ink: a sample line in the chosen font, using tab names.
-shell-fonts-ui-sample = Books, Library, Settings
-# Font list for Kore Ink: letters and digits that some fonts make look alike. Keep as it is unless your script has its own lookalikes.
-shell-fonts-ui-letters = 0O 1lI 5S 8B
 # Title of the list of fonts for books and articles.
 shell-fonts-book-title = Font for Books and Articles
 # Note beside Atkinson Hyperlegible.
@@ -1316,7 +1314,7 @@ shell-settings-about-name = Kore Ink
 # Settings > About row, and the title of its page.
 shell-update-title = Update Kore Ink
 # Update page: the words before a file is chosen.
-shell-update-words = Kore Ink can install an update from a file on this device or a memory card. An update file's name starts with koreink-update and ends in .tar.
+shell-update-words = Kore Ink can install an update from a file on this device or a memory card. An update file's name starts with koreink-update and ends in .tar or .zip.
 # Update page: the button that opens the file picker, and the picker's title.
 shell-update-choose = Choose an Update File
 # Update page: the button that picks a different file.
