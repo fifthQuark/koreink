@@ -13,6 +13,7 @@ name = "koreink-update"
 path = "src/main.rs"
 
 [dependencies]
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
 sha2.workspace = true
 tar.workspace = true
 toml_edit.workspace = true
@@ -20,6 +21,7 @@ rustix = { workspace = true, features = ["process"] }
 
 
 [dev-dependencies]
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
 sha2.workspace = true
 tar.workspace = true
 

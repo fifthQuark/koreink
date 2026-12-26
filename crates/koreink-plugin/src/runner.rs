@@ -214,6 +214,13 @@ pub fn command(manifest: &Manifest, folder: &Path, dirs: &Dirs, sandbox: &Sandbo
             }
             c.args(["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]);
             c.arg("--ro-bind").arg(folder).arg(folder);
+            // Kore Ink's words, where `KOREINK_LOCALE_DIR` puts them outside `/usr`, as in the
+            // simulator, so a plugin speaks the person's language there too.
+            if let Some(dir) = std::env::var_os("KOREINK_LOCALE_DIR").map(PathBuf::from)
+                && dir.is_absolute()
+            {
+                c.arg("--ro-bind-try").arg(&dir).arg(&dir);
+            }
             // The program itself, when it lives outside the folders above.
             if program.is_absolute() {
                 c.arg("--ro-bind-try").arg(&program).arg(&program);

@@ -2,13 +2,14 @@
 //! Settings > Sleep and battery, and Settings > Sleep screen (docs/04, "Sleep, cover and
 //! battery"; docs/10, "Sleep screen settings"; docs/design PowerSettings, SleepSettings).
 
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use gtk4::prelude::*;
 use koreink_text::tr;
 
-use super::{Screen, SettingsTab};
-use crate::sleep::{Picture, SLEEP_AFTER, SleepSettings, Why};
+use super::{PickFor, Screen, SettingsTab};
+use crate::sleep::{CoverFit, Picture, SLEEP_AFTER, SleepSettings, Why};
 use crate::ui::{Choice, Group, Ui};
 
 impl SettingsTab {
@@ -30,7 +31,44 @@ impl SettingsTab {
             Picture::CoverAlone => tr!(t, "shell-sleep-picture-cover-alone"),
             Picture::Page => tr!(t, "shell-sleep-picture-page"),
             Picture::Blank => tr!(t, "shell-sleep-picture-blank"),
+            Picture::Photo => tr!(t, "shell-sleep-picture-photo"),
         }
+    }
+
+    /// Choose the owner's own sleep picture from a file.
+    fn choose_photo(self: &Rc<Self>) {
+        self.open(Screen::Pick {
+            dir: None,
+            page: 1,
+            purpose: PickFor::Photo,
+        });
+    }
+
+    /// A picture file was chosen: keep a copy and show it when sleeping (D85).
+    pub(super) fn photo_chosen(self: &Rc<Self>, file: &Path) {
+        self.stack
+            .borrow_mut()
+            .retain(|s| !matches!(s, Screen::Pick { .. }));
+        match crate::sleep::set_photo(file) {
+            Ok(()) => {
+                if let Some(p) = crate::settings::path() {
+                    let name = file
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    let _ = crate::settings::save_text_value(&p, PHOTO_NAME_KEY, &name);
+                }
+                self.change_sleep(|s| s.picture = Picture::Photo);
+            }
+            Err(reason) => {
+                self.note.replace(Some(tr!(
+                    self.text,
+                    "shell-sleep-photo-cannot",
+                    reason = reason
+                )));
+            }
+        }
+        self.redraw();
     }
 
     /// Change the sleep settings and save them; the compositor learns a new Sleep after.
@@ -262,10 +300,15 @@ impl SettingsTab {
         let mut first: Option<gtk4::CheckButton> = None;
         for p in Picture::ALL {
             let chosen = p == s.picture;
-            let note = if p == Picture::Page {
-                tr!(t, "shell-sleep-picture-page-note")
-            } else {
-                String::new()
+            let note = match p {
+                Picture::Page => tr!(t, "shell-sleep-picture-page-note"),
+                // The file it came from, or that none is chosen yet.
+                Picture::Photo => match (crate::sleep::photo_path(), photo_name()) {
+                    (Some(_), Some(name)) => name,
+                    (Some(_), None) => String::new(),
+                    (None, _) => tr!(t, "shell-sleep-photo-none"),
+                },
+                _ => String::new(),
             };
             let b = ui.choice(
                 &Choice {
@@ -282,6 +325,10 @@ impl SettingsTab {
             b.connect_toggled(move |b| {
                 if b.is_active() && !chosen {
                     me.change_sleep(|s| s.picture = p);
+                    // With no picture yet, choosing one comes next.
+                    if p == Picture::Photo && crate::sleep::photo_path().is_none() {
+                        me.choose_photo();
+                    }
                 }
             });
             panel.append(&b);
@@ -338,6 +385,54 @@ impl SettingsTab {
             }
         }
         let mut parts = vec![top.upcast()];
+        // Another picture of the owner's own (D85).
+        if s.picture == Picture::Photo {
+            let words = if crate::sleep::photo_path().is_some() {
+                tr!(t, "shell-sleep-photo-change")
+            } else {
+                tr!(t, "shell-sleep-photo-choose")
+            };
+            let other = ui.button(&words, false);
+            let me = Rc::clone(self);
+            other.connect_clicked(move |_| me.choose_photo());
+            parts.push(other.upcast());
+        }
+        // How the picture fills the screen, for the choices that show one (D84, D85).
+        if s.picture.is_fitted() {
+            let names: Vec<String> = CoverFit::ALL
+                .iter()
+                .map(|f| match f {
+                    CoverFit::Crop => tr!(t, "shell-sleep-fit-crop"),
+                    CoverFit::Fit if s.picture == Picture::Photo => {
+                        tr!(t, "shell-sleep-fit-fit-photo")
+                    }
+                    CoverFit::Fit => tr!(t, "shell-sleep-fit-fit"),
+                    CoverFit::Stretch => tr!(t, "shell-sleep-fit-stretch"),
+                    CoverFit::Original => tr!(t, "shell-sleep-fit-original"),
+                })
+                .collect();
+            let at = CoverFit::ALL.iter().position(|f| *f == s.fit).unwrap_or(0);
+            let me = Rc::clone(self);
+            let pick = self.pick_one(
+                ui,
+                &names,
+                at,
+                self.width.get(),
+                Rc::new(move |i| {
+                    let fit = CoverFit::ALL.get(i).copied().unwrap_or_default();
+                    me.change_sleep(|s| s.fit = fit);
+                }),
+            );
+            let col = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
+            let heading = if s.picture == Picture::Photo {
+                tr!(t, "shell-sleep-fit-photo")
+            } else {
+                tr!(t, "shell-sleep-fit")
+            };
+            col.append(&self.para(ui, &heading));
+            col.append(&pick);
+            parts.push(col.upcast());
+        }
         if s.picture != Picture::CoverAlone {
             parts.push(
                 ui.list(vec![Group {
@@ -371,4 +466,43 @@ fn wrap_labels(w: &impl IsA<gtk4::Widget>) {
             stack.push(x);
         }
     }
+}
+
+/// `shell.toml` key for the name of the file the owner's sleep picture came from.
+const PHOTO_NAME_KEY: &str = "sleep_picture_name"; // text-check: not for people
+
+fn photo_name() -> Option<String> {
+    crate::settings::path()
+        .and_then(|p| crate::settings::text_value(&p, PHOTO_NAME_KEY))
+        .filter(|n| !n.is_empty())
+}
+
+/// Picture files inside `dir`, sorted by name.
+pub(super) fn picture_files(dir: &Path) -> Vec<PathBuf> {
+    const KINDS: [&str; 8] = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "tif", "tiff"];
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut out: Vec<PathBuf> = entries
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            p.is_file()
+                && !p
+                    .file_name()
+                    .is_some_and(|n| n.to_string_lossy().starts_with('.'))
+                && p.extension().is_some_and(|e| {
+                    KINDS.contains(&e.to_string_lossy().to_ascii_lowercase().as_str())
+                })
+        })
+        .collect();
+    out.sort_by_key(|p| {
+        gtk4::glib::CollationKey::from(
+            p.file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default()
+                .as_str(),
+        )
+    });
+    out
 }

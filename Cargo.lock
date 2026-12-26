@@ -1424,7 +1424,9 @@ dependencies = [
 name = "koreink-plugin"
 version = "0.1.0"
 dependencies = [
+ "lzma-rs",
  "serde_json",
+ "tar",
  "toml_edit",
 ]
 
@@ -1470,6 +1472,7 @@ dependencies = [
 name = "koreink-update"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "rustix 1.1.7",
  "sha2",
  "tar",

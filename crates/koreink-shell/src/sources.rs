@@ -41,6 +41,11 @@ pub fn plugin_dirs() -> Vec<PathBuf> {
     d
 }
 
+/// The person's own plugins folder, where Settings > Plugins installs (D84).
+pub fn own_plugin_dir() -> Option<PathBuf> {
+    data_home().map(|h| h.join("koreink/plugins"))
+}
+
 fn data_home() -> Option<PathBuf> {
     std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)

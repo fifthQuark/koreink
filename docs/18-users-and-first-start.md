@@ -106,7 +106,7 @@ For typing on a slow screen. Optional, for each user, 4 to 8 digits. The passwor
 
 ## First start
 
-On a full image with no users, setup runs as a temporary account that is removed at the end. **Nine steps, each with Back, Next and Skip.** Choices apply at once, so the rest of setup is already in the right language.
+On a full image with no users, setup runs as a temporary account that is removed at the end. **Ten steps, each with Back, Next and Skip, and one more when My Own Server is on.** Choices apply at once, so the rest of setup is already in the right language.
 
 | # | Step | If skipped |
 |---|---|---|
@@ -115,10 +115,12 @@ On a full image with no users, setup runs as a temporary account that is removed
 | 3 | User: name, user name, password, PIN | A user without a password. See below |
 | 4 | What opens when the device starts, and after sleep | Reading mode for both. If step 3 was skipped, this step is left out and everything opens |
 | 5 | Wi-Fi | Offline |
-| 6 | Catalogs: free books, own server, cloud, feeds | None. Books by cable |
-| 7 | Turning pages: buttons and tap areas, with a test | Standard |
-| 8 | Reading comfort: text size, font, light or dark, light and warmth | Standard |
-| 9 | Tour | Goes to Home |
+| 6 | Sync: sign in to the owner's own KOReader Sync or CrossPoint Sync server, as in Settings > Accounts (D85) | No sync |
+| 7 | Catalogs: free books, own server, cloud, feeds | None. Books by cable |
+| 7a | Add Your Server, only when My Own Server is on in step 7: the same form as Add Source in Catalog (D86) | No own server; add it later in Catalog (D87) |
+| 8 | Turning pages: buttons and tap areas, with a test | Standard |
+| 9 | Reading comfort: text size, font, light or dark, light and warmth | Standard |
+| 10 | Tour | Goes to Home |
 
 - Date, time and region follow the language and network. Do not ask.
 - Steps for missing hardware are left out and the count changes: no button test without buttons, a pen calibration step if there is a built-in pen, no light sliders without a light.
@@ -127,9 +129,9 @@ On a full image with no users, setup runs as a temporary account that is removed
 - **Skipping the user:** an ordinary user called Reader is made, with no password and no administrator rights. Everything works except what needs an administrator. The first time that is needed, it asks to choose a password, and Reader becomes the administrator,
   keeping its books and notes. Until then, anyone holding the device can do that, and the step says so.
 - **Accessibility:** a text size button on every step, and the largest size must fit.
-- No account with us, no data sent, and no advertising. Wi-Fi is used only for the time and the chosen catalogs.
+- No account with us, no data sent, and no advertising. Wi-Fi is used only for the time, the chosen catalogs and the owner's own sync server.
 
-**Installed on a computer or tablet that already has users:** skip steps 3 and 4. Each user gets steps 1, 2 and 5 to 9 the first time they start Kore Ink, filled in from their system settings. Reading mode after sleep
+**Installed on a computer or tablet that already has users:** skip steps 3 and 4. Each user gets steps 1, 2 and 5 to 10 the first time they start Kore Ink, filled in from their system settings. Reading mode after sleep
 is offered in Settings, and is off. Never replace the login manager on such a system.
 
 **Without a login service** (such as a Kindle chroot): one user and no greeter. Reading mode works, since the compositor enforces it, but on such a device other programs may still get around it. Say so.

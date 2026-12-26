@@ -86,7 +86,7 @@ Sizes are physical, converted using the panel's real ppi, so 6 and 13 inch scree
 | Text weight | Regular and bold only |
 
 The person's text-size setting scales all text. Rows grow and pages hold fewer items. The grid picks
-its number of columns from the width: a cover is about 28 mm wide.
+its number of columns from the width: a cover is about 28 mm wide on Home, and in the Library as Settings > Library Covers says: about 10, 13 (the default) or 19 mm (D86, D87). A short row keeps its covers' size and starts at the reading side.
 
 ## Icons
 
@@ -107,6 +107,7 @@ design). Do not draw, trace, edit or generate icons. If an idea has no icon in t
 | Airplane | `airplane` | Back, forward | `caret-left`, `caret-right` |
 | Front light, warmth | `sun`, `sun-horizon` | Clean, rotate | `broom`, `device-rotate` |
 | Power | `power` | Show and hide a password | `eye`, `eye-slash` |
+| Sync | `arrows-clockwise` | | |
 | Color, dark, fast | `palette`, `circle-half`, `lightning` | Sleep, screen | `moon`, `device-tablet` |
 | Status | `book`, `book-open`, `pause-circle`, `check-circle`, `x-circle` | Close, add, less | `x`, `plus`, `minus` |
 | Home tabs when names do not fit | `book-open`, `books`, `globe`, `squares-four` | Open and close quick settings, check | `caret-down`, `caret-up`, `check` |
@@ -266,8 +267,9 @@ From top to bottom:
    shaded with one real gray level of the panel, with a bold name and the word On. Off is unshaded, with the
    word Off. Tiles for missing hardware are left out. Airplane mode turns Wi-Fi and Bluetooth off.
 2. **Actions**, without a box so they do not look like tiles: Clean, Rotate, Sleep, Screen, which opens the Screen panel,
-   and Power, which shows Restart and Turn Off to choose from, so a stray tap does nothing (D83). Power shows only
-   where logind lets the session restart or turn off.
+   Sync, which syncs now and says how it ended, shown while signed in with sync on (D84), and Power, which shows
+   Restart and Turn Off to choose from, so a stray tap does nothing (D83). Power shows only where logind lets the
+   session restart or turn off.
 3. **Sliders** at the bottom, near the thumb: Front light and Warmth.
 
 ## Screen panel
@@ -279,8 +281,12 @@ color panels. Terms and effects are in `docs/02` and `docs/03`.
 ## Sleep screen settings
 
 - **Picture:** book cover, my picture, the page I was on, or blank. A small preview shows the result.
-- **My picture:** chosen from a folder, with "New picture each time" as an option. Pictures are scaled to fill the
-  screen and mapped with error diffusion, since they are drawn once.
+- **Cover on the screen:** for the cover, how it fills the screen: **Fill, Cut Edges** (the default), **Whole Cover**,
+  **Stretch** or **Own Size** (D84). A book with no cover picture gets the drawn cover, which follows the same choice
+  (D85). For my picture the same choice is called **Picture on the screen**, with **Whole Picture**.
+- **My picture** ("A Picture of My Own", D85): chosen from a file, and a copy is kept so it stays when the file is
+  moved. "New picture each time" (a folder) is still to come. Pictures are mapped with error diffusion where the panel
+  does that, since they are drawn once.
 - **Extra information:** one switch, then book title, how to wake, battery, and when it went to sleep. There is no
   clock, because the picture cannot change while the device sleeps.
 - "The page I was on" leaves the text readable by anyone nearby. Say so beside the choice.

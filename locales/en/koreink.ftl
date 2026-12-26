@@ -716,6 +716,8 @@ shell-catalog-search = Search every source
 shell-catalog-sources = Sources
 # Catalog tab: button that opens the page for adding a source.
 shell-catalog-add-source = Add Source
+# Under the list of sources: holding a source shows what can be done with it (D86).
+shell-catalog-hold-hint = Press and hold a source to edit or remove it.
 # Catalog tab: the second line of a source in the list.
 shell-catalog-kind-opds = OPDS Catalog
 # Catalog tab: shown when no source was added yet.
@@ -1158,6 +1160,36 @@ shell-sleep-picture-page = The Page I Was On
 shell-sleep-picture-page-note = Anyone nearby can read it.
 # Sleep screen: a white screen.
 shell-sleep-picture-blank = Blank
+# Sleep screen: a picture of the owner's own, chosen from a file (D85).
+shell-sleep-picture-photo = A Picture of My Own
+# Under that choice, when no picture has been chosen yet.
+shell-sleep-photo-none = No picture chosen yet.
+# Title of the page for choosing the picture file.
+shell-sleep-photo-choose = Choose a Picture
+# Button under the choices, to choose another picture file.
+shell-sleep-photo-change = Choose Another Picture
+# In the file chooser, when a folder holds no picture files.
+shell-sleep-photo-none-here = No pictures in this folder.
+# When a chosen file cannot be used. { $reason } is the system's own words.
+shell-sleep-photo-cannot = That picture could not be used: { $reason }
+# Words above the choice of how the owner's picture fills the sleep screen.
+shell-sleep-fit-photo = Picture on the Screen
+# Choice, for the owner's picture: the whole picture, as large as fits.
+shell-sleep-fit-fit-photo = Whole Picture
+# In the log only: the book names no cover picture.
+shell-sleep-no-cover-found = the book names no cover picture
+# In the log only, when the sleep screen draws a cover because the picture cannot be shown.
+shell-sleep-no-cover-log = No cover picture for { $title } on the sleep screen: { $reason }
+# Words above the choice of how the book's cover fills the sleep screen.
+shell-sleep-fit = Cover on the Screen
+# Choice: the cover fills the screen; edges of a cover of another shape are cut off.
+shell-sleep-fit-crop = Fill, Cut Edges
+# Choice: the whole cover, as large as fits, with the page around it.
+shell-sleep-fit-fit = Whole Cover
+# Choice: the cover fills the screen, stretched to its shape.
+shell-sleep-fit-stretch = Stretch
+# Choice: the cover's own size, or smaller if it is larger than the screen.
+shell-sleep-fit-original = Own Size
 # Sleep screen: switch for the box of information on the picture.
 shell-sleep-extra = Extra Information
 # Sleep screen: show the book's title.
@@ -1206,12 +1238,10 @@ shell-fonts-readers = Readers
 shell-fonts-uses-this = Uses this font
 # Fonts page: beside a reader that has its own font setting.
 shell-fonts-uses-own = Uses its own setting
+# Under a font list, when the chosen font is not on this device (D88). { $wanted } is that font, { $used } the one used instead.
+shell-fonts-not-installed = { $wanted } is not installed on this device, so { $used } is used.
 # Title of the list of fonts for Kore Ink.
 shell-fonts-ui-title = Font for Kore Ink
-# Font list for Kore Ink: a sample line in the chosen font, using tab names.
-shell-fonts-ui-sample = Books, Library, Settings
-# Font list for Kore Ink: letters and digits that some fonts make look alike. Keep as it is unless your script has its own lookalikes.
-shell-fonts-ui-letters = 0O 1lI 5S 8B
 # Title of the list of fonts for books and articles.
 shell-fonts-book-title = Font for Books and Articles
 # Note beside Atkinson Hyperlegible.
@@ -1284,7 +1314,7 @@ shell-settings-about-name = Kore Ink
 # Settings > About row, and the title of its page.
 shell-update-title = Update Kore Ink
 # Update page: the words before a file is chosen.
-shell-update-words = Kore Ink can install an update from a file on this device or a memory card. An update file's name starts with koreink-update and ends in .tar.
+shell-update-words = Kore Ink can install an update from a file on this device or a memory card. An update file's name starts with koreink-update and ends in .tar or .zip.
 # Update page: the button that opens the file picker, and the picker's title.
 shell-update-choose = Choose an Update File
 # Update page: the button that picks a different file.
@@ -1409,6 +1439,12 @@ shell-setup-language-words = You can change everything here later in Settings.
 shell-setup-wifi-title = Connect to Wi-Fi
 # Step: Wi-Fi, the button shown while Wi-Fi is off.
 shell-setup-wifi-on = Turn On Wi-Fi
+# Step: sync, title (D85).
+shell-setup-sync-title = Sync Your Reading
+# Step: sync, under the title.
+shell-setup-sync-words = Sign in to your own KOReader Sync or CrossPoint Sync server to keep your place, bookmarks, and highlights the same on every device. You can also do this later in Settings > Accounts.
+# Step: sync, once signed in. { $user } is the user name, { $server } the server's address without https://.
+shell-setup-sync-signed-in = Signed in as { $user } at { $server }.
 # Step: catalogs, title.
 shell-setup-catalogs-title = Where do your books come from?
 # Step: catalogs, under the title.
@@ -1421,6 +1457,10 @@ shell-setup-free-books-note = Public domain, no account
 shell-setup-own-server = My Own Server
 # Step: catalogs, under My own server.
 shell-setup-own-server-note = OPDS address
+# Setup step: adding the owner's own OPDS server, title (D86).
+shell-setup-own-title = Add Your Server
+# Setup step: once the owner's server was added.
+shell-setup-own-added = Your server was added. You'll find it in Catalog.
 # Step: reading comfort, title.
 shell-setup-comfort-title = Make It Comfortable
 # Step: reading comfort, under the title.
@@ -1517,6 +1557,10 @@ shell-dict-not-copied = The dictionary's files could not be copied.
 
 # Quick settings action: opens the Screen panel.
 shell-action-screen = Screen
+# Quick settings action: sync reading places and notes now (Settings > Accounts).
+shell-action-sync = Sync
+# The Sync action while a sync runs.
+shell-action-syncing = Syncing…
 # Quick settings action: shows Restart and Turn Off to choose from, or hides them again.
 shell-action-power = Power
 # Quick settings, after Power: turns the device off and on again.
@@ -1839,14 +1883,8 @@ shell-accounts-title = Accounts
 # Settings Accounts row value when no account is signed in.
 shell-accounts-not-signed-in = Not Signed In
 # Accounts page description when signed out.
-shell-accounts-about = Sign in to a CrossPoint Sync or KOReader Sync account to sync your reading places, bookmarks, highlights, and reading stats using KOReader .sdr folders.
-# Server choice: CrossPoint Sync.
-shell-accounts-crosspoint = CrossPoint Sync
-# Server choice: KOReader Sync.
-shell-accounts-koreader = KOReader Sync
-# Server choice: a self-hosted server.
-shell-accounts-own = Own Server
-# Label for the custom server URL field.
+shell-accounts-about = Sign in to your own sync server, one that speaks KOReader Sync or CrossPoint Sync, to sync your reading places, bookmarks, highlights, and reading stats using KOReader .sdr folders.
+# Label for the server URL field. There is no built-in server.
 shell-accounts-server-address = Server Address
 # Label for the username field and row.
 shell-accounts-user = User Name
@@ -1888,6 +1926,16 @@ shell-accounts-kind-place = Place only
 shell-accounts-last-sync = Last Synced
 # Value when no sync has finished yet.
 shell-accounts-never = Never
+# Words above the choice of how often sync runs by itself.
+shell-accounts-every = Sync by itself
+# Choice: sync never runs by itself.
+shell-accounts-every-never = Never
+# Choice: sync runs every so many minutes. { $minutes } is 15 or 30.
+shell-accounts-every-minutes = Every { $minutes } min
+# Choice: sync runs every hour.
+shell-accounts-every-hour = Every Hour
+# Switch row: sync before the device sleeps.
+shell-accounts-on-sleep = Sync Before Sleep
 # Heading above the sync content options.
 shell-accounts-what-heading = What to Sync
 # Switch row for syncing bookmarks and highlights.
@@ -1926,3 +1974,138 @@ shell-accounts-synced = { $books ->
     [one] Synced 1 book: { $pulled } places received, { $pushed } sent, { $notes } notes and bookmarks synced, { $sessions } sessions uploaded.
    *[other] Synced { $books } books: { $pulled } places received, { $pushed } sent, { $notes } notes and bookmarks synced, { $sessions } sessions uploaded.
 }
+
+## Plugins (Settings > Plugins, D84)
+
+# Settings row and page title.
+shell-plugins-title = Plugins
+# Settings row value: how many plugins are installed.
+shell-plugins-count = { $count ->
+    [0] None
+    [one] 1 Installed
+   *[other] { $count } Installed
+}
+# Shown when no plugin is installed.
+shell-plugins-none = No plugins are installed.
+# Where a plugin came from: installed by the person.
+shell-plugins-yours = Installed by You
+# Where a plugin came from: part of Kore Ink or the system.
+shell-plugins-built-in = Built In
+# Row label on a plugin's page: where it came from.
+shell-plugins-installed = Installed
+# Button: choose a plugin file to install.
+shell-plugins-install = Install a Plugin
+# Words under the list.
+shell-plugins-about = A plugin adds to Kore Ink, such as a source of books. To install one, copy its file, ending in .tar or .tar.xz, to this device first, for example into your Books folder.
+# Title of the file picker, and a button to choose another file.
+shell-plugins-choose = Choose a Plugin File
+# The picker found no plugin files in this folder.
+shell-plugins-none-here = No plugin files here. Plugin files end in .tar or .tar.xz.
+# The plugin's page when it was removed meanwhile.
+shell-plugins-gone = This plugin is no longer installed.
+# Button and confirmation: remove a plugin.
+shell-plugins-remove = Remove
+# Confirmation title. { $name } is the plugin's name.
+shell-plugins-remove-title = Remove { $name }?
+# Confirmation words.
+shell-plugins-remove-words = Books it already added stay in your library. Its settings are kept in case you install it again.
+# Note after removing. { $name } is the plugin's name.
+shell-plugins-removed = { $name } was removed.
+# On a built-in plugin's page.
+shell-plugins-built-in-words = This plugin came with Kore Ink or the system, and is removed with them.
+# While a file is checked.
+shell-plugins-checking = Checking the file…
+# A checked file. { $name } is the plugin's name.
+shell-plugins-ready = This file holds { $name }.
+# The plugin would replace one installed before.
+shell-plugins-replaces = It replaces the copy you installed before.
+# The plugin would be used in place of a built-in one with the same id.
+shell-plugins-replaces-built-in = It will be used in place of the built-in plugin of the same kind.
+# Warning before installing.
+shell-plugins-warning = A plugin is a program. Install only plugins from people you trust.
+# Button: install the checked plugin.
+shell-plugins-install-button = Install
+# After installing. { $name } is the plugin's name.
+shell-plugins-installed-now = { $name } is installed.
+# Heading of the list of what a plugin adds.
+shell-plugins-adds = What It Adds
+# Settings > Plugins: the row that opens the plugin sources (D86).
+shell-plugins-sources = Plugin Sources
+# Value on that row. { $count } is how many sources.
+shell-plugins-sources-count = { $count ->
+    [0] None
+    [one] 1 source
+   *[other] { $count } sources
+}
+# Plugin Sources page, when there are none.
+shell-plugins-sources-none = No plugin sources yet.
+# Plugin Sources page: under the list.
+shell-plugins-sources-about = A plugin source is a web address of a list of plugins to download. Kore Ink has none built in: add the ones you trust.
+# Button: add a plugin source; also the page's title.
+shell-plugins-source-add = Add a Source
+# Field: the address of a plugin source.
+shell-plugins-source-address = Address of the List
+# Add a Source page: under the field.
+shell-plugins-source-add-about = The address of a plugins.json file, starting with https://. Addresses on your own network may start with http://.
+# Button on the Add a Source page.
+shell-plugins-source-add-button = Add
+# While a source's list is read.
+shell-plugins-source-reading = Reading the list…
+# The address typed cannot be used.
+shell-plugins-source-bad-address = Type an address starting with https://, or http:// on your own network.
+# The source could not be reached.
+shell-plugins-source-offline = Could not reach the source. Check Wi-Fi and the address.
+# The source answered with something that is not a list of plugins.
+shell-plugins-source-not-a-list = There is no list of plugins at that address.
+# A download is not the file the list describes.
+shell-plugins-source-not-the-file = The download is not the file the list describes, so it was not used.
+# A source's list has no plugins.
+shell-plugins-source-empty = This list has no plugins.
+# Button: remove a plugin source.
+shell-plugins-source-remove = Remove This Source
+# A listed plugin: its name and version.
+shell-plugins-name-version = { $name } { $version }
+# Button: download a listed plugin and show it before installing.
+shell-plugins-get-button = Get
+# Button: download a listed plugin that is installed already, to install it again.
+shell-plugins-again-button = Get Again
+# On a listed plugin's button while it downloads.
+shell-plugins-downloading = Downloading…
+# What a plugin adds: a source of books.
+shell-plugins-adds-books = A source of books
+# What a plugin adds: searching its source.
+shell-plugins-adds-search = Searching that source
+# { $types } is a list of file types, such as application/x-example.
+shell-plugins-adds-opens = Opening files of these types: { $types }
+# What a plugin adds: a section or page on the Books tab.
+shell-plugins-adds-home = A section or page on the Books tab
+# What a plugin adds: commands in the built-in reader.
+shell-plugins-adds-reader = Commands in the built-in reader
+# What a plugin adds, when it adds nothing this version uses.
+shell-plugins-adds-nothing = Nothing that this version of Kore Ink uses
+# The network a plugin says it uses. Kore Ink does not check it.
+shell-plugins-network-none = It says it uses no network. Kore Ink does not check this.
+# The plugin says it may connect anywhere.
+shell-plugins-network-any = It says it may connect anywhere on the network. Kore Ink does not check this.
+# { $places } is a list of web addresses.
+shell-plugins-network = It says it connects to { $places }. Kore Ink does not check this.
+# Whether the plugin is kept apart from the person's files (bubblewrap).
+shell-plugins-kept-apart = It runs apart from your files: it sees only its own folders and the download folder.
+# Without bubblewrap, the plugin can read the person's files.
+shell-plugins-not-kept-apart = It can read your files, because bubblewrap is not installed to keep plugins apart.
+# Reasons a file cannot be installed.
+shell-plugins-not-a-plugin = This file is not a plugin Kore Ink can install. It may be damaged, or hold links or other things a plugin may not.
+# Install refused: no plugin.toml in the file.
+shell-plugins-no-manifest = This file has no plugin.toml, so it is not a plugin.
+# Install refused: plugin.toml cannot be read.
+shell-plugins-bad-manifest = This plugin’s plugin.toml cannot be read.
+# Install refused: the plugin needs a newer protocol.
+shell-plugins-newer = This plugin needs a newer Kore Ink.
+# Install refused: the program is missing from the file.
+shell-plugins-no-program = The program this plugin needs is not in the file.
+# Install refused: the file is too large.
+shell-plugins-too-large = This file is too large for a plugin.
+# Install refused: the disk is full.
+shell-plugins-no-space = There is not enough room on this device.
+# Install refused: the file or folder could not be read or written.
+shell-plugins-unreadable = The file could not be read, or the plugins folder could not be written.

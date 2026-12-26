@@ -1,3 +1,49 @@
+koreink (0.1.0+r11) unstable; urgency=medium
+
+  * Updates from a zip file as well as a tar file (D89).
+  * The book font page fits the screen again (D88).
+
+ -- Kore Ink <koreink@invalid>  Sat, 26 Dec 2026 21:10:00 +0000
+
+koreink (0.1.0+r10) unstable; urgency=medium
+
+  * The Fonts page (D88): room around the sample, and the font in use is
+    marked when the chosen one is not installed.
+
+ -- Kore Ink <koreink@invalid>  Sat, 26 Dec 2026 20:10:00 +0000
+
+koreink (0.1.0+r9) unstable; urgency=medium
+
+  * Sixth round from the Boox (D87): the sleep picture fills the screen,
+    Catalog once in setup, the search icon, a full refresh after a font
+    change, Books tab padding and alignment, and smaller Library covers.
+
+ -- Kore Ink <koreink@invalid>  Sat, 26 Dec 2026 17:30:00 +0000
+
+koreink (0.1.0+r8) unstable; urgency=medium
+
+  * Fifth round from the Boox (D86): Sleep screen settings in Hebrew match
+    English, an Add Your Server step in setup, how to edit a catalog
+    source, smaller Library covers, and plugin sources to download from.
+
+ -- Kore Ink <koreink@invalid>  Sat, 26 Dec 2026 16:30:00 +0000
+
+koreink (0.1.0+r7) unstable; urgency=medium
+
+  * Fourth round from the Boox (D85): no address shown in Settings >
+    Accounts, sync in first start, a picture of your own on the sleep
+    screen, and the sleep cover's fit for books with no cover picture.
+
+ -- Kore Ink <koreink@invalid>  Sat, 26 Dec 2026 14:00:00 +0000
+
+koreink (0.1.0+r6) unstable; urgency=medium
+
+  * Third round from the Boox (D84): sync with your own server, by itself
+    and before sleep, Sync in quick settings, the sleep cover's fit,
+    Settings > Plugins with installing from a file, and plugin docs.
+
+ -- Kore Ink <koreink@invalid>  Sat, 26 Dec 2026 13:00:00 +0000
+
 koreink (0.1.0+r4) unstable; urgency=medium
 
   * Second round of fixes from the Boox (D83).

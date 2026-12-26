@@ -18,6 +18,10 @@ const MAX_DEPTH: usize = 16;
 const MAX_FILES: usize = 200_000;
 /// Largest cover kept.
 const MAX_COVER: usize = 8 * 1024 * 1024;
+/// The library's own note of how covers were last looked for, and its value now: books read
+/// with an older way that found no cover are looked at again.
+const COVER_FINDER_KEY: &str = "cover_finder"; // text-check: not for people
+const COVER_FINDER: &str = "2"; // text-check: not for people
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS books (
@@ -339,6 +343,18 @@ impl Library {
                 known.insert(p, v);
             }
         }
+        // Books read before covers were also looked for on the cover page have their cover
+        // looked for again, once (D85).
+        let look_again: HashSet<String> =
+            if self.pref(COVER_FINDER_KEY)?.as_deref() == Some(COVER_FINDER) {
+                HashSet::new()
+            } else {
+                let mut st = self
+                    .db
+                    .prepare("SELECT fingerprint FROM books WHERE present = 1 AND cover IS NULL")?;
+                let rows = st.query_map([], |r| r.get::<_, String>(0))?;
+                rows.collect::<Result<_, _>>()?
+            };
         let mut scan = Scan::default();
         let mut seen: HashSet<String> = HashSet::new();
         let mut new_covers = Vec::new();
@@ -356,6 +372,18 @@ impl Library {
                 && *m == when
             {
                 seen.insert(fp.clone());
+                if look_again.contains(fp)
+                    && let Some((b, ext)) = details::read(&path)
+                        .cover
+                        .filter(|(b, _)| b.len() <= MAX_COVER)
+                {
+                    let name = format!("{fp}.{ext}"); // text-check: not for people
+                    tx.execute(
+                        "UPDATE books SET cover = ?2 WHERE fingerprint = ?1",
+                        params![fp, name],
+                    )?;
+                    new_covers.push((name, b));
+                }
                 continue;
             }
             let Ok(fp) = fingerprint(&path) else { continue };
@@ -441,6 +469,10 @@ impl Library {
             tx.execute("UPDATE books SET present = 0 WHERE fingerprint = ?1", [fp])?;
         }
         scan.gone = gone.len();
+        tx.execute(
+            "INSERT INTO prefs (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = ?2",
+            params![COVER_FINDER_KEY, COVER_FINDER],
+        )?;
         tx.commit()?;
         for stored in returned {
             let _ = std::fs::remove_file(&stored);
@@ -1100,6 +1132,19 @@ mod tests {
             cover.map(|c| std::fs::read(c).ok()),
             Some(Some(b"PNGDATA".to_vec()))
         );
+
+        // A book found before the cover finder of D85 is looked at again once, so a cover the
+        // older way missed is found without the book changing.
+        lib.db.execute("UPDATE books SET cover = NULL", [])?;
+        lib.set_pref(COVER_FINDER_KEY, Some("1"))?;
+        std::fs::remove_dir_all(t.0.join("covers"))?;
+        lib.scan(std::slice::from_ref(&t.0.join("Books")))?;
+        let cover = lib.recent(1, None)?.pop().and_then(|b| b.cover);
+        assert_eq!(
+            cover.map(|c| std::fs::read(c).ok()),
+            Some(Some(b"PNGDATA".to_vec()))
+        );
+        assert_eq!(lib.pref(COVER_FINDER_KEY)?.as_deref(), Some(COVER_FINDER));
         Ok(())
     }
 

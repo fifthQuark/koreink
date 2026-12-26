@@ -23,6 +23,13 @@ device.
 - **Languages:** English and Hebrew complete, with the whole layout mirrored for right-to-left.
 - **First start:** language, Wi-Fi, catalogs, reading comfort and a tour, each with Skip.
 
+## How it works
+
+Kore Ink is a few programs that talk through a control socket: the compositor (`crates/koreink`), the shell
+(`crates/koreink-shell`), and apps, readers and plugins, each a program of its own. `docs/01-architecture.md` is the
+whole picture; `crates/koreink-shell/README.md` is a map of the shell, file by file, with where it keeps things and how
+a few things happen; `docs/21-writing-plugins.md` is for people who write plugins.
+
 ## Installing
 
 Version 1 ships as `.deb` and `.apk` packages for an existing Debian or Alpine system: `koreink`, `koreink-shell` and,

@@ -6,6 +6,7 @@
 //! | Class | Component (docs/10) |
 //! |---|---|
 //! | `ki-page` | Page body, with the page margin |
+//! | `ki-sleep-page` | The sleep picture's background, with no margin |
 //! | `ki-title-row` | Title row panel: back arrow and title, or the Home tabs |
 //! | `ki-tab`, `ki-tab.selected` | Home tabs; the selected one has a thick underline |
 //! | `ki-button`, `ki-icon-button` | Buttons |
@@ -102,7 +103,7 @@ pub fn css(t: &Tokens) -> String {
 * {{ transition: none; animation: none; box-shadow: none; text-shadow: none; outline-style: none; background-image: none; }}
 *:focus:focus-visible {{ outline: {focus}px solid {fg}; outline-offset: -{focus}px; }}
 .ki-field text:focus-visible {{ outline-style: none; }}
-window.koreink, window.koreink .ki-page {{ background-color: {bg}; color: {fg}; font-size: {body}px; font-weight: {weight}; {font} }}
+window.koreink, window.koreink .ki-page, window.koreink .ki-sleep-page {{ background-color: {bg}; color: {fg}; font-size: {body}px; font-weight: {weight}; {font} }}
 window.koreink button, window.koreink entry {{ color: {fg}; font-weight: {weight}; }}
 window.koreink.ki-see-through {{ background-color: transparent; }}
 .ki-sleep-info {{ background-color: {bg}; border: {sleep_border}; border-radius: {radius}px; padding: {sleep_pad}px; }}

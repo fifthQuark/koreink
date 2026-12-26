@@ -625,12 +625,20 @@ impl Books {
             body.set_row_spacing(u32::try_from(row_gap).unwrap_or(0));
             body.set_column_spacing(u32::try_from(spacing).unwrap_or(0));
             body.set_column_homogeneous(true);
-            for (i, book) in shelf.recent.iter().skip(first).take(per_page).enumerate() {
+            let shown: Vec<&Book> = shelf.recent.iter().skip(first).take(per_page).collect();
+            for (i, book) in shown.iter().enumerate() {
                 let c = self.cover(ui, book, true, cell);
                 c.set_valign(gtk4::Align::Start);
                 c.set_halign(gtk4::Align::Center);
                 let i = i32::try_from(i).unwrap_or(0);
                 body.attach(&c, i % columns, i / columns, 1, 1);
+            }
+            // A short row starts at the reading side, left or right as the language reads,
+            // instead of the few covers spreading out to the middle (D87).
+            for i in i32::try_from(shown.len()).unwrap_or(i32::MAX)..columns {
+                let empty = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+                empty.set_size_request(cell, -1);
+                body.attach(&empty, i, 0, 1, 1);
             }
             let section = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
             section.append(&title);
@@ -711,6 +719,10 @@ impl Books {
         let cover_w = (words_h * 3 / 4).clamp(gap * 4, width / 4);
         let cover = ui.cover(book.cover.as_deref(), cover_w);
         cover.set_valign(gtk4::Align::Center);
+        // Space between the cover and the card's edge, as on the other sides (D87).
+        cover.set_margin_start(gap * 2);
+        cover.set_margin_top(gap * 2);
+        cover.set_margin_bottom(gap * 2);
         inner.append(&cover);
         inner.append(&words);
         let arrow = ui.icon("caret-right", 5.0);

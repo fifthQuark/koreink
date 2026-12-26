@@ -141,7 +141,8 @@ importance:
 
 Background activity allowed in v1: compositor, shell, one adapter if needed, and standard system
 services. Anything else needs a line here saying why. Source plugins (`docs/12`)
-run only while in use.
+run only while in use. Sync by itself (D84) runs in the shell, and its timer wakes the shell only when a
+pass is due, never more often than every 15 minutes, and only when the person signed in and chose it.
 
 ## Acceptance checks
 

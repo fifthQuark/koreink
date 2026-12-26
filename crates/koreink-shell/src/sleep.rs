@@ -32,13 +32,16 @@ pub enum Picture {
     Page,
     /// A white screen.
     Blank,
+    /// A picture of the owner's own, chosen on the Sleep screen page (D85).
+    Photo,
 }
 
 impl Picture {
     /// Every choice, in the order offered.
-    pub const ALL: [Picture; 4] = [
+    pub const ALL: [Picture; 5] = [
         Picture::Cover,
         Picture::CoverAlone,
+        Picture::Photo,
         Picture::Page,
         Picture::Blank,
     ];
@@ -48,12 +51,61 @@ impl Picture {
         matches!(self, Picture::Cover | Picture::CoverAlone)
     }
 
+    /// True for the choices that fill the screen with a picture, as Cover on the Screen says.
+    pub fn is_fitted(self) -> bool {
+        self.shows_cover() || self == Picture::Photo
+    }
+
     fn word(self) -> &'static str {
         match self {
             Picture::Cover => "cover",
             Picture::CoverAlone => "cover-alone",
             Picture::Page => "page",
             Picture::Blank => "blank",
+            Picture::Photo => "photo",
+        }
+    }
+}
+
+/// How the cover fills the sleep screen (Settings > Sleep screen, D84).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CoverFit {
+    /// Fills the whole screen; the edges of a cover of another shape are cut off.
+    #[default]
+    Crop,
+    /// The whole cover, as large as fits, with the page around it.
+    Fit,
+    /// Fills the whole screen, stretched to its shape.
+    Stretch,
+    /// The cover's own size, or smaller if it is larger than the screen.
+    Original,
+}
+
+impl CoverFit {
+    /// Every choice, in the order offered.
+    pub const ALL: [CoverFit; 4] = [
+        CoverFit::Crop,
+        CoverFit::Fit,
+        CoverFit::Stretch,
+        CoverFit::Original,
+    ];
+
+    fn word(self) -> &'static str {
+        match self {
+            CoverFit::Crop => "crop",
+            CoverFit::Fit => "fit",
+            CoverFit::Stretch => "stretch",
+            CoverFit::Original => "original",
+        }
+    }
+
+    /// How GTK draws it.
+    pub fn content_fit(self) -> gtk4::ContentFit {
+        match self {
+            CoverFit::Crop => gtk4::ContentFit::Cover,
+            CoverFit::Fit => gtk4::ContentFit::Contain,
+            CoverFit::Stretch => gtk4::ContentFit::Fill,
+            CoverFit::Original => gtk4::ContentFit::ScaleDown,
         }
     }
 }
@@ -72,6 +124,8 @@ pub struct SleepSettings {
     pub cover_wakes: bool,
     /// The sleep picture.
     pub picture: Picture,
+    /// How the cover fills the screen.
+    pub fit: CoverFit,
     /// Extra information on the sleep picture.
     pub extra: bool,
     /// The book's title.
@@ -97,6 +151,7 @@ impl Default for SleepSettings {
             cover_sleeps: true,
             cover_wakes: true,
             picture: Picture::Cover,
+            fit: CoverFit::Crop,
             extra: true,
             title: true,
             how_to_wake: true,
@@ -124,6 +179,9 @@ impl SleepSettings {
             picture: text_value(path, "sleep_picture")
                 .and_then(|w| Picture::ALL.into_iter().find(|p| p.word() == w))
                 .unwrap_or(d.picture),
+            fit: text_value(path, "sleep_cover_fit")
+                .and_then(|w| CoverFit::ALL.into_iter().find(|f| f.word() == w))
+                .unwrap_or(d.fit),
             extra: flag_or(path, "sleep_extra", d.extra),
             title: flag_or(path, "sleep_title", d.title),
             how_to_wake: flag_or(path, "sleep_how_to_wake", d.how_to_wake),
@@ -150,6 +208,7 @@ impl SleepSettings {
         save_flag(path, "cover_sleeps", self.cover_sleeps)?;
         save_flag(path, "cover_wakes", self.cover_wakes)?;
         save_text_value(path, "sleep_picture", self.picture.word())?;
+        save_text_value(path, "sleep_cover_fit", self.fit.word())?;
         save_flag(path, "sleep_extra", self.extra)?;
         save_flag(path, "sleep_title", self.title)?;
         save_flag(path, "sleep_how_to_wake", self.how_to_wake)?;
@@ -209,6 +268,8 @@ pub struct Sleep {
     cover_closed: Cell<Option<bool>>,
     /// A clean refresh is under way in the compositor, so the device waits for it to sleep.
     cleaning: Cell<bool>,
+    /// A sync pass runs before the device sleeps (Settings > Accounts, Sync Before Sleep).
+    syncing: Cell<bool>,
 }
 
 impl std::fmt::Debug for Sleep {
@@ -230,6 +291,8 @@ const POLL: Duration = Duration::from_millis(250);
 const MAX_WAIT: Duration = Duration::from_secs(8);
 /// After the clean: time for the panel to finish drawing the picture.
 const DRAWN: Duration = Duration::from_millis(800);
+/// The longest the device waits, asleep on the screen, for sync before it sleeps.
+const SYNC_WAIT: Duration = Duration::from_secs(30);
 
 /// logind on the system bus.
 const LOGIND: &str = "org.freedesktop.login1"; // text-check: not for people (a D-Bus name)
@@ -270,6 +333,7 @@ impl Sleep {
             held: Cell::new(false),
             cover_closed: Cell::new(None),
             cleaning: Cell::new(false),
+            syncing: Cell::new(false),
         });
         if let Some(c) = &sleep.logind {
             let weak = Rc::downgrade(&sleep);
@@ -323,7 +387,8 @@ impl Sleep {
 
     /// Suspend, or turn off for an empty battery, once the sleep picture is drawn: after a
     /// moment for the clean refresh to start, then for as long as it runs, then a moment more for
-    /// the panel to finish drawing the picture (D83). Never if the device woke meanwhile.
+    /// the panel to finish drawing the picture (D83). Also for as long as sync before sleep runs,
+    /// up to `SYNC_WAIT` (D84). Never if the device woke meanwhile.
     fn stop_when_drawn(self: &Rc<Self>, c: gio::DBusConnection, waited: Duration) {
         let weak = Rc::downgrade(self);
         let step = if waited.is_zero() { FIRST_WAIT } else { POLL };
@@ -332,7 +397,10 @@ impl Sleep {
             let waited = waited + step;
             match s.asleep.get() {
                 None => {}
-                Some(_) if s.cleaning.get() && waited < MAX_WAIT => {
+                Some(_)
+                    if (s.cleaning.get() && waited < MAX_WAIT)
+                        || (s.syncing.get() && waited < SYNC_WAIT) =>
+                {
                     s.stop_when_drawn(c, waited);
                 }
                 Some(_) => {
@@ -430,6 +498,16 @@ impl Sleep {
         self.tell(true);
         // The picture is drawn once, cleanly, before the device stops.
         crate::shell::send(&self.text, &serde_json::json!({ "cmd": "refresh" })); // text-check: not for people (control socket)
+        // Sync first, if Settings > Accounts says so; not for an empty battery (D84).
+        if why != Why::Empty && koreink_sync::Account::load().on_sleep {
+            self.syncing.set(true);
+            let weak = Rc::downgrade(self);
+            crate::sync_run::syncer().run(Some(Box::new(move || {
+                if let Some(s) = weak.upgrade() {
+                    s.syncing.set(false);
+                }
+            })));
+        }
         if let Some(c) = self.logind.clone() {
             self.stop_when_drawn(c, Duration::ZERO);
         }
@@ -450,6 +528,33 @@ impl Sleep {
             });
         }
     }
+}
+
+/// A picture drawn as Cover on the Screen says.
+fn fitted(t: &gtk4::gdk::Texture, fit: CoverFit) -> gtk4::Picture {
+    let p = gtk4::Picture::for_paintable(t);
+    p.set_content_fit(fit.content_fit());
+    p.set_hexpand(true);
+    p.set_vexpand(true);
+    p
+}
+
+/// Where the owner's own sleep picture is kept: a copy, so it stays when the file it came
+/// from is moved or deleted (D85).
+pub fn photo_path() -> Option<std::path::PathBuf> {
+    let p = glib::user_data_dir().join("koreink/sleep-picture"); // text-check: not for people
+    p.is_file().then_some(p)
+}
+
+/// Keep a copy of `from` as the owner's own sleep picture, if it is a picture that can be
+/// shown.
+pub fn set_photo(from: &Path) -> Result<(), String> {
+    gtk4::gdk::Texture::from_filename(from).map_err(|e| e.to_string())?;
+    let dir = glib::user_data_dir().join("koreink"); // text-check: not for people
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let tmp = dir.join(".sleep-picture.new"); // text-check: not for people
+    std::fs::copy(from, &tmp).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, dir.join("sleep-picture")).map_err(|e| e.to_string()) // text-check: not for people
 }
 
 /// The saved sleep settings.
@@ -490,25 +595,43 @@ pub fn picture(
     back.set_hexpand(true);
     back.set_vexpand(true);
     if s.picture != Picture::Page {
-        back.add_css_class("ki-page");
+        // The page's colour without its margin, so a picture fills the whole screen (D87).
+        back.add_css_class("ki-sleep-page");
     }
-    if s.picture.shows_cover()
+    if s.picture == Picture::Photo {
+        // The owner's own picture; with none chosen, or one gone, the screen stays white.
+        let pic = photo_path().and_then(|p| gtk4::gdk::Texture::from_filename(p).ok());
+        if let Some(t) = pic {
+            back.append(&fitted(&t, s.fit));
+        }
+    } else if s.picture.shows_cover()
         && let Some(b) = &book
     {
-        let pic = b
-            .cover
-            .as_deref()
-            .and_then(|p| gtk4::gdk::Texture::from_filename(p).ok());
+        let pic = match b.cover.as_deref() {
+            Some(p) => gtk4::gdk::Texture::from_filename(p).map_err(|e| e.to_string()),
+            None => Err(tr!(text, "shell-sleep-no-cover-found")),
+        };
         match pic {
-            Some(t) => {
-                let p = gtk4::Picture::for_paintable(&t);
-                p.set_content_fit(gtk4::ContentFit::Cover);
-                p.set_hexpand(true);
-                p.set_vexpand(true);
-                back.append(&p);
-            }
-            None => {
-                let tile = ui.cover_tile(&b.title, &b.authors.join(", "), false, width * 3 / 5);
+            Ok(t) => back.append(&fitted(&t, s.fit)),
+            Err(reason) => {
+                // Said in the log, so a cover that does not show can be looked into.
+                eprintln!(
+                    "{}",
+                    tr!(
+                        text,
+                        "shell-sleep-no-cover-log",
+                        title = b.title.as_str(),
+                        reason = reason
+                    )
+                );
+                // The drawn cover follows Cover on the Screen too: filling the screen, or as
+                // large as fits, or the size it has on Home (D85).
+                let tile_w = match s.fit {
+                    CoverFit::Crop | CoverFit::Stretch => width.max(height * 3 / 4),
+                    CoverFit::Fit => width.min(height * 3 / 4),
+                    CoverFit::Original => width * 3 / 5,
+                };
+                let tile = ui.cover_tile(&b.title, &b.authors.join(", "), false, tile_w);
                 tile.set_halign(gtk4::Align::Center);
                 tile.set_valign(gtk4::Align::Center);
                 tile.set_vexpand(true);
@@ -715,6 +838,7 @@ mod tests {
             after: 30,
             cover_sleeps: false,
             picture: Picture::Page,
+            fit: CoverFit::Stretch,
             battery: true,
             ..SleepSettings::default()
         };

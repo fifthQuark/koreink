@@ -138,7 +138,7 @@ impl Home {
             let setup = Setup::new(
                 home.text.clone(),
                 Rc::clone(&home.settings),
-                home.catalog.available(),
+                home.catalog.available().then(|| Rc::clone(&home.catalog)),
             );
             let weak = Rc::downgrade(&home);
             setup.on_finished(Rc::new(move |done| {
@@ -148,10 +148,9 @@ impl Home {
                     if done.free_books {
                         home.catalog.add_sources(&crate::setup::FREE_BOOKS);
                     }
-                    if done.own_server {
-                        home.tab.set(Tab::Catalog);
-                        home.catalog.open_add();
-                    }
+                    // The own server is added in its own step of first start; Catalog does
+                    // not open Add Source again after the tour (D87).
+                    home.catalog.setup_over();
                     glib_idle_draw(&home);
                 }
             }));
