@@ -47,7 +47,7 @@ listed in `THIRD-PARTY.md`.
 
 | Program | License | Rule |
 |---|---|---|
-| `koreink-reader` | Own code MIT OR Apache-2.0, engine GPL, finished program GPL 3 or later | Its own repository. Nothing from it is copied into Kore Ink |
+| `koreink-reader` | Own code MIT OR Apache-2.0, engine GPL, KOReader's LunaSVG patches AGPL 3, finished program AGPL 3 (D84) | Its own repository. Nothing from it is copied into Kore Ink |
 | KOReader | AGPL 3 | Run as an app only |
 | AppLoad (qtfb), FBInk, KPM | GPL 3 | Do not copy. The bridge in `docs/16` is written from the protocol's facts, as its own package |
 | rclone, on-screen keyboards, package services | Various | Run as programs or D-Bus services |
