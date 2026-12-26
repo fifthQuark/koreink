@@ -146,7 +146,7 @@ impl Home {
                     home.setup.replace(None);
                     home.tab.set(Tab::Books);
                     if done.free_books {
-                        home.catalog.add_source(crate::setup::FREE_BOOKS);
+                        home.catalog.add_sources(&crate::setup::FREE_BOOKS);
                     }
                     if done.own_server {
                         home.tab.set(Tab::Catalog);

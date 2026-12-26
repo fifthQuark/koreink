@@ -1,0 +1,8 @@
+# The preinstalled default readers (docs/07), for Kore Ink sessions: GIO and xdg-open read this
+# file when XDG_CURRENT_DESKTOP is KoreInk. A reader chosen in Settings > Default reader is kept
+# in ~/.config/mimeapps.list and comes first. A reader that is not installed is skipped.
+[Default Applications]
+application/epub+zip=org.koreink.Reader.desktop;koreader.desktop;
+application/pdf=koreader.desktop;
+application/vnd.comicbook+zip=koreader.desktop;
+application/x-cbz=koreader.desktop;

@@ -73,6 +73,8 @@ pub struct Shell {
     settings: Cell<Settings>,
     settings_path: Option<PathBuf>,
     open: Cell<bool>,
+    /// Power was pressed in quick settings: Restart and Turn Off show, to choose or cancel.
+    power_asked: Cell<bool>,
     /// The front light, when the device has one.
     light: Option<crate::light::Lights>,
     level: Cell<crate::light::Level>,
@@ -156,6 +158,7 @@ impl Shell {
             settings: Cell::new(saved),
             settings_path,
             open: Cell::new(false),
+            power_asked: Cell::new(false),
             light,
             level: Cell::new(level),
             logind,
@@ -322,6 +325,7 @@ impl Shell {
             Event::State(s) => {
                 let s = *s;
                 crate::reading::state(s.focused_app.as_deref(), s.idle);
+                self.sleep.note_state(s.cover, s.cleaning);
                 let cover_was = self.state.borrow().cover;
                 if let Some(closed) = s.cover
                     && cover_was != Some(closed)
@@ -456,6 +460,7 @@ impl Shell {
             self.draw_quick();
             self.quick.present();
         } else {
+            self.power_asked.set(false);
             self.quick.set_visible(false);
         }
         self.draw_bar();
@@ -536,7 +541,49 @@ impl Shell {
             }
         });
         actions.append(&b);
+        // Power, where logind lets this session restart or turn off: it asks first, with
+        // Restart and Turn Off, so a stray tap does nothing (the owner, 2026-12-25).
+        let can_restart = crate::sleep::can(crate::sleep::Power::Restart);
+        let can_off = crate::sleep::can(crate::sleep::Power::Off);
+        if can_restart || can_off {
+            let b = ui.action("power", &tr!(t, "shell-action-power"));
+            let weak = Rc::downgrade(self);
+            b.connect_clicked(move |_| {
+                if let Some(s) = weak.upgrade() {
+                    s.power_asked.set(!s.power_asked.get());
+                    s.draw_quick();
+                }
+            });
+            actions.append(&b);
+        }
         col.append(&actions);
+        if self.power_asked.get() && (can_restart || can_off) {
+            let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+            row.set_homogeneous(true);
+            let choices = [
+                (
+                    can_restart,
+                    crate::sleep::Power::Restart,
+                    tr!(t, "shell-power-restart"),
+                ),
+                (can_off, crate::sleep::Power::Off, tr!(t, "shell-power-off")),
+            ];
+            for (can, what, words) in choices {
+                if !can {
+                    continue;
+                }
+                let b = ui.button(&words, false);
+                let weak = Rc::downgrade(self);
+                b.connect_clicked(move |_| {
+                    if let Some(s) = weak.upgrade() {
+                        s.set_open(false);
+                        glib::timeout_add_local_once(CLOSED, move || crate::sleep::power(what));
+                    }
+                });
+                row.append(&b);
+            }
+            col.append(&row);
+        }
         if let Some(lights) = &self.light {
             // At the bottom, near the thumb (docs/10, "Quick settings panel").
             let level = self.level.get();

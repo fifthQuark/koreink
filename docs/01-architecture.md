@@ -120,7 +120,8 @@ Later: session-lock, image copy capture, XWayland for X11-only apps.
 | `{"cmd":"reading","path":"/abs/book.epub"}` | A reader says which book it shows. Subscribers get `{"event":"reading","path":"...","app_id":"<app in front>"}` (`docs/10`, Reading stats) |
 | `{"cmd":"page-turned"}` | An app turned a page by itself, such as a reader after a tap: a natural break like a page button (counted for "clean every N pages"), and the app's next picture is committed over the whole screen (D79) |
 
-The state also reports, for each window, `fullscreen`: true when the app asked to fill the whole screen, which it then
+The state reports `cleaning`: true from a clean refresh's request until its picture is committed, plain screens
+included, so the shell can wait for the sleep picture before the device sleeps (D83). It also reports, for each window, `fullscreen`: true when the app asked to fill the whole screen, which it then
 gets, bar included; the shell hides the bar while such an app is in front. For the app in front it reports `app`, with
 `app_id` and that app's own `mode` and `tone` where it has them (the Screen panel's This App). While a layer surface that
 takes the keyboard on demand is open (quick settings, the Screen panel), each press goes to subscribers as

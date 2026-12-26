@@ -15,5 +15,5 @@ pub mod simulate;
 
 pub use fit::{ColorMode, Tone};
 pub use lut::{Frame, FrameError, FrameMut, Lut, Quality, Rect, expand, map};
-pub use profile::{Kind, Panel, ProfileError, ProfileErrorKind, Refresh};
+pub use profile::{Clean, Kind, Panel, ProfileError, ProfileErrorKind, Refresh};
 pub use simulate::simulate;

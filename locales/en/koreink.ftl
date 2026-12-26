@@ -1016,6 +1016,10 @@ shell-wifi-saved = Saved
 shell-wifi-open = No Password
 # Joining a network: the password field.
 shell-wifi-password = Password
+# The eye at the end of a password field, for screen readers: shows what is typed.
+shell-password-show = Show Password
+# The same eye while the password shows: hides it again.
+shell-password-hide = Hide Password
 # Joining a network: the main button.
 shell-wifi-join = Join
 # Title of the message for joining a network. { $network } is its name.
@@ -1425,8 +1429,9 @@ shell-setup-comfort-words = This is how your books will look.
 shell-setup-sample = The clock over the harbor office had been wrong for eleven years, and nobody in the town would hear of mending it. Boats left by it. Children were called home by it. When the new harbormaster climbed the stair with a key in her hand, the whole quay came out to watch.
 # Step: reading comfort, a row: text size of books.
 shell-setup-text-size = Text Size
-# Step: reading comfort, a text size, as in "12 pt". { $size } is a number.
-shell-setup-points = { $size } pt
+# Step: reading comfort, a text size as a plain number, as in "22", in the unit the built-in reader
+# and KOReader use, so it has no unit after it. { $size } is a number.
+shell-setup-size-value = { $size }
 # Step: reading comfort, a row: the font of books.
 shell-setup-font = Font
 # Step: reading comfort, a row: light or dark.
@@ -1512,6 +1517,12 @@ shell-dict-not-copied = The dictionary's files could not be copied.
 
 # Quick settings action: opens the Screen panel.
 shell-action-screen = Screen
+# Quick settings action: shows Restart and Turn Off to choose from, or hides them again.
+shell-action-power = Power
+# Quick settings, after Power: turns the device off and on again.
+shell-power-restart = Restart
+# Quick settings, after Power: turns the device off.
+shell-power-off = Turn Off
 # Screen panel title, and its window's name.
 shell-screen-title = Screen
 # Screen panel close button, for screen readers.

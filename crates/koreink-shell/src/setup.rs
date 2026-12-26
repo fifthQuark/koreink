@@ -48,17 +48,33 @@ impl Step {
 /// What to do once first start is over.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Done {
-    /// Add the free books catalog.
+    /// Add the free catalogs.
     pub free_books: bool,
     /// Open Catalog's Add source page.
     pub own_server: bool,
 }
 
-/// The free books catalog offered at first start: Project Gutenberg's OPDS feed (D61).
-pub const FREE_BOOKS: &str = "https://www.gutenberg.org/ebooks.opds/";
+/// The free catalogs offered at first start: Project Gutenberg (D61) and Wikisource (D83).
+pub const FREE_BOOKS: [(&str, &str); 2] = [
+    // text-check: not for people (an address and a name of its own)
+    (
+        "https://www.gutenberg.org/ebooks.opds/",
+        "Project Gutenberg",
+    ),
+    // Wikisource's public domain books, as its export service lists them.
+    // text-check: not for people (an address and a name of its own)
+    (
+        "https://ws-export.wmcloud.org/opds/en/Ready_for_export.xml",
+        "Wikisource",
+    ),
+];
 
-/// Text sizes for books, in points, as the built-in reader has them.
-const SIZES: std::ops::RangeInclusive<u32> = 6..=40;
+/// Text sizes for books, as the built-in reader has them: in KOReader's own unit, pixels on a
+/// screen 600 pixels across, growing with the screen.
+const SIZES: std::ops::RangeInclusive<u32> = 12..=72;
+/// Written beside the size in the reader's file; without it, the size is in points, as earlier
+/// versions kept it.
+const SIZE_UNIT: &str = "koreink_size_unit = \"koreader\""; // text-check: not for people (a settings file)
 
 /// The fonts for books offered, when installed (docs/15).
 const BOOK_FONTS: [&str; 3] = ["Literata", "Bitter", "Atkinson Hyperlegible"];
@@ -489,8 +505,7 @@ impl Setup {
             let field = ui.text_field(&tr!(t, "shell-wifi-password"), "");
             let entry = field.last_child().and_downcast::<gtk4::Entry>();
             if let Some(e) = &entry {
-                e.set_visibility(false);
-                e.set_input_purpose(gtk4::InputPurpose::Password);
+                ui.password(e);
             }
             content.append(&field);
             let join = ui.button(&tr!(t, "shell-wifi-join"), true);
@@ -615,12 +630,12 @@ impl Setup {
         sample.set_size_request(width - ui.tokens.row_padding as i32 * 2, -1);
         let attrs = gtk4::pango::AttrList::new();
         attrs.insert(gtk4::pango::AttrString::new_family(&look.font));
-        let screen_h = content
+        let short = content
             .root()
-            .map(|r| r.height())
-            .filter(|h| *h > 0)
-            .unwrap_or(800);
-        let px = f64::from(screen_h) / 34.0 * f64::from(look.size) / 12.0;
+            .map(|r| r.width().min(r.height()))
+            .filter(|s| *s > 0)
+            .unwrap_or(600);
+        let px = f64::from(look.size) * f64::from(short) / 600.0;
         #[expect(
             clippy::cast_possible_truncation,
             reason = "a font size in Pango units"
@@ -646,7 +661,7 @@ impl Setup {
         // Text size.
         let size_row = ui.stepper_row(
             &tr!(t, "shell-setup-text-size"),
-            &tr!(t, "shell-setup-points", size = look.size),
+            &tr!(t, "shell-setup-size-value", size = look.size),
         );
         let mut buttons = Vec::new();
         let mut c = size_row.first_child();
@@ -825,7 +840,7 @@ fn reader_conf() -> Option<PathBuf> {
 /// The part of the built-in reader's look that first start sets.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReaderLook {
-    /// Text size in points.
+    /// Text size, in the reader's unit (`SIZES`).
     pub size: u32,
     /// Font for books, kept in Settings > Fonts rather than the reader's file.
     pub font: String,
@@ -834,7 +849,7 @@ pub struct ReaderLook {
 impl Default for ReaderLook {
     fn default() -> Self {
         ReaderLook {
-            size: 12,
+            size: 22,
             font: BOOK_FONTS[0].to_owned(),
         }
     }
@@ -847,6 +862,7 @@ impl ReaderLook {
         let Ok(text) = std::fs::read_to_string(file) else {
             return look;
         };
+        let in_points = !text.lines().any(|l| l.trim() == SIZE_UNIT);
         for line in text.lines() {
             let Some((k, v)) = line.split_once('=') else {
                 continue;
@@ -855,6 +871,8 @@ impl ReaderLook {
             if k.trim() == "copt_font_size"
                 && let Some(n) = v.parse::<f64>().ok().filter(|n| n.is_finite())
             {
+                // 12 points was the reader's default, as 22 is now.
+                let n = if in_points { n * 22.0 / 12.0 } else { n };
                 #[expect(
                     clippy::cast_possible_truncation,
                     clippy::cast_sign_loss,
@@ -878,11 +896,15 @@ impl ReaderLook {
             .lines()
             .filter(|l| {
                 let k = l.split_once('=').map(|(k, _)| k.trim());
-                !matches!(k, Some("copt_font_size" | "font_face"))
+                !matches!(
+                    k,
+                    Some("copt_font_size" | "font_face" | "koreink_size_unit")
+                )
             })
             .map(str::to_owned)
             .collect();
         lines.push(format!("copt_font_size = {}", self.size)); // text-check: not for people (a settings file)
+        lines.push(SIZE_UNIT.to_owned());
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir)?;
         }
@@ -909,7 +931,11 @@ mod tests {
             "# by the reader\ncopt_line_spacing = 120\ncopt_font_size = 99\n",
         )
         .unwrap();
-        assert_eq!(ReaderLook::read(&f).size, 40, "clamped");
+        assert_eq!(ReaderLook::read(&f).size, 72, "clamped");
+        // A size in points from an earlier version: 12 points is 22 now.
+        let old = d.join("old.conf");
+        std::fs::write(&old, "copt_font_size = 12\n").unwrap();
+        assert_eq!(ReaderLook::read(&old).size, 22);
         let look = ReaderLook {
             size: 14,
             font: "Bitter".into(),
@@ -919,6 +945,10 @@ mod tests {
         let text = std::fs::read_to_string(&f).unwrap();
         assert!(text.contains("copt_line_spacing = 120") && text.contains("# by the reader"));
         assert_eq!(text.matches("copt_font_size").count(), 1);
+        assert_eq!(text.matches(SIZE_UNIT).count(), 1);
+        look.write(&f).unwrap();
+        let text = std::fs::read_to_string(&f).unwrap();
+        assert_eq!(text.matches(SIZE_UNIT).count(), 1, "written once");
         let _ = std::fs::remove_dir_all(&d);
     }
 }

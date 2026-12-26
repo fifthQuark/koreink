@@ -523,6 +523,31 @@ impl Ui {
         e
     }
 
+    /// Make `e` a password field: what is typed is hidden, and an eye at its end shows it and
+    /// hides it again (the owner, 2026-12-25).
+    pub fn password(&self, e: &gtk4::Entry) {
+        let t = self.text.clone();
+        e.set_visibility(false);
+        e.set_input_purpose(gtk4::InputPurpose::Password);
+        let mark = move |e: &gtk4::Entry| {
+            let (icon, words) = if gtk4::prelude::EntryExt::is_visible(e) {
+                ("ki-eye-slash-symbolic", tr!(t, "shell-password-hide")) // text-check: not for people (an icon name)
+            } else {
+                ("ki-eye-symbolic", tr!(t, "shell-password-show")) // text-check: not for people (an icon name)
+            };
+            e.set_secondary_icon_name(Some(icon));
+            e.set_secondary_icon_tooltip_text(Some(&words));
+        };
+        mark(e);
+        e.set_secondary_icon_activatable(true);
+        e.connect_icon_press(move |e, at| {
+            if at == gtk4::EntryIconPosition::Secondary {
+                e.set_visibility(!gtk4::prelude::EntryExt::is_visible(e));
+                mark(e);
+            }
+        });
+    }
+
     /// One option on a Choice page, with a radio mark. Options made with the same `group` are
     /// one choice.
     pub fn choice(

@@ -106,6 +106,7 @@ design). Do not draw, trace, edit or generate icons. If an idea has no icon in t
 | Bluetooth, off | `bluetooth`, `bluetooth-slash` | Search, sort | `magnifying-glass`, `sort-descending` |
 | Airplane | `airplane` | Back, forward | `caret-left`, `caret-right` |
 | Front light, warmth | `sun`, `sun-horizon` | Clean, rotate | `broom`, `device-rotate` |
+| Power | `power` | Show and hide a password | `eye`, `eye-slash` |
 | Color, dark, fast | `palette`, `circle-half`, `lightning` | Sleep, screen | `moon`, `device-tablet` |
 | Status | `book`, `book-open`, `pause-circle`, `check-circle`, `x-circle` | Close, add, less | `x`, `plus`, `minus` |
 | Home tabs when names do not fit | `book-open`, `books`, `globe`, `squares-four` | Open and close quick settings, check | `caret-down`, `caret-up`, `check` |
@@ -264,7 +265,9 @@ From top to bottom:
 1. **Tiles** that switch something on or off: Wi-Fi, Bluetooth, Airplane, Color, Dark mode, Fast mode. On is
    shaded with one real gray level of the panel, with a bold name and the word On. Off is unshaded, with the
    word Off. Tiles for missing hardware are left out. Airplane mode turns Wi-Fi and Bluetooth off.
-2. **Actions**, without a box so they do not look like tiles: Clean, Rotate, Sleep, and Screen, which opens the Screen panel.
+2. **Actions**, without a box so they do not look like tiles: Clean, Rotate, Sleep, Screen, which opens the Screen panel,
+   and Power, which shows Restart and Turn Off to choose from, so a stray tap does nothing (D83). Power shows only
+   where logind lets the session restart or turn off.
 3. **Sliders** at the bottom, near the thumb: Front light and Warmth.
 
 ## Screen panel

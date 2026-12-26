@@ -295,8 +295,12 @@ pub struct Koreink {
     pub adapter: Option<crate::refresh::Link>,
     /// The next commit is a full clean refresh.
     full: bool,
-    /// A full refresh on a `clean = blank` panel commits a blank screen first (D79).
-    blank_wanted: bool,
+    /// Plain screens still to commit before the picture, for a full refresh on a `clean = blank`
+    /// or `clean = flash` panel (D79, D83), first one first.
+    clean_screens: Vec<u32>,
+    /// A clean is under way: from the request until its last picture is committed. Reported in
+    /// the state as `cleaning`, so the shell can wait for it before the device sleeps.
+    cleaning: bool,
     /// The picture comes back after the blank screen at this time.
     blank_until: Option<Duration>,
     /// A finger resting on an app: slot, where, and since when. Held still long enough, it
@@ -453,7 +457,8 @@ impl Koreink {
             control: crate::control::Control::default(),
             adapter: None,
             full: false,
-            blank_wanted: false,
+            clean_screens: Vec::new(),
+            cleaning: false,
             blank_until: None,
             long_press: None,
             whole_on_commit: false,
@@ -594,9 +599,14 @@ impl Koreink {
     /// Combine, map, compare, present, then send frame callbacks.
     fn redraw(&mut self, now: Duration) {
         self.pending = false;
-        if std::mem::take(&mut self.blank_wanted) {
-            self.blank(now);
+        if !self.clean_screens.is_empty() {
+            let color = self.clean_screens.remove(0);
+            self.blank(now, color);
             return;
+        }
+        if std::mem::take(&mut self.cleaning) {
+            // This redraw commits the clean's picture.
+            self.state_changed = true;
         }
         let mut damage = self
             .draw
@@ -657,12 +667,12 @@ impl Koreink {
         self.popups.cleanup();
     }
 
-    /// Commit a blank screen, for a full refresh on a `clean = blank` panel (D79). The picture is
-    /// drawn again in full after `settle_ms`, so a driver that only redraws what changed redraws
-    /// every pixel twice, which clears the ghosts the way its own clean would.
-    fn blank(&mut self, now: Duration) {
+    /// Commit a plain screen of `color`, for a full refresh on a `clean = blank` or
+    /// `clean = flash` panel (D79, D83). It is held for `clean_hold_ms` (or `settle_ms`, at least
+    /// 200 ms), so the driver draws it whole before the next; the picture follows the last.
+    fn blank(&mut self, now: Duration, color: u32) {
         let full = self.screen.full();
-        self.screen.shadow_mut().fill(0x00FF_FFFF);
+        self.screen.shadow_mut().fill(color);
         self.screen.forget_shown();
         let update = self.screen.update_measured(&[full], Quality::Full);
         let mut refresh = self.policy.classify(
@@ -681,7 +691,11 @@ impl Koreink {
         self.remap = true;
         self.full = true;
         self.pending = true;
-        self.blank_until = Some(now + self.policy.config().settle.max(Duration::from_millis(200)));
+        let hold = match self.screen.panel().refresh.clean_hold_ms {
+            0 => self.policy.config().settle.max(Duration::from_millis(200)),
+            ms => Duration::from_millis(ms.into()),
+        };
+        self.blank_until = Some(now + hold);
     }
 
     /// Size of the turned and scaled picture, in which windows are laid out.
@@ -1400,7 +1414,11 @@ impl Koreink {
     /// A full clean refresh: everything is mapped and committed again.
     pub fn full_refresh(&mut self) {
         self.full = true;
-        self.blank_wanted = self.screen.panel().refresh.clean_by_blank;
+        self.clean_screens = self.screen.panel().refresh.clean.screens().to_vec();
+        if !self.cleaning {
+            self.cleaning = true;
+            self.state_changed = true;
+        }
         self.screen.forget_shown();
         self.draw.reset();
         self.remap = true;
@@ -1560,6 +1578,7 @@ impl Koreink {
         m.insert("commits".into(), json!(self.commits.total));
         m.insert("windows".into(), Value::Array(windows));
         m.insert("idle".into(), json!(self.idle));
+        m.insert("cleaning".into(), json!(self.cleaning));
         m
     }
 

@@ -30,7 +30,7 @@ impl SettingsTab {
     pub(super) fn wifi_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, height: i32) {
         let t = &self.text;
         page.append(&self.title_row(ui, &tr!(t, "shell-tile-wifi")));
-        let Some(w) = self.wifi.clone() else {
+        let Some(w) = self.wifi() else {
             page.append(&self.para(ui, &tr!(t, "shell-wifi-none")));
             return;
         };
@@ -133,8 +133,7 @@ impl SettingsTab {
         let field = ui.text_field(&tr!(t, "shell-wifi-password"), "");
         let entry = field.last_child().and_downcast::<gtk4::Entry>();
         if let Some(e) = &entry {
-            e.set_visibility(false);
-            e.set_input_purpose(gtk4::InputPurpose::Password);
+            ui.password(e);
         }
         let cancel = ui.button(&tr!(t, "shell-library-cancel"), false);
         let join = ui.button(&tr!(t, "shell-wifi-join"), true);
@@ -149,8 +148,7 @@ impl SettingsTab {
                 .map(|e| e.text().to_string())
                 .unwrap_or_default();
             let network = me
-                .wifi
-                .as_ref()
+                .wifi()
                 .and_then(|w| w.networks().into_iter().find(|n| n.ssid == name));
             me.stack.borrow_mut().pop();
             if let Some(n) = network {
@@ -195,7 +193,7 @@ impl SettingsTab {
         let me = Rc::clone(self);
         let name = ssid.to_owned();
         forget.connect_clicked(move |_| {
-            if let Some(w) = &me.wifi
+            if let Some(w) = &me.wifi()
                 && let Some(n) = w.networks().into_iter().find(|n| n.ssid == name)
             {
                 w.forget(&n);
@@ -215,7 +213,7 @@ impl SettingsTab {
 
     /// Join `n`, then say whether it worked once NetworkManager has had a moment.
     fn join(self: &Rc<Self>, n: &Network, password: Option<&str>) {
-        let Some(w) = self.wifi.clone() else { return };
+        let Some(w) = self.wifi() else { return };
         let t = &self.text;
         let note = match w.join(n, password) {
             Ok(()) => tr!(t, "shell-wifi-joining", network = n.ssid.as_str()),
@@ -231,7 +229,7 @@ impl SettingsTab {
         let me = Rc::clone(self);
         let name = n.ssid.clone();
         glib::timeout_add_local_once(Duration::from_secs(5), move || {
-            let joined = me.wifi.as_ref().and_then(Wifi::connected);
+            let joined = me.wifi().as_ref().and_then(Wifi::connected);
             let t = &me.text;
             me.note
                 .replace(Some(if joined.as_deref() == Some(name.as_str()) {

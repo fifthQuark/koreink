@@ -10,6 +10,7 @@
 use std::cell::{Cell, RefCell};
 use std::path::Path;
 use std::rc::Rc;
+use std::time::Duration;
 
 use gtk4::prelude::*;
 use gtk4::{gio, glib};
@@ -204,6 +205,10 @@ pub struct Sleep {
     /// An update is being installed: the power key, the cover and the idle time do not sleep
     /// (docs/04, "closing waits for a running system update").
     held: Cell<bool>,
+    /// The cover as the compositor last told it: closed, open, or no sensor.
+    cover_closed: Cell<Option<bool>>,
+    /// A clean refresh is under way in the compositor, so the device waits for it to sleep.
+    cleaning: Cell<bool>,
 }
 
 impl std::fmt::Debug for Sleep {
@@ -214,6 +219,17 @@ impl std::fmt::Debug for Sleep {
             .finish_non_exhaustive()
     }
 }
+
+/// How long a cover's word that it opened is waited for after the device woke under it.
+const COVER_WAIT: Duration = Duration::from_millis(1500);
+/// Before sleeping: time for the clean refresh of the sleep picture to start and be reported.
+const FIRST_WAIT: Duration = Duration::from_millis(1000);
+/// How often a running clean is looked at.
+const POLL: Duration = Duration::from_millis(250);
+/// The longest wait for a clean, so a lost report never keeps the device awake.
+const MAX_WAIT: Duration = Duration::from_secs(8);
+/// After the clean: time for the panel to finish drawing the picture.
+const DRAWN: Duration = Duration::from_millis(800);
 
 /// logind on the system bus.
 const LOGIND: &str = "org.freedesktop.login1"; // text-check: not for people (a D-Bus name)
@@ -252,6 +268,8 @@ impl Sleep {
             resumed: RefCell::new(None),
             changed: RefCell::new(None),
             held: Cell::new(false),
+            cover_closed: Cell::new(None),
+            cleaning: Cell::new(false),
         });
         if let Some(c) = &sleep.logind {
             let weak = Rc::downgrade(&sleep);
@@ -265,13 +283,70 @@ impl Sleep {
                 move |signal| {
                     let going = signal.parameters.get::<(bool,)>().is_some_and(|(g,)| g);
                     if !going && let Some(s) = weak.upgrade() {
-                        s.wake();
+                        s.resumed();
                     }
                 },
             );
             sleep.resumed.replace(Some(sub));
         }
         sleep
+    }
+
+    /// The compositor's state: the cover and whether a clean is under way.
+    pub fn note_state(&self, cover_closed: Option<bool>, cleaning: bool) {
+        self.cover_closed.set(cover_closed);
+        self.cleaning.set(cleaning);
+    }
+
+    /// The device woke. Asleep with the cover closed, it wakes only once the cover opens: the
+    /// cover's own word comes a moment after the device wakes, so it is waited for, and if the
+    /// cover is still closed the device goes back to sleep with the picture still shown. Any
+    /// other sleep wakes at once (D83).
+    fn resumed(self: &Rc<Self>) {
+        if self.asleep.get() != Some(Why::Cover) {
+            self.wake();
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        glib::timeout_add_local_once(COVER_WAIT, move || {
+            let Some(s) = weak.upgrade() else { return };
+            // The cover opening, or the power key, has woken it already.
+            if s.asleep.get() != Some(Why::Cover) {
+                return;
+            }
+            match (s.cover_closed.get(), s.logind.clone()) {
+                (Some(true), Some(c)) => suspend(&c),
+                _ => s.wake(),
+            }
+        });
+    }
+
+    /// Suspend, or turn off for an empty battery, once the sleep picture is drawn: after a
+    /// moment for the clean refresh to start, then for as long as it runs, then a moment more for
+    /// the panel to finish drawing the picture (D83). Never if the device woke meanwhile.
+    fn stop_when_drawn(self: &Rc<Self>, c: gio::DBusConnection, waited: Duration) {
+        let weak = Rc::downgrade(self);
+        let step = if waited.is_zero() { FIRST_WAIT } else { POLL };
+        glib::timeout_add_local_once(step, move || {
+            let Some(s) = weak.upgrade() else { return };
+            let waited = waited + step;
+            match s.asleep.get() {
+                None => {}
+                Some(_) if s.cleaning.get() && waited < MAX_WAIT => {
+                    s.stop_when_drawn(c, waited);
+                }
+                Some(_) => {
+                    let weak = Rc::downgrade(&s);
+                    glib::timeout_add_local_once(DRAWN, move || {
+                        match weak.upgrade().and_then(|s| s.asleep.get()) {
+                            Some(Why::Empty) => power_off(&c),
+                            Some(_) => suspend(&c),
+                            None => {}
+                        }
+                    });
+                }
+            }
+        });
     }
 
     /// Use these components from now on.
@@ -356,15 +431,7 @@ impl Sleep {
         // The picture is drawn once, cleanly, before the device stops.
         crate::shell::send(&self.text, &serde_json::json!({ "cmd": "refresh" })); // text-check: not for people (control socket)
         if let Some(c) = self.logind.clone() {
-            let weak = Rc::downgrade(self);
-            glib::timeout_add_local_once(
-                std::time::Duration::from_millis(1500),
-                move || match weak.upgrade().and_then(|s| s.asleep.get()) {
-                    Some(Why::Empty) => power_off(&c),
-                    Some(_) => suspend(&c),
-                    None => {}
-                },
-            );
+            self.stop_when_drawn(c, Duration::ZERO);
         }
     }
 
@@ -514,12 +581,60 @@ pub fn picture(
     page.upcast()
 }
 
+/// Turning off or restarting, from quick settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Power {
+    /// Turn the device off.
+    Off,
+    /// Turn it off and on again.
+    Restart,
+}
+
+impl Power {
+    fn method(self) -> (&'static str, &'static str) {
+        match self {
+            Power::Off => ("CanPowerOff", "PowerOff"),
+            Power::Restart => ("CanReboot", "Reboot"),
+        }
+    }
+}
+
+/// True when logind can do `what` for this session without asking for a password.
+pub fn can(what: Power) -> bool {
+    gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE)
+        .ok()
+        .is_some_and(|c| answer_is_yes(&c, what.method().0))
+}
+
+/// Ask logind to do `what`. Nothing is saved first: settings are saved as they change.
+pub fn power(what: Power) {
+    if let Ok(c) = gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE) {
+        c.call(
+            Some(LOGIND),
+            LOGIND_PATH,
+            MANAGER,
+            what.method().1,
+            Some(&(false,).to_variant()),
+            None,
+            gio::DBusCallFlags::NONE,
+            -1,
+            gio::Cancellable::NONE,
+            |_| {},
+        );
+    }
+}
+
 fn can_suspend(c: &gio::DBusConnection) -> bool {
+    answer_is_yes(c, "CanSuspend")
+}
+
+/// logind's answer to one of its `Can…` questions is "yes".
+fn answer_is_yes(c: &gio::DBusConnection, question: &str) -> bool {
     c.call_sync(
         Some(LOGIND),
         LOGIND_PATH,
         MANAGER,
-        "CanSuspend",
+        question,
         None,
         Some(glib::VariantTy::new("(s)").unwrap_or(glib::VariantTy::ANY)),
         gio::DBusCallFlags::NONE,

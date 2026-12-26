@@ -94,7 +94,8 @@ motion_area = 0.10         ; "large" is this share of the screen
 settle_ms = 400            ; quiet time before the high-quality redraw
 full_after_area = 12.0     ; full refresh after this many screens' worth of change
 policy = desktop           ; desktop | driver: the driver picks waveforms itself (D46)
-clean = driver             ; driver | blank: a full refresh commits a blank screen first (D79)
+clean = driver             ; driver | blank | flash: a full refresh commits plain screens first (D79, D83)
+clean_hold_ms = 0          ; how long each plain screen stays; 0 is settle_ms, at least 200
 ```
 
 1. **Collect.** Gather changes for `min_interval_ms`. After an idle period, draw at once so
@@ -134,7 +135,7 @@ twice causes noise and extra flashing.
 | Applies the filter pattern | `output = rgb` | No mosaic step |
 | Its own automatic full refresh | `full_after_area = 0` | DE never schedules `full` |
 | Picks a waveform for every update by itself, and keeps it working well | `policy = driver` | DE sends hints, modes and natural breaks only; no motion or settle rules (D46) |
-| Picks waveforms from what changed, and has no clean command | `clean = blank` | A full refresh commits a blank screen, waits `settle_ms`, then commits the whole picture again, so every pixel is redrawn (D79) |
+| Picks waveforms from what changed, and has no clean command | `clean = flash` (or `blank`) | A full refresh commits a black screen and a white one (`blank`: white only), each held for `clean_hold_ms`, then the whole picture again, so every pixel is driven to both ends and redrawn (D79, D83) |
 
 Prefer turning the driver's feature **off** and letting the DE own it, because only the DE
 knows when a page was turned. Never leave both on.

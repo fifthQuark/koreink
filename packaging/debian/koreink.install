@@ -2,6 +2,7 @@ usr/bin/koreink
 usr/bin/koreinkctl
 usr/bin/koreink-session
 usr/share/wayland-sessions/koreink.desktop
+usr/share/applications/koreink-mimeapps.list
 usr/share/koreink/panels
 usr/share/koreink/buttons
 usr/share/doc/koreink

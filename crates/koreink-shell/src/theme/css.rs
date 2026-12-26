@@ -128,6 +128,7 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
 .ki-tile.on .ki-tile-name {{ font-weight: 700; }}
 .ki-switch {{ {button_edge} border-radius: {radius}px; min-height: {touch}px; min-width: {switch}px; }}
 .ki-field {{ border: {border}px solid {line}; border-radius: {radius}px; min-height: {touch}px; padding: 0 {gap}px; background-color: {bg}; color: {fg}; }}
+.ki-field > image {{ -gtk-icon-size: {knob}px; min-width: {touch}px; min-height: {touch}px; color: {fg}; opacity: 1; }}
 .ki-footer {{ min-height: {touch}px; border-top: {border}px solid {line}; }}
 .ki-footer button.next {{ font-weight: 700; }}
 .ki-caption {{ font-size: {caption}px; }}

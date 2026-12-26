@@ -262,8 +262,9 @@ pub struct SettingsTab {
     dict_busy: RefCell<std::collections::HashSet<String>>,
     /// The compositor has reported a cover sensor.
     has_cover: Cell<bool>,
-    /// The Wi-Fi device, when NetworkManager has one.
-    wifi: Option<crate::wifi::Wifi>,
+    /// The Wi-Fi device, when NetworkManager has one. Looked for again while there is none, so
+    /// Wi-Fi shows once NetworkManager comes up after the shell.
+    wifi: RefCell<Option<crate::wifi::Wifi>>,
     /// Where updating from a file is.
     update: RefCell<update_page::State>,
     /// Told true while an update installs and false after, so the device does not sleep.
@@ -303,7 +304,7 @@ impl SettingsTab {
             buttons_turn: Cell::new(0),
             dict_busy: RefCell::new(std::collections::HashSet::new()),
             has_cover: Cell::new(false),
-            wifi: crate::wifi::Wifi::find(),
+            wifi: RefCell::new(crate::wifi::Wifi::find()),
             update: RefCell::new(update_page::State::default()),
             updating: RefCell::new(None),
         })
@@ -702,7 +703,7 @@ impl SettingsTab {
         });
 
         // Connections.
-        if let Some(w) = &self.wifi {
+        if let Some(w) = &self.wifi() {
             let b = ui.row(&tr!(t, "shell-tile-wifi"), &self.wifi_words(w), true);
             self.opens(&b, Screen::Wifi);
             groups.push(Group {
@@ -1059,6 +1060,15 @@ impl SettingsTab {
             self.languages.replace(Some(found));
         }
         self.languages.borrow().clone().unwrap_or_default()
+    }
+
+    /// The Wi-Fi device, looking for it again when there was none.
+    fn wifi(&self) -> Option<crate::wifi::Wifi> {
+        let mut w = self.wifi.borrow_mut();
+        if w.is_none() {
+            *w = crate::wifi::Wifi::find();
+        }
+        w.clone()
     }
 
     fn covers_name(&self, size: crate::fonts::CoverSize) -> String {

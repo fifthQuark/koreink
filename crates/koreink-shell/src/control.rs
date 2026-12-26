@@ -64,6 +64,8 @@ pub struct State {
     pub windows: Vec<Window>,
     /// No touch, keys or pen for 5 minutes.
     pub idle: bool,
+    /// A clean refresh is under way: plain screens, then the picture (D83).
+    pub cleaning: bool,
     /// The cover: `Some(true)` closed, `Some(false)` open, `None` when there is no cover sensor.
     pub cover: Option<bool>,
     /// The color mode for all apps: `natural`, `vivid` or `gray`.
@@ -287,6 +289,7 @@ impl State {
                 })
                 .unwrap_or_default(),
             idle: v.get("idle").and_then(Value::as_bool).unwrap_or(false),
+            cleaning: v.get("cleaning").and_then(Value::as_bool).unwrap_or(false),
             cover: match v.get("cover").and_then(Value::as_str) {
                 Some("closed") => Some(true),
                 Some("open") => Some(false),

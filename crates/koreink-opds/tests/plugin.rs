@@ -351,6 +351,28 @@ fn sign_in_stays_with_its_catalog() {
 }
 
 #[test]
+fn free_catalogs_from_setup_are_saved_without_being_read() {
+    let d = dirs("unchecked");
+    let mut p = start(&d);
+    // Nothing answers at this address: with `check: false` the catalog is saved all the same,
+    // under the name given.
+    let a = answers(json!({"url": "https://127.0.0.1:9/opds", "title": "Free", "check": false}));
+    let r = protocol::setup_reply(&call(&mut p, protocol::setup(Some(&a))).unwrap());
+    assert_eq!(r, SetupReply::Done);
+    let saved = std::fs::read_to_string(d.data.join("catalogs.json")).unwrap();
+    assert!(saved.contains("\"Free\"") && saved.contains("127.0.0.1:9"));
+    // The same address again is refused, as for any catalog.
+    assert_eq!(
+        kind_of(call(&mut p, protocol::setup(Some(&a)))),
+        ErrorKind::Other
+    );
+    // Without `check: false`, the catalog is read first, and nothing answers.
+    let b = answers(json!({"url": "https://127.0.0.1:9/other", "title": "Other"}));
+    assert!(call(&mut p, protocol::setup(Some(&b))).is_err());
+    p.stop();
+}
+
+#[test]
 fn no_password_over_the_internet_without_encryption() {
     let d = dirs("plain");
     let mut p = start(&d);
