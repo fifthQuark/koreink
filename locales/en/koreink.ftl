@@ -1999,8 +1999,8 @@ shell-plugins-install-button = Install
 shell-plugins-installed-now = { $name } is installed.
 # Heading of the list of what a plugin adds.
 shell-plugins-adds = What It Adds
-# What a plugin adds: books from a source, shown in Catalog.
-shell-plugins-adds-books = Books from a source, in Catalog
+# What a plugin adds: a source of books.
+shell-plugins-adds-books = A source of books
 # What a plugin adds: searching its source.
 shell-plugins-adds-search = Searching that source
 # { $types } is a list of file types, such as application/x-example.
