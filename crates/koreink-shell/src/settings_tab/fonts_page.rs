@@ -284,12 +284,9 @@ impl SettingsTab {
         // How a book font looks. The Kore Ink font list has no sample: each name is shown in
         // its own font, which is enough, and the owner asked for the box to go (D88).
         if which == Which::Books {
-            let gap = ui.tokens.gap as i32;
-            let sample = gtk4::Box::new(gtk4::Orientation::Vertical, gap);
-            sample.set_margin_top(gap * 2);
-            sample.set_margin_bottom(gap * 2);
-            sample.set_margin_start(gap * 2);
-            sample.set_margin_end(gap * 2);
+            // The sample is exactly as wide as the inside of its row, so the box adds no margins:
+            // with them the page was wider than the screen (D88).
+            let sample = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
             sample.append(&self.book_sample(ui, &now));
             ui.decorative(&sample);
             page.append(&ui.list(vec![Group {
