@@ -180,11 +180,6 @@ impl Catalog {
         }
     }
 
-    /// True once a source was added in first start's own-server step.
-    pub fn added_in_setup(&self) -> bool {
-        self.added_in_setup.get()
-    }
-
     /// First start is over: the Catalog tab starts from its list of sources.
     pub fn setup_over(&self) {
         if self.in_setup.replace(false) {
@@ -193,16 +188,6 @@ impl Catalog {
             st.truncate(1);
             st[0] = Screen::Sources { list: None };
         }
-    }
-
-    /// Open the Add source page, as after first start with My own server turned on.
-    pub fn open_add(self: &Rc<Self>) {
-        self.stack.borrow_mut().truncate(1);
-        self.push(Screen::Add {
-            fields: None,
-            code: None,
-            item: None,
-        });
     }
 
     /// Add the catalog at `url` without asking anything, as the free books chosen at first
@@ -677,7 +662,7 @@ impl Catalog {
         // Search every source.
         let search = ui.field();
         search.set_placeholder_text(Some(&tr!(t, "shell-catalog-search")));
-        search.set_primary_icon_name(Some("magnifying-glass-symbolic"));
+        search.set_primary_icon_name(Some("ki-magnifying-glass-symbolic")); // text-check: not for people
         ui.named(&search, &tr!(t, "shell-catalog-search"));
         {
             let me = Rc::clone(self);

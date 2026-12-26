@@ -261,29 +261,8 @@ impl SettingsTab {
         };
         page.append(&self.title_row(ui, &title));
 
-        // How the chosen font looks.
-        let sample = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
-        match which {
-            Which::Ui => {
-                let a = ui.text_label(&tr!(t, "shell-fonts-ui-sample"));
-                a.add_css_class("ki-message-title");
-                let b = ui.text_label(&tr!(t, "shell-fonts-ui-letters"));
-                for l in [&a, &b] {
-                    let attrs = gtk4::pango::AttrList::new();
-                    attrs.insert(gtk4::pango::AttrString::new_family(&chosen));
-                    l.set_attributes(Some(&attrs));
-                    sample.append(l);
-                }
-            }
-            Which::Books => sample.append(&self.book_sample(ui, &now)),
-        }
-        ui.decorative(&sample);
-        page.append(&ui.list(vec![Group {
-            heading: None,
-            rows: vec![sample.upcast()],
-        }]));
-
-        // The fonts, each in itself.
+        // The fonts on this device, and the one in use: the chosen font, or when it is not
+        // installed, the first offered font that is, which is what the page then shows (D88).
         let families: Vec<String> = page
             .pango_context()
             .list_families()
@@ -291,6 +270,32 @@ impl SettingsTab {
             .map(|f| f.name().to_string())
             .collect();
         let shown = fonts::installed(&families, offered, &chosen);
+        let missing = !families.contains(&chosen);
+        let chosen = if missing {
+            shown.first().cloned().unwrap_or(chosen)
+        } else {
+            chosen
+        };
+        let wanted = match which {
+            Which::Ui => now.ui_font.clone(),
+            Which::Books => now.book_font.clone(),
+        };
+
+        // How a book font looks. The Kore Ink font list has no sample: each name is shown in
+        // its own font, which is enough, and the owner asked for the box to go (D88).
+        if which == Which::Books {
+            // The sample is exactly as wide as the inside of its row, so the box adds no margins:
+            // with them the page was wider than the screen (D88).
+            let sample = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
+            sample.append(&self.book_sample(ui, &now));
+            ui.decorative(&sample);
+            page.append(&ui.list(vec![Group {
+                heading: None,
+                rows: vec![sample.upcast()],
+            }]));
+        }
+
+        // The fonts, each in itself.
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
         let mut first: Option<gtk4::CheckButton> = None;
@@ -328,6 +333,17 @@ impl SettingsTab {
             panel.append(&b);
         }
         page.append(&panel);
+        if missing && wanted != chosen {
+            page.append(&self.para(
+                ui,
+                &tr!(
+                    t,
+                    "shell-fonts-not-installed",
+                    wanted = wanted.clone(),
+                    used = chosen.clone()
+                ),
+            ));
+        }
 
         let bold = match which {
             Which::Ui => self.bold_row(ui, &tr!(t, "shell-fonts-bold"), now.ui_bold, |f, on| {

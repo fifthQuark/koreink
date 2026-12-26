@@ -35,6 +35,8 @@
 
 #![forbid(unsafe_code)]
 
+mod zip;
+
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -59,8 +61,8 @@ pub const APK_KEY_DIR: &str = "/etc/apk/keys"; // text-check: not for people (a 
 
 /// The largest update file read.
 pub const MAX_ARCHIVE: u64 = 1 << 30;
-const MAX_MANIFEST: u64 = 64 * 1024;
-const MAX_SIGNATURE: u64 = 16 * 1024;
+pub(crate) const MAX_MANIFEST: u64 = 64 * 1024;
+pub(crate) const MAX_SIGNATURE: u64 = 16 * 1024;
 /// Packages an update may hold: Kore Ink's own.
 const NAME_PREFIX: &str = "koreink"; // text-check: not for people (a package name)
 
@@ -196,7 +198,7 @@ pub struct Manifest {
 }
 
 /// A name, version or architecture: printable, no spaces or slashes, not starting with `.` or `-`.
-fn valid_word(s: &str) -> bool {
+pub(crate) fn valid_word(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 128
         && !s.starts_with(['.', '-'])
@@ -318,7 +320,10 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// The SHA-256 of what `r` gives, and how many bytes, copying it to `out` too.
-fn hash_copy(mut r: impl Read, mut out: Option<&mut std::fs::File>) -> io::Result<(String, u64)> {
+pub(crate) fn hash_copy(
+    mut r: impl Read,
+    mut out: Option<&mut std::fs::File>,
+) -> io::Result<(String, u64)> {
     let mut h = Sha256::new();
     let mut buf = vec![0u8; 64 * 1024];
     let mut n = 0u64;
@@ -424,7 +429,56 @@ pub fn read(r: impl Read, unpack_to: Option<&Path>) -> Result<Contents, Problem>
     Ok(contents)
 }
 
-fn write_problem(e: &io::Error) -> Problem {
+/// Read an update file that can be looked at from any place, a tar or a zip archive (D89), as
+/// [`read`] does.
+pub fn read_file(
+    f: &mut (impl Read + io::Seek),
+    unpack_to: Option<&Path>,
+) -> Result<Contents, Problem> {
+    let mut magic = [0u8; 4];
+    let got = f.read(&mut magic).map_err(|_| Problem::Unreadable)?;
+    f.seek(io::SeekFrom::Start(0))
+        .map_err(|_| Problem::Unreadable)?;
+    if magic.get(..got) == Some(&zip::MAGIC[..]) {
+        zip::read(f, unpack_to)
+    } else {
+        read(f, unpack_to)
+    }
+}
+
+/// Read an update file from a stream, a tar or a zip archive (D89). A tar archive is read as it
+/// comes; a zip archive is first copied to `spill`, a new file in a folder only the caller can
+/// write, because a zip lists its files at its end.
+pub fn read_stream(
+    mut r: impl Read,
+    spill: &Path,
+    unpack_to: Option<&Path>,
+) -> Result<Contents, Problem> {
+    let mut magic = Vec::with_capacity(4);
+    (&mut r)
+        .take(4)
+        .read_to_end(&mut magic)
+        .map_err(|_| Problem::Unreadable)?;
+    if magic != zip::MAGIC {
+        return read(io::Cursor::new(magic).chain(r), unpack_to);
+    }
+    let mut out = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .open(spill)
+        .map_err(|e| write_problem(&e))?;
+    out.write_all(&magic).map_err(|e| write_problem(&e))?;
+    let copied =
+        io::copy(&mut (&mut r).take(MAX_ARCHIVE), &mut out).map_err(|e| write_problem(&e))?;
+    let mut one = [0u8; 1];
+    if copied + 4 > MAX_ARCHIVE || r.read(&mut one).map_err(|_| Problem::Unreadable)? > 0 {
+        return Err(Problem::TooLarge);
+    }
+    zip::read(&mut io::BufReader::new(out), unpack_to)
+}
+
+pub(crate) fn write_problem(e: &io::Error) -> Problem {
     // ENOSPC, without libc.
     if e.raw_os_error() == Some(28) {
         Problem::NoSpace
@@ -717,7 +771,7 @@ pub fn preview(path: &Path, runtime: &Path) -> Result<Plan, Problem> {
     if f.metadata().map_err(|_| Problem::Unreadable)?.len() > MAX_ARCHIVE {
         return Err(Problem::TooLarge);
     }
-    let c = read(io::BufReader::new(f), None)?;
+    let c = read_file(&mut io::BufReader::new(f), None)?;
     let sys = Real::new();
     let scratch = private_dir(runtime, "koreink-update-check")?; // text-check: not for people (a folder name)
     let got = check(&c, &keys_for(sys.kind()), &scratch, &sys);
@@ -852,7 +906,8 @@ impl Source for FileSource {
 
 /// True when the name looks like an update file, for the file picker.
 pub fn looks_like_update(name: &str) -> bool {
-    name.starts_with("koreink-update") && name.ends_with(".tar") // text-check: not for people (file names)
+    name.starts_with("koreink-update") // text-check: not for people (a file name)
+        && (name.ends_with(".tar") || name.ends_with(".zip")) // text-check: not for people (file names)
 }
 
 /// Install the update at `file` through `pkexec` and the root helper, telling `told` each line
