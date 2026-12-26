@@ -595,7 +595,8 @@ pub fn picture(
     back.set_hexpand(true);
     back.set_vexpand(true);
     if s.picture != Picture::Page {
-        back.add_css_class("ki-page");
+        // The page's colour without its margin, so a picture fills the whole screen (D87).
+        back.add_css_class("ki-sleep-page");
     }
     if s.picture == Picture::Photo {
         // The owner's own picture; with none chosen, or one gone, the screen stays white.
