@@ -526,7 +526,7 @@ pub fn sync_all(
             .collect();
         // Books whose place moved since the last pass (another device read them), books this
         // pass sent time for, and books another device sent stats for.
-        let mut want: BTreeSet<String> = sent_time;
+        let mut want: BTreeSet<String> = sent_time.clone();
         for doc in remote_map.keys() {
             let doc = doc.to_ascii_lowercase();
             if mine.contains(&doc) && (!have_full_remote_map || !state.times_fetched.contains(&doc))
@@ -613,6 +613,7 @@ pub fn sync_all(
             let st = Status::from_key(&key);
             if client.push_status(&doc, status_to_remote(st))? {
                 report.statuses_pushed += 1;
+                sent_time.insert(doc.clone());
                 let date = |t: i64| local_date(t, options.utc_offset_minutes);
                 let start = log
                     .status_times(&book.fingerprint, Status::Reading.key())
@@ -627,6 +628,26 @@ pub fn sync_all(
                 client.push_dates(&doc, start.as_deref(), finish.as_deref())?;
             }
             state.status_synced.insert(doc, at);
+        }
+    }
+
+    // 7b. A book the server knows only from time or a status sent from here, and never from a
+    // place, gets its title, authors and file, so the server's pages can name it (D91).
+    if extended {
+        let details: Vec<(String, BookMetadata, u64)> = books
+            .iter()
+            .filter_map(|b| {
+                let doc = b.fingerprint.to_ascii_lowercase();
+                if !sent_time.contains(&doc) || state.details_sent.contains(&doc) {
+                    return None;
+                }
+                Some((doc, book_metadata(b)?, b.size))
+            })
+            .collect();
+        if !details.is_empty() && client.push_details(&details)? {
+            for (doc, _, _) in details {
+                state.details_sent.insert(doc);
+            }
         }
     }
 
@@ -1126,6 +1147,11 @@ mod tests {
             reqs.iter()
                 .any(|r| r.method == "GET" && r.path == format!("/api/v1/stats/books/{doc_id}"))
         );
+        // The server can name the book it got time and a status for.
+        assert!(reqs.iter().any(|r| r.method == "PUT"
+            && r.path == "/api/v1/documents"
+            && r.body.contains(&doc_id)
+            && r.body.contains("Harbor.epub")));
         // The status set here went up, with its start and finish dates.
         assert_eq!(report.statuses_pushed, 1);
         assert!(reqs.iter().any(|r| r.method == "PUT"

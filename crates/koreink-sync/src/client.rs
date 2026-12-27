@@ -703,6 +703,30 @@ impl Client {
         Ok(Some((books, until)))
     }
 
+    /// `PUT /api/v1/documents`: a book's title, authors, language and file, for books the
+    /// server knows only from time or a status sent without a place, in batches of 50.
+    /// `Ok(false)` when the server has no such route.
+    pub fn push_details(&self, items: &[(String, BookMetadata, u64)]) -> Result<bool, SyncError> {
+        for chunk in items.chunks(50) {
+            let list: Vec<Value> = chunk
+                .iter()
+                .map(|(doc, meta, size)| {
+                    let mut m = metadata_json(meta);
+                    m.insert("document".into(), json!(doc));
+                    if *size > 0 {
+                        m.insert("filesize".into(), json!(size));
+                    }
+                    Value::Object(m)
+                })
+                .collect();
+            let body = json!({ "items": list }).to_string();
+            if !self.put_ok("/api/v1/documents", &body)? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
     /// `PUT /api/v1/documents/{document}/status`: a status set on this device (`None` hands it
     /// back to the server, which works it out from the place). `Ok(false)` when the server has no
     /// such route.
@@ -899,24 +923,29 @@ fn progress_push_json(item: &ProgressPush, include_metadata: bool) -> Value {
         && let Some(meta) = &item.metadata
         && let Some(map) = obj.as_object_mut()
     {
-        let mut m = serde_json::Map::new();
-        if let Some(f) = &meta.filename {
-            m.insert("filename".into(), json!(truncate_bytes(f, 512)));
-        }
-        if let Some(t) = &meta.title {
-            m.insert("title".into(), json!(truncate_bytes(t, 512)));
-        }
-        if let Some(a) = &meta.authors {
-            m.insert("authors".into(), json!(truncate_bytes(a, 512)));
-        }
-        if let Some(l) = &meta.language {
-            m.insert("language".into(), json!(truncate_bytes(l, 64)));
-        }
+        let m = metadata_json(meta);
         if !m.is_empty() {
             map.insert("metadata".into(), Value::Object(m));
         }
     }
     obj
+}
+
+fn metadata_json(meta: &BookMetadata) -> serde_json::Map<String, Value> {
+    let mut m = serde_json::Map::new();
+    if let Some(f) = &meta.filename {
+        m.insert("filename".into(), json!(truncate_bytes(f, 512)));
+    }
+    if let Some(t) = &meta.title {
+        m.insert("title".into(), json!(truncate_bytes(t, 512)));
+    }
+    if let Some(a) = &meta.authors {
+        m.insert("authors".into(), json!(truncate_bytes(a, 512)));
+    }
+    if let Some(l) = &meta.language {
+        m.insert("language".into(), json!(truncate_bytes(l, 64)));
+    }
+    m
 }
 
 fn parse_progress(v: &Value, fallback_doc: Option<&str>) -> Option<RemoteProgress> {
