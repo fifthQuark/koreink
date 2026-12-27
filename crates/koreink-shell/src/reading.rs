@@ -21,6 +21,8 @@ struct Tracker {
     timer: Timer,
     focused: Option<String>,
     idle: bool,
+    /// The device is asleep: no time counts (D91).
+    asleep: bool,
 }
 
 thread_local! {
@@ -47,7 +49,7 @@ pub fn status_changed(fingerprint: String, status: Status) {
 impl Tracker {
     /// Time the book now on screen, if any; returns the sitting that ended.
     fn update(&mut self, idle_started: bool, at: i64) -> Option<Sitting> {
-        let book = if self.idle {
+        let book = if self.idle || self.asleep {
             None
         } else {
             self.focused
@@ -68,6 +70,42 @@ impl Tracker {
     fn shows(&mut self, app: String, fingerprint: String, at: i64) -> Option<Sitting> {
         self.books.insert(app, fingerprint);
         self.update(false, at)
+    }
+
+    fn asleep(&mut self, asleep: bool, at: i64) -> Option<Sitting> {
+        self.asleep = asleep;
+        self.update(false, at)
+    }
+
+    /// End the sitting in progress at `at` and go on timing the same book from there.
+    fn cut(&mut self, at: i64) -> Option<Sitting> {
+        let book = self.timer.book()?.to_owned();
+        let ended = self.timer.set(None, at, false);
+        self.timer.set(Some(&book), at, false);
+        ended
+    }
+}
+
+/// Write a sitting on this thread, so it is in `reading.db` before anything reads it next.
+fn write_now(s: Sitting) {
+    if let Ok(mut log) = ReadingLog::open_default() {
+        let _ = log.sitting(&s.book, s.start, s.seconds);
+    }
+}
+
+/// The device goes to sleep, or wakes. Time asleep never counts; the sitting that ends is
+/// written at once, so a sync before sleep sends it (D91).
+pub fn asleep(asleep: bool) {
+    if let Some(s) = TRACKER.with_borrow_mut(|t| t.asleep(asleep, now())) {
+        write_now(s);
+    }
+}
+
+/// A sync pass starts: the time read so far in the book on screen is written as a sitting of
+/// its own and timing goes on, so the pass sends it while the book stays open (D91).
+pub fn cut() {
+    if let Some(s) = TRACKER.with_borrow_mut(|t| t.cut(now())) {
+        write_now(s);
     }
 }
 
@@ -118,10 +156,8 @@ pub fn reported(path: String, app: Option<String>) {
 /// The shell is stopping: end the sitting now. Written on this thread, as the program ends.
 pub fn stop() {
     let ended = TRACKER.with_borrow_mut(|t| t.timer.set(None, now(), false));
-    if let Some(s) = ended
-        && let Ok(mut log) = ReadingLog::open_default()
-    {
-        let _ = log.sitting(&s.book, s.start, s.seconds);
+    if let Some(s) = ended {
+        write_now(s);
     }
 }
 
@@ -169,5 +205,42 @@ mod tests {
             })
         );
         assert_eq!(t.timer.book(), None);
+    }
+
+    #[test]
+    fn sleep_stops_the_clock_and_a_sync_cuts_the_sitting() {
+        let mut t = Tracker::default();
+        t.state(Some("org.koreink.Reader"), false, 0);
+        t.shows("org.koreink.Reader".into(), "fp".into(), 0);
+        // A sync pass at 600: the first 10 minutes are a sitting, and timing goes on.
+        assert_eq!(
+            t.cut(600),
+            Some(Sitting {
+                book: "fp".into(),
+                start: 0,
+                seconds: 600
+            })
+        );
+        assert_eq!(t.timer.book(), Some("fp"));
+        // Asleep at 900, awake at 5000: the night does not count.
+        assert_eq!(
+            t.asleep(true, 900),
+            Some(Sitting {
+                book: "fp".into(),
+                start: 600,
+                seconds: 300
+            })
+        );
+        assert_eq!(t.cut(1000), None, "nothing is timed while asleep");
+        assert_eq!(t.asleep(false, 5000), None);
+        assert_eq!(t.timer.book(), Some("fp"));
+        assert_eq!(
+            t.state(Some("org.koreink.Shell"), false, 5060),
+            Some(Sitting {
+                book: "fp".into(),
+                start: 5000,
+                seconds: 60
+            })
+        );
     }
 }

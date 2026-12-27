@@ -15,6 +15,10 @@ pub struct SyncState {
     pub books: BTreeMap<String, BookState>,
     /// Session IDs already acknowledged by `PUT /api/v1/stats/sessions`.
     pub synced_sessions: BTreeSet<String>,
+    /// `until` from `GET /api/v1/stats/books`: other devices' stats uploaded since then are new.
+    pub stats_until: i64,
+    /// Books whose time on every device has been fetched at least once.
+    pub times_fetched: BTreeSet<String>,
 }
 
 /// Per-book cursor and local-snapshot tracking.
@@ -86,6 +90,8 @@ impl SyncState {
             progress_cursor,
             books,
             synced_sessions,
+            stats_until: v.get("stats_until").and_then(Value::as_i64).unwrap_or(0),
+            times_fetched: string_set(v.get("times_fetched")),
         }
     }
 
@@ -113,6 +119,8 @@ impl SyncState {
             "progress_cursor": self.progress_cursor,
             "books": books_obj,
             "synced_sessions": self.synced_sessions.iter().collect::<Vec<_>>(),
+            "stats_until": self.stats_until,
+            "times_fetched": self.times_fetched.iter().collect::<Vec<_>>(),
         });
         let tmp = path.with_extension("json.new");
         std::fs::write(&tmp, payload.to_string())?;

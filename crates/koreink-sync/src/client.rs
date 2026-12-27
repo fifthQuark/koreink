@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! KOSync and CrossPoint Sync (`/api/v1`) REST client.
 
+use std::collections::BTreeSet;
+
 use serde_json::{Value, json};
 
 use crate::account::{Account, device_name};
@@ -183,6 +185,15 @@ pub struct SessionUpload {
 pub struct SessionAck {
     /// Session IDs the server acknowledged (stored, duplicate, or permanently refused).
     pub accepted_session_ids: Vec<String>,
+}
+
+/// A book's reading time on every device, from `GET /api/v1/stats/books/{document}`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct BookTime {
+    /// Seconds read, all devices together (`combined.seconds`).
+    pub seconds: i64,
+    /// Sittings, all devices together (`combined.sessions`).
+    pub sessions: i64,
 }
 
 /// Client bound to an [`Account`].
@@ -564,6 +575,86 @@ impl Client {
             }
         }
         Ok(ack)
+    }
+
+    /// `GET /api/v1/stats/books/{document}`: the book's reading time on every device, which the
+    /// server works out from each device's counters and measured sessions. `Ok(None)` when the
+    /// server has no such route (KOReader Sync, older CrossPoint Sync).
+    pub fn pull_book_time(&self, document: &str) -> Result<Option<BookTime>, SyncError> {
+        if document.len() != 32 || !document.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Ok(None);
+        }
+        // text-check: not for people (URL path)
+        let (code, body) = self.call("GET", &format!("/api/v1/stats/books/{document}"), None)?;
+        match code {
+            200 => {
+                let v: Value =
+                    serde_json::from_str(&body).map_err(|_| SyncError::InvalidResponse)?;
+                let c = v.get("combined").ok_or(SyncError::InvalidResponse)?;
+                let n = |k: &str| c.get(k).and_then(Value::as_f64).unwrap_or(0.0).max(0.0) as i64;
+                Ok(Some(BookTime {
+                    seconds: n("seconds"),
+                    sessions: n("sessions"),
+                }))
+            }
+            404 | 405 => Ok(None),
+            401 => Err(SyncError::Unauthorized),
+            c => Err(SyncError::Server(c)),
+        }
+    }
+
+    /// `GET /api/v1/stats/books?since=`: the books whose stats any device uploaded from `since`
+    /// on, and the `until` to pass next time. `Ok(None)` when the server has no such route.
+    pub fn stats_books_since(
+        &self,
+        since: i64,
+    ) -> Result<Option<(BTreeSet<String>, i64)>, SyncError> {
+        let mut books = BTreeSet::new();
+        let mut until = since;
+        let mut cursor: Option<String> = None;
+        for _ in 0..50 {
+            let path = match &cursor {
+                // text-check: not for people (URL query)
+                Some(c) => format!(
+                    "/api/v1/stats/books?since={since}&limit=200&cursor={}",
+                    percent_encode(c)
+                ),
+                // text-check: not for people (URL query)
+                None => format!("/api/v1/stats/books?since={since}&limit=200"),
+            };
+            let (code, body) = self.call("GET", &path, None)?;
+            match code {
+                200 => {
+                    let v: Value =
+                        serde_json::from_str(&body).map_err(|_| SyncError::InvalidResponse)?;
+                    if cursor.is_none() {
+                        until = v.get("until").and_then(Value::as_i64).unwrap_or(since);
+                    }
+                    for item in v
+                        .get("items")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                    {
+                        if let Some(d) = item.get("document").and_then(Value::as_str) {
+                            books.insert(d.to_ascii_lowercase());
+                        }
+                    }
+                    cursor = v
+                        .get("next")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned);
+                    if cursor.is_none() {
+                        break;
+                    }
+                }
+                404 | 405 => return Ok(None),
+                401 => return Err(SyncError::Unauthorized),
+                c => return Err(SyncError::Server(c)),
+            }
+        }
+        Ok(Some((books, until)))
     }
 
     /// `DELETE /api/v1/progress/{document}`: forget a book on CrossPoint Sync.

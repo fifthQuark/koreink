@@ -50,6 +50,8 @@ pub struct SyncReport {
     pub clippings_pushed: usize,
     /// Number of reading sessions uploaded.
     pub sessions_pushed: usize,
+    /// Number of books whose time on every device came back changed.
+    pub times_pulled: usize,
     /// Number of books skipped because an existing `.sdr` could not be safely parsed.
     pub skipped_books: usize,
 }
@@ -64,6 +66,7 @@ impl SyncReport {
             + self.clippings_pulled
             + self.clippings_pushed
             + self.sessions_pushed
+            + self.times_pulled
     }
 }
 
@@ -441,6 +444,7 @@ pub fn sync_all(
         }
     }
 
+    let mut sent_time: BTreeSet<String> = BTreeSet::new();
     // 5. Upload measured reading sessions (extended servers only; never merge remote into local).
     if extended
         && account.sync_stats
@@ -474,8 +478,63 @@ pub fn sync_all(
             let ack = client.push_sessions(&account.device_id, now_unix(), &uploads)?;
             report.sessions_pushed = ack.accepted_session_ids.len();
             for id in ack.accepted_session_ids {
+                if let Some(u) = uploads.iter().find(|u| u.session_id == id) {
+                    sent_time.insert(u.document.clone());
+                }
                 state.synced_sessions.insert(id);
             }
+        }
+    }
+
+    // 6. Bring back each book's time on every device (extended servers only, D91). It is kept
+    // apart from this device's own sittings, which alone are ever sent.
+    if extended
+        && account.sync_stats
+        && let Some(log) = reading_log
+    {
+        let mine: BTreeSet<String> = books
+            .iter()
+            .map(|b| b.fingerprint.to_ascii_lowercase())
+            .collect();
+        // Books whose place moved since the last pass (another device read them), books this
+        // pass sent time for, and books another device sent stats for.
+        let mut want: BTreeSet<String> = sent_time;
+        for doc in remote_map.keys() {
+            let doc = doc.to_ascii_lowercase();
+            if mine.contains(&doc) && (!have_full_remote_map || !state.times_fetched.contains(&doc))
+            {
+                want.insert(doc);
+            }
+        }
+        let mut until = None;
+        match client.stats_books_since(state.stats_until) {
+            Ok(Some((docs, u))) => {
+                want.extend(docs.into_iter().filter(|d| mine.contains(d)));
+                until = Some(u);
+            }
+            Ok(None) | Err(SyncError::Server(_) | SyncError::InvalidResponse) => {}
+            Err(e) => return Err(e),
+        }
+        for doc in want {
+            let before = log.synced(&doc).ok().flatten().map(|t| t.seconds);
+            match client.pull_book_time(&doc) {
+                Ok(Some(t)) => {
+                    if log.set_synced(&doc, t.seconds, t.sessions).is_ok() {
+                        state.times_fetched.insert(doc);
+                        if before != Some(t.seconds) {
+                            report.times_pulled += 1;
+                        }
+                    }
+                }
+                // No such route: an older server, nothing more to ask.
+                Ok(None) => break,
+                // One book the server could not answer for waits for the next pass.
+                Err(SyncError::Server(_) | SyncError::InvalidResponse) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        if let Some(u) = until {
+            state.stats_until = u;
         }
     }
 
@@ -698,6 +757,24 @@ mod tests {
                     ("PUT", p) if p == format!("/api/v1/clippings/{doc_id}") => {
                         ("200 OK", r#"{"until":202,"accepted":1}"#.to_owned())
                     }
+                    ("GET", p) if p.starts_with("/api/v1/stats/books?") => (
+                        "200 OK",
+                        serde_json::json!({
+                            "items": [{ "device_id": "other-device", "document": doc_id }],
+                            "next": null,
+                            "until": 1_800_000_030
+                        })
+                        .to_string(),
+                    ),
+                    ("GET", p) if p == format!("/api/v1/stats/books/{doc_id}") => (
+                        "200 OK",
+                        serde_json::json!({
+                            "document": doc_id,
+                            "combined": { "seconds": 3720, "sessions": 5, "daily": [] },
+                            "devices": []
+                        })
+                        .to_string(),
+                    ),
                     ("PUT", "/api/v1/stats/sessions") => {
                         let v: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
                         let ids: Vec<String> = v["items"]
@@ -797,6 +874,13 @@ mod tests {
         assert_eq!(report.clippings_pulled, 1);
         assert_eq!(report.clippings_pushed, 1);
         assert_eq!(report.sessions_pushed, 1);
+        // The book's time on every device came back, kept apart from this device's own.
+        assert_eq!(report.times_pulled, 1);
+        assert_eq!(log.time_read(&doc_id).unwrap(), 3720);
+        assert_eq!(log.total(&doc_id).unwrap(), 120);
+        let st = SyncState::load(&root.join("sync-state.json"));
+        assert_eq!(st.stats_until, 1_800_000_030);
+        assert!(st.times_fetched.contains(&doc_id));
 
         // Both beside-book .sdr and koreink-reader notes .sdr were updated, preserving unknown key!
         for path in [beside.clone(), reader_notes_file(&book_path, &notes_dir)] {
@@ -824,6 +908,10 @@ mod tests {
         assert!(
             reqs.iter()
                 .any(|r| r.method == "PUT" && r.path == "/api/v1/stats/sessions")
+        );
+        assert!(
+            reqs.iter()
+                .any(|r| r.method == "GET" && r.path == format!("/api/v1/stats/books/{doc_id}"))
         );
 
         let _ = std::fs::remove_dir_all(&root);

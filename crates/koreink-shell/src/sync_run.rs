@@ -110,6 +110,8 @@ impl Syncer {
         }
         self.running.set(true);
         self.tell();
+        // The book on screen: what was read so far goes in this pass (D91).
+        crate::reading::cut();
         let offset = local_utc_offset_minutes();
         let me = Rc::clone(self);
         glib::MainContext::default().spawn_local(async move {

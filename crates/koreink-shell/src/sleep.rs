@@ -428,6 +428,8 @@ impl Sleep {
     }
 
     fn tell(&self, asleep: bool) {
+        // Time asleep is not reading time (D91).
+        crate::reading::asleep(asleep);
         let f = self.changed.borrow().clone();
         if let Some(f) = f {
             f(asleep);
