@@ -715,6 +715,7 @@ shell-sleep-extra-title = שם הספר
 shell-sleep-extra-wake = איך להעיר
 shell-sleep-extra-battery = סוללה
 shell-sleep-extra-time = מתי נכנס לשינה
+shell-sleep-extra-journal = יומן קריאה משרת הסנכרון
 shell-sleep-wake-power = יש ללחוץ על כפתור ההפעלה כדי להעיר
 shell-sleep-wake-cover = יש לפתוח את הכיסוי כדי להעיר
 shell-sleep-battery = סוללה %{ $percent }

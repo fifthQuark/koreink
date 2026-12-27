@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use koreink_library::{Library, ReadingLog};
+use koreink_library::{Library, ReadingLog, Status};
 
 use crate::account::{Account, reader_notes_root, state_path};
 use crate::client::{
@@ -29,7 +29,26 @@ pub struct SyncOptions {
     pub notes_root: Option<PathBuf>,
     /// Optional override for `sync-state.json` (primarily for tests).
     pub state_file: Option<PathBuf>,
+    /// Fetch the server's reading-journal picture for the sleep screen, this size, into this
+    /// file (Settings > Sleep, D91).
+    pub sleep_journal: Option<SleepJournal>,
 }
+
+/// What the sleep screen's reading journal needs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SleepJournal {
+    /// Screen width in pixels.
+    pub width: u32,
+    /// Screen height in pixels.
+    pub height: u32,
+    /// The device's time zone, such as `Asia/Jerusalem`.
+    pub timezone: String,
+    /// Where to keep the picture.
+    pub path: PathBuf,
+}
+
+/// How often the account's history and totals are fetched again.
+const HISTORY_EVERY: i64 = 6 * 60 * 60;
 
 /// Summary of what a sync pass did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -50,6 +69,14 @@ pub struct SyncReport {
     pub clippings_pushed: usize,
     /// Number of reading sessions uploaded.
     pub sessions_pushed: usize,
+    /// Number of books whose time on every device came back changed.
+    pub times_pulled: usize,
+    /// Number of book statuses taken from the server.
+    pub statuses_pulled: usize,
+    /// Number of book statuses sent to the server.
+    pub statuses_pushed: usize,
+    /// Number of covers the server found for books with none.
+    pub covers_pulled: usize,
     /// Number of books skipped because an existing `.sdr` could not be safely parsed.
     pub skipped_books: usize,
 }
@@ -64,6 +91,10 @@ impl SyncReport {
             + self.clippings_pulled
             + self.clippings_pushed
             + self.sessions_pushed
+            + self.times_pulled
+            + self.statuses_pulled
+            + self.statuses_pushed
+            + self.covers_pulled
     }
 }
 
@@ -72,8 +103,8 @@ impl SyncReport {
 /// Updates `account.last_sync` (and `account.extended` if newly detected) when successful.
 pub fn sync_all(
     account: &mut Account,
-    library: &Library,
-    reading_log: Option<&ReadingLog>,
+    library: &mut Library,
+    mut reading_log: Option<&mut ReadingLog>,
     options: &SyncOptions,
 ) -> Result<SyncReport, SyncError> {
     if !account.signed_in() {
@@ -441,10 +472,11 @@ pub fn sync_all(
         }
     }
 
+    let mut sent_time: BTreeSet<String> = BTreeSet::new();
     // 5. Upload measured reading sessions (extended servers only; never merge remote into local).
     if extended
         && account.sync_stats
-        && let Some(log) = reading_log
+        && let Some(log) = reading_log.as_deref()
         && let Ok(sittings) = log.sittings(0)
     {
         let mut uploads: Vec<SessionUpload> = Vec::new();
@@ -474,7 +506,205 @@ pub fn sync_all(
             let ack = client.push_sessions(&account.device_id, now_unix(), &uploads)?;
             report.sessions_pushed = ack.accepted_session_ids.len();
             for id in ack.accepted_session_ids {
+                if let Some(u) = uploads.iter().find(|u| u.session_id == id) {
+                    sent_time.insert(u.document.clone());
+                }
                 state.synced_sessions.insert(id);
+            }
+        }
+    }
+
+    // 6. Bring back each book's time on every device (extended servers only, D91). It is kept
+    // apart from this device's own sittings, which alone are ever sent.
+    if extended
+        && account.sync_stats
+        && let Some(log) = reading_log.as_deref()
+    {
+        let mine: BTreeSet<String> = books
+            .iter()
+            .map(|b| b.fingerprint.to_ascii_lowercase())
+            .collect();
+        // Books whose place moved since the last pass (another device read them), books this
+        // pass sent time for, and books another device sent stats for.
+        let mut want: BTreeSet<String> = sent_time;
+        for doc in remote_map.keys() {
+            let doc = doc.to_ascii_lowercase();
+            if mine.contains(&doc) && (!have_full_remote_map || !state.times_fetched.contains(&doc))
+            {
+                want.insert(doc);
+            }
+        }
+        let mut until = None;
+        match client.stats_books_since(state.stats_until) {
+            Ok(Some((docs, u))) => {
+                want.extend(docs.into_iter().filter(|d| mine.contains(d)));
+                until = Some(u);
+            }
+            Ok(None) | Err(SyncError::Server(_) | SyncError::InvalidResponse) => {}
+            Err(e) => return Err(e),
+        }
+        for doc in want {
+            let before = log.synced(&doc).ok().flatten().map(|t| t.seconds);
+            match client.pull_book_time(&doc) {
+                Ok(Some(t)) => {
+                    if log
+                        .set_synced(&doc, t.seconds, t.sessions, t.started, t.finished)
+                        .is_ok()
+                    {
+                        state.times_fetched.insert(doc);
+                        if before != Some(t.seconds) {
+                            report.times_pulled += 1;
+                        }
+                    }
+                }
+                // No such route: an older server, nothing more to ask.
+                Ok(None) => break,
+                // One book the server could not answer for waits for the next pass.
+                Err(SyncError::Server(_) | SyncError::InvalidResponse) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        if let Some(u) = until {
+            state.stats_until = u;
+        }
+    }
+
+    // 7. Book status and start and finish dates (extended servers only, D91). A status set by
+    // hand on another device, newer than this device's last change, comes here; one set here
+    // goes there. A status the server only worked out from the place, or a pause it made by
+    // itself, is left alone: Kore Ink never guesses a status (docs/10).
+    if extended && let Some(log) = reading_log.as_deref_mut() {
+        let statuses: BTreeMap<String, RemoteProgress> = if have_full_remote_map {
+            remote_map.clone()
+        } else {
+            let mut m = BTreeMap::new();
+            for p in client.list_progress()? {
+                insert_remote_aliases(&mut m, p);
+            }
+            m
+        };
+        for book in &books {
+            let doc = book.fingerprint.to_ascii_lowercase();
+            let local = log.last_status(&book.fingerprint).ok().flatten();
+            let synced = state.status_synced.get(&doc).copied().unwrap_or(0);
+            let remote = statuses.get(&doc).and_then(|r| {
+                let at = r.status_at?;
+                let st = status_from_remote(r.status.as_deref()?)?;
+                (r.pause_reason.as_deref() != Some("auto")).then_some((st, at))
+            });
+            if let Some((st, at)) = remote
+                && at > synced
+                && local.as_ref().is_none_or(|(_, t)| at > *t)
+            {
+                if book.status != st {
+                    library
+                        .set_status(&book.fingerprint, st)
+                        .map_err(|e| SyncError::Local(e.to_string()))?;
+                    let _ = log.status(&book.fingerprint, st, at);
+                    report.statuses_pulled += 1;
+                }
+                state.status_synced.insert(doc, at);
+                continue;
+            }
+            let Some((key, at)) = local else { continue };
+            if at <= synced {
+                continue;
+            }
+            let st = Status::from_key(&key);
+            if client.push_status(&doc, status_to_remote(st))? {
+                report.statuses_pushed += 1;
+                let date = |t: i64| local_date(t, options.utc_offset_minutes);
+                let start = log
+                    .status_times(&book.fingerprint, Status::Reading.key())
+                    .ok()
+                    .flatten()
+                    .map(|(first, _)| date(first));
+                let finish = (st == Status::Finished)
+                    .then(|| log.status_times(&book.fingerprint, Status::Finished.key()))
+                    .and_then(Result::ok)
+                    .flatten()
+                    .map(|(_, last)| date(last));
+                client.push_dates(&doc, start.as_deref(), finish.as_deref())?;
+            }
+            state.status_synced.insert(doc, at);
+        }
+    }
+
+    // 8. Covers for books with none, as the server found them (extended servers only, D91).
+    // Each book is asked once; the server already looked the book up by its title and author.
+    if extended {
+        for book in &books {
+            let doc = book.fingerprint.to_ascii_lowercase();
+            if book.cover.is_some()
+                || state.covers_asked.contains(&doc)
+                || !remote_map.contains_key(&doc) && !state.times_fetched.contains(&doc)
+            {
+                continue;
+            }
+            match client.cover(&doc) {
+                Ok(Some(bytes)) => {
+                    if library
+                        .set_found_cover(&book.fingerprint, &bytes)
+                        .unwrap_or(false)
+                    {
+                        report.covers_pulled += 1;
+                    }
+                }
+                Ok(None) | Err(SyncError::Server(_) | SyncError::InvalidResponse) => {}
+                // Another site's picture that could not be reached waits for the next pass.
+                Err(SyncError::Offline | SyncError::Certificate | SyncError::BadAddress) => {
+                    continue;
+                }
+                Err(e) => return Err(e),
+            }
+            state.covers_asked.insert(doc);
+        }
+    }
+
+    // 9. The account's reading history and totals from every device, and the sleep screen's
+    // reading journal (extended servers with reading stats on, D91). Kept for Reading stats,
+    // apart from this device's own sittings.
+    if extended && account.sync_stats {
+        let tz = -options.utc_offset_minutes;
+        if let Some(log) = reading_log
+            && now_unix() - state.history_at >= HISTORY_EVERY
+        {
+            if let Some(lines) = client.history(tz)? {
+                let lines: Vec<koreink_library::Sitting> = lines
+                    .into_iter()
+                    .map(|l| koreink_library::Sitting {
+                        book: l.document,
+                        start: l.start,
+                        seconds: l.seconds,
+                    })
+                    .collect();
+                log.set_history(&lines)
+                    .map_err(|e| SyncError::Local(e.to_string()))?;
+            }
+            if let Some(t) = client.totals(tz)? {
+                log.set_totals(&[
+                    ("seconds", t.seconds),
+                    ("today_seconds", t.today_seconds),
+                    ("week_seconds", t.week_seconds),
+                    ("reading_days", t.reading_days),
+                    ("current_streak", t.current_streak),
+                    ("longest_streak", t.longest_streak),
+                    ("books_finished", t.books_finished),
+                    ("finished_this_year", t.finished_this_year),
+                ])
+                .map_err(|e| SyncError::Local(e.to_string()))?;
+            }
+            state.history_at = now_unix();
+        }
+        if let Some(j) = &options.sleep_journal
+            && let Some(png) = client.sleep_journal(j.width, j.height, &j.timezone)?
+        {
+            if let Some(dir) = j.path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let tmp = j.path.with_extension("png.new");
+            if std::fs::write(&tmp, png).is_ok() {
+                let _ = std::fs::rename(&tmp, &j.path);
             }
         }
     }
@@ -484,6 +714,44 @@ pub fn sync_all(
         let _ = state.save(sf);
     }
     Ok(report)
+}
+
+/// Kore Ink's status for CrossPoint Sync's word, which has no Not started.
+fn status_from_remote(s: &str) -> Option<Status> {
+    match s {
+        "reading" => Some(Status::Reading),
+        "paused" => Some(Status::Paused),
+        "finished" => Some(Status::Finished),
+        "dnf" => Some(Status::DidNotFinish),
+        _ => None,
+    }
+}
+
+/// CrossPoint Sync's word for a status; Not started hands the status back to the server.
+fn status_to_remote(s: Status) -> Option<&'static str> {
+    match s {
+        Status::NotStarted => None,
+        Status::Reading => Some("reading"),
+        Status::Paused => Some("paused"),
+        Status::Finished => Some("finished"),
+        Status::DidNotFinish => Some("dnf"),
+    }
+}
+
+/// `YYYY-MM-DD` of unix time `t` at `offset` minutes from UTC.
+fn local_date(t: i64, offset: i32) -> String {
+    let days = (t + i64::from(offset) * 60).div_euclid(86_400);
+    // Howard Hinnant's days-to-civil.
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}") // text-check: not for people (date for the server)
 }
 
 fn insert_remote_aliases(map: &mut BTreeMap<String, RemoteProgress>, p: RemoteProgress) {
@@ -698,6 +966,24 @@ mod tests {
                     ("PUT", p) if p == format!("/api/v1/clippings/{doc_id}") => {
                         ("200 OK", r#"{"until":202,"accepted":1}"#.to_owned())
                     }
+                    ("GET", p) if p.starts_with("/api/v1/stats/books?") => (
+                        "200 OK",
+                        serde_json::json!({
+                            "items": [{ "device_id": "other-device", "document": doc_id }],
+                            "next": null,
+                            "until": 1_800_000_030
+                        })
+                        .to_string(),
+                    ),
+                    ("GET", p) if p == format!("/api/v1/stats/books/{doc_id}") => (
+                        "200 OK",
+                        serde_json::json!({
+                            "document": doc_id,
+                            "combined": { "seconds": 3720, "sessions": 5, "daily": [] },
+                            "devices": []
+                        })
+                        .to_string(),
+                    ),
                     ("PUT", "/api/v1/stats/sessions") => {
                         let v: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
                         let ids: Vec<String> = v["items"]
@@ -761,6 +1047,9 @@ mod tests {
         lib.scan(std::slice::from_ref(&books_dir)).unwrap();
         let mut log = ReadingLog::open(&root.join("reading.db")).unwrap();
         log.sitting(&doc_id, 1_750_000_000, 120).unwrap();
+        log.status(&doc_id, Status::Reading, 1_749_990_000).unwrap();
+        log.status(&doc_id, Status::Finished, 1_750_100_000)
+            .unwrap();
 
         let (server, recorded) = spawn_mock_server(
             doc_id.clone(),
@@ -787,8 +1076,9 @@ mod tests {
             utc_offset_minutes: 0,
             notes_root: Some(notes_dir.clone()),
             state_file: Some(root.join("sync-state.json")),
+            sleep_journal: None,
         };
-        let report = sync_all(&mut acct, &lib, Some(&log), &opts).unwrap();
+        let report = sync_all(&mut acct, &mut lib, Some(&mut log), &opts).unwrap();
         assert!(acct.extended);
         assert!(acct.last_sync.is_some());
         assert_eq!(report.books_checked, 1);
@@ -797,6 +1087,13 @@ mod tests {
         assert_eq!(report.clippings_pulled, 1);
         assert_eq!(report.clippings_pushed, 1);
         assert_eq!(report.sessions_pushed, 1);
+        // The book's time on every device came back, kept apart from this device's own.
+        assert_eq!(report.times_pulled, 1);
+        assert_eq!(log.time_read(&doc_id).unwrap(), 3720);
+        assert_eq!(log.total(&doc_id).unwrap(), 120);
+        let st = SyncState::load(&root.join("sync-state.json"));
+        assert_eq!(st.stats_until, 1_800_000_030);
+        assert!(st.times_fetched.contains(&doc_id));
 
         // Both beside-book .sdr and koreink-reader notes .sdr were updated, preserving unknown key!
         for path in [beside.clone(), reader_notes_file(&book_path, &notes_dir)] {
@@ -825,8 +1122,44 @@ mod tests {
             reqs.iter()
                 .any(|r| r.method == "PUT" && r.path == "/api/v1/stats/sessions")
         );
+        assert!(
+            reqs.iter()
+                .any(|r| r.method == "GET" && r.path == format!("/api/v1/stats/books/{doc_id}"))
+        );
+        // The status set here went up, with its start and finish dates.
+        assert_eq!(report.statuses_pushed, 1);
+        assert!(reqs.iter().any(|r| r.method == "PUT"
+            && r.path == format!("/api/v1/documents/{doc_id}/status")
+            && r.body.contains("finished")));
+        assert!(reqs.iter().any(|r| r.method == "PUT"
+            && r.path == format!("/api/v1/documents/{doc_id}/dates")
+            && r.body.contains("2025-06-15")
+            && r.body.contains("2025-06-16")));
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn dates_are_local_calendar_days() {
+        assert_eq!(local_date(0, 0), "1970-01-01");
+        assert_eq!(local_date(1_798_329_599, 0), "2026-12-26");
+        // 23:59:59 UTC is already the next day two hours east.
+        assert_eq!(local_date(1_798_329_599, 120), "2026-12-27");
+        assert_eq!(local_date(951_782_400, 0), "2000-02-29");
+    }
+
+    #[test]
+    fn statuses_map_both_ways() {
+        for st in [
+            Status::Reading,
+            Status::Paused,
+            Status::Finished,
+            Status::DidNotFinish,
+        ] {
+            assert_eq!(status_from_remote(status_to_remote(st).unwrap()), Some(st));
+        }
+        assert_eq!(status_to_remote(Status::NotStarted), None);
+        assert_eq!(status_from_remote("unknown"), None);
     }
 
     #[test]
@@ -858,8 +1191,9 @@ mod tests {
             utc_offset_minutes: 0,
             notes_root: Some(root.join("notes")),
             state_file: Some(root.join("sync-state.json")),
+            sleep_journal: None,
         };
-        let report = sync_all(&mut acct, &lib, None, &opts).unwrap();
+        let report = sync_all(&mut acct, &mut lib, None, &opts).unwrap();
         assert_eq!(report.skipped_books, 1);
         assert_eq!(std::fs::read_to_string(&beside).unwrap(), hostile);
         let _ = std::fs::remove_dir_all(&root);

@@ -360,7 +360,7 @@ impl SettingsTab {
         rows.push(extra.upcast());
         if s.extra {
             type Part = (&'static str, bool, fn(&mut SleepSettings, bool));
-            let parts: [Part; 4] = [
+            let mut parts: Vec<Part> = vec![
                 ("shell-sleep-extra-title", s.title, |s, on| s.title = on),
                 ("shell-sleep-extra-wake", s.how_to_wake, |s, on| {
                     s.how_to_wake = on;
@@ -370,11 +370,18 @@ impl SettingsTab {
                 }),
                 ("shell-sleep-extra-time", s.when, |s, on| s.when = on),
             ];
+            // Only with a CrossPoint Sync server that syncs reading stats (D91).
+            if crate::sleep::journal_offered() {
+                parts.push(("shell-sleep-extra-journal", s.journal, |s, on| {
+                    s.journal = on;
+                }));
+            }
             for (id, on, set) in parts {
                 let name = match id {
                     "shell-sleep-extra-title" => tr!(t, "shell-sleep-extra-title"),
                     "shell-sleep-extra-wake" => tr!(t, "shell-sleep-extra-wake"),
                     "shell-sleep-extra-battery" => tr!(t, "shell-sleep-extra-battery"),
+                    "shell-sleep-extra-journal" => tr!(t, "shell-sleep-extra-journal"),
                     _ => tr!(t, "shell-sleep-extra-time"),
                 };
                 let row = self.sleep_switch(ui, &name, on, set);

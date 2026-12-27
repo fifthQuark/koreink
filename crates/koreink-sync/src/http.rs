@@ -51,9 +51,30 @@ pub(crate) fn request(
         return Err(SyncError::BadAddress);
     }
     let url = format!("{base}{path}");
+    let (code, answer) = request_url(&url, user, key, method, body)?;
+    Ok((code, String::from_utf8_lossy(&answer).into_owned()))
+}
+
+/// `GET` a picture or other file at a full `url`, with no account headers, so they never reach
+/// another site (a cover from a catalog the server names).
+pub(crate) fn get_bytes(url: &str) -> Result<(u32, Vec<u8>), SyncError> {
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return Err(SyncError::BadAddress);
+    }
+    request_url(url, "", "", "GET", None)
+}
+
+/// `request` with a full address, giving the answer as bytes.
+pub(crate) fn request_url(
+    url: &str,
+    user: &str,
+    key: &str,
+    method: &str,
+    body: Option<&str>,
+) -> Result<(u32, Vec<u8>), SyncError> {
     let mut easy = Easy::new();
     let setup = |easy: &mut Easy| -> Result<(), curl::Error> {
-        easy.url(&url)?;
+        easy.url(url)?;
         easy.connect_timeout(CONNECT_TIMEOUT)?;
         easy.timeout(TIMEOUT)?;
         easy.useragent(USER_AGENT)?;
@@ -122,5 +143,5 @@ pub(crate) fn request(
         );
     }
     let code = easy.response_code().map_err(|_| SyncError::Offline)?;
-    Ok((code, String::from_utf8_lossy(&answer).into_owned()))
+    Ok((code, answer))
 }

@@ -19,8 +19,8 @@ pub use account::{
     reader_notes_root, state_path, valid_user,
 };
 pub use client::{
-    BookMetadata, BookmarkItem, BookmarkPage, Client, ClippingItem, ClippingPage, ProgressChanges,
-    ProgressPush, RemoteProgress, SessionAck, SessionUpload,
+    BookMetadata, BookTime, BookmarkItem, BookmarkPage, Client, ClippingItem, ClippingPage,
+    HistoryLine, ProgressChanges, ProgressPush, RemoteProgress, SessionAck, SessionUpload, Totals,
 };
-pub use engine::{SyncOptions, SyncReport, sync_all};
+pub use engine::{SleepJournal, SyncOptions, SyncReport, sync_all};
 pub use http::SyncError;
