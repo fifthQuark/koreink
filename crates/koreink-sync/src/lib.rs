@@ -8,6 +8,7 @@
 
 pub mod account;
 pub mod client;
+pub mod counters;
 pub mod engine;
 mod http;
 pub mod lua_table;

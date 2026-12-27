@@ -27,6 +27,8 @@ pub struct SyncState {
     pub history_at: i64,
     /// Books whose title and authors were sent with `PUT /api/v1/documents`.
     pub details_sent: BTreeSet<String>,
+    /// What the last global counters sent were, to send them again only when they change.
+    pub global_sent: String,
 }
 
 /// Per-book cursor and local-snapshot tracking.
@@ -112,6 +114,11 @@ impl SyncState {
             covers_asked: string_set(v.get("covers_asked")),
             history_at: v.get("history_at").and_then(Value::as_i64).unwrap_or(0),
             details_sent: string_set(v.get("details_sent")),
+            global_sent: v
+                .get("global_sent")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_owned(),
         }
     }
 
@@ -145,6 +152,7 @@ impl SyncState {
             "covers_asked": self.covers_asked.iter().collect::<Vec<_>>(),
             "history_at": self.history_at,
             "details_sent": self.details_sent.iter().collect::<Vec<_>>(),
+            "global_sent": self.global_sent,
         });
         let tmp = path.with_extension("json.new");
         std::fs::write(&tmp, payload.to_string())?;
