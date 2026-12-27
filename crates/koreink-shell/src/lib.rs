@@ -33,4 +33,5 @@ pub mod sources;
 pub mod sync_run;
 pub mod theme;
 pub mod ui;
+pub mod update_site;
 pub mod wifi;

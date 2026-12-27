@@ -298,6 +298,8 @@ pub struct SettingsTab {
     accounts: RefCell<accounts_page::State>,
     /// Where updating from a file is.
     update: RefCell<update_page::State>,
+    /// What Kore Ink's web site offers (D90).
+    online: RefCell<update_page::Online>,
     /// Installing a plugin from a file.
     plugins: RefCell<plugins_page::State>,
     /// The lists read from plugin sources, by address (D86).
@@ -342,6 +344,7 @@ impl SettingsTab {
             wifi: RefCell::new(crate::wifi::Wifi::find()),
             accounts: RefCell::new(accounts_page::State::new()),
             update: RefCell::new(update_page::State::default()),
+            online: RefCell::new(update_page::Online::default()),
             plugins: RefCell::new(plugins_page::State::default()),
             plugin_lists: RefCell::new(std::collections::HashMap::new()),
             updating: RefCell::new(None),
@@ -434,6 +437,10 @@ impl SettingsTab {
         self.note.replace(None);
         self.sub_page.set(1);
         let setup = s == Screen::ButtonSetup;
+        if s == Screen::Update {
+            // The site is read again each time the page opens (docs/08), unless downloading.
+            self.forget_online();
+        }
         self.stack.borrow_mut().push(s);
         if setup {
             self.start_setup();

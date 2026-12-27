@@ -116,7 +116,7 @@ pub fn address(typed: &str) -> Result<Url, Failed> {
     }
 }
 
-fn allowed(url: &Url) -> bool {
+pub(crate) fn allowed(url: &Url) -> bool {
     url.is_secure() || (url.scheme == "http" && url.is_local())
 }
 

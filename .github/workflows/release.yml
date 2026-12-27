@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Builds and signs Kore Ink and Kore Ink Reader for Alpine and Debian, x86_64 and aarch64, and
+# builds koreink.org from them: the package repositories, the update files and their signed list
+# for Settings > About, the install script and the install page (D90, scripts/release/).
+name: Release
+# Runs only when started by hand (Actions > Release > Run workflow), as CI does. The site is
+# always built and kept as the "site" artifact to look at; it is published only when "publish"
+# is ticked, which needs the repository to be public and Pages set to "GitHub Actions".
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the site to koreink.org with GitHub Pages
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    name: ${{ matrix.distro }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: true
+      matrix:
+        distro: [alpine, debian]
+        arch: [x86_64, aarch64]
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: koreink
+      # While Kore Ink Reader's repository is private, READER_TOKEN is a token that can read it.
+      - uses: actions/checkout@v4
+        with:
+          repository: fifthQuark/koreink-reader
+          path: koreink-reader
+          submodules: true
+          token: ${{ secrets.READER_TOKEN || github.token }}
+      - name: Build the container
+        run: docker build -t koreink-ci -f koreink/ci/Containerfile.${{ matrix.distro }} koreink/ci
+      - name: Build and sign the packages
+        env:
+          ALPINE_KEY: ${{ secrets.ALPINE_KEY }}
+          ALPINE_KEY_NAME: ${{ secrets.ALPINE_KEY_NAME }}
+          SCRIPT: ${{ matrix.distro == 'alpine' && 'apk' || 'deb' }}
+        run: |
+          docker run --rm -e ALPINE_KEY -e ALPINE_KEY_NAME -v "$PWD:/w" koreink-ci \
+            sh "/w/koreink/scripts/release/$SCRIPT.sh" /w/out /w/koreink /w/koreink-reader
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.distro }}-${{ matrix.arch }}
+          path: out
+          if-no-files-found: error
+
+  site:
+    needs: packages
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: koreink
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: alpine-*
+          path: apk
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: debian-*
+          path: deb
+          merge-multiple: true
+      - name: Build the site
+        env:
+          ALPINE_KEY: ${{ secrets.ALPINE_KEY }}
+          ALPINE_KEY_NAME: ${{ secrets.ALPINE_KEY_NAME }}
+          DEB_GPG_KEY: ${{ secrets.DEB_GPG_KEY }}
+          DEB_GPG_PASSPHRASE: ${{ secrets.DEB_GPG_PASSPHRASE }}
+        run: |
+          docker run --rm -e ALPINE_KEY -e ALPINE_KEY_NAME -e DEB_GPG_KEY -e DEB_GPG_PASSPHRASE \
+            -v "$PWD:/w" docker.io/library/debian:forky \
+            sh /w/koreink/scripts/release/site.sh /w/site /w/apk /w/deb
+          sudo chown -R "$(id -u)" site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: site
+          include-hidden-files: true
+      - if: inputs.publish
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  publish:
+    if: inputs.publish
+    needs: site
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

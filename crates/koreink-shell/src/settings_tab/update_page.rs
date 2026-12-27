@@ -3,8 +3,9 @@
 //! see what it would replace, and install it through polkit and the root helper
 //! (`koreink-update`). The checks are in the `koreink_update` crate; this page shows them.
 //!
-//! Where the file comes from is a `koreink_update::Source`. Today the person picks a file; a
-//! later web address source hands the same kind of file to the same page.
+//! The page also reads Kore Ink's web site when it opens (D90, `crate::update_site`), and offers
+//! the newest update there for download. A downloaded update then goes through the same checks
+//! and Install step as a file the person picked.
 
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -12,10 +13,11 @@ use std::rc::Rc;
 use gtk4::gio;
 use gtk4::prelude::*;
 use koreink_text::{Text, tr};
-use koreink_update::{FileSource, Plan, Problem, Said, Stage};
+use koreink_update::{FileSource, Offer, Plan, Problem, Release, Said, Stage};
 
 use super::{PickFor, Screen, SettingsTab};
 use crate::ui::{Group, Ui};
+use crate::update_site::{self, Failed, Progress};
 
 /// Battery needed to install: 40%, or 20% while charging (docs/04).
 const NEEDS: u8 = 40;
@@ -41,7 +43,100 @@ pub(super) enum State {
     Failed(PathBuf, Problem, bool),
 }
 
+/// What Kore Ink's web site offers (D90).
+#[derive(Debug, Clone, Default)]
+pub(super) enum Online {
+    /// Not read since the page opened.
+    #[default]
+    NotLooked,
+    /// Reading the list.
+    Looking,
+    /// Read: what it offers, and the list's address for the download.
+    Found(Offer, koreink_opds::url::Url),
+    /// Downloading this update.
+    Downloading(Release, Progress),
+    /// The list or the download could not be had.
+    Failed(Failed),
+}
+
 impl SettingsTab {
+    /// The page opens: read the site again, unless an update is downloading.
+    pub(super) fn forget_online(&self) {
+        if !matches!(*self.online.borrow(), Online::Downloading(..)) {
+            self.online.replace(Online::NotLooked);
+        }
+    }
+
+    fn look_online(self: &Rc<Self>) {
+        let Some(url) = update_site::index_url() else {
+            self.online.replace(Online::Failed(Failed::NotAList));
+            return;
+        };
+        self.online.replace(Online::Looking);
+        let me = Rc::clone(self);
+        gtk4::glib::MainContext::default().spawn_local(async move {
+            let got = gio::spawn_blocking(move || update_site::look(&url, &runtime_dir()))
+                .await
+                .unwrap_or(Err(Failed::NotAList));
+            if matches!(*me.online.borrow(), Online::Looking) {
+                me.online.replace(match got {
+                    Ok((offer, at)) => Online::Found(offer, at),
+                    Err(f) => Online::Failed(f),
+                });
+                me.redraw();
+            }
+        });
+    }
+
+    fn download_update(self: &Rc<Self>, release: Release, at: koreink_opds::url::Url) {
+        if battery_short().is_some() {
+            self.redraw();
+            return;
+        }
+        let progress = Progress::default();
+        self.online
+            .replace(Online::Downloading(release.clone(), progress.clone()));
+        self.redraw();
+        // The words say how far it is, at most every 2 seconds (docs/08), only while downloading.
+        let me = Rc::clone(self);
+        let mut shown = 0u8;
+        gtk4::glib::timeout_add_seconds_local(2, move || {
+            let Online::Downloading(_, p) = &*me.online.borrow() else {
+                return gtk4::glib::ControlFlow::Break;
+            };
+            let now = p.percent();
+            let on_page = matches!(me.stack.borrow().last(), Some(Screen::Update));
+            if now != shown && on_page {
+                shown = now;
+                gtk4::glib::idle_add_local_once({
+                    let me = Rc::clone(&me);
+                    move || me.redraw()
+                });
+            }
+            gtk4::glib::ControlFlow::Continue
+        });
+        let me = Rc::clone(self);
+        gtk4::glib::MainContext::default().spawn_local(async move {
+            let r = release.clone();
+            let p = progress.clone();
+            let got = gio::spawn_blocking(move || {
+                update_site::download(&r, &at, &update_site::downloads_dir(), &p)
+            })
+            .await
+            .unwrap_or(Err(Failed::Write));
+            match got {
+                Ok(path) => {
+                    me.online.replace(Online::NotLooked);
+                    me.check_update(&FileSource { path });
+                }
+                Err(f) => {
+                    me.online.replace(Online::Failed(f));
+                    me.redraw();
+                }
+            }
+        });
+    }
+
     /// `f` is told true while an update installs and false after, so the device does not sleep
     /// halfway (docs/04: closing waits for a running system update).
     pub fn on_updating(&self, f: Rc<dyn Fn(bool)>) {
@@ -118,6 +213,9 @@ impl SettingsTab {
             })
             .await
             .unwrap_or((Err(Problem::InstallFailed), true));
+            if got.is_ok() && update_site::downloaded(&path) {
+                let _ = std::fs::remove_dir_all(update_site::downloads_dir());
+            }
             me.update.replace(match got {
                 Ok(v) => State::Done(v),
                 Err(p) => State::Failed(path, p, replacing),
@@ -140,8 +238,10 @@ impl SettingsTab {
         page.append(&title);
         match state {
             State::Idle => {
+                let main_used = self.online_part(ui, page);
+                page.append(&ui.heading(&tr!(t, "shell-update-file-heading")));
                 page.append(&self.para(ui, &tr!(t, "shell-update-words")));
-                page.append(&self.choose_button(ui, &tr!(t, "shell-update-choose"), true));
+                page.append(&self.choose_button(ui, &tr!(t, "shell-update-choose"), !main_used));
             }
             State::Checking(p) => {
                 page.append(&self.file_line(ui, &p));
@@ -195,6 +295,123 @@ impl SettingsTab {
         }
     }
 
+    /// The part of the page about the web site. True when it shows the page's main button.
+    fn online_part(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) -> bool {
+        let t = &self.text;
+        if matches!(*self.online.borrow(), Online::NotLooked) {
+            self.look_online();
+        }
+        let site = update_site::index_url()
+            .map(|u| update_site::site_name(&u))
+            .unwrap_or_default();
+        page.append(&ui.heading(&tr!(t, "shell-update-site-heading", site = site.clone())));
+        let online = self.online.borrow().clone();
+        let look_again = |main: bool| {
+            let b = ui.button(&tr!(t, "shell-update-look-again"), main);
+            let me = Rc::clone(self);
+            b.connect_clicked(move |_| {
+                me.look_online();
+                me.redraw();
+            });
+            b
+        };
+        match online {
+            Online::NotLooked | Online::Looking => {
+                page.append(&ui.progress(&tr!(t, "shell-update-site-looking", site = site)));
+                false
+            }
+            Online::Found(Offer::Current(version), _) => {
+                page.append(&self.para(
+                    ui,
+                    &tr!(
+                        t,
+                        "shell-update-site-current",
+                        version = version,
+                        site = site
+                    ),
+                ));
+                page.append(&look_again(false));
+                false
+            }
+            Online::Found(Offer::NoneForThis, _) => {
+                page.append(&self.para(ui, &tr!(t, "shell-update-site-none", site = site)));
+                page.append(&look_again(false));
+                false
+            }
+            Online::Found(Offer::Newer(release), at) => {
+                page.append(&self.para(ui, &tr!(t, "shell-update-site-new")));
+                page.append(&self.release_list(ui, &release));
+                if let Some(now) = battery_short() {
+                    page.append(&self.charge_words(ui, now));
+                    let b = ui.button(&tr!(t, "shell-update-charge-first"), true);
+                    b.set_sensitive(false);
+                    page.append(&b);
+                } else {
+                    let b = ui.button(&tr!(t, "shell-update-download"), true);
+                    let me = Rc::clone(self);
+                    b.connect_clicked(move |_| me.download_update(release.clone(), at.clone()));
+                    page.append(&b);
+                }
+                true
+            }
+            Online::Downloading(release, progress) => {
+                page.append(&self.release_list(ui, &release));
+                page.append(&ui.progress(&tr!(
+                    t,
+                    "shell-update-downloading",
+                    percent = u32::from(progress.percent())
+                )));
+                let b = ui.button(&tr!(t, "shell-update-stop"), false);
+                b.connect_clicked(move |_| progress.stop());
+                page.append(&b);
+                false
+            }
+            Online::Failed(f) => {
+                page.append(&self.para(ui, &site_words(t, f, &site)));
+                page.append(&look_again(false));
+                false
+            }
+        }
+    }
+
+    /// The version on the site and the download's size.
+    fn release_list(&self, ui: &Ui, r: &Release) -> gtk4::Widget {
+        let t = &self.text;
+        // Sizes under 1 MB show as 1 MB, as on the Dictionaries page.
+        let mb = r.size.div_ceil(1024 * 1024).max(1);
+        let rows: Vec<gtk4::Widget> = vec![
+            ui.row(&tr!(t, "shell-update-new-version"), &r.version, false)
+                .upcast(),
+            ui.row(
+                &tr!(t, "shell-update-size"),
+                &tr!(t, "shell-settings-mb", size = mb),
+                false,
+            )
+            .upcast(),
+        ];
+        for row in &rows {
+            row.set_can_target(false);
+        }
+        ui.list(vec![Group {
+            heading: None,
+            rows,
+        }])
+        .upcast()
+    }
+
+    fn charge_words(&self, ui: &Ui, now: u8) -> gtk4::Label {
+        self.para(
+            ui,
+            &tr!(
+                self.text,
+                "shell-update-charge-words",
+                needs = u32::from(NEEDS),
+                charging = u32::from(NEEDS_CHARGING),
+                now = u32::from(now)
+            ),
+        )
+    }
+
     fn ready_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, path: &Path, plan: &Plan) {
         let t = &self.text;
         page.append(&self.file_line(ui, path));
@@ -205,16 +422,7 @@ impl SettingsTab {
         if short_of_space {
             page.append(&self.para(ui, &problem_words(t, &Problem::NoSpace)));
         } else if let Some(now) = short_of_charge {
-            page.append(&self.para(
-                ui,
-                &tr!(
-                    t,
-                    "shell-update-charge-words",
-                    needs = u32::from(NEEDS),
-                    charging = u32::from(NEEDS_CHARGING),
-                    now = u32::from(now)
-                ),
-            ));
+            page.append(&self.charge_words(ui, now));
             let b = ui.button(&tr!(t, "shell-update-charge-first"), true);
             b.set_sensitive(false);
             page.append(&b);
@@ -263,7 +471,15 @@ impl SettingsTab {
     }
 
     fn file_line(&self, ui: &Ui, p: &Path) -> gtk4::Label {
-        let line = ui.text_label(&super::shown_path(p));
+        let shown = if update_site::downloaded(p) {
+            let site = update_site::index_url()
+                .map(|u| update_site::site_name(&u))
+                .unwrap_or_default();
+            tr!(self.text, "shell-update-from-site", site = site)
+        } else {
+            super::shown_path(p)
+        };
+        let line = ui.text_label(&shown);
         line.set_ellipsize(gtk4::pango::EllipsizeMode::Start);
         line
     }
@@ -305,6 +521,20 @@ fn runtime_dir() -> PathBuf {
         .map(PathBuf::from)
         .filter(|p| p.is_dir())
         .unwrap_or_else(std::env::temp_dir)
+}
+
+/// Why the site's list or update could not be had, in words.
+fn site_words(t: &Text, f: Failed, site: &str) -> String {
+    let site = site.to_owned();
+    match f {
+        Failed::Offline => tr!(t, "shell-update-site-offline", site = site),
+        Failed::NotAList => tr!(t, "shell-update-site-not-a-list", site = site),
+        Failed::NotSigned => tr!(t, "shell-update-site-not-signed", site = site),
+        Failed::NoChecker => tr!(t, "shell-update-no-checker"),
+        Failed::NotTheFile => tr!(t, "shell-update-site-damaged"),
+        Failed::Write => tr!(t, "shell-update-site-write"),
+        Failed::Stopped => tr!(t, "shell-update-site-stopped"),
+    }
 }
 
 /// Why an update was not installed, in words.

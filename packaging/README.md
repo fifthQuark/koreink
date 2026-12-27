@@ -53,3 +53,40 @@ Each build that is to update a device needs a higher release: `pkgrel` in `alpin
 `debian/changelog` entry with the same number. Copy the `.tar` it prints to the device and pick it in
 Settings. Leave out a package the device should not have, such as `koreink-adapter-epdd`, or keep it:
 only packages already installed are updated.
+
+## Releases and koreink.org
+
+koreink.org is built from the packages by the **Release** workflow (Actions > Release > Run workflow), which
+runs the scripts in `scripts/release/` (D90):
+
+| Script | Runs in | Does |
+|---|---|---|
+| `apk.sh OUT REPO...` | `ci/Containerfile.alpine` | Builds and signs the Alpine packages of each repository (Kore Ink and Kore Ink Reader) with abuild, into `OUT/ARCH/` with a signed `APKINDEX.tar.gz` |
+| `deb.sh OUT REPO...` | `ci/Containerfile.debian` | Builds the Debian packages of each repository into `OUT/` |
+| `site.sh SITE APKDIR DEBDIR` | `debian:forky` | Builds the site: both repositories, an update file for each distribution and processor, `updates/index.toml` and its signature, `install.sh` and the install page from `site/` |
+
+The workflow needs these repository secrets:
+
+| Secret | What |
+|---|---|
+| `ALPINE_KEY` | The RSA private key (PEM) from `abuild-keygen`. It signs the Alpine packages, the update files and their list |
+| `ALPINE_KEY_NAME` | Its file name, such as `koreink-61a2b3c4.rsa`. Devices keep the public half as `/etc/apk/keys/NAME.pub` |
+| `DEB_GPG_KEY` | An armoured GPG private key (`gpg --armor --export-secret-keys`) that signs the apt repository |
+| `DEB_GPG_PASSPHRASE` | Its passphrase, or empty |
+| `READER_TOKEN` | Only while Kore Ink Reader's repository is private: a token that can read it |
+
+Also commit the public half of `ALPINE_KEY` to `data/update-keys/` (its README says how), so that Debian devices
+trust the site's updates too. The site is always kept as the run's `site` artifact; it is published with
+GitHub Pages only when **publish** is ticked, which needs this repository to be public and Settings > Pages >
+Source set to GitHub Actions, with `koreink.org` as the custom domain. Raise the release (`pkgrel` and
+`debian/changelog`) before each run, as for an update file.
+
+To try the scripts without the real keys, make throwaway ones and give them the same names:
+
+```sh
+openssl genrsa -out test.rsa 2048
+export ALPINE_KEY="$(cat test.rsa)" ALPINE_KEY_NAME=koreink-test.rsa
+```
+
+and `SITE_URL=http://192.168.1.5:8000` for a copy of the site served on your own network
+(`KOREINK_UPDATE_INDEX=http://192.168.1.5:8000/updates/index.toml` points Settings at it).

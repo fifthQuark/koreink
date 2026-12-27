@@ -1375,6 +1375,44 @@ shell-update-not-allowed = This device did not allow the update. Installing upda
 shell-update-busy = Another update is being installed. Try again when it is done.
 # Why an update was not installed: apk or apt failed.
 shell-update-install-failed = The system could not install the update.
+# Update page (D90): the heading over the part about Kore Ink's web site. { $site } is its name, such as koreink.org.
+shell-update-site-heading = From { $site }
+# Update page: while the site's list of updates is read.
+shell-update-site-looking = Looking for a new version on { $site }…
+# Update page: nothing newer on the site. { $version } is the version installed.
+shell-update-site-current = Kore Ink is up to date. Version { $version } is installed, and { $site } has nothing newer.
+# Update page: the site has no update for this kind of device.
+shell-update-site-none = { $site } has no update for this device yet.
+# Update page: the site has a newer version; its version and size are listed under it.
+shell-update-site-new = A new version of Kore Ink is ready to download.
+# Update page: the row with the new version's number.
+shell-update-new-version = Version
+# Update page: the row with the download's size.
+shell-update-size = Download Size
+# Update page: the button that downloads the new version.
+shell-update-download = Download
+# Update page: while downloading. Changes at most every 2 seconds.
+shell-update-downloading = Downloading the update: { $percent }%.
+# Update page: the button that stops a download.
+shell-update-stop = Stop
+# Update page: the button that reads the site's list again.
+shell-update-look-again = Look Again
+# Update page: the site could not be reached.
+shell-update-site-offline = Kore Ink could not reach { $site }. Check that Wi-Fi is on, then look again.
+# Update page: the site sent something that is not a list of updates.
+shell-update-site-not-a-list = { $site } did not send a list of updates that Kore Ink can read.
+# Update page: the site's list is not signed by a trusted key.
+shell-update-site-not-signed = The list of updates on { $site } is not signed by a key this device trusts, so Kore Ink did not use it.
+# Update page: the download did not match the list.
+shell-update-site-damaged = The download does not match the list of updates, so it was not kept. Look again to download it again.
+# Update page: the download could not be saved.
+shell-update-site-write = The download could not be saved on this device. There may not be enough free space.
+# Update page: the person stopped the download.
+shell-update-site-stopped = The download was stopped.
+# Update page: the heading over the part about update files.
+shell-update-file-heading = From a File
+# Update page, when the update was downloaded: where it came from, in place of a file's name.
+shell-update-from-site = Downloaded from { $site }
 
 ## Licenses and credits (docs/14, Licenses.png, LicenseText.png)
 
