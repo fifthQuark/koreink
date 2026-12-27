@@ -703,6 +703,50 @@ impl Client {
         Ok(Some((books, until)))
     }
 
+    /// `PUT /api/v1/stats/counters/global`: this device's own counters, under `counter_id`.
+    /// `Ok(true)` only when the server says it knows counter IDs (`counter_ids: 1`): the old
+    /// route without them is never used, as CrossPoint Sync asks.
+    pub fn push_global(
+        &self,
+        device_id: &str,
+        device: &str,
+        counter_id: &str,
+        c: &crate::counters::GlobalCounters,
+    ) -> Result<bool, SyncError> {
+        let daily: Vec<Value> = c
+            .daily
+            .iter()
+            .map(|(date, s)| json!({ "date": date, "seconds": s, "counter_id": counter_id }))
+            .collect();
+        let body = json!({
+            "device_id": device_id,
+            "device": truncate_bytes(device, 128),
+            "counter_id": counter_id,
+            "v": 5,
+            "sessions": c.sessions,
+            "seconds": c.seconds,
+            "pages": 0,
+            "completed": c.completed,
+            "tod": c.tod,
+            "dow": c.dow,
+            "anchor_day": c.anchor_day,
+            "history_b64": crate::counters::base64(&c.history),
+            "streak": c.streak,
+            "daily": daily,
+        })
+        .to_string();
+        let (code, answer) = self.call("PUT", "/api/v1/stats/counters/global", Some(&body))?;
+        match code {
+            200 | 201 => Ok(serde_json::from_str::<Value>(&answer)
+                .ok()
+                .and_then(|v| v.get("counter_ids").and_then(Value::as_i64))
+                == Some(1)),
+            403..=405 => Ok(false),
+            401 => Err(SyncError::Unauthorized),
+            c => Err(SyncError::Server(c)),
+        }
+    }
+
     /// `PUT /api/v1/documents`: a book's title, authors, language and file, for books the
     /// server knows only from time or a status sent without a place, in batches of 50.
     /// `Ok(false)` when the server has no such route.

@@ -7,11 +7,12 @@ use std::path::{Path, PathBuf};
 
 use koreink_library::{Library, ReadingLog, Status};
 
-use crate::account::{Account, reader_notes_root, state_path};
+use crate::account::{Account, device_name, reader_notes_root, state_path};
 use crate::client::{
     BookMetadata, BookmarkItem, Client, ClippingItem, ProgressPush, RemoteProgress, SessionUpload,
     make_progress_push,
 };
+use crate::counters::{global_counters, local_date};
 use crate::http::SyncError;
 use crate::lua_table::Table;
 use crate::sdr::{
@@ -514,6 +515,29 @@ pub fn sync_all(
         }
     }
 
+    // 5b. This device's own counters as one snapshot (`PUT /api/v1/stats/counters/global`), so the
+    // server's summary has its reading days and streak; sent again when they change (D91).
+    if extended
+        && account.sync_stats
+        && let Some(log) = reading_log.as_deref()
+        && let Ok(sittings) = log.sittings(0)
+        && !sittings.is_empty()
+        && let Ok(counter_id) = log.counter_id()
+    {
+        let done = log.finished_books().unwrap_or(0);
+        let c = global_counters(&sittings, options.utc_offset_minutes, now_unix(), done);
+        // text-check: not for people (change key)
+        let key = format!(
+            "{counter_id}:{}:{}:{}:{}",
+            c.sessions, c.seconds, c.completed, c.anchor_day
+        );
+        if state.global_sent != key
+            && client.push_global(&account.device_id, &device_name(), &counter_id, &c)?
+        {
+            state.global_sent = key;
+        }
+    }
+
     // 6. Bring back each book's time on every device (extended servers only, D91). It is kept
     // apart from this device's own sittings, which alone are ever sent.
     if extended
@@ -759,22 +783,6 @@ fn status_to_remote(s: Status) -> Option<&'static str> {
     }
 }
 
-/// `YYYY-MM-DD` of unix time `t` at `offset` minutes from UTC.
-fn local_date(t: i64, offset: i32) -> String {
-    let days = (t + i64::from(offset) * 60).div_euclid(86_400);
-    // Howard Hinnant's days-to-civil.
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}") // text-check: not for people (date for the server)
-}
-
 fn insert_remote_aliases(map: &mut BTreeMap<String, RemoteProgress>, p: RemoteProgress) {
     for alias in &p.aliases {
         map.insert(alias.clone(), p.clone());
@@ -1005,6 +1013,10 @@ mod tests {
                         })
                         .to_string(),
                     ),
+                    ("PUT", "/api/v1/stats/counters/global") => (
+                        "200 OK",
+                        r#"{"until":1800000025,"accepted_daily":1,"counter_ids":1}"#.to_owned(),
+                    ),
                     ("PUT", "/api/v1/stats/sessions") => {
                         let v: serde_json::Value = serde_json::from_str(&body).unwrap_or_default();
                         let ids: Vec<String> = v["items"]
@@ -1147,6 +1159,16 @@ mod tests {
             reqs.iter()
                 .any(|r| r.method == "GET" && r.path == format!("/api/v1/stats/books/{doc_id}"))
         );
+        // This device's own counters went up, with its reading days for the streak.
+        assert!(reqs.iter().any(|r| r.method == "PUT"
+            && r.path == "/api/v1/stats/counters/global"
+            && r.body.contains("history_b64")
+            && r.body.contains("\"seconds\":120")));
+        assert!(
+            !SyncState::load(&root.join("sync-state.json"))
+                .global_sent
+                .is_empty()
+        );
         // The server can name the book it got time and a status for.
         assert!(reqs.iter().any(|r| r.method == "PUT"
             && r.path == "/api/v1/documents"
@@ -1163,15 +1185,6 @@ mod tests {
             && r.body.contains("2025-06-16")));
 
         let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn dates_are_local_calendar_days() {
-        assert_eq!(local_date(0, 0), "1970-01-01");
-        assert_eq!(local_date(1_798_329_599, 0), "2026-12-26");
-        // 23:59:59 UTC is already the next day two hours east.
-        assert_eq!(local_date(1_798_329_599, 120), "2026-12-27");
-        assert_eq!(local_date(951_782_400, 0), "2000-02-29");
     }
 
     #[test]

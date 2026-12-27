@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::db::{LibraryError, Status, data_dir};
 
@@ -65,6 +65,10 @@ impl ReadingLog {
                  book TEXT NOT NULL,
                  start INTEGER NOT NULL,
                  seconds INTEGER NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS meta (
+                 key TEXT PRIMARY KEY,
+                 value TEXT NOT NULL
              );
              CREATE TABLE IF NOT EXISTS totals (
                  key TEXT PRIMARY KEY,
@@ -196,6 +200,41 @@ impl ReadingLog {
         }
         tx.commit()?;
         Ok(())
+    }
+
+    /// The name of this log's counters on a sync server: 32 hex digits, made once with the log,
+    /// so a new log (one deleted and begun again) is never mistaken for the old one.
+    pub fn counter_id(&self) -> Result<String, LibraryError> {
+        let have: Option<String> = self
+            .db
+            .query_row("SELECT value FROM meta WHERE key = 'counter_id'", [], |r| {
+                r.get(0)
+            })
+            .optional()?;
+        if let Some(id) = have.filter(|v| v.len() == 32) {
+            return Ok(id);
+        }
+        let seed = format!(
+            "{:?} {} {:?}",
+            std::time::SystemTime::now(),
+            std::process::id(),
+            self.db.path()
+        );
+        let id = crate::md5::hex(seed.as_bytes());
+        self.db.execute(
+            "INSERT OR REPLACE INTO meta (key, value) VALUES ('counter_id', ?1)",
+            [&id],
+        )?;
+        Ok(id)
+    }
+
+    /// How many books this device has marked Finished.
+    pub fn finished_books(&self) -> Result<i64, LibraryError> {
+        Ok(self.db.query_row(
+            "SELECT count(DISTINCT book) FROM statuses WHERE status = 'finished'",
+            [],
+            |r| r.get(0),
+        )?)
     }
 
     /// One of the account's totals, by name, if the server gave it.
@@ -419,6 +458,10 @@ mod tests {
         assert_eq!(log.history(0)?.len(), 1);
         assert_eq!(log.history(0)?[0].start, 7000);
         log.set_totals(&[("seconds", 5000), ("current_streak", 3)])?;
+        let id = log.counter_id()?;
+        assert_eq!(id.len(), 32);
+        assert_eq!(log.counter_id()?, id, "made once");
+        assert_eq!(log.finished_books()?, 1);
         assert_eq!(log.account_total("current_streak")?, Some(3));
         assert_eq!(log.account_total("nothing")?, None);
         assert_eq!(log.last_status("a")?, Some(("finished".to_owned(), 3000)));
