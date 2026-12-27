@@ -136,6 +136,8 @@ pub struct SleepSettings {
     pub battery: bool,
     /// When it went to sleep.
     pub when: bool,
+    /// The reading journal from the CrossPoint Sync server (D91).
+    pub journal: bool,
     /// Tell about a low battery (docs/04, "Low battery").
     pub low_on: bool,
     /// The first notice, in percent, a multiple of 5.
@@ -157,6 +159,7 @@ impl Default for SleepSettings {
             how_to_wake: true,
             battery: false,
             when: false,
+            journal: false,
             low_on: true,
             low_first: 20,
             low_again: 10,
@@ -187,6 +190,7 @@ impl SleepSettings {
             how_to_wake: flag_or(path, "sleep_how_to_wake", d.how_to_wake),
             battery: flag_or(path, "sleep_battery", d.battery),
             when: flag_or(path, "sleep_when", d.when),
+            journal: flag_or(path, "sleep_journal", d.journal),
             low_on: flag_or(path, "low_battery", d.low_on),
             low_first: level(text_value(path, "low_first")).unwrap_or(d.low_first),
             low_again: level(text_value(path, "low_again")).unwrap_or(d.low_again),
@@ -214,6 +218,7 @@ impl SleepSettings {
         save_flag(path, "sleep_how_to_wake", self.how_to_wake)?;
         save_flag(path, "sleep_battery", self.battery)?;
         save_flag(path, "sleep_when", self.when)?;
+        save_flag(path, "sleep_journal", self.journal)?;
         save_flag(path, "low_battery", self.low_on)?;
         save_text_value(path, "low_first", &self.low_first.to_string())?;
         save_text_value(path, "low_again", &self.low_again.to_string())
@@ -548,6 +553,41 @@ pub fn photo_path() -> Option<std::path::PathBuf> {
     p.is_file().then_some(p)
 }
 
+/// Where the reading journal from the sync server is kept between syncs (D91).
+pub fn journal_path() -> std::path::PathBuf {
+    glib::user_data_dir().join("koreink/sleep-journal.png") // text-check: not for people
+}
+
+/// Whether the reading journal can be offered: signed in to a server that speaks CrossPoint
+/// Sync, with reading stats synced.
+pub fn journal_offered() -> bool {
+    let a = koreink_sync::Account::load();
+    a.active() && a.extended && a.sync_stats
+}
+
+/// What a sync pass needs to fetch the reading journal for the sleep screen, when it shows.
+pub fn journal_request() -> Option<koreink_sync::SleepJournal> {
+    let s = settings();
+    if !(s.extra && s.journal && s.picture != Picture::CoverAlone && journal_offered()) {
+        return None;
+    }
+    let (width, height) = gtk4::gdk::Display::default()
+        .and_then(|d| d.monitors().item(0))
+        .and_then(|m| m.downcast::<gtk4::gdk::Monitor>().ok())
+        .map(|m| {
+            let f = m.scale_factor().max(1);
+            (m.geometry().width() * f, m.geometry().height() * f)
+        })
+        .filter(|(w, h)| *w > 0 && *h > 0)
+        .unwrap_or((600, 800));
+    Some(koreink_sync::SleepJournal {
+        width: u32::try_from(width).unwrap_or(600),
+        height: u32::try_from(height).unwrap_or(800),
+        timezone: glib::TimeZone::local().identifier().to_string(),
+        path: journal_path(),
+    })
+}
+
 /// Keep a copy of `from` as the owner's own sleep picture, if it is a picture that can be
 /// shown.
 pub fn set_photo(from: &Path) -> Result<(), String> {
@@ -645,6 +685,19 @@ pub fn picture(
     page.set_child(Some(&back));
     // The cover alone has no words over it, but an empty battery is still said.
     let extra = s.extra && s.picture != Picture::CoverAlone;
+    // The reading journal from the sync server, as the last sync fetched it, at the top (D91).
+    if extra
+        && s.journal
+        && journal_offered()
+        && let Ok(t) = gtk4::gdk::Texture::from_filename(journal_path())
+    {
+        let j = gtk4::Picture::for_paintable(&t);
+        j.set_content_fit(gtk4::ContentFit::Contain);
+        j.set_hexpand(true);
+        j.set_vexpand(true);
+        j.set_can_target(false);
+        page.add_overlay(&j);
+    }
     if extra || why == Why::Empty {
         let mut lines: Vec<(String, bool)> = Vec::new();
         if why == Why::Empty {

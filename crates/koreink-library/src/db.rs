@@ -97,7 +97,8 @@ impl Status {
         }
     }
 
-    fn from_key(k: &str) -> Status {
+    /// The status stored as `k`; anything else is Not started.
+    pub fn from_key(k: &str) -> Status {
         match k {
             "reading" => Status::Reading,
             "paused" => Status::Paused,
@@ -557,6 +558,43 @@ impl Library {
         )?;
         let after = self.book(fingerprint)?.map(|b| b.status);
         Ok(after.filter(|a| Some(*a) != before))
+    }
+
+    /// Give a book with no cover of its own the picture `bytes`, such as one the sync server
+    /// found (D91). A book that has a cover keeps it. Returns whether it was set.
+    pub fn set_found_cover(
+        &mut self,
+        fingerprint: &str,
+        bytes: &[u8],
+    ) -> Result<bool, LibraryError> {
+        let ext = if bytes.starts_with(b"\x89PNG") {
+            "png"
+        } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+            "jpg"
+        } else if bytes.starts_with(b"GIF8") {
+            "gif"
+        } else if bytes.len() > 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+            "webp"
+        } else {
+            return Ok(false);
+        };
+        if bytes.len() > MAX_COVER || fingerprint.contains(['/', '.']) {
+            return Ok(false);
+        }
+        match self.book(fingerprint)? {
+            Some(b) if b.cover.is_none() => {}
+            _ => return Ok(false),
+        }
+        let name = format!("{fingerprint}.{ext}"); // text-check: not for people
+        std::fs::create_dir_all(&self.covers)?;
+        let tmp = self.covers.join(format!(".{name}.tmp")); // text-check: not for people
+        std::fs::write(&tmp, bytes)?;
+        std::fs::rename(&tmp, self.covers.join(&name))?;
+        self.db.execute(
+            "UPDATE books SET cover = ?2 WHERE fingerprint = ?1",
+            params![fingerprint, name],
+        )?;
+        Ok(true)
     }
 
     /// Set a book's status.

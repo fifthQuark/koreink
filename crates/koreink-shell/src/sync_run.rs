@@ -113,18 +113,21 @@ impl Syncer {
         // The book on screen: what was read so far goes in this pass (D91).
         crate::reading::cut();
         let offset = local_utc_offset_minutes();
+        let journal = crate::sleep::journal_request();
         let me = Rc::clone(self);
         glib::MainContext::default().spawn_local(async move {
             let mut acct = account;
             let result = gio::spawn_blocking(move || {
-                let lib = Library::open_default().map_err(|e| SyncError::Local(e.to_string()))?;
-                let log = ReadingLog::open_default().ok();
+                let mut lib =
+                    Library::open_default().map_err(|e| SyncError::Local(e.to_string()))?;
+                let mut log = ReadingLog::open_default().ok();
                 let opts = SyncOptions {
                     utc_offset_minutes: offset,
                     notes_root: None,
                     state_file: None,
+                    sleep_journal: journal,
                 };
-                let report = sync_all(&mut acct, &lib, log.as_ref(), &opts)?;
+                let report = sync_all(&mut acct, &mut lib, log.as_mut(), &opts)?;
                 // Keep what changed in the file since the pass started (Settings, the reader),
                 // with this pass's time.
                 let mut fresh = Account::load();

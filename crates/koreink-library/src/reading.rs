@@ -57,7 +57,18 @@ impl ReadingLog {
                  seconds INTEGER NOT NULL,
                  sessions INTEGER NOT NULL,
                  own INTEGER NOT NULL,
-                 at INTEGER NOT NULL
+                 at INTEGER NOT NULL,
+                 started INTEGER,
+                 finished INTEGER
+             );
+             CREATE TABLE IF NOT EXISTS history (
+                 book TEXT NOT NULL,
+                 start INTEGER NOT NULL,
+                 seconds INTEGER NOT NULL
+             );
+             CREATE TABLE IF NOT EXISTS totals (
+                 key TEXT PRIMARY KEY,
+                 value INTEGER NOT NULL
              );
              PRAGMA user_version = 2;",
         )?;
@@ -107,21 +118,122 @@ impl ReadingLog {
     /// Keep what the sync server says of a book's time on every device. It never changes the
     /// sittings, which are this device's own and are what it sends (CrossPoint Sync's rule: a
     /// device never adds the server's totals to its own).
-    pub fn set_synced(&self, book: &str, seconds: i64, sessions: i64) -> Result<(), LibraryError> {
+    pub fn set_synced(
+        &self,
+        book: &str,
+        seconds: i64,
+        sessions: i64,
+        started: Option<i64>,
+        finished: Option<i64>,
+    ) -> Result<(), LibraryError> {
         let own = self.total(book)?;
+        let date = |d: Option<i64>| d.filter(|d| *d > 0);
         self.db.execute(
-            "INSERT INTO synced (book, seconds, sessions, own, at) VALUES (?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT (book) DO UPDATE SET seconds = ?2, sessions = ?3, own = ?4, at = ?5",
-            params![book, seconds.max(0), sessions.max(0), own, crate::now()],
+            "INSERT INTO synced (book, seconds, sessions, own, at, started, finished)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT (book) DO UPDATE SET seconds = ?2, sessions = ?3, own = ?4, at = ?5,
+                 started = ?6, finished = ?7",
+            params![
+                book,
+                seconds.max(0),
+                sessions.max(0),
+                own,
+                crate::now(),
+                date(started),
+                date(finished)
+            ],
         )?;
         Ok(())
     }
 
-    /// What the sync server last said of a book's time on every device, if it said anything.
-    pub fn synced(&self, book: &str) -> Result<Option<SyncedTime>, LibraryError> {
+    /// Keep the account's reading history from every device, as the sync server gives it, in
+    /// place of the last one. Lines that are this device's own sittings are left out, so they
+    /// are never counted twice. It never changes the sittings.
+    pub fn set_history(&mut self, lines: &[Sitting]) -> Result<(), LibraryError> {
+        let tx = self.db.transaction()?;
+        tx.execute("DELETE FROM history", [])?;
+        {
+            let mut own = tx.prepare(
+                "SELECT 1 FROM sittings WHERE book = ?1 AND start = ?2 AND seconds = ?3 LIMIT 1",
+            )?;
+            let mut add =
+                tx.prepare("INSERT INTO history (book, start, seconds) VALUES (?1, ?2, ?3)")?;
+            for l in lines {
+                if l.seconds > 0 && !own.exists(params![l.book, l.start, l.seconds])? {
+                    add.execute(params![l.book, l.start, l.seconds])?;
+                }
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// The other devices' sittings from the account's history, from `since` on, oldest first.
+    pub fn history(&self, since: i64) -> Result<Vec<Sitting>, LibraryError> {
         let mut st = self
             .db
-            .prepare("SELECT seconds, sessions, own, at FROM synced WHERE book = ?1")?;
+            .prepare("SELECT book, start, seconds FROM history WHERE start >= ?1 ORDER BY start")?;
+        let rows = st.query_map([since], |r| {
+            Ok(Sitting {
+                book: r.get(0)?,
+                start: r.get(1)?,
+                seconds: r.get(2)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
+    /// Keep the account's totals on every device (time read, days in a row and so on, by name),
+    /// in place of the last ones.
+    pub fn set_totals(&mut self, totals: &[(&str, i64)]) -> Result<(), LibraryError> {
+        let tx = self.db.transaction()?;
+        tx.execute("DELETE FROM totals", [])?;
+        for (k, v) in totals {
+            tx.execute(
+                "INSERT INTO totals (key, value) VALUES (?1, ?2)",
+                params![k, v],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// One of the account's totals, by name, if the server gave it.
+    pub fn account_total(&self, key: &str) -> Result<Option<i64>, LibraryError> {
+        let mut st = self.db.prepare("SELECT value FROM totals WHERE key = ?1")?;
+        let mut rows = st.query([key])?;
+        Ok(match rows.next()? {
+            Some(r) => Some(r.get(0)?),
+            None => None,
+        })
+    }
+
+    /// The last status change kept for a book: its stored key and when.
+    pub fn last_status(&self, book: &str) -> Result<Option<(String, i64)>, LibraryError> {
+        let mut st = self.db.prepare(
+            "SELECT status, time FROM statuses WHERE book = ?1 ORDER BY time DESC, rowid DESC LIMIT 1",
+        )?;
+        let mut rows = st.query([book])?;
+        Ok(match rows.next()? {
+            Some(r) => Some((r.get(0)?, r.get(1)?)),
+            None => None,
+        })
+    }
+
+    /// When a book first got the status stored as `key`, and when it last did.
+    pub fn status_times(&self, book: &str, key: &str) -> Result<Option<(i64, i64)>, LibraryError> {
+        Ok(self.db.query_row(
+            "SELECT min(time), max(time) FROM statuses WHERE book = ?1 AND status = ?2",
+            [book, key],
+            |r| Ok(r.get::<_, Option<i64>>(0)?.zip(r.get::<_, Option<i64>>(1)?)),
+        )?)
+    }
+
+    /// What the sync server last said of a book's time on every device, if it said anything.
+    pub fn synced(&self, book: &str) -> Result<Option<SyncedTime>, LibraryError> {
+        let mut st = self.db.prepare(
+            "SELECT seconds, sessions, own, at, started, finished FROM synced WHERE book = ?1",
+        )?;
         let mut rows = st.query([book])?;
         Ok(match rows.next()? {
             Some(r) => Some(SyncedTime {
@@ -129,6 +241,8 @@ impl ReadingLog {
                 sessions: r.get(1)?,
                 own: r.get(2)?,
                 at: r.get(3)?,
+                started: r.get(4)?,
+                finished: r.get(5)?,
             }),
             None => None,
         })
@@ -166,6 +280,10 @@ pub struct SyncedTime {
     pub own: i64,
     /// When the server said so, in seconds since 1970.
     pub at: i64,
+    /// When the book was started on any device, as the server says, in seconds since 1970.
+    pub started: Option<i64>,
+    /// When it was finished on any device, as the server says.
+    pub finished: Option<i64>,
 }
 
 /// Times a sitting while its reader is on screen, the device is awake and the person is there
@@ -270,7 +388,7 @@ mod tests {
         // Nothing from the server yet: only this device's time.
         assert_eq!(log.time_read("a")?, 300);
         // The server says 1000 seconds on every device, this one's 300 among them.
-        log.set_synced("a", 1000, 4)?;
+        log.set_synced("a", 1000, 4, Some(100), None)?;
         assert_eq!(log.time_read("a")?, 1000);
         assert_eq!(
             log.total("a")?,
@@ -281,8 +399,31 @@ mod tests {
         log.sitting("a", 4000, 60)?;
         assert_eq!(log.time_read("a")?, 1060);
         // A server that knows less than this device does never takes time away.
-        log.set_synced("b", 10, 1)?;
+        log.set_synced("b", 10, 1, None, Some(0))?;
         assert_eq!(log.time_read("b")?, 60);
+        assert_eq!(log.synced("a")?.and_then(|s| s.started), Some(100));
+        assert_eq!(log.synced("b")?.and_then(|s| s.finished), None);
+        // The account's history leaves out this device's own sittings.
+        log.set_history(&[
+            Sitting {
+                book: "a".into(),
+                start: 100,
+                seconds: 300,
+            },
+            Sitting {
+                book: "a".into(),
+                start: 7000,
+                seconds: 90,
+            },
+        ])?;
+        assert_eq!(log.history(0)?.len(), 1);
+        assert_eq!(log.history(0)?[0].start, 7000);
+        log.set_totals(&[("seconds", 5000), ("current_streak", 3)])?;
+        assert_eq!(log.account_total("current_streak")?, Some(3));
+        assert_eq!(log.account_total("nothing")?, None);
+        assert_eq!(log.last_status("a")?, Some(("finished".to_owned(), 3000)));
+        assert_eq!(log.status_times("a", "finished")?, Some((3000, 3000)));
+        assert_eq!(log.status_times("a", "reading")?, None);
         assert_eq!(
             log.sittings(500)?,
             vec![

@@ -1200,6 +1200,8 @@ shell-sleep-extra-wake = How to Wake
 shell-sleep-extra-battery = Battery
 # Sleep screen: show when it went to sleep.
 shell-sleep-extra-time = When It Went to Sleep
+# Sleep screen: show the reading journal drawn by the CrossPoint Sync server, with reading totals from every device.
+shell-sleep-extra-journal = Reading Journal from Sync Server
 # On the sleep picture: how to wake.
 shell-sleep-wake-power = Press power to wake
 # On the sleep picture, after the cover closed: how to wake.

@@ -20,7 +20,7 @@ pub use account::{
 };
 pub use client::{
     BookMetadata, BookTime, BookmarkItem, BookmarkPage, Client, ClippingItem, ClippingPage,
-    ProgressChanges, ProgressPush, RemoteProgress, SessionAck, SessionUpload,
+    HistoryLine, ProgressChanges, ProgressPush, RemoteProgress, SessionAck, SessionUpload, Totals,
 };
-pub use engine::{SyncOptions, SyncReport, sync_all};
+pub use engine::{SleepJournal, SyncOptions, SyncReport, sync_all};
 pub use http::SyncError;

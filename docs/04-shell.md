@@ -188,7 +188,9 @@ chooses what to sync, how often it syncs by itself (never, every 15, 30 or 60 mi
 the device sleeps. Sync in quick settings runs it now. One pass runs at a time (`sync_run.rs`), through
 `koreink-sync`, over KOReader `.sdr` folders. Kore Ink Reader keeps the open book's place in step too, with the same
 two settings. With CrossPoint Sync, reading time goes both ways: this device's sittings go up as reading sessions,
-and each book's time on every device comes back, kept apart from this device's own (D91).
+and each book's time on every device comes back, kept apart from this device's own. Book status and
+start and finish dates go both ways too, books with no cover get the server's, and the account's
+history and totals are kept for Reading stats (D91).
 
 ## System updates
 

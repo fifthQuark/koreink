@@ -19,6 +19,12 @@ pub struct SyncState {
     pub stats_until: i64,
     /// Books whose time on every device has been fetched at least once.
     pub times_fetched: BTreeSet<String>,
+    /// For each book, the time of the last status change sent or taken from the server.
+    pub status_synced: BTreeMap<String, i64>,
+    /// Books whose missing cover was already asked of the server.
+    pub covers_asked: BTreeSet<String>,
+    /// When the account's history and totals were last fetched.
+    pub history_at: i64,
 }
 
 /// Per-book cursor and local-snapshot tracking.
@@ -92,6 +98,17 @@ impl SyncState {
             synced_sessions,
             stats_until: v.get("stats_until").and_then(Value::as_i64).unwrap_or(0),
             times_fetched: string_set(v.get("times_fetched")),
+            status_synced: v
+                .get("status_synced")
+                .and_then(Value::as_object)
+                .map(|m| {
+                    m.iter()
+                        .filter_map(|(k, t)| Some((k.clone(), t.as_i64()?)))
+                        .collect()
+                })
+                .unwrap_or_default(),
+            covers_asked: string_set(v.get("covers_asked")),
+            history_at: v.get("history_at").and_then(Value::as_i64).unwrap_or(0),
         }
     }
 
@@ -121,6 +138,9 @@ impl SyncState {
             "synced_sessions": self.synced_sessions.iter().collect::<Vec<_>>(),
             "stats_until": self.stats_until,
             "times_fetched": self.times_fetched.iter().collect::<Vec<_>>(),
+            "status_synced": self.status_synced,
+            "covers_asked": self.covers_asked.iter().collect::<Vec<_>>(),
+            "history_at": self.history_at,
         });
         let tmp = path.with_extension("json.new");
         std::fs::write(&tmp, payload.to_string())?;

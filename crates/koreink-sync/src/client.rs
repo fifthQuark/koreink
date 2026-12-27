@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 
 use crate::account::{Account, device_name};
-use crate::http::{SyncError, request};
+use crate::http::{SyncError, get_bytes, request, request_url};
 
 /// Batch limits mandated by the CrossPoint Sync API.
 pub const MAX_PROGRESS_BATCH: usize = 20;
@@ -32,6 +32,13 @@ pub struct RemoteProgress {
     pub timestamp: i64,
     /// Canonical document ID aliases (from `/api/v1/progress/changes`).
     pub aliases: Vec<String>,
+    /// The book's status on CrossPoint Sync (`reading`, `paused`, `finished`, `dnf`), if given.
+    pub status: Option<String>,
+    /// When that status was set by hand on some device, unix seconds; `None` when the server
+    /// worked it out from the place.
+    pub status_at: Option<i64>,
+    /// `auto` when the server paused the book by itself after days without reading.
+    pub pause_reason: Option<String>,
 }
 
 /// Optional book metadata sent alongside progress to CrossPoint Sync.
@@ -194,6 +201,42 @@ pub struct BookTime {
     pub seconds: i64,
     /// Sittings, all devices together (`combined.sessions`).
     pub sessions: i64,
+    /// When it was started on any device, unix seconds (`combined.start_date`).
+    pub started: Option<i64>,
+    /// When it was finished, unix seconds (`combined.finished_date`).
+    pub finished: Option<i64>,
+}
+
+/// One sitting in the account's reading history, from any device.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HistoryLine {
+    /// The book's 32-hex fingerprint.
+    pub document: String,
+    /// When it started, unix seconds.
+    pub start: i64,
+    /// How long, in seconds.
+    pub seconds: i64,
+}
+
+/// The account's reading totals on every device, from `GET /api/v1/stats/overview`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Totals {
+    /// Seconds read in all.
+    pub seconds: i64,
+    /// Seconds read today.
+    pub today_seconds: i64,
+    /// Seconds read this week, from Monday.
+    pub week_seconds: i64,
+    /// Days with any reading.
+    pub reading_days: i64,
+    /// Days in a row up to today.
+    pub current_streak: i64,
+    /// The most days in a row.
+    pub longest_streak: i64,
+    /// Books finished in all.
+    pub books_finished: i64,
+    /// Books finished this year.
+    pub finished_this_year: i64,
 }
 
 /// Client bound to an [`Account`].
@@ -592,9 +635,12 @@ impl Client {
                     serde_json::from_str(&body).map_err(|_| SyncError::InvalidResponse)?;
                 let c = v.get("combined").ok_or(SyncError::InvalidResponse)?;
                 let n = |k: &str| c.get(k).and_then(Value::as_f64).unwrap_or(0.0).max(0.0) as i64;
+                let date = |k: &str| c.get(k).and_then(Value::as_i64).filter(|d| *d > 0);
                 Ok(Some(BookTime {
                     seconds: n("seconds"),
                     sessions: n("sessions"),
+                    started: date("start_date"),
+                    finished: date("finished_date"),
                 }))
             }
             404 | 405 => Ok(None),
@@ -655,6 +701,160 @@ impl Client {
             }
         }
         Ok(Some((books, until)))
+    }
+
+    /// `PUT /api/v1/documents/{document}/status`: a status set on this device (`None` hands it
+    /// back to the server, which works it out from the place). `Ok(false)` when the server has no
+    /// such route.
+    pub fn push_status(&self, document: &str, status: Option<&str>) -> Result<bool, SyncError> {
+        let body = json!({ "status": status }).to_string();
+        // text-check: not for people (URL path)
+        let path = format!("/api/v1/documents/{document}/status");
+        self.put_ok(&path, &body)
+    }
+
+    /// `PUT /api/v1/documents/{document}/dates`: start and finish dates as `YYYY-MM-DD`, each
+    /// left alone on the server when `None`.
+    pub fn push_dates(
+        &self,
+        document: &str,
+        start: Option<&str>,
+        finish: Option<&str>,
+    ) -> Result<bool, SyncError> {
+        let mut o = serde_json::Map::new();
+        if let Some(d) = start {
+            o.insert("start_date".into(), json!(d));
+        }
+        if let Some(d) = finish {
+            o.insert("finished_date".into(), json!(d));
+        }
+        if o.is_empty() {
+            return Ok(true);
+        }
+        // text-check: not for people (URL path)
+        let path = format!("/api/v1/documents/{document}/dates");
+        self.put_ok(&path, &Value::Object(o).to_string())
+    }
+
+    fn put_ok(&self, path: &str, body: &str) -> Result<bool, SyncError> {
+        let (code, _) = self.call("PUT", path, Some(body))?;
+        match code {
+            200..=204 => Ok(true),
+            // Not this server's: an older one, or a date it refuses (start after finish).
+            400 | 404 | 405 | 422 => Ok(false),
+            401 => Err(SyncError::Unauthorized),
+            c => Err(SyncError::Server(c)),
+        }
+    }
+
+    /// The cover the server found for a book, as picture bytes, or `None` when it has none.
+    /// `GET /api/v1/documents/{document}/cover`, then the picture itself, fetched without the
+    /// account's headers when it is on another site.
+    pub fn cover(&self, document: &str) -> Result<Option<Vec<u8>>, SyncError> {
+        let path = format!("/api/v1/documents/{document}/cover"); // text-check: not for people
+        let (code, body) = self.call("GET", &path, None)?;
+        let url = match code {
+            200 => serde_json::from_str::<Value>(&body)
+                .ok()
+                .and_then(|v| v.get("url").and_then(Value::as_str).map(str::to_owned)),
+            401 => return Err(SyncError::Unauthorized),
+            _ => None,
+        };
+        let Some(url) = url.filter(|u| !u.is_empty()) else {
+            return Ok(None);
+        };
+        // A cover from the person's own library is a path on this server.
+        let full = if url.starts_with('/') {
+            format!("{}{url}", self.server)
+        } else {
+            url
+        };
+        let (code, bytes) = get_bytes(&full)?;
+        Ok((code == 200 && !bytes.is_empty()).then_some(bytes))
+    }
+
+    /// `GET /api/v1/stats/sessions/export?tz=`: the account's reading history, one JSON line a
+    /// sitting (`doc`, `start`, `secs`), every device's. `Ok(None)` on servers without it.
+    pub fn history(&self, tz_minutes: i32) -> Result<Option<Vec<HistoryLine>>, SyncError> {
+        // text-check: not for people (URL query)
+        let path = format!("/api/v1/stats/sessions/export?tz={tz_minutes}");
+        let (code, body) = self.call("GET", &path, None)?;
+        match code {
+            200 => Ok(Some(
+                body.lines()
+                    .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+                    .filter_map(|v| {
+                        Some(HistoryLine {
+                            document: v.get("doc")?.as_str()?.to_ascii_lowercase(),
+                            start: v.get("start")?.as_i64()?,
+                            seconds: v.get("secs")?.as_i64()?,
+                        })
+                    })
+                    .collect(),
+            )),
+            404 | 405 => Ok(None),
+            401 => Err(SyncError::Unauthorized),
+            c => Err(SyncError::Server(c)),
+        }
+    }
+
+    /// `GET /api/v1/stats/overview?tz=&week_start=1`: the account's totals on every device.
+    pub fn totals(&self, tz_minutes: i32) -> Result<Option<Totals>, SyncError> {
+        // text-check: not for people (URL query)
+        let path = format!("/api/v1/stats/overview?tz={tz_minutes}&week_start=1");
+        let (code, body) = self.call("GET", &path, None)?;
+        match code {
+            200 => {
+                let v: Value =
+                    serde_json::from_str(&body).map_err(|_| SyncError::InvalidResponse)?;
+                let n = |k: &str| v.get(k).and_then(Value::as_i64).unwrap_or(0).max(0);
+                Ok(Some(Totals {
+                    seconds: n("seconds"),
+                    today_seconds: n("today_seconds"),
+                    week_seconds: n("week_seconds"),
+                    reading_days: n("reading_days"),
+                    current_streak: n("current_streak"),
+                    longest_streak: n("longest_streak"),
+                    books_finished: n("books_finished"),
+                    finished_this_year: n("finished_this_year"),
+                }))
+            }
+            404 | 405 => Ok(None),
+            401 => Err(SyncError::Unauthorized),
+            c => Err(SyncError::Server(c)),
+        }
+    }
+
+    /// `GET /api/v1/stats/sleep-image?mode=overlay`: the server's reading-journal bookplate, a
+    /// PNG with a clear background, `width` by `height`, for the sleep picture. `Ok(None)` on
+    /// servers without it.
+    pub fn sleep_journal(
+        &self,
+        width: u32,
+        height: u32,
+        timezone: &str,
+    ) -> Result<Option<Vec<u8>>, SyncError> {
+        let tz = percent_encode(timezone);
+        let path = format!(
+            // text-check: not for people (URL query)
+            "/api/v1/stats/sleep-image?mode=overlay&placement=top&width={}&height={}&timezone={tz}",
+            width.clamp(240, 1600),
+            height.clamp(240, 1600)
+        );
+        let (code, bytes) = request_url(
+            &format!("{}{path}", self.server),
+            &self.user,
+            &self.key,
+            "GET",
+            None,
+        )?;
+        match code {
+            // A PNG starts with these eight bytes.
+            200 if bytes.starts_with(b"\x89PNG\r\n\x1a\n") => Ok(Some(bytes)),
+            200 | 400 | 404 | 405 => Ok(None),
+            401 => Err(SyncError::Unauthorized),
+            c => Err(SyncError::Server(c)),
+        }
     }
 
     /// `DELETE /api/v1/progress/{document}`: forget a book on CrossPoint Sync.
@@ -762,6 +962,12 @@ fn parse_progress(v: &Value, fallback_doc: Option<&str>) -> Option<RemoteProgres
             .to_owned(),
         timestamp: v.get("timestamp").and_then(Value::as_i64).unwrap_or(0),
         aliases,
+        status: v.get("status").and_then(Value::as_str).map(str::to_owned),
+        status_at: v.get("status_at").and_then(Value::as_i64),
+        pause_reason: v
+            .get("pause_reason")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
     })
 }
 
