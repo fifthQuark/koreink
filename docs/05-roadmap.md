@@ -137,6 +137,7 @@ In its own repository. It can run beside M5 and later, because KOReader covers r
 - [ ] Cover: sleep and wake, 50 times, and folded behind the device
 - [ ] Low battery notices, and turning off at 3% without losing the place
 - [ ] **v2** System updates with the minimum charge, tried by cutting the power at each stage
+- [ ] Updates from koreink.org (D90): the Release workflow run with the owner's keys, the site published, `install.sh` on the device, and an update found and installed from Settings
 - [ ] **v2** Rnote and Xournal++ compared on a pen device (`docs/06`)
 - [ ] Page turn buttons: data file, all four rotations, and no page turns while asleep
 - [ ] Adapter for that driver, if it has refresh controls

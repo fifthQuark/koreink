@@ -198,7 +198,7 @@ two settings.
 - Needs an administrator's password. "Install at night while charging" asks once, when it is switched on.
 - During installing: a full page with plain words and a percentage, no sleep, and "Keep it plugged in". It is drawn before anything is replaced.
 - Reader app updates do not need this, except when they come with the system.
-- **Now (D82):** only updates from a file the person picks, signed with a trusted key, through `koreink-update`. A web address comes later, through the same checks.
+- **Now (D82, D90):** updates from koreink.org, read when the page opens, or from a file the person picks, both signed with a trusted key and installed through `koreink-update`. The site's update is downloaded and checked against the site's signed list first.
 - **Until recovery exists (`docs/05`), a failed update may need a computer to repair.** Say so in the release notes, and test an update by cutting the power at each stage before offering updates on a real device.
 
 ## Helping ordinary apps

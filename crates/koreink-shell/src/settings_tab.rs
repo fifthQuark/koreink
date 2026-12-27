@@ -298,6 +298,8 @@ pub struct SettingsTab {
     accounts: RefCell<accounts_page::State>,
     /// Where updating from a file is.
     update: RefCell<update_page::State>,
+    /// What Kore Ink's web site offers (D90).
+    online: RefCell<update_page::Online>,
     /// Installing a plugin from a file.
     plugins: RefCell<plugins_page::State>,
     /// The lists read from plugin sources, by address (D86).
@@ -342,6 +344,7 @@ impl SettingsTab {
             wifi: RefCell::new(crate::wifi::Wifi::find()),
             accounts: RefCell::new(accounts_page::State::new()),
             update: RefCell::new(update_page::State::default()),
+            online: RefCell::new(update_page::Online::default()),
             plugins: RefCell::new(plugins_page::State::default()),
             plugin_lists: RefCell::new(std::collections::HashMap::new()),
             updating: RefCell::new(None),
@@ -434,6 +437,10 @@ impl SettingsTab {
         self.note.replace(None);
         self.sub_page.set(1);
         let setup = s == Screen::ButtonSetup;
+        if s == Screen::Update {
+            // The site is read again each time the page opens (docs/08), unless downloading.
+            self.forget_online();
+        }
         self.stack.borrow_mut().push(s);
         if setup {
             self.start_setup();
@@ -1313,10 +1320,11 @@ impl SettingsTab {
         // The installed package's version, with its release, when the package manager knows it,
         // so an update shows here (D82).
         use koreink_update::System as _;
-        let version = koreink_update::Real::new()
+        let sys = koreink_update::Real::new();
+        let version = sys
             .installed("koreink") // text-check: not for people (a package name)
             .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned());
-        let rows: Vec<gtk4::Widget> = vec![
+        let mut rows: Vec<gtk4::Widget> = vec![
             ui.row(
                 &tr!(t, "shell-settings-about-name"),
                 &tr!(t, "shell-settings-version", version = version),
@@ -1324,6 +1332,18 @@ impl SettingsTab {
             )
             .upcast(),
         ];
+        // Kore Ink Reader is a separate package with its own version and updates (D90).
+        // text-check: not for people (a package name)
+        if let Some(reader) = sys.installed("koreink-reader") {
+            rows.push(
+                ui.row(
+                    &tr!(t, "shell-settings-about-reader"),
+                    &tr!(t, "shell-settings-version", version = reader),
+                    false,
+                )
+                .upcast(),
+            );
+        }
         for r in &rows {
             r.set_can_target(false);
         }
@@ -1331,7 +1351,6 @@ impl SettingsTab {
         self.opens(&update, Screen::Update);
         let credits = ui.row(&tr!(t, "shell-credits-title"), "", true);
         self.opens(&credits, Screen::Licenses { page: 1 });
-        let mut rows = rows;
         rows.push(update.upcast());
         rows.push(credits.upcast());
         page.append(&ui.list(vec![Group {

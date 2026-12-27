@@ -18,7 +18,8 @@
 //! ```
 //!
 //! `scripts/make-update.sh` makes one. The list is signed with an RSA key, such as the one
-//! `abuild-keygen` makes, and checked against the keys in `/etc/koreink/update-keys` and, on
+//! `abuild-keygen` makes, and checked against the keys in `/etc/koreink/update-keys`, the keys
+//! the packages ship in `/usr/share/koreink/update-keys` (D90) and, on
 //! Alpine, the keys apk already trusts in `/etc/apk/keys`. The list holds each package's SHA-256,
 //! so the signature covers every byte that is installed. On Alpine, apk checks each package's own
 //! signature again when it installs it.
@@ -30,12 +31,19 @@
 //! package only when an older version of it is installed, so an update cannot add packages or go
 //! back to an older version.
 //!
-//! Where an update comes from is a [`Source`]: today a file the person picks, later a web
-//! address, which downloads the same kind of file and hands it to the same checks.
+//! Where an update comes from is a [`Source`]: a file the person picks, or a file the shell
+//! downloaded from Kore Ink's web site after reading its signed list of updates ([`Release`],
+//! D90). Either way it goes through the same checks.
 
 #![forbid(unsafe_code)]
 
+mod index;
 mod zip;
+
+pub use index::{
+    INDEX, INDEX_SIGNATURE, MAIN_PACKAGE, MAX_INDEX, MAX_INDEX_SIGNATURE, Offer, Release,
+    index_toml, offers, parse_index, read_index,
+};
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -54,8 +62,9 @@ pub const SIGNATURE: &str = "update.toml.sig"; // text-check: not for people (a 
 pub const HELPER: &str = "/usr/libexec/koreink/koreink-update"; // text-check: not for people (a path)
 /// The program that starts the helper as root after asking polkit.
 pub const PKEXEC: &str = "pkexec"; // text-check: not for people (a program)
-/// Folders of trusted public keys, for every distribution.
-pub const KEY_DIRS: [&str; 1] = ["/etc/koreink/update-keys"]; // text-check: not for people (a path)
+/// Folders of trusted public keys, for every distribution: the device owner's own, and the keys
+/// Kore Ink's packages ship for its web site's updates (D90).
+pub const KEY_DIRS: [&str; 2] = ["/etc/koreink/update-keys", "/usr/share/koreink/update-keys"]; // text-check: not for people (paths)
 /// The keys apk trusts, also trusted on Alpine.
 pub const APK_KEY_DIR: &str = "/etc/apk/keys"; // text-check: not for people (a path)
 
@@ -64,7 +73,7 @@ pub const MAX_ARCHIVE: u64 = 1 << 30;
 pub(crate) const MAX_MANIFEST: u64 = 64 * 1024;
 pub(crate) const MAX_SIGNATURE: u64 = 16 * 1024;
 /// Packages an update may hold: Kore Ink's own.
-const NAME_PREFIX: &str = "koreink"; // text-check: not for people (a package name)
+pub(crate) const NAME_PREFIX: &str = "koreink"; // text-check: not for people (a package name)
 
 /// Which package manager the update is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -84,7 +93,7 @@ impl Kind {
         }
     }
 
-    fn parse(s: &str) -> Option<Kind> {
+    pub(crate) fn parse(s: &str) -> Option<Kind> {
         [Kind::Apk, Kind::Deb].into_iter().find(|k| k.word() == s)
     }
 }
@@ -206,7 +215,7 @@ pub(crate) fn valid_word(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"._+-~:".contains(&b))
 }
 
-fn valid_name(s: &str) -> bool {
+pub(crate) fn valid_name(s: &str) -> bool {
     valid_word(s) && s.starts_with(NAME_PREFIX) && !s.contains(':')
 }
 
@@ -879,9 +888,8 @@ impl Said {
     }
 }
 
-/// Where an update comes from. Today a file the person picks; later a web address, whose
-/// `fetch` downloads the same kind of file into a cache folder first. Either way the file then
-/// goes through [`preview`] and [`run_helper`].
+/// Where an update comes from: a file the person picks, or one the shell downloaded from Kore
+/// Ink's web site (D90). Either way the file then goes through [`preview`] and [`run_helper`].
 pub trait Source: fmt::Debug {
     /// The update file, on this device.
     fn fetch(&self) -> Result<PathBuf, Problem>;

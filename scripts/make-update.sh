@@ -7,7 +7,9 @@
 # KEY is an RSA private key, such as the one abuild-keygen made in ~/.abuild/. PACKAGEs are the
 # .apk or .deb files of one build, all for the same distribution and processor. The update file,
 # koreink-update-VERSION-ARCH.tar, is written in the current folder; with --zip it is
-# koreink-update-VERSION-ARCH.zip instead, which needs the zip program (D89).
+# koreink-update-VERSION-ARCH.zip instead, which needs the zip program (D89). An update without
+# the koreink package, such as Kore Ink Reader's own (D90), is named after its first package:
+# koreink-update-reader-VERSION-ARCH.zip for koreink-reader.
 #
 # Devices trust the matching public key when it is in /etc/koreink/update-keys/, or, on Alpine
 # and Nura, in /etc/apk/keys/ (where abuild-keygen -i puts it). POSIX sh, BusyBox or GNU tools,
@@ -33,6 +35,7 @@ kind=
 arch=
 version=
 first_version=
+first_name=
 packages=
 list=
 for f in "$@"; do
@@ -84,6 +87,7 @@ for f in "$@"; do
             ;;
     esac
     [ -n "$first_version" ] || first_version=$ver
+    [ -n "$first_name" ] || first_name=$name
     [ "$name" = koreink ] && version=$ver
     cp "$f" "$work/$file"
     sum=$(sha256sum "$work/$file" | cut -d ' ' -f 1)
@@ -96,7 +100,11 @@ sha256 = \"$sum\"
 "
     packages="$packages $file"
 done
-[ -n "$version" ] || version=$first_version
+stem=koreink-update
+if [ -z "$version" ]; then
+    version=$first_version
+    [ "$first_name" = koreink ] || stem="koreink-update-${first_name#koreink-}"
+fi
 if [ -z "$arch" ]; then
     echo "no package names a processor" >&2 # text-check: not for people
     exit 1
@@ -112,13 +120,13 @@ fi
 openssl dgst -sha256 -sign "$key" -out "$work/update.toml.sig" "$work/update.toml"
 
 if [ -n "$zip" ]; then
-    out="koreink-update-$version-$arch.zip"
+    out="$stem-$version-$arch.zip"
     here=$(pwd)
     rm -f "$out"
     # shellcheck disable=SC2086 # file names are plain words, checked above
     (cd "$work" && zip -q -X "$here/$out" update.toml update.toml.sig $packages)
 else
-    out="koreink-update-$version-$arch.tar"
+    out="$stem-$version-$arch.tar"
     # shellcheck disable=SC2086 # file names are plain words, checked above
     tar -C "$work" -cf "$out" update.toml update.toml.sig $packages
 fi

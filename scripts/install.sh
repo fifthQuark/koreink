@@ -26,6 +26,12 @@ install -D -m 644 "$root/data/polkit/org.koreink.update.policy" \
     "$share/polkit-1/actions/org.koreink.update.policy"
 install -D -m 644 "$root/data/polkit/50-koreink-update.rules" \
     "$share/polkit-1/rules.d/50-koreink-update.rules"
+# The public keys that sign updates on Kore Ink's web site (D90), trusted by the update helper.
+install -d "$share/koreink/update-keys"
+for f in "$root"/data/update-keys/*.pub; do
+    [ -e "$f" ] || continue
+    install -m 644 "$f" "$share/koreink/update-keys/"
+done
 install -D -m 644 "$root/session/koreink.desktop" "$share/wayland-sessions/koreink.desktop"
 install -D -m 644 "$root/session/koreink-mimeapps.list" "$share/applications/koreink-mimeapps.list"
 

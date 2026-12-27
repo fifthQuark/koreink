@@ -7,5 +7,6 @@ usr/share/koreink/panels
 usr/share/koreink/buttons
 usr/share/doc/koreink
 usr/libexec/koreink/koreink-update
+usr/share/koreink/update-keys
 usr/share/polkit-1/actions/org.koreink.update.policy
 usr/share/polkit-1/rules.d/50-koreink-update.rules
