@@ -25,6 +25,8 @@ pub struct SyncState {
     pub covers_asked: BTreeSet<String>,
     /// When the account's history and totals were last fetched.
     pub history_at: i64,
+    /// Books whose title and authors were sent with `PUT /api/v1/documents`.
+    pub details_sent: BTreeSet<String>,
 }
 
 /// Per-book cursor and local-snapshot tracking.
@@ -109,6 +111,7 @@ impl SyncState {
                 .unwrap_or_default(),
             covers_asked: string_set(v.get("covers_asked")),
             history_at: v.get("history_at").and_then(Value::as_i64).unwrap_or(0),
+            details_sent: string_set(v.get("details_sent")),
         }
     }
 
@@ -141,6 +144,7 @@ impl SyncState {
             "status_synced": self.status_synced,
             "covers_asked": self.covers_asked.iter().collect::<Vec<_>>(),
             "history_at": self.history_at,
+            "details_sent": self.details_sent.iter().collect::<Vec<_>>(),
         });
         let tmp = path.with_extension("json.new");
         std::fs::write(&tmp, payload.to_string())?;
