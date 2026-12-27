@@ -16,7 +16,8 @@
 <p>On Alpine Linux, Nura (postmarketOS) or Debian, run this in a terminal:</p>
 <pre><code>curl -fsSL @SITE_URL@/install.sh | sh</code></pre>
 <p>The script adds this site's package repository, checks its key against the one written in the script,
-and installs Kore Ink, its shell and Kore Ink Reader. It asks for your password through <code>doas</code> or
+and installs Kore Ink and its shell, then Kore Ink Reader as a separate package (add <code>-s -- --no-reader</code>
+after <code>sh</code> to leave the reader out). It asks for your password through <code>doas</code> or
 <code>sudo</code>. Add <code>-s -- --epdd</code> after <code>sh</code> on a device that runs <code>epdd</code>, if the script
 does not find it by itself. Read the script first at <a href="install.sh">install.sh</a> if you like.</p>
 
@@ -25,7 +26,8 @@ does not find it by itself. Read the script first at <a href="install.sh">instal
 <pre><code>doas wget -O /etc/apk/keys/@APK_KEY_NAME@ @SITE_URL@/@APK_KEY_NAME@
 echo @SITE_URL@/alpine/@ALPINE_RELEASE@ | doas tee -a /etc/apk/repositories
 doas apk update
-doas apk add koreink koreink-shell koreink-reader</code></pre>
+doas apk add koreink koreink-shell</code></pre>
+<p>Kore Ink Reader is a separate package: <code>doas apk add koreink-reader</code>.</p>
 <p>The key's SHA-256 is <code>@APK_KEY_SHA256@</code>.</p>
 
 <h3>Debian</h3>
@@ -33,12 +35,13 @@ doas apk add koreink koreink-shell koreink-reader</code></pre>
 printf 'Types: deb\nURIs: @SITE_URL@/debian\nSuites: @DEB_SUITE@\nComponents: main\nSigned-By: /usr/share/keyrings/koreink.gpg\n' |
   sudo tee /etc/apt/sources.list.d/koreink.sources
 sudo apt update
-sudo apt install koreink koreink-shell koreink-reader</code></pre>
+sudo apt install koreink koreink-shell</code></pre>
+<p>Kore Ink Reader is a separate package: <code>sudo apt install koreink-reader</code>.</p>
 <p>The key's SHA-256 is <code>@DEB_KEY_SHA256@</code>.</p>
 
 <h2>Updates</h2>
-<p>Kore Ink looks for a new version here when you open Settings &gt; About &gt; Update Kore Ink, and installs it
-there. <code>apk upgrade</code> or <code>apt upgrade</code> updates it as well. Each update is signed, and the device
+<p>Kore Ink looks for new versions here when you open Settings &gt; About &gt; Update Kore Ink, and installs them
+there. Kore Ink and Kore Ink Reader each have their own entry and update file. <code>apk upgrade</code> or <code>apt upgrade</code> updates them as well. Each update is signed, and the device
 checks the signature before installing it. Update files for picking in Settings by hand are listed in
 <a href="updates/index.toml">updates/index.toml</a>, beside it.</p>
 </main>

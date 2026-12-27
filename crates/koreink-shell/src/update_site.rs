@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Updates from Kore Ink's web site (D90). Settings > About > Update Kore Ink reads the site's
 //! signed list of updates (`koreink_update::Release`) when the page opens, never in the background
-//! (docs/08), and offers the newest one for this device when it is newer than what is installed.
+//! (docs/08), and offers the newest update for this device of Kore Ink and, as its own entry, of
+//! Kore Ink Reader, each when it is newer than what is installed.
 //! The download is checked against the list's size and SHA-256, and then goes through the same
 //! checks and root helper as an update file the person picks (D82).
 
@@ -13,6 +14,10 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use koreink_opds::http::{self, HttpError, Sink, Watch};
 use koreink_opds::url::Url;
 use koreink_update::{Offer, Problem, Release, System};
+
+/// What the site offers: for each installed package on its list, such as `koreink` and
+/// `koreink-reader`, its offer.
+pub type Offers = Vec<(String, Offer)>;
 use sha2::{Digest, Sha256};
 
 /// The list of updates. `KOREINK_UPDATE_INDEX` names another list, for the simulator, the checks
@@ -73,7 +78,7 @@ pub fn downloaded(p: &Path) -> bool {
 
 /// Read the list at `url`, check its signature, and say what it offers this device. Runs off the
 /// main thread. `runtime` is a folder for a private scratch folder.
-pub fn look(url: &Url, runtime: &Path) -> Result<(Offer, Url), Failed> {
+pub fn look(url: &Url, runtime: &Path) -> Result<(Offers, Url), Failed> {
     let sys = koreink_update::Real::new();
     look_with(url, &koreink_update::keys_for(sys.kind()), runtime, &sys)
 }
@@ -84,7 +89,7 @@ pub fn look_with(
     keys: &[PathBuf],
     runtime: &Path,
     sys: &impl System,
-) -> Result<(Offer, Url), Failed> {
+) -> Result<(Offers, Url), Failed> {
     if !crate::plugin_repo::allowed(url) {
         return Err(Failed::NotAList);
     }
@@ -102,7 +107,7 @@ pub fn look_with(
         Problem::NoChecker => Failed::NoChecker,
         _ => Failed::NotAList,
     })?;
-    Ok((koreink_update::offer(&list, sys), at))
+    Ok((koreink_update::offers(&list, sys), at))
 }
 
 /// A small file, in memory, and the address it was read at after redirects.
@@ -329,6 +334,7 @@ mod tests {
             .map(|b| format!("{b:02x}"))
             .collect();
         let release = Release {
+            name: "koreink".into(),
             version: "0.1.0-r12".into(),
             kind: Kind::Apk,
             arch: "aarch64".into(),
@@ -357,10 +363,22 @@ mod tests {
         let base = serve(files.clone(), 7);
         let url = Url::parse(&format!("{base}/u/index.toml")).unwrap();
 
-        let (offer, at) = look_with(&url, &keys, &dir, &Fake("0.1.0-r11")).unwrap();
-        assert_eq!(offer, Offer::Newer(release.clone()));
-        let (offer, _) = look_with(&url, &keys, &dir, &Fake("0.1.0-r12")).unwrap();
-        assert_eq!(offer, Offer::Current("0.1.0-r12".into()));
+        let (offers, at) = look_with(&url, &keys, &dir, &Fake("0.1.0-r11")).unwrap();
+        assert_eq!(
+            offers,
+            vec![(
+                "koreink".to_owned(),
+                Offer::Newer {
+                    release: release.clone(),
+                    installed: "0.1.0-r11".into()
+                }
+            )]
+        );
+        let (offers, _) = look_with(&url, &keys, &dir, &Fake("0.1.0-r12")).unwrap();
+        assert_eq!(
+            offers,
+            vec![("koreink".to_owned(), Offer::Current("0.1.0-r12".into()))]
+        );
         // A key this device does not trust.
         openssl(&["genrsa", "-out", &d("o.rsa"), "2048"]);
         openssl(&[

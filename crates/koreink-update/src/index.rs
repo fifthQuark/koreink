@@ -6,6 +6,7 @@
 //! format = 1
 //!
 //! [[update]]
+//! name = "koreink"          # the package it is compared with: koreink, or koreink-reader
 //! version = "0.1.0-r12"    # the update's own version, as in its update.toml
 //! packages = "apk"          # or "deb"
 //! arch = "aarch64"          # as `apk --print-arch` or `dpkg --print-architecture` says
@@ -14,8 +15,10 @@
 //! sha256 = "…"
 //! ```
 //!
-//! The shell reads the list, finds the update for this device's package manager and processor,
-//! and compares its version with the installed `koreink` package. It downloads the file only when
+//! Kore Ink and Kore Ink Reader are separate entries, each with its own update file (D90): `name`
+//! is the package an entry is compared with, `koreink` when it is left out. The shell reads the
+//! list, finds the newest entry of each name for this device's package manager and processor, and
+//! compares its version with that package as installed. It downloads the file only when
 //! that is newer, checks it against the size and SHA-256 listed here, and then hands it to the same
 //! checks and root helper as a file the person picked: the update's own signature still decides
 //! what is installed. The list's signature means that what the page offers, and the file it
@@ -35,9 +38,14 @@ pub const MAX_INDEX: u64 = crate::MAX_MANIFEST;
 /// The largest signature read.
 pub const MAX_INDEX_SIGNATURE: u64 = crate::MAX_SIGNATURE;
 
+/// The package an entry is compared with when the list names none.
+pub const MAIN_PACKAGE: &str = crate::NAME_PREFIX;
+
 /// One update on the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Release {
+    /// The package it is compared with, such as `koreink` or `koreink-reader`.
+    pub name: String,
     /// The update's version, shown to people and compared with the installed `koreink`.
     pub version: String,
     /// The package manager it is for.
@@ -98,7 +106,15 @@ pub fn parse_index(text: &str) -> Result<Vec<Release>, Problem> {
         {
             return Err(Problem::NotAnUpdate);
         }
+        let name = match t.get("name") {
+            None => MAIN_PACKAGE.to_owned(),
+            Some(_) => word("name")?,
+        };
+        if !crate::valid_name(&name) {
+            return Err(Problem::NotAnUpdate);
+        }
         list.push(Release {
+            name,
             version: word("version")?,
             kind,
             arch: word("arch")?,
@@ -126,41 +142,61 @@ pub fn read_index(
     parse_index(text)
 }
 
-/// What the list offers this device.
+/// What the list offers this device, for one package.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Offer {
-    /// A newer version than the one installed.
-    Newer(Release),
+    /// A newer version than the one installed, which is `installed`.
+    Newer {
+        /// The update.
+        release: Release,
+        /// The version installed now.
+        installed: String,
+    },
     /// Nothing newer: the installed version, which is as new as the list's, or newer.
     Current(String),
-    /// Nothing on the list for this package manager and processor.
-    NoneForThis,
 }
 
-/// The newest update on `list` for `sys`, compared with its installed `koreink`. When `koreink`
-/// is not installed through the package manager, as when it was built by hand, nothing is offered:
-/// an update only replaces installed packages.
-pub fn offer(list: &[Release], sys: &impl System) -> Offer {
+/// What `list` offers `sys`, one entry for each package on it that is installed, in the list's
+/// order with `koreink` first. A package that is not installed through the package manager, as
+/// when it was built by hand, is left out: an update only replaces installed packages.
+pub fn offers(list: &[Release], sys: &impl System) -> Vec<(String, Offer)> {
     let (Some(kind), Some(arch)) = (sys.kind(), sys.arch()) else {
-        return Offer::NoneForThis;
+        return Vec::new();
     };
-    let mut newest: Option<&Release> = None;
-    for r in list.iter().filter(|r| r.kind == kind && r.arch == arch) {
-        newest = match newest {
-            Some(n) if sys.compare(&r.version, &n.version) != Some(Ordering::Greater) => Some(n),
-            _ => Some(r),
+    let mut names: Vec<&str> = Vec::new();
+    for r in list {
+        if !names.contains(&r.name.as_str()) {
+            names.push(&r.name);
+        }
+    }
+    names.sort_by_key(|n| *n != MAIN_PACKAGE);
+    let mut found = Vec::new();
+    for name in names {
+        let mut newest: Option<&Release> = None;
+        for r in list
+            .iter()
+            .filter(|r| r.name == name && r.kind == kind && r.arch == arch)
+        {
+            newest = match newest {
+                Some(n) if sys.compare(&r.version, &n.version) != Some(Ordering::Greater) => {
+                    Some(n)
+                }
+                _ => Some(r),
+            };
+        }
+        let (Some(newest), Some(now)) = (newest, sys.installed(name)) else {
+            continue;
         };
+        let offer = match sys.compare(&newest.version, &now) {
+            Some(Ordering::Greater) => Offer::Newer {
+                release: newest.clone(),
+                installed: now,
+            },
+            _ => Offer::Current(now),
+        };
+        found.push((name.to_owned(), offer));
     }
-    let Some(newest) = newest else {
-        return Offer::NoneForThis;
-    };
-    let Some(now) = sys.installed(crate::NAME_PREFIX) else {
-        return Offer::NoneForThis;
-    };
-    match sys.compare(&newest.version, &now) {
-        Some(Ordering::Greater) => Offer::Newer(newest.clone()),
-        _ => Offer::Current(now),
-    }
+    found
 }
 
 /// The list as `scripts/site/updates.sh` writes it. Used by tests.
@@ -169,7 +205,8 @@ pub fn index_toml(list: &[Release]) -> String {
     for r in list {
         // text-check: not for people (a file format)
         s.push_str(&format!(
-            "\n[[update]]\nversion = \"{}\"\npackages = \"{}\"\narch = \"{}\"\nfile = \"{}\"\nsize = {}\nsha256 = \"{}\"\n",
+            "\n[[update]]\nname = \"{}\"\nversion = \"{}\"\npackages = \"{}\"\narch = \"{}\"\nfile = \"{}\"\nsize = {}\nsha256 = \"{}\"\n",
+            r.name,
             r.version,
             r.kind.word(),
             r.arch,
@@ -237,6 +274,7 @@ mod tests {
 
     fn release(version: &str, kind: Kind, arch: &str) -> Release {
         Release {
+            name: MAIN_PACKAGE.into(),
             version: version.into(),
             kind,
             arch: arch.into(),
@@ -248,28 +286,52 @@ mod tests {
 
     #[test]
     fn the_newest_for_this_device_is_offered() {
+        let mut reader = release("0.1.0-r3", Kind::Apk, "aarch64");
+        reader.name = "koreink-reader".into();
         let list = vec![
+            reader.clone(),
             release("0.1.0-r12", Kind::Apk, "aarch64"),
             release("0.1.0-r14", Kind::Apk, "x86_64"),
             release("0.1.0-r13", Kind::Apk, "aarch64"),
             release("0.1.0+r15", Kind::Deb, "arm64"),
         ];
+        let got = offers(&list, &Sys(Some("0.1.0-r11")));
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[0].0, "koreink");
         assert_eq!(
-            offer(&list, &Sys(Some("0.1.0-r11"))),
-            Offer::Newer(list[2].clone())
+            got[0].1,
+            Offer::Newer {
+                release: list[3].clone(),
+                installed: "0.1.0-r11".into()
+            }
         );
+        assert_eq!(got[1].0, "koreink-reader");
         assert_eq!(
-            offer(&list, &Sys(Some("0.1.0-r13"))),
+            offers(&list, &Sys(Some("0.1.0-r13")))[0].1,
             Offer::Current("0.1.0-r13".into())
         );
         assert_eq!(
-            offer(&list, &Sys(Some("0.1.0-r20"))),
+            offers(&list, &Sys(Some("0.1.0-r20")))[0].1,
             Offer::Current("0.1.0-r20".into())
         );
-        assert_eq!(offer(&list, &Sys(None)), Offer::NoneForThis);
+        assert!(offers(&list, &Sys(None)).is_empty());
+        assert!(offers(&list[2..3], &Sys(Some("0.1.0-r11"))).is_empty());
+    }
+
+    #[test]
+    fn names_are_kore_ink_packages() {
+        let with = |name: &str| {
+            one("koreink-update-1-aarch64.zip")
+                .replace("[[update]]\n", &format!("[[update]]\nname = \"{name}\"\n"))
+        };
         assert_eq!(
-            offer(&list[1..2], &Sys(Some("0.1.0-r11"))),
-            Offer::NoneForThis
+            parse_index(&with("koreink-reader")).unwrap()[0].name,
+            "koreink-reader"
+        );
+        assert_eq!(parse_index(&with("busybox")), Err(Problem::NotAnUpdate));
+        assert_eq!(
+            parse_index(&one("koreink-update-1-aarch64.zip")).unwrap()[0].name,
+            "koreink"
         );
     }
 }

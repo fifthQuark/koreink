@@ -37,8 +37,8 @@ pub(super) enum State {
     Refused(PathBuf, Problem),
     /// Being installed.
     Installing(Plan),
-    /// Installed: this version.
-    Done(String),
+    /// Installed: this version; true when it held only Kore Ink Reader, which needs no restart.
+    Done(String, bool),
     /// Installing stopped; true when packages were already being replaced.
     Failed(PathBuf, Problem, bool),
 }
@@ -51,8 +51,8 @@ pub(super) enum Online {
     NotLooked,
     /// Reading the list.
     Looking,
-    /// Read: what it offers, and the list's address for the download.
-    Found(Offer, koreink_opds::url::Url),
+    /// Read: what it offers for each package, and the list's address for the downloads.
+    Found(update_site::Offers, koreink_opds::url::Url),
     /// Downloading this update.
     Downloading(Release, Progress),
     /// The list or the download could not be had.
@@ -196,6 +196,7 @@ impl SettingsTab {
             self.redraw();
             return;
         }
+        let reader_only = plan.steps.iter().all(|s| s.name.starts_with(READER));
         self.update.replace(State::Installing(plan));
         self.tell_updating(true);
         self.redraw();
@@ -217,7 +218,7 @@ impl SettingsTab {
                 let _ = std::fs::remove_dir_all(update_site::downloads_dir());
             }
             me.update.replace(match got {
-                Ok(v) => State::Done(v),
+                Ok(v) => State::Done(v, reader_only),
                 Err(p) => State::Failed(path, p, replacing),
             });
             me.tell_updating(false);
@@ -259,7 +260,18 @@ impl SettingsTab {
                 page.append(&self.plan_list(ui, &plan));
                 page.append(&self.para(ui, &tr!(t, "shell-update-installing")));
             }
-            State::Done(v) => {
+            State::Done(v, true) => {
+                page.append(&self.para(ui, &tr!(t, "shell-update-done-reader", version = v)));
+                let more = ui.button(&tr!(t, "shell-update-look-for-more"), true);
+                let me = Rc::clone(self);
+                more.connect_clicked(move |_| {
+                    me.update.replace(State::Idle);
+                    me.online.replace(Online::NotLooked);
+                    me.redraw();
+                });
+                page.append(&more);
+            }
+            State::Done(v, false) => {
                 page.append(&self.para(ui, &tr!(t, "shell-update-done", version = v)));
                 let again = ui.button(&tr!(t, "shell-update-start-again"), true);
                 let me = Rc::clone(self);
@@ -320,42 +332,55 @@ impl SettingsTab {
                 page.append(&ui.progress(&tr!(t, "shell-update-site-looking", site = site)));
                 false
             }
-            Online::Found(Offer::Current(version), _) => {
-                page.append(&self.para(
-                    ui,
-                    &tr!(
-                        t,
-                        "shell-update-site-current",
-                        version = version,
-                        site = site
-                    ),
-                ));
-                page.append(&look_again(false));
-                false
-            }
-            Online::Found(Offer::NoneForThis, _) => {
+            Online::Found(offers, _) if offers.is_empty() => {
                 page.append(&self.para(ui, &tr!(t, "shell-update-site-none", site = site)));
                 page.append(&look_again(false));
                 false
             }
-            Online::Found(Offer::Newer(release), at) => {
-                page.append(&self.para(ui, &tr!(t, "shell-update-site-new")));
-                page.append(&self.release_list(ui, &release));
-                if let Some(now) = battery_short() {
-                    page.append(&self.charge_words(ui, now));
-                    let b = ui.button(&tr!(t, "shell-update-charge-first"), true);
-                    b.set_sensitive(false);
-                    page.append(&b);
-                } else {
-                    let b = ui.button(&tr!(t, "shell-update-download"), true);
-                    let me = Rc::clone(self);
-                    b.connect_clicked(move |_| me.download_update(release.clone(), at.clone()));
-                    page.append(&b);
+            Online::Found(offers, at) => {
+                // Kore Ink and Kore Ink Reader are separate entries, each with its own Download.
+                let mut main_used = false;
+                let short = battery_short();
+                for (name, offer) in offers {
+                    page.append(&self.offer_list(ui, &name, &offer));
+                    let Offer::Newer { release, .. } = offer else {
+                        continue;
+                    };
+                    let product = product_name(t, &name);
+                    if let Some(now) = short {
+                        if !main_used {
+                            page.append(&self.charge_words(ui, now));
+                            let b = ui.button(&tr!(t, "shell-update-charge-first"), true);
+                            b.set_sensitive(false);
+                            page.append(&b);
+                        }
+                    } else {
+                        let b = ui.button(
+                            &tr!(t, "shell-update-download-named", name = product),
+                            !main_used,
+                        );
+                        let me = Rc::clone(self);
+                        let at = at.clone();
+                        b.connect_clicked(move |_| me.download_update(release.clone(), at.clone()));
+                        page.append(&b);
+                    }
+                    main_used = true;
                 }
-                true
+                if !main_used {
+                    page.append(&self.para(ui, &tr!(t, "shell-update-all-current", site = site)));
+                    page.append(&look_again(false));
+                }
+                main_used
             }
             Online::Downloading(release, progress) => {
-                page.append(&self.release_list(ui, &release));
+                page.append(&self.offer_list(
+                    ui,
+                    &release.name,
+                    &Offer::Newer {
+                        installed: String::new(),
+                        release: release.clone(),
+                    },
+                ));
                 page.append(&ui.progress(&tr!(
                     t,
                     "shell-update-downloading",
@@ -374,26 +399,40 @@ impl SettingsTab {
         }
     }
 
-    /// The version on the site and the download's size.
-    fn release_list(&self, ui: &Ui, r: &Release) -> gtk4::Widget {
+    /// One package's entry: its name as the heading, the version installed, and the new version
+    /// and the download's size when there is one.
+    fn offer_list(&self, ui: &Ui, name: &str, offer: &Offer) -> gtk4::Widget {
         let t = &self.text;
-        // Sizes under 1 MB show as 1 MB, as on the Dictionaries page.
-        let mb = r.size.div_ceil(1024 * 1024).max(1);
-        let rows: Vec<gtk4::Widget> = vec![
-            ui.row(&tr!(t, "shell-update-new-version"), &r.version, false)
-                .upcast(),
-            ui.row(
-                &tr!(t, "shell-update-size"),
-                &tr!(t, "shell-settings-mb", size = mb),
-                false,
-            )
-            .upcast(),
-        ];
-        for row in &rows {
-            row.set_can_target(false);
+        let row =
+            |label: &str, value: &str| -> gtk4::Widget { ui.row(label, value, false).upcast() };
+        let rows = match offer {
+            Offer::Current(now) => vec![
+                row(&tr!(t, "shell-update-installed"), now),
+                row(
+                    &tr!(t, "shell-update-new-version"),
+                    &tr!(t, "shell-update-none-newer"),
+                ),
+            ],
+            Offer::Newer { release, installed } => {
+                // Sizes under 1 MB show as 1 MB, as on the Dictionaries page.
+                let mb = release.size.div_ceil(1024 * 1024).max(1);
+                let mut rows = Vec::new();
+                if !installed.is_empty() {
+                    rows.push(row(&tr!(t, "shell-update-installed"), installed));
+                }
+                rows.push(row(&tr!(t, "shell-update-new-version"), &release.version));
+                rows.push(row(
+                    &tr!(t, "shell-update-size"),
+                    &tr!(t, "shell-settings-mb", size = mb),
+                ));
+                rows
+            }
+        };
+        for r in &rows {
+            r.set_can_target(false);
         }
         ui.list(vec![Group {
-            heading: None,
+            heading: Some(product_name(t, name)),
             rows,
         }])
         .upcast()
@@ -521,6 +560,18 @@ fn runtime_dir() -> PathBuf {
         .map(PathBuf::from)
         .filter(|p| p.is_dir())
         .unwrap_or_else(std::env::temp_dir)
+}
+
+/// Kore Ink Reader's package, whose updates are their own entry (D90).
+const READER: &str = "koreink-reader"; // text-check: not for people (a package name)
+
+/// A package's name for people: Kore Ink, Kore Ink Reader, or the package's own name.
+fn product_name(t: &Text, package: &str) -> String {
+    match package {
+        koreink_update::MAIN_PACKAGE => tr!(t, "shell-update-product-koreink"),
+        READER => tr!(t, "shell-update-product-reader"),
+        other => other.to_owned(),
+    }
 }
 
 /// Why the site's list or update could not be had, in words.

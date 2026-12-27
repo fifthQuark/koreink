@@ -1379,18 +1379,12 @@ shell-update-install-failed = The system could not install the update.
 shell-update-site-heading = From { $site }
 # Update page: while the site's list of updates is read.
 shell-update-site-looking = Looking for a new version on { $site }…
-# Update page: nothing newer on the site. { $version } is the version installed.
-shell-update-site-current = Kore Ink is up to date. Version { $version } is installed, and { $site } has nothing newer.
 # Update page: the site has no update for this kind of device.
 shell-update-site-none = { $site } has no update for this device yet.
-# Update page: the site has a newer version; its version and size are listed under it.
-shell-update-site-new = A new version of Kore Ink is ready to download.
-# Update page: the row with the new version's number.
-shell-update-new-version = Version
+# Update page: the row with the new version on the site, or "None newer".
+shell-update-new-version = New Version
 # Update page: the row with the download's size.
 shell-update-size = Download Size
-# Update page: the button that downloads the new version.
-shell-update-download = Download
 # Update page: while downloading. Changes at most every 2 seconds.
 shell-update-downloading = Downloading the update: { $percent }%.
 # Update page: the button that stops a download.
@@ -1413,6 +1407,24 @@ shell-update-site-stopped = The download was stopped.
 shell-update-file-heading = From a File
 # Update page, when the update was downloaded: where it came from, in place of a file's name.
 shell-update-from-site = Downloaded from { $site }
+# Update page (D90): the heading over Kore Ink's own entry, for the system. Each entry has its own update.
+shell-update-product-koreink = Kore Ink
+# Update page: the heading over Kore Ink Reader's entry, for the built-in reader.
+shell-update-product-reader = Kore Ink Reader
+# Update page: the row with the version installed now.
+shell-update-installed = Installed
+# Update page: the value of New Version when the site has nothing newer.
+shell-update-none-newer = None newer
+# Update page: the button that downloads one entry's update. { $name } is Kore Ink or Kore Ink Reader.
+shell-update-download-named = Download { $name }
+# Update page: nothing newer on the site for anything installed.
+shell-update-all-current = Everything is up to date. { $site } has nothing newer.
+# Update page: after installing an update of Kore Ink Reader alone.
+shell-update-done-reader = Kore Ink Reader is updated to { $version }. It uses the new version the next time it opens.
+# Update page: the button after that, back to the list of updates.
+shell-update-look-for-more = Look for Other Updates
+# Settings > About: the row with Kore Ink Reader's version, shown when it is installed.
+shell-settings-about-reader = Kore Ink Reader
 
 ## Licenses and credits (docs/14, Licenses.png, LicenseText.png)
 

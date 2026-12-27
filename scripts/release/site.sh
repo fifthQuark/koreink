@@ -46,6 +46,27 @@ site=$(cd "$site" && pwd)
 cp "$pub" "$site/$name.pub"
 sha() { sha256sum "$1" | cut -d ' ' -f 1; }
 
+# Two update files from one build's packages: Kore Ink's (koreink, its shell and adapter), and
+# Kore Ink Reader's, so that each is its own entry in Settings (D90). Documentation, debug
+# symbols and names that match nothing are left out.
+updates() {
+    main=
+    reader=
+    for f in "$@"; do
+        [ -f "$f" ] || continue
+        case ${f##*/} in
+            *-doc-* | *-doc_* | *-dbgsym_*) ;;
+            koreink-reader[-_]*) reader="$reader $f" ;;
+            *) main="$main $f" ;;
+        esac
+    done
+    for set in "$main" "$reader"; do
+        [ -n "$set" ] || continue
+        # shellcheck disable=SC2086 # file names are plain words
+        (cd "$site/updates" && sh "$root/scripts/make-update.sh" --zip "$key" $set)
+    done
+}
+
 # Alpine: the folders apk.sh made, as they are, and an update file for each processor.
 apk_key_sha=$(sha "$pub")
 if [ "$apkdir" != - ]; then
@@ -54,11 +75,8 @@ if [ "$apkdir" != - ]; then
         arch=$(basename "$d")
         mkdir -p "$site/alpine/$alpine_release/$arch"
         cp "$d"/*.apk "$d/APKINDEX.tar.gz" "$site/alpine/$alpine_release/$arch/"
-        set --
-        for f in "$d"/koreink*.apk; do
-            case $f in *-doc-*) ;; *) set -- "$@" "$f" ;; esac
-        done
-        (cd "$site/updates" && sh "$root/scripts/make-update.sh" --zip "$key" "$@")
+        # Kore Ink and Kore Ink Reader each get their own update file (D90).
+        updates "$d"/koreink*.apk
     done
 fi
 
@@ -89,9 +107,7 @@ if [ "$debdir" != - ]; then
         mkdir -p "$repo/$list"
         (cd "$repo" && apt-ftparchive --arch "$arch" packages pool/main > "$list/Packages")
         gzip -9nk "$repo/$list/Packages"
-        # shellcheck disable=SC2046 # package names are plain words
-        (cd "$site/updates" && sh "$root/scripts/make-update.sh" --zip "$key" \
-            $(ls "$repo"/pool/main/koreink*_"$arch".deb "$repo"/pool/main/koreink*_all.deb 2>/dev/null))
+        updates "$repo"/pool/main/koreink*_"$arch".deb "$repo"/pool/main/koreink*_all.deb
     done
     (cd "$repo/dists/$suite" && apt-ftparchive \
         -o APT::FTPArchive::Release::Origin="Kore Ink" \
@@ -112,9 +128,13 @@ for z in "$site"/updates/*.zip; do
     [ -f "$z" ] || continue
     m=$(unzip -p "$z" update.toml)
     field() { printf '%s\n' "$m" | sed -n "s/^$1 = \"\\(.*\\)\"\$/\\1/p" | head -n 1; }
+    # The package it is compared with: koreink, or the first package of an update without it.
+    entry=$(printf '%s\n' "$m" | sed -n 's/^name = "\(.*\)"$/\1/p' | grep -x koreink ||
+        printf '%s\n' "$m" | sed -n 's/^name = "\(.*\)"$/\1/p' | head -n 1)
     {
         echo
         echo "[[update]]"
+        echo "name = \"$entry\""
         echo "version = \"$(field version)\""
         echo "packages = \"$(field packages)\""
         echo "arch = \"$(field arch)\""

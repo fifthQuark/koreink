@@ -63,7 +63,7 @@ runs the scripts in `scripts/release/` (D90):
 |---|---|---|
 | `apk.sh OUT REPO...` | `ci/Containerfile.alpine` | Builds and signs the Alpine packages of each repository (Kore Ink and Kore Ink Reader) with abuild, into `OUT/ARCH/` with a signed `APKINDEX.tar.gz` |
 | `deb.sh OUT REPO...` | `ci/Containerfile.debian` | Builds the Debian packages of each repository into `OUT/` |
-| `site.sh SITE APKDIR DEBDIR` | `debian:forky` | Builds the site: both repositories, an update file for each distribution and processor, `updates/index.toml` and its signature, `install.sh` and the install page from `site/` |
+| `site.sh SITE APKDIR DEBDIR` | `debian:forky` | Builds the site: both repositories, two update files for each distribution and processor (Kore Ink's, and Kore Ink Reader's as its own entry), `updates/index.toml` and its signature, `install.sh` and the install page from `site/` |
 
 The workflow needs these repository secrets:
 

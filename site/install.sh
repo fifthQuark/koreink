@@ -79,6 +79,22 @@ main() {
         say "Trusted $1 (SHA-256 $3)."
     }
 
+    # Kore Ink first, then Kore Ink Reader as its own step: they are separate packages with
+    # their own versions and updates (D90), and one can be installed without the other.
+    install_all() {
+        set -- koreink koreink-shell
+        [ -z "$epdd" ] || set -- "$@" koreink-adapter-epdd
+        say "Installing Kore Ink: $*."
+        add "$@" || fail "the package manager could not install Kore Ink."
+        [ -n "$reader" ] || return 0
+        if has koreink-reader; then
+            say "Installing Kore Ink Reader: koreink-reader."
+            add koreink-reader || fail "the package manager could not install Kore Ink Reader."
+        else
+            say "Note: Kore Ink Reader is not in the repository yet, so it is left out."
+        fi
+    }
+
     [ -r /etc/os-release ] || fail "this system does not say what it is (/etc/os-release)."
     # shellcheck disable=SC1091 # the system's own file
     id=$(. /etc/os-release && echo "${ID:-} ${ID_LIKE:-}")
@@ -98,20 +114,9 @@ main() {
             fi
             root apk update >/dev/null || fail "apk could not read the repositories."
             [ -n "$install" ] || exit 0
-            set -- koreink koreink-shell
-            [ -z "$reader" ] || set -- "$@" koreink-reader
-            [ -z "$epdd" ] || set -- "$@" koreink-adapter-epdd
-            # Only what the repository has, so a release without the reader still installs.
-            wanted=
-            for p in "$@"; do
-                if apk search -qe "$p" | grep -qx "$p"; then
-                    wanted="$wanted $p"
-                else
-                    say "Note: $p is not in the repository, so it is left out."
-                fi
-            done
-            # shellcheck disable=SC2086 # package names are plain words
-            root apk add $wanted
+            has() { apk search -qe "$1" | grep -qx "$1"; }
+            add() { root apk add "$@"; }
+            install_all
             ;;
         *" debian "*)
             [ -n "$epdd" ] || ! command -v epdd >/dev/null 2>&1 || epdd=1
@@ -128,19 +133,9 @@ main() {
             say "Added $SITE/debian ($DEB_SUITE) to /etc/apt/sources.list.d/koreink.sources."
             root apt-get update >/dev/null || fail "apt could not read the repositories."
             [ -n "$install" ] || exit 0
-            set -- koreink koreink-shell
-            [ -z "$reader" ] || set -- "$@" koreink-reader
-            [ -z "$epdd" ] || set -- "$@" koreink-adapter-epdd
-            wanted=
-            for p in "$@"; do
-                if apt-cache show "$p" >/dev/null 2>&1; then
-                    wanted="$wanted $p"
-                else
-                    say "Note: $p is not in the repository, so it is left out."
-                fi
-            done
-            # shellcheck disable=SC2086 # package names are plain words
-            root env DEBIAN_FRONTEND=noninteractive apt-get install -y $wanted
+            has() { apt-cache show "$1" >/dev/null 2>&1; }
+            add() { root env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@"; }
+            install_all
             ;;
         *)
             fail "this script knows Alpine, Nura and Debian, and this is $id."

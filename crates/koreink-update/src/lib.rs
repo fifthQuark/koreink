@@ -41,8 +41,8 @@ mod index;
 mod zip;
 
 pub use index::{
-    INDEX, INDEX_SIGNATURE, MAX_INDEX, MAX_INDEX_SIGNATURE, Offer, Release, index_toml, offer,
-    parse_index, read_index,
+    INDEX, INDEX_SIGNATURE, MAIN_PACKAGE, MAX_INDEX, MAX_INDEX_SIGNATURE, Offer, Release,
+    index_toml, offers, parse_index, read_index,
 };
 
 use std::cmp::Ordering;
@@ -215,7 +215,7 @@ pub(crate) fn valid_word(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"._+-~:".contains(&b))
 }
 
-fn valid_name(s: &str) -> bool {
+pub(crate) fn valid_name(s: &str) -> bool {
     valid_word(s) && s.starts_with(NAME_PREFIX) && !s.contains(':')
 }
 

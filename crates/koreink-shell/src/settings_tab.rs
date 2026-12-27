@@ -1320,10 +1320,11 @@ impl SettingsTab {
         // The installed package's version, with its release, when the package manager knows it,
         // so an update shows here (D82).
         use koreink_update::System as _;
-        let version = koreink_update::Real::new()
+        let sys = koreink_update::Real::new();
+        let version = sys
             .installed("koreink") // text-check: not for people (a package name)
             .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned());
-        let rows: Vec<gtk4::Widget> = vec![
+        let mut rows: Vec<gtk4::Widget> = vec![
             ui.row(
                 &tr!(t, "shell-settings-about-name"),
                 &tr!(t, "shell-settings-version", version = version),
@@ -1331,6 +1332,18 @@ impl SettingsTab {
             )
             .upcast(),
         ];
+        // Kore Ink Reader is a separate package with its own version and updates (D90).
+        // text-check: not for people (a package name)
+        if let Some(reader) = sys.installed("koreink-reader") {
+            rows.push(
+                ui.row(
+                    &tr!(t, "shell-settings-about-reader"),
+                    &tr!(t, "shell-settings-version", version = reader),
+                    false,
+                )
+                .upcast(),
+            );
+        }
         for r in &rows {
             r.set_can_target(false);
         }
@@ -1338,7 +1351,6 @@ impl SettingsTab {
         self.opens(&update, Screen::Update);
         let credits = ui.row(&tr!(t, "shell-credits-title"), "", true);
         self.opens(&credits, Screen::Licenses { page: 1 });
-        let mut rows = rows;
         rows.push(update.upcast());
         rows.push(credits.upcast());
         page.append(&ui.list(vec![Group {
