@@ -79,7 +79,10 @@ The workflow needs these repository secrets:
 Also commit the public half of `ALPINE_KEY` to `data/update-keys/` (its README says how), so that Debian devices
 trust the site's updates too. The site is always kept as the run's `site` artifact. When **publish** is ticked,
 the workflow replaces koreink-website's `pages` branch with it, as one commit, so old releases' packages do not stay
-in that repository's history. To serve it, make koreink-website public and set its Settings > Pages to deploy from
+in that repository's history. It also makes a release on this repository's Releases page, tagged
+`v<pkgver>-r<pkgrel>` from `packaging/alpine/APKBUILD` (such as `v0.1.0-r12`) on the commit that was built, with a zip
+of the packages for each distribution and processor and the update files. Run again with the same release number,
+it replaces that release's files and keeps its tag. To serve it, make koreink-website public and set its Settings > Pages to deploy from
 the `pages` branch, with `koreink.org` as the custom domain. Make the source repositories public before the first published release
 too: Kore Ink Reader is AGPL-3.0, so its source has to be offered with its packages. Raise the release (`pkgrel` and
 `debian/changelog`) before each run, as for an update file.
