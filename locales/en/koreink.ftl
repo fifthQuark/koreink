@@ -2048,11 +2048,11 @@ shell-plugins-installed = Installed
 # Button: choose a plugin file to install.
 shell-plugins-install = Install a Plugin
 # Words under the list.
-shell-plugins-about = A plugin adds to Kore Ink, such as a source of books. To install one, copy its file, ending in .tar or .tar.xz, to this device first, for example into your Books folder.
+shell-plugins-about = A plugin adds to Kore Ink, such as a source of books. To install one, copy its file, ending in .tar, .tar.xz or .zip, to this device first, for example into your Books folder.
 # Title of the file picker, and a button to choose another file.
 shell-plugins-choose = Choose a Plugin File
 # The picker found no plugin files in this folder.
-shell-plugins-none-here = No plugin files here. Plugin files end in .tar or .tar.xz.
+shell-plugins-none-here = No plugin files here. Plugin files end in .tar, .tar.xz or .zip.
 # The plugin's page when it was removed meanwhile.
 shell-plugins-gone = This plugin is no longer installed.
 # Button and confirmation: remove a plugin.
@@ -2161,3 +2161,16 @@ shell-plugins-too-large = This file is too large for a plugin.
 shell-plugins-no-space = There is not enough room on this device.
 # Install refused: the file or folder could not be read or written.
 shell-plugins-unreadable = The file could not be read, or the plugins folder could not be written.
+
+# Settings > Plugins: a plugin's page, the row with its own version, such as 1.2.
+shell-plugins-version = Version
+# Settings > Plugins: a plugin's page, the button that installs a newer copy from a file or folder.
+shell-plugins-update-from-file = Update from a File
+# Install a Plugin: the file is a newer or other version of a plugin installed before. { $old } and { $new } are versions such as 1.0 and 1.1.
+shell-plugins-updates = It updates version { $old } to { $new }.
+# A plugin source's list: the version of that plugin installed on this device, such as 1.0.
+shell-plugins-installed-version = Installed: { $version }
+# A plugin source's list: the button that downloads a different version of an installed plugin.
+shell-plugins-update-button = Update
+# Choose a Plugin File: the button that installs the folder shown, when it is a plugin's folder.
+shell-plugins-use-folder = Use This Plugin Folder

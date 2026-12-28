@@ -247,7 +247,8 @@ Pack the folder, with the plugin's folder at the top of the archive:
 tar -cJf tide-tables-1.0.tar.xz tide-tables/
 ```
 
-A plain `.tar` works too. Keep the program executable in the archive; Kore Ink also makes the program named in
+A plain `.tar` works too, and so does a `.zip` (`zip -r tide-tables-1.0.zip tide-tables/`), with only stored or
+deflated files and no encryption. Keep the program executable in the archive; Kore Ink also makes the program named in
 `exec` executable when it installs. Archives may hold only plain files and folders: links, devices and names with
 `..` are refused.
 
@@ -293,6 +294,43 @@ has **Get**, which downloads it, checks it, and shows the same Install page as a
   page shows what the archive says, as for a file.
 
 `sha256sum tide-tables-1.0.tar.xz` and `stat -c %s tide-tables-1.0.tar.xz` give the two values.
+
+### A plugin kept as a folder
+
+A source may keep a plugin as its folder instead of an archive (D93). A web server cannot list a folder, so the entry
+names every file, in place of `file`, `size` and `sha256`:
+
+```json
+{
+  "id": "org.example.tide-tables",
+  "name": "Tide Tables",
+  "version": "1.1",
+  "folder": "tide-tables/",
+  "files": [
+    { "path": "plugin.toml", "size": 212, "sha256": "…" },
+    { "path": "tide-tables", "size": 1630, "sha256": "…", "run": true },
+    { "path": "data/harbors.json", "size": 5120, "sha256": "…" }
+  ]
+}
+```
+
+- `folder` is relative to the list's address, or a whole address; without it, the plugin's id is the folder's name.
+- Each `path` is inside the folder, with `/` between folders: no leading `/`, no `..`, no `\`, each path once.
+  `"run": true` marks a program, which is made runnable.
+- Every file must match its `size` and `sha256`, all files together at most 64 MB and 4096 files, as for an archive;
+  otherwise the whole plugin is left out of the list, or thrown away when a download does not match.
+- The files come down into one folder, which then goes through the same checks and Install page as an archive.
+
+### Updating
+
+Give `plugin.toml` a `version` (docs/13). Installing a plugin whose id is already installed replaces it, so an update
+is the same as an install:
+
+- **From a file or a folder:** Settings > Plugins > Install a Plugin, or the plugin's page > Update from a File. A
+  plugin's folder, not packed, can be chosen too: open it and choose Use This Plugin Folder. The Install page says
+  which version it replaces.
+- **From a source:** when the list's `version` differs from the installed plugin's, its button reads Update; with the
+  same version, or none, it reads Get Again.
 
 ## What this version shows
 

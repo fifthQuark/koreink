@@ -33,7 +33,7 @@ Plugins extend Kore Ink's library. They are not apps; `docs/13` defines the diff
 - Secrets are kept in the plugin's own folder, readable by the user only (mode 0600). Never logged.
 - Managed under **Settings > Plugins**: on or off, set up, permissions, remove. Never in the Apps tab.
 - Installed as distribution packages, or from a file with **Settings > Plugins > Install a Plugin**
-  (D84): a `.tar` or `.tar.xz` holding the plugin's folder, unpacked and checked first, shown with
+  (D84, D93): a `.tar`, `.tar.xz` or `.zip` holding the plugin's folder, unpacked and checked first, shown with
   what it adds, its network and whether it is kept apart, with a warning that plugins are programs,
   then installed into `~/.local/share/koreink/plugins/<id>`. No plugin store is built in, but the
   owner can add plugin sources, lists of plugins to download (D86). How to write, pack and list

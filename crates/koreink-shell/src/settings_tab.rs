@@ -1036,6 +1036,13 @@ impl SettingsTab {
             page.append(&line);
             if purpose == PickFor::Dictionary {
                 page.append(&self.add_dict_button(ui, h));
+            } else if purpose == PickFor::Plugin && h.join("plugin.toml").is_file() {
+                // A plugin's own folder, not packed (D93).
+                let use_it = ui.button(&tr!(t, "shell-plugins-use-folder"), true);
+                let me = Rc::clone(self);
+                let chosen = h.clone();
+                use_it.connect_clicked(move |_| me.plugin_chosen(chosen.clone()));
+                page.append(&use_it);
             } else if purpose == PickFor::Folder {
                 let main = sources::book_folders();
                 let use_it = ui.button(&tr!(t, "shell-settings-folder-use"), true);
