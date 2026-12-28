@@ -72,6 +72,13 @@ fn setup() {
     });
 }
 
+/// A compositor with a mouse plugged in.
+fn with_mouse() -> Compositor {
+    let mut c = compositor("generic-mono16", W, H);
+    c.state.pointer_device_added("USB Mouse".into(), false);
+    c
+}
+
 fn buttons(c: &mut Compositor, client: &Client) -> Vec<u32> {
     let (tx, rx) = channel();
     client.tx.send(Cmd::Buttons(tx)).unwrap();
@@ -97,7 +104,7 @@ fn dark(c: &Compositor, x: usize, y: usize) -> bool {
 #[test]
 fn the_cursor_shows_with_the_mouse_and_goes_with_a_finger() {
     setup();
-    let mut c = compositor("generic-mono16", W, H);
+    let mut c = with_mouse();
     let _client = connect(&mut c);
     run_for(&mut c, Duration::from_millis(500));
     assert!(!c.state.mouse.shown, "no cursor before a mouse is used");
@@ -137,7 +144,7 @@ fn the_cursor_shows_with_the_mouse_and_goes_with_a_finger() {
 #[test]
 fn clicks_reach_the_app_under_the_pointer() {
     setup();
-    let mut c = compositor("generic-mono16", W, H);
+    let mut c = with_mouse();
     let client = connect(&mut c);
     run_for(&mut c, Duration::from_millis(500));
     let t = time(&c);
@@ -158,7 +165,7 @@ fn clicks_reach_the_app_under_the_pointer() {
 #[test]
 fn a_moving_cursor_is_drawn_fast_and_settled_later() {
     setup();
-    let mut c = compositor("generic-mono16", W, H);
+    let mut c = with_mouse();
     let _client = connect(&mut c);
     run_for(&mut c, Duration::from_millis(1000));
     let t = time(&c);
@@ -247,4 +254,40 @@ fn the_state_lists_mice_and_touchpads_and_the_cursor_goes_with_the_last() {
     c.state.pointer_device_removed("USB Mouse");
     assert!(!c.state.mouse.shown);
     assert_eq!(c.state.state_json()["mouse"]["touchpad"], false);
+}
+
+#[test]
+fn no_cursor_without_a_mouse_or_touchpad() {
+    setup();
+    let mut c = compositor("generic-mono16", W, H);
+    let client = connect(&mut c);
+    run_for(&mut c, Duration::from_millis(500));
+    // Pointer events with no mouse or touchpad connected, as some screens send for a finger
+    // or pen: they still reach the app, but no cursor appears.
+    let t = time(&c);
+    c.state.pointer_moved_to((300.0, 400.0).into(), t);
+    c.state.pointer_button(BTN_LEFT, true, t);
+    c.state.pointer_button(BTN_LEFT, false, t + 20);
+    c.state.pointer_moved_by((10.0, 0.0).into(), t + 30);
+    run_for(&mut c, Duration::from_millis(500));
+    assert_eq!(buttons(&mut c, &client), vec![BTN_LEFT]);
+    assert!(!c.state.mouse.shown);
+    assert!(!dark(&c, 315, 405));
+
+    // Plugged in and used: the cursor appears. Unplugged: it goes, and plugging it back in
+    // brings it only once the mouse moves.
+    c.state.pointer_device_added("USB Mouse".into(), false);
+    assert!(!c.state.mouse.shown, "plugging in alone shows nothing");
+    let t = time(&c);
+    c.state.pointer_moved_by((10.0, 0.0).into(), t);
+    run_for(&mut c, Duration::from_millis(500));
+    assert!(c.state.mouse.shown);
+    assert!(dark(&c, 325, 405));
+    c.state.pointer_device_removed("USB Mouse");
+    run_for(&mut c, Duration::from_millis(500));
+    assert!(!c.state.mouse.shown);
+    assert!(!dark(&c, 325, 405));
+    c.state.pointer_device_added("USB Mouse".into(), false);
+    run_for(&mut c, Duration::from_millis(500));
+    assert!(!c.state.mouse.shown);
 }

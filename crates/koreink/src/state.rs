@@ -1137,9 +1137,11 @@ impl Koreink {
         }
     }
 
-    /// A mouse or touchpad was used: show the cursor.
+    /// A mouse or touchpad was used: show the cursor. Only while one is connected: pointer
+    /// events from anything else, such as a screen that reports a pen or finger as a pointer,
+    /// never bring a cursor up (D96).
     pub fn pointer_used(&mut self) {
-        if self.mouse.show() {
+        if !self.mouse.devices.is_empty() && self.mouse.show() {
             self.pending = true;
         }
     }

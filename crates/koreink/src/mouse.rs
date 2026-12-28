@@ -182,8 +182,8 @@ struct Push {
 /// Everything about the mouse that is not an app's business.
 #[derive(Debug, Default)]
 pub struct Mouse {
-    /// The cursor is drawn. True after a mouse or touchpad moved or clicked, false after a
-    /// finger or the pen touched the screen, or when the last pointer device went away.
+    /// The cursor is drawn. True after a connected mouse or touchpad moved or clicked; false
+    /// while none is connected, and after a finger or the pen touched the screen.
     pub shown: bool,
     /// What the app under the pointer asked for.
     pub image: Option<CursorImageStatus>,

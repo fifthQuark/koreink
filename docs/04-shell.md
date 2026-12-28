@@ -90,8 +90,9 @@ Keyboard: Super (home), Super+Tab (recents), Super+R (refresh), Super+Q (close).
 A mouse or touchpad works in every app, as on a desktop: apps get the pointer, buttons and wheel through `wl_pointer`.
 Kore Ink adds what an e-ink screen needs (D96):
 
-- **The cursor shows only while a mouse or touchpad is used.** It appears when one moves or clicks, and goes when a finger
-  or the pen touches the screen. It is drawn by the compositor, above everything, from the system's cursor theme, without
+- **The cursor shows only while a mouse or touchpad is used.** It appears when a connected one moves or clicks, and goes
+  when a finger or the pen touches the screen or the last one is unplugged. Without a mouse or touchpad there is never a
+  cursor, whatever else sends pointer events. It is drawn by the compositor, above everything, from the system's cursor theme, without
   animation, about 4 mm tall, and larger with Size of everything.
 - **Moving the cursor costs little.** When only the cursor changed, the change is refreshed `fast` and what it passed
   over is redrawn in full quality once the mouse rests.
