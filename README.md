@@ -32,13 +32,35 @@ a few things happen; `docs/21-writing-plugins.md` is for people who write plugin
 
 ## Installing
 
-Version 1 ships as `.deb` and `.apk` packages for an existing Debian or Alpine system: `koreink`, `koreink-shell` and,
-for devices that run `epdd`, `koreink-adapter-epdd`. They are built from this repository with the distribution's own
-Rust; `packaging/README.md` has the commands. A login manager then lists a **Kore Ink** session, or run
-`koreink-session` from a text console. The reader is built from its own repository.
+Kore Ink ships as `.apk` and `.deb` packages for an existing Alpine, Nura (postmarketOS) or Debian system, from its
+own package repositories on [koreink.org](https://koreink.org). One script adds the repository and installs it:
 
-No ready-made packages are published yet, and none for 64-bit ARM: build them on the device, as `docs/plans/m5.md`
-describes for the Boox.
+```sh
+curl -fsSL https://koreink.org/install.sh | sh
+```
+
+On a system without curl, such as a fresh Alpine, `wget -qO- https://koreink.org/install.sh | sh` does the same.
+
+The script finds which system it runs on, downloads the repository's key and trusts it only when the key's SHA-256
+matches the one written into the script, adds the repository, and installs `koreink` and `koreink-shell`, then Kore Ink
+Reader (`koreink-reader`) as its own step. It runs as root, or through `doas` or `sudo`. Options go after `sh -s --`:
+
+| Option | Does |
+|---|---|
+| `--epdd` | Also installs `koreink-adapter-epdd`, the refresh adapter for devices that run `epdd`. The script adds it by itself when `epdd` is installed |
+| `--no-reader` | Leaves Kore Ink Reader out |
+| `--repo-only` | Adds the repository and its key, and installs nothing |
+
+For example, `curl -fsSL https://koreink.org/install.sh | sh -s -- --no-reader`. The script is in the
+[koreink-website](https://github.com/fifthQuark/koreink-website) repository, and koreink.org shows the same steps by
+hand. After that, Settings > About > Update Kore Ink finds new versions of Kore Ink and Kore Ink Reader on the site
+(D90), and `apk upgrade` or `apt upgrade` updates them too.
+
+A login manager then lists a **Kore Ink** session, or run `koreink-session` from a text console.
+
+The site and its repositories are built by the Release workflow (`packaging/README.md`, "Releases and koreink.org").
+Until it has been published, build the packages yourself: `packaging/README.md` has the commands, and
+`docs/plans/m5.md` the steps for the Boox. The reader is built from its own repository.
 
 ## Building
 
