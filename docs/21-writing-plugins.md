@@ -321,6 +321,32 @@ names every file, in place of `file`, `size` and `sha256`:
   otherwise the whole plugin is left out of the list, or thrown away when a download does not match.
 - The files come down into one folder, which then goes through the same checks and Install page as an archive.
 
+### A GitHub repository of plugin folders
+
+A source can also be a GitHub repository's address, such as `https://github.com/owner/plugins`, or
+`https://github.com/owner/plugins/tree/BRANCH` for a branch other than the default (D93). It needs no `plugins.json`:
+each folder at the top of the repository that holds a `plugin.toml` is one plugin, and its `plugin.toml` gives the
+id, name, description and version shown in the list.
+
+```
+plugins/
+  anki/
+    plugin.toml
+    anki.py          (executable in git: it is made runnable)
+    README.md
+  tide-tables/
+    plugin.toml
+    ...
+```
+
+- The list and the downloads are read at one commit, the branch's newest when the list is read, so a download always
+  matches what the list showed. Each file is checked against the size GitHub gives.
+- A plugin folder that holds a link or another repository (a submodule), or a name that is not plain, is left out,
+  as is one over 64 MB or 4096 files, or whose `plugin.toml` cannot be read.
+- The repository must be public: Kore Ink does not sign in to GitHub. A private repository's list comes back empty
+  or as "no list of plugins at that address".
+- Reading a list uses two requests to GitHub's interface, which allows 60 an hour without signing in.
+
 ### Updating
 
 Give `plugin.toml` a `version` (docs/13). Installing a plugin whose id is already installed replaces it, so an update

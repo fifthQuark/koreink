@@ -689,4 +689,19 @@ description_translations = { ja = "記事" }
             Manifest::parse(&format!("{base}abilities = [\"list\", \"later\"]\nnew = 1")).unwrap();
         assert_eq!(m.abilities, vec![Ability::List]);
     }
+    #[test]
+    fn a_reader_plugin_with_buttons_reads() {
+        // As the Anki plugin in the owner's plugins repository has it (D93).
+        let text = "id = \"org.example.anki\"\nname = \"Anki\"\n\
+            description = \"Save selected text as Anki cards.\"\nprotocol = 1\n\
+            exec = \"./anki.py\"\nabilities = [\"reader\"]\nnetwork = []\nindex = \"none\"\n\n\
+            [reader]\nsees = [\"selection\", \"lookup\", \"book\"]\nchanges = [\"marks\"]\n\n\
+            [[reader.button]]\nid = \"add\"\nlabel = \"Add to Anki\"\nicon = \"cards\"\n\
+            places = [\"selection\", \"lookup\"]\n\n\
+            [[reader.button]]\nid = \"make\"\nlabel = \"Make Anki cards\"\nplaces = [\"menu\"]\n";
+        let m = Manifest::parse(text).unwrap();
+        assert_eq!(m.version, None);
+        let r = m.reader.unwrap();
+        assert_eq!(r.buttons.len(), 2);
+    }
 }

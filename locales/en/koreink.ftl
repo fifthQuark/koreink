@@ -2098,7 +2098,7 @@ shell-plugins-source-add = Add a Source
 # Field: the address of a plugin source.
 shell-plugins-source-address = Address of the List
 # Add a Source page: under the field.
-shell-plugins-source-add-about = The address of a plugins.json file, starting with https://. Addresses on your own network may start with http://.
+shell-plugins-source-add-about = The address of a plugins.json file, or of a public GitHub repository of plugin folders, starting with https://. Addresses on your own network may start with http://.
 # Button on the Add a Source page.
 shell-plugins-source-add-button = Add
 # While a source's list is read.
