@@ -82,6 +82,7 @@ impl Ui {
         bar.set_start_widget(Some(&prev));
         bar.set_center_widget(Some(&at));
         bar.set_end_widget(Some(&next));
+        self.add_pager(&prev, &next);
         (bar, prev, next)
     }
 

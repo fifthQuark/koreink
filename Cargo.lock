@@ -1378,6 +1378,7 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-misc",
+ "xcursor",
 ]
 
 [[package]]

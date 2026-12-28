@@ -306,3 +306,23 @@ impl Presenter for Kms {
         Kms::change_vt(self, vt);
     }
 }
+
+/// Apply the person's mouse and touchpad settings to a libinput device (D96). Settings a device
+/// does not have are skipped.
+pub fn configure_pointer(
+    device: &mut smithay::reexports::input::Device,
+    s: crate::mouse::Settings,
+) {
+    if device.config_accel_is_available() {
+        let _ = device.config_accel_set_speed(s.speed.libinput());
+    }
+    if device.config_left_handed_is_available() {
+        let _ = device.config_left_handed_set(s.left_handed);
+    }
+    if device.config_scroll_has_natural_scroll() {
+        let _ = device.config_scroll_set_natural_scroll_enabled(s.natural);
+    }
+    if device.config_tap_finger_count() > 0 {
+        let _ = device.config_tap_set_enabled(s.tap);
+    }
+}

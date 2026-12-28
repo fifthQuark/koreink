@@ -260,6 +260,22 @@ fn run(text: &Text) -> Result<(), String> {
             .map_err(|e| fail(e.to_string()))?;
         handle
             .insert_source(sources.input, |event, _, state| {
+                use smithay::backend::input::{Device, DeviceCapability, InputEvent};
+                // Mice and touchpads get the person's settings as they arrive (D96).
+                match &event {
+                    InputEvent::DeviceAdded { device }
+                        if Device::has_capability(device, DeviceCapability::Pointer)
+                            && state.libinput_pointers.len() < 64 =>
+                    {
+                        let mut device = device.clone();
+                        koreink::kms::configure_pointer(&mut device, state.mouse.settings);
+                        state.libinput_pointers.push(device);
+                    }
+                    InputEvent::DeviceRemoved { device } => {
+                        state.libinput_pointers.retain(|d| d != device);
+                    }
+                    _ => {}
+                }
                 koreink::input::handle(state, event);
             })
             .map_err(|e| fail(e.to_string()))?;
@@ -318,6 +334,11 @@ fn run(text: &Text) -> Result<(), String> {
     if let Some(path) = &control {
         env.push(("KOREINK_SOCKET".to_owned(), path.display().to_string()));
     }
+    // Apps that draw their own cursor use the size Kore Ink draws its own at (D96).
+    env.push((
+        "XCURSOR_SIZE".to_owned(),
+        koreink::mouse::cursor_size().to_string(),
+    ));
     for kept in o.shell.iter().chain(o.adapters.iter()) {
         let program = koreink::keep::Program {
             program: kept.into(),

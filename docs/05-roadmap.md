@@ -46,6 +46,8 @@ The riskiest original part, and it needs no compositor.
 ## M3 Input and refresh policy
 
 - [x] Touch, pointer, keyboard, on-screen keyboard, rotation
+- [x] Mouse and touchpad (version 1.5, D96): a cursor only while one is used, drawn `fast`; edge push; the wheel turns
+      Kore Ink's pages; right click as press and hold; Settings > Mouse and Touchpad
 - [x] text-input-v3 and input-method-v2 tested with fcitx5, including its candidate window
 - [x] Squeekboard running, with the six checks in `docs/15` (results in `docs/plans/m3.md`). **Report the results to the owner before building the layout editor**
 - [x] Page turn buttons (`docs/04`): data files, set up by pressing, rotation, hold, remotes. Tested with recorded key events from the table there.

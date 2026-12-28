@@ -19,6 +19,7 @@ mod dict_page;
 mod fonts_page;
 mod home_page;
 mod keyboard_page;
+mod mouse_page;
 mod plugins_page;
 mod size_page;
 mod sleep_page;
@@ -162,6 +163,8 @@ enum Screen {
     KeyboardTry,
     /// Page turn buttons.
     PageButtons,
+    /// Mouse and touchpad (D96).
+    Mouse,
     /// Set up page turn buttons by pressing them.
     ButtonSetup,
     /// Choosing the language the download list shows dictionaries for.
@@ -279,6 +282,8 @@ pub struct SettingsTab {
     dict_filter: RefCell<Option<Option<String>>>,
     /// Page turn buttons, as the compositor reports them.
     page_buttons: RefCell<crate::control::PageButtons>,
+    /// Mice and touchpads connected now (D96).
+    mouse: RefCell<crate::control::Mouse>,
     /// Where Set Up by Pressing is.
     setup: RefCell<buttons_page::Setup>,
     /// Starts the keyboard app; the shell gives it.
@@ -335,6 +340,7 @@ impl SettingsTab {
             sub_page: Cell::new(1),
             dict_filter: RefCell::new(None),
             page_buttons: RefCell::new(crate::control::PageButtons::default()),
+            mouse: RefCell::new(crate::control::Mouse::default()),
             setup: RefCell::new(buttons_page::Setup::default()),
             buttons_remote: Cell::new(false),
             keyboard_runner: RefCell::new(None),
@@ -511,6 +517,7 @@ impl SettingsTab {
             Some(Screen::DictFirst { lang }) => self.dict_first_page(ui, &page, &lang),
             Some(Screen::DictAdd { page: n }) => self.dict_add_page(ui, &page, n, width, height),
             Some(Screen::PageButtons) => self.buttons_page(ui, &page),
+            Some(Screen::Mouse) => self.mouse_page(ui, &page, height),
             Some(Screen::Keyboard) => self.keyboard_page(ui, &page, height),
             Some(Screen::KeyboardApp) => self.keyboard_app_page(ui, &page),
             Some(Screen::KeyboardLangAdd) => self.keyboard_lang_add_page(ui, &page),
@@ -809,6 +816,11 @@ impl SettingsTab {
         if self.page_buttons.borrow().any() {
             let b = ui.row(&tr!(t, "shell-buttons-title"), &self.buttons_words(), true);
             self.opens(&b, Screen::PageButtons);
+            rows.push(b.upcast());
+        }
+        if self.has_mouse() {
+            let b = ui.row(&tr!(t, "shell-mouse-title"), &self.mouse_words(), true);
+            self.opens(&b, Screen::Mouse);
             rows.push(b.upcast());
         }
         let b = ui.row(

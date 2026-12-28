@@ -78,6 +78,8 @@ pub struct State {
     pub clean_every: u32,
     /// Page turn buttons (docs/04).
     pub buttons: PageButtons,
+    /// Mice and touchpads (D96).
+    pub mouse: Mouse,
     /// The window in front asked to fill the whole screen, so the bar is hidden.
     pub full_screen: bool,
     /// The app in front's own refresh mode, when it has one.
@@ -308,6 +310,7 @@ impl State {
                 .and_then(|n| u32::try_from(n).ok())
                 .unwrap_or(0),
             buttons: PageButtons::from_json(v.get("page_buttons")),
+            mouse: Mouse::from_json(v.get("mouse")),
             full_screen,
             app_mode: own
                 .and_then(|a| a.get("mode"))
@@ -320,6 +323,37 @@ impl State {
                     percent(t.get("contrast"), 50),
                 ))
             }),
+        }
+    }
+}
+
+/// Mice and touchpads connected now, as the compositor reports them (D96).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Mouse {
+    /// Their names.
+    pub devices: Vec<String>,
+    /// One of them is a touchpad.
+    pub touchpad: bool,
+}
+
+impl Mouse {
+    fn from_json(v: Option<&Value>) -> Mouse {
+        let Some(v) = v else {
+            return Mouse::default();
+        };
+        Mouse {
+            devices: v
+                .get("devices")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .take(64)
+                        .collect()
+                })
+                .unwrap_or_default(),
+            touchpad: v.get("touchpad").and_then(Value::as_bool).unwrap_or(false),
         }
     }
 }

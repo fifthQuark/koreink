@@ -57,6 +57,7 @@ use smithay::wayland::fractional_scale::{
 };
 use smithay::wayland::text_input::TextInputManagerState;
 use smithay::wayland::viewporter::ViewporterState;
+use smithay::wayland::cursor_shape::CursorShapeManagerState;
 use smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState;
 
 use inkmap::{ColorMode, Lut, Quality, Rect, Tone};
@@ -196,6 +197,7 @@ pub struct Koreink {
     _virtual_keyboard: VirtualKeyboardManagerState,
     _fractional_scale: FractionalScaleManagerState,
     _viewporter: ViewporterState,
+    _cursor_shape: CursorShapeManagerState,
     layer_shell: WlrLayerShellState,
     /// On-screen keyboard keys and the input method's keyboard grab (docs/15).
     pub(crate) typing: crate::typing::Typing,
@@ -308,6 +310,13 @@ pub struct Koreink {
     long_press: Option<(i32, Point<f64, Logical>, Duration)>,
     /// The next commit of the window in front is committed over the whole screen.
     whole_on_commit: bool,
+    /// The cursor, pointer devices and their settings (D96).
+    pub mouse: crate::mouse::Mouse,
+    /// Where the cursor was drawn last, in panel pixels.
+    cursor_rect: Option<Rect>,
+    /// libinput's mice and touchpads, so changed settings reach them (D96).
+    #[cfg(feature = "kms")]
+    pub libinput_pointers: Vec<smithay::reexports::input::Device>,
 }
 
 impl Koreink {
@@ -408,6 +417,7 @@ impl Koreink {
             _virtual_keyboard: virtual_keyboard,
             _fractional_scale: fractional_scale,
             _viewporter: viewporter,
+            _cursor_shape: CursorShapeManagerState::new::<Koreink>(dh),
             layer_shell,
             typing: Default::default(),
             window_zone: Rectangle::from_size((size.0, size.1).into()),
@@ -462,6 +472,14 @@ impl Koreink {
             blank_until: None,
             long_press: None,
             whole_on_commit: false,
+            mouse: crate::mouse::Mouse::with_settings(
+                crate::mouse::settings_path()
+                    .map(|p| crate::mouse::Settings::load(&p))
+                    .unwrap_or_default(),
+            ),
+            cursor_rect: None,
+            #[cfg(feature = "kms")]
+            libinput_pointers: Vec::new(),
         })
     }
 
@@ -608,10 +626,30 @@ impl Koreink {
             // This redraw commits the clean's picture.
             self.state_changed = true;
         }
-        let mut damage = self
+        let cursor = self.cursor_to_draw();
+        let draw_cursor = cursor.as_ref().map(|c| match c {
+            CursorDraw::Picture(shape, at) => crate::draw::Cursor::Picture(&shape.buffer, *at),
+            CursorDraw::Surface(surface, at) => crate::draw::Cursor::Surface(surface, *at),
+        });
+        let (mut damage, cursor_rect) = self
             .draw
-            .render(&self.output, &self.space, self.screen.shadow_mut())
+            .render(
+                &self.output,
+                &self.space,
+                draw_cursor,
+                self.screen.shadow_mut(),
+            )
             .unwrap_or_default();
+        // Only the cursor moved: drawn fast, and settled later (D96).
+        let pointer_only = !damage.is_empty()
+            && match (self.cursor_rect, cursor_rect) {
+                (None, None) => false,
+                (a, b) => {
+                    let area = [a, b].into_iter().flatten().reduce(rect_union);
+                    area.is_some_and(|area| damage.iter().all(|d| rect_contains(&area, d)))
+                }
+            };
+        self.cursor_rect = cursor_rect;
         if std::mem::take(&mut self.remap) {
             damage = vec![self.screen.full()];
         }
@@ -628,6 +666,7 @@ impl Koreink {
                 area: update.area,
                 two_level: update.two_level,
                 color: update.color,
+                pointer: pointer_only && !full,
             },
         );
         if full {
@@ -681,6 +720,7 @@ impl Koreink {
                 area: update.area,
                 two_level: update.two_level,
                 color: update.color,
+                pointer: false,
             },
         );
         refresh.class = RefreshClass::Full;
@@ -936,6 +976,7 @@ impl Koreink {
 
     /// A finger touched the panel at panel point `p`.
     pub fn touch_down(&mut self, slot: i32, p: (f64, f64), time: u32) {
+        self.hide_cursor();
         let now = self.now();
         if self.policy.rejects_touch(now) {
             // Palm rejection: ignored while the pen is near (docs/06).
@@ -1056,6 +1097,173 @@ impl Koreink {
             );
         }
         pointer.frame(self);
+    }
+
+    /// The cursor as it should be drawn now, if it is shown (D96).
+    fn cursor_to_draw(&mut self) -> Option<CursorDraw> {
+        if !self.mouse.shown {
+            return None;
+        }
+        let at = self.seat.get_pointer()?.current_location();
+        let scale = self.output.current_scale().fractional_scale();
+        let icon = match self.mouse.image.clone() {
+            Some(CursorImageStatus::Hidden) => return None,
+            Some(CursorImageStatus::Surface(surface)) if surface.is_alive() => {
+                let hot = with_states(&surface, |states| {
+                    states
+                        .data_map
+                        .get::<smithay::input::pointer::CursorImageSurfaceData>()
+                        .and_then(|d| d.lock().ok().map(|d| d.hotspot))
+                        .unwrap_or_default()
+                });
+                let top_left = (at - hot.to_f64()).to_physical(scale).to_i32_round();
+                return Some(CursorDraw::Surface(surface, top_left));
+            }
+            Some(CursorImageStatus::Named(icon)) => icon,
+            _ => smithay::input::pointer::CursorIcon::Default,
+        };
+        // Pictures are chosen for the normal size and drawn at the output's scale, so the cursor
+        // grows with Settings > Size of everything.
+        let shape = self.mouse.shape(icon, crate::mouse::cursor_size())?;
+        let hot: Point<f64, Logical> = (f64::from(shape.hot.0), f64::from(shape.hot.1)).into();
+        let top_left = (at - hot).to_physical(scale);
+        Some(CursorDraw::Picture(shape, top_left))
+    }
+
+    /// Hide the cursor: a finger or the pen took over.
+    pub fn hide_cursor(&mut self) {
+        if self.mouse.hide() {
+            self.pending = true;
+        }
+    }
+
+    /// A mouse or touchpad was used: show the cursor.
+    pub fn pointer_used(&mut self) {
+        if self.mouse.show() {
+            self.pending = true;
+        }
+    }
+
+    /// A mouse or touchpad moved the pointer by `delta` in layout pixels. The pointer stays on
+    /// the screen; pushed on past the top or bottom edge, it does what that edge's swipe does.
+    pub fn pointer_moved_by(&mut self, delta: Point<f64, Logical>, time: u32) {
+        self.pointer_used();
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        let (w, h) = self.logical_size();
+        let mut to = pointer.current_location() + delta;
+        to.x = to.x.clamp(0.0, w - 1.0);
+        to.y = to.y.clamp(0.0, h - 1.0);
+        let edge = if to.y <= 0.0 {
+            Some(crate::mouse::Edge::Top)
+        } else if to.y >= h - 1.0 {
+            Some(crate::mouse::Edge::Bottom)
+        } else {
+            None
+        };
+        let needed = crate::mouse::PUSH_MM * PX_PER_MM / self.size.scale();
+        let now = self.now();
+        let pushed = self.mouse.push(now, edge, delta.y, needed);
+        self.pointer_moved_to(to, time);
+        if let Some(edge) = pushed {
+            let gesture = match edge {
+                crate::mouse::Edge::Top => crate::gesture::Gesture::EdgeTop,
+                crate::mouse::Edge::Bottom => crate::gesture::Gesture::EdgeBottom,
+            };
+            let action = self.matcher.actions().get(gesture).clone();
+            self.gesture_action(action);
+        }
+    }
+
+    /// The pointer is now at `location`, in layout pixels.
+    pub fn pointer_moved_to(&mut self, location: Point<f64, Logical>, time: u32) {
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        let under = self.surface_under(location);
+        pointer.motion(
+            self,
+            under,
+            &smithay::input::pointer::MotionEvent {
+                location,
+                serial: SERIAL_COUNTER.next_serial(),
+                time,
+            },
+        );
+        pointer.frame(self);
+        if self.mouse.shown {
+            self.pending = true;
+        }
+    }
+
+    /// A mouse button (a Linux button code) was pressed or released.
+    pub fn pointer_button(&mut self, button: u32, pressed: bool, time: u32) {
+        self.pointer_used();
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        let serial = SERIAL_COUNTER.next_serial();
+        if pressed {
+            let location = pointer.current_location();
+            self.note_panel_press(location);
+            let window = self.space.element_under(location).map(|(w, _)| w.clone());
+            if window.is_some() {
+                self.focus(window);
+            }
+        }
+        pointer.button(
+            self,
+            &smithay::input::pointer::ButtonEvent {
+                button,
+                state: if pressed {
+                    smithay::backend::input::ButtonState::Pressed
+                } else {
+                    smithay::backend::input::ButtonState::Released
+                },
+                serial,
+                time,
+            },
+        );
+        pointer.frame(self);
+    }
+
+    /// A wheel or two fingers on a touchpad scrolled.
+    pub fn pointer_axis(&mut self, frame: smithay::input::pointer::AxisFrame) {
+        self.pointer_used();
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        pointer.axis(self, frame);
+        pointer.frame(self);
+    }
+
+    /// Read `mouse.toml` again and apply it to the mice and touchpads connected now.
+    pub fn reload_mouse(&mut self) {
+        self.mouse.settings = crate::mouse::settings_path()
+            .map(|p| crate::mouse::Settings::load(&p))
+            .unwrap_or_default();
+        #[cfg(feature = "kms")]
+        for device in &mut self.libinput_pointers {
+            crate::kms::configure_pointer(device, self.mouse.settings);
+        }
+        self.state_changed = true;
+    }
+
+    /// A pointer device was connected. `touchpad` when it is one.
+    pub fn pointer_device_added(&mut self, name: String, touchpad: bool) {
+        self.mouse.device_added(name, touchpad);
+        self.state_changed = true;
+    }
+
+    /// An input device went away; the cursor goes too when it was the last pointer device.
+    pub fn pointer_device_removed(&mut self, name: &str) {
+        if self.mouse.device_removed(name) {
+            self.state_changed = true;
+            if self.mouse.devices.is_empty() {
+                self.hide_cursor();
+            }
+        }
     }
 
     /// While a panel is open (a layer surface that takes the keyboard on demand, such as quick
@@ -1207,6 +1415,7 @@ impl Koreink {
         let now = self.now();
         let (t, handle) = self.pen_handles(tablet, tool);
         if near {
+            self.hide_cursor();
             self.policy.input(now, Input::PenIn);
             if self.touches.values().any(|to_app| *to_app)
                 && let Some(touch) = self.seat.get_touch()
@@ -1563,6 +1772,18 @@ impl Koreink {
                 "follow": chosen.follow,
                 "chosen": chosen_json,
                 "learning": self.learning.is_some(),
+            }),
+        );
+        m.insert(
+            "mouse".into(),
+            json!({
+                "devices": self.mouse.devices,
+                "touchpad": !self.mouse.touchpads.is_empty(),
+                "speed": self.mouse.settings.speed.word(),
+                "left_handed": self.mouse.settings.left_handed,
+                "natural": self.mouse.settings.natural,
+                "tap": self.mouse.settings.tap,
+                "shown": self.mouse.shown,
             }),
         );
         m.insert("rotation".into(), json!(self.rotation.degrees()));
@@ -1924,7 +2145,12 @@ impl SeatHandler for Koreink {
         }
     }
 
-    fn cursor_image(&mut self, _: &Seat<Self>, _: CursorImageStatus) {}
+    fn cursor_image(&mut self, _: &Seat<Self>, image: CursorImageStatus) {
+        self.mouse.image = Some(image);
+        if self.mouse.shown {
+            self.pending = true;
+        }
+    }
 }
 
 impl SelectionHandler for Koreink {
@@ -1979,6 +2205,7 @@ smithay::reexports::wayland_server::delegate_dispatch!(Koreink: [
     smithay::reexports::wayland_protocols_misc::zwp_virtual_keyboard_v1::server::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1: ()
 ] => VirtualKeyboardManagerState);
 delegate_layer_shell!(Koreink);
+smithay::delegate_cursor_shape!(Koreink);
 smithay::delegate_fractional_scale!(Koreink);
 smithay::delegate_viewporter!(Koreink);
 
@@ -2075,6 +2302,30 @@ impl WlrLayerShellHandler for Koreink {
 }
 
 impl TabletSeatHandler for Koreink {}
+
+/// The cursor to draw, owned so drawing can borrow the renderer.
+#[derive(Debug)]
+enum CursorDraw {
+    Picture(crate::mouse::Shape, Point<f64, smithay::utils::Physical>),
+    Surface(WlSurface, Point<i32, smithay::utils::Physical>),
+}
+
+/// The smallest rectangle holding both.
+fn rect_union(a: Rect, b: Rect) -> Rect {
+    let x = a.x.min(b.x);
+    let y = a.y.min(b.y);
+    let x1 = (a.x + a.w).max(b.x + b.w);
+    let y1 = (a.y + a.h).max(b.y + b.h);
+    Rect::new(x, y, x1 - x, y1 - y)
+}
+
+/// True when `inner` lies inside `outer`.
+fn rect_contains(outer: &Rect, inner: &Rect) -> bool {
+    inner.x >= outer.x
+        && inner.y >= outer.y
+        && inner.x + inner.w <= outer.x + outer.w
+        && inner.y + inner.h <= outer.y + outer.h
+}
 
 /// True when the app asked for its window to fill the whole screen.
 fn is_fullscreen(toplevel: &ToplevelSurface) -> bool {

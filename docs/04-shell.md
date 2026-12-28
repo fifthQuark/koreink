@@ -85,6 +85,23 @@ the swipe from the top.
 
 Keyboard: Super (home), Super+Tab (recents), Super+R (refresh), Super+Q (close).
 
+## Mouse and touchpad
+
+A mouse or touchpad works in every app, as on a desktop: apps get the pointer, buttons and wheel through `wl_pointer`.
+Kore Ink adds what an e-ink screen needs (D96):
+
+- **The cursor shows only while a mouse or touchpad is used.** It appears when one moves or clicks, and goes when a finger
+  or the pen touches the screen. It is drawn by the compositor, above everything, from the system's cursor theme, without
+  animation, about 4 mm tall, and larger with Size of everything.
+- **Moving the cursor costs little.** When only the cursor changed, the change is refreshed `fast` and what it passed
+  over is redrawn in full quality once the mouse rests.
+- **Edges.** Pushing the pointer on past the top edge (about 10 mm more, within a second) does what `edge-top` does, and past
+  the bottom edge what `edge-bottom` does. Clicking the bar opens quick settings, as a tap does.
+- **In Kore Ink's own pages** the wheel turns the page, one page per notch, and never scrolls. A right click does what
+  press and hold does. Nothing changes when the cursor passes over a control: a hover highlight would cost a refresh.
+- **Settings > Mouse and Touchpad**, shown while one is connected: pointer speed, main button, natural scrolling, and tap to
+  click for a touchpad (`~/.config/koreink/mouse.toml`).
+
 ## Page turn buttons
 
 Built-in buttons, Bluetooth page turners and volume keys are all key presses to Linux. The compositor turns them into two standard keys, so **apps need nothing special**:

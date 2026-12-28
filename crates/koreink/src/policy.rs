@@ -115,6 +115,8 @@ pub struct Change {
     pub two_level: bool,
     /// Some changed pixel is colored.
     pub color: bool,
+    /// Only the cursor moved (D96).
+    pub pointer: bool,
 }
 
 /// How a draw's changes are to be refreshed.
@@ -386,7 +388,7 @@ impl Policy {
         }
         let pen = self.pen_active(now);
         let typing = self.typing(now);
-        if !self.cfg.driver && c.area >= self.cfg.motion_area && !pen && !typing {
+        if !self.cfg.driver && c.area >= self.cfg.motion_area && !pen && !typing && !c.pointer {
             self.large.push_back(now);
             while self
                 .large
@@ -409,7 +411,7 @@ impl Policy {
             Some(Why::Pen)
         } else if typing {
             Some(Why::Typing)
-        } else if self.motion && !self.cfg.driver {
+        } else if (self.motion || c.pointer) && !self.cfg.driver {
             Some(Why::Motion)
         } else {
             break_why
@@ -431,7 +433,9 @@ impl Policy {
         if self.mode == Mode::Fastest {
             return RefreshClass::Fast;
         }
-        if (pen || self.motion) && !crisp {
+        // The cursor moving on its own is drawn fast, and what it passed over settles later
+        // (D96).
+        if (pen || self.motion || c.pointer) && !crisp {
             self.fast_pending = true;
             return RefreshClass::Fast;
         }
@@ -527,6 +531,7 @@ mod tests {
             area: 0.002,
             two_level: true,
             color: false,
+            pointer: false,
         }
     }
 
@@ -535,6 +540,7 @@ mod tests {
             area: 0.6,
             two_level: false,
             color: false,
+            pointer: false,
         }
     }
 
@@ -647,6 +653,7 @@ mod tests {
             area: 0.9,
             two_level: false,
             color: false,
+            pointer: false,
         };
         let mut log = Vec::new();
         for i in 0..6u64 {
@@ -681,6 +688,7 @@ mod tests {
             area: 0.5,
             two_level: false,
             color: false,
+            pointer: false,
         };
         for i in 0..4u64 {
             p.classify(ms(1000 + i * 1000), big);
@@ -704,6 +712,7 @@ mod tests {
             area: 0.2,
             two_level: false,
             color: true,
+            pointer: false,
         };
         let log: Vec<_> = (0..50u64)
             .map(|i| (1000 + i * 40, Ev::Draw(frame)))
@@ -732,6 +741,7 @@ mod tests {
             area: 0.001,
             two_level: false,
             color: false,
+            pointer: false,
         };
         p.classify(ms(990), stroke);
         p.input(ms(1000), Input::PenIn);
@@ -765,5 +775,27 @@ mod tests {
         }
         assert_eq!(p.settle_due(ms(5000)), None);
         assert!(p.natural_break(ms(6000), Break::Wake));
+    }
+
+    #[test]
+    fn a_moving_cursor_is_fast_and_settles_without_starting_motion() {
+        let mut p = Policy::new(Config::default());
+        let cursor = Change {
+            area: 0.001,
+            two_level: false,
+            color: false,
+            pointer: true,
+        };
+        let r = p.classify(ms(0), cursor);
+        assert_eq!(r.class, RefreshClass::Fast);
+        assert_eq!(r.why, Some(Why::Motion));
+        assert!(p.fast_pending());
+        assert!(!p.in_motion(), "the rest of the screen keeps full quality");
+        assert_eq!(p.quality(ms(10)), Quality::Full);
+        assert!(p.settle_due(ms(10)).is_some());
+        // Crisp mode never draws fast.
+        let mut crisp = Policy::new(Config::default());
+        crisp.set_mode(Mode::Quality);
+        assert_eq!(crisp.classify(ms(0), cursor).class, RefreshClass::Text);
     }
 }

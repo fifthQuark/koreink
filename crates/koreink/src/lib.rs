@@ -16,6 +16,7 @@ pub mod ipc;
 pub mod keep;
 #[cfg(feature = "kms")]
 pub mod kms;
+pub mod mouse;
 #[cfg(feature = "nested")]
 pub mod nested;
 pub mod policy;

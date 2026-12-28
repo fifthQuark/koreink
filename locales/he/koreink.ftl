@@ -21,7 +21,10 @@ ctl-help =
       cover open|closed                 הדמיה של פתיחת הכיסוי או סגירתו
       key DEVICE CODE                   הדמיה של לחיצה על מקש בהתקן קלט
       touch down|move X Y, touch up     אצבע מדומה, בפיקסלים של המסך, לבדיקות
+      mouse move X Y, mouse move-by DX DY, mouse press|release [left|right|middle], mouse scroll N
+                                        עכבר מדומה, לבדיקות
       reload-buttons                    קריאה מחדש של קובצי לחצני הדפדוף
+      reload-mouse                      קריאה מחדש של הגדרות העכבר ומשטח המגע
       set-sleep-after MINUTES           שינה אחרי זמן כזה בלי מגע; 0 אף פעם
       rotate [0|90|180|270]             סיבוב התמונה עם כיוון השעון, או ברבע סיבוב נוסף
       shot FILE [--source|--simulated]  שמירת המסך כתמונת PNG
@@ -875,6 +878,18 @@ shell-buttons-setup-title = הגדרת לחצנים
 shell-buttons-step = שלב { $step } מתוך 2
 shell-buttons-cancel = ביטול
 shell-buttons-finished = סיום
+shell-mouse-title = עכבר ומשטח מגע
+shell-mouse-speed = מהירות הסמן
+shell-mouse-slow = איטית
+shell-mouse-normal = רגילה
+shell-mouse-fast = מהירה
+shell-mouse-main-button = הכפתור הראשי
+shell-mouse-left = שמאלי
+shell-mouse-right = ימני
+shell-mouse-natural = גלילה טבעית
+shell-mouse-tap = הקשה ללחיצה
+shell-mouse-edges = דחיפת הסמן אל מעבר לקצה העליון או התחתון עושה את מה שעושה החלקה מאותו קצה.
+shell-mouse-wheel = בדפים של Kore Ink הגלגלת מדפדפת, ולחיצה ימנית עושה את מה שעושה לחיצה ארוכה.
 shell-keyboard-title = מקלדת
 shell-keyboard-on-screen = מקלדת על המסך
 shell-keyboard-app = אפליקציית מקלדת

@@ -27,7 +27,10 @@ ctl-help =
       cover open|closed                 Pretend the cover opened or closed
       key DEVICE CODE                   Pretend a key was pressed on an input device
       touch down|move X Y, touch up     Pretend a finger, in panel pixels, for tests
+      mouse move X Y, mouse move-by DX DY, mouse press|release [left|right|middle], mouse scroll N
+                                        Pretend a mouse, for tests
       reload-buttons                    Read the page buttons' files again
+      reload-mouse                      Read the mouse and touchpad settings again
       set-sleep-after MINUTES           Sleep after this long without a touch; 0 never
       rotate [0|90|180|270]             Turn the picture clockwise, or a further quarter turn
       shot FILE [--source|--simulated]  Save the screen as a PNG picture
@@ -1844,6 +1847,31 @@ shell-buttons-step = Step { $step } of 2
 shell-buttons-cancel = Cancel
 # Set Up Buttons: leave once finished.
 shell-buttons-finished = Done
+
+# Settings row and page title, shown while a mouse or touchpad is connected.
+shell-mouse-title = Mouse and Touchpad
+# Mouse and Touchpad: the heading over the speed choices.
+shell-mouse-speed = Pointer Speed
+# Mouse and Touchpad: a pointer speed.
+shell-mouse-slow = Slow
+# Mouse and Touchpad: a pointer speed.
+shell-mouse-normal = Normal
+# Mouse and Touchpad: a pointer speed.
+shell-mouse-fast = Fast
+# Mouse and Touchpad: the heading over which button is the main one.
+shell-mouse-main-button = Main Button
+# Mouse and Touchpad: the left button is the main one.
+shell-mouse-left = Left
+# Mouse and Touchpad: the right button is the main one.
+shell-mouse-right = Right
+# Mouse and Touchpad switch: content moves the way the fingers or the wheel move.
+shell-mouse-natural = Natural Scrolling
+# Mouse and Touchpad switch, shown with a touchpad: a tap is a click.
+shell-mouse-tap = Tap to Click
+# Mouse and Touchpad: how a mouse reaches what edge swipes do.
+shell-mouse-edges = Push the pointer on past the top or bottom edge to do what a swipe from that edge does.
+# Mouse and Touchpad: what the wheel does in Kore Ink's own pages.
+shell-mouse-wheel = In Kore Ink's pages the wheel turns the page, and a right click does what press and hold does.
 # Settings row and page title.
 shell-keyboard-title = Keyboard
 # Keyboard page heading.
