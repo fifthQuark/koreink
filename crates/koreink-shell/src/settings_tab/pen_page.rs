@@ -188,10 +188,7 @@ impl PenTest {
         };
         let percent = (v.pressure * 100.0).round().clamp(0.0, 100.0) as u32;
         let degrees = v.tilt.round().clamp(0.0, 90.0) as u32;
-        set(
-            &s.pressure.1,
-            tr!(text, "shell-percent", value = percent),
-        );
+        set(&s.pressure.1, tr!(text, "shell-percent", value = percent));
         set(&s.tilt.1, tr!(text, "shell-pen-degrees", value = degrees));
         set(
             &s.tool,
