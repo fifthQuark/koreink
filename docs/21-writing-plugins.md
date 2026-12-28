@@ -4,9 +4,11 @@ This is the guide for people who write plugins. `docs/13` is the design of the p
 this page says exactly what to write, with the messages as Kore Ink sends and reads them today. Where the two
 differ, the code in `crates/koreink-plugin` is right, and this page is fixed to match it.
 
-A working example is in `examples/plugins/tide-tables`: a source with one folder of two articles, in about 80 lines
-of Python. A test (`crates/koreink-plugin/tests/example.rs`) runs it through the same code the shell uses, with and
-without the sandbox, so it stays true.
+A working source example is in `examples/plugins/tide-tables`: one folder of two articles, in about 80 lines
+of Python. A working reader example is in `examples/plugins/anki`: it saves cards from a selection or lookup, marks the
+text, and exports them for Anki. Tests (`crates/koreink-plugin/tests/example.rs` and
+`crates/koreink-plugin/tests/anki.rs`) run both through the same code the host uses, with and without the sandbox, so
+they stay true.
 
 ## There is no binary interface
 
