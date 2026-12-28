@@ -1,13 +1,16 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Builds the koreink.org web site from built packages (D90): the Alpine and Debian repositories,
-# an update file for each, the signed list of updates that Settings > About reads, the install
-# script and the install page. Runs as root in debian:forky:
+# Builds the koreink.org web site from built packages (D90): the pages, install script and other
+# files of the koreink-website repository, with the Alpine and Debian repositories, an update file
+# for each, and the signed list of updates that Settings > About reads. Runs as root in
+# debian:forky:
 #
-#   scripts/release/site.sh SITEDIR APKDIR DEBDIR
+#   scripts/release/site.sh SITEDIR APKDIR DEBDIR WEBSITEDIR
 #
 # APKDIR holds scripts/release/apk.sh's output (ARCH/ folders with signed APKINDEX files), DEBDIR
 # the .deb files from scripts/release/deb.sh. Either may be "-" to leave that distribution out.
+# WEBSITEDIR is a checkout of koreink-website: everything in it but .git, .github and README.md
+# goes to the site, and in install.sh and the .html files the @NAME@ words below are filled in.
 #
 # Keys, as the release workflow's secrets give them:
 #   ALPINE_KEY, ALPINE_KEY_NAME  the RSA key that signed the Alpine packages; it also signs the
@@ -17,10 +20,13 @@
 # SITE_URL (default https://koreink.org), ALPINE_RELEASE (v3.24) and DEB_SUITE (forky) can be
 # changed for a test copy of the site. POSIX sh.
 set -eu
-usage="usage: scripts/release/site.sh SITEDIR APKDIR|- DEBDIR|-" # text-check: not for people (developer script)
+usage="usage: scripts/release/site.sh SITEDIR APKDIR|- DEBDIR|- WEBSITEDIR" # text-check: not for people (developer script)
 site=${1:?$usage}
 apkdir=${2:?$usage}
 debdir=${3:?$usage}
+website=${4:?$usage}
+[ -f "$website/install.sh" ] || { echo "$website: not a koreink-website checkout" >&2; exit 2; } # text-check: not for people (developer script)
+website=$(cd "$website" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 url=${SITE_URL:-https://koreink.org}
 url=${url%/}
@@ -41,8 +47,11 @@ pub=$secret/$name.pub
 openssl rsa -in "$key" -pubout -out "$pub" 2>/dev/null
 
 rm -rf "$site"
-mkdir -p "$site/updates"
+mkdir -p "$site"
 site=$(cd "$site" && pwd)
+# The website's own files first; what follows is added beside them.
+tar -C "$website" --exclude=./.git --exclude=./.github --exclude=./README.md -cf - . | tar -C "$site" -xf -
+mkdir -p "$site/updates"
 cp "$pub" "$site/$name.pub"
 sha() { sha256sum "$1" | cut -d ' ' -f 1; }
 
@@ -145,17 +154,17 @@ for z in "$site"/updates/*.zip; do
 done
 openssl dgst -sha256 -sign "$key" -out "$index.sig" "$index"
 
-# The install script and page, with the keys' checksums written in.
-for f in install.sh index.html; do
-    sed -e "s|@SITE_URL@|$url|g" \
+# The install script and the pages, with the keys' checksums written in.
+for f in "$site/install.sh" "$site"/*.html; do
+    [ -f "$f" ] || continue
+    sed -i -e "s|@SITE_URL@|$url|g" \
         -e "s|@ALPINE_RELEASE@|$alpine_release|g" \
         -e "s|@APK_KEY_NAME@|$name.pub|g" \
         -e "s|@APK_KEY_SHA256@|$apk_key_sha|g" \
         -e "s|@DEB_SUITE@|$suite|g" \
         -e "s|@DEB_KEY_SHA256@|$deb_key_sha|g" \
-        "$root/site/$f" > "$site/$f"
+        "$f"
 done
-cp "$root/site/style.css" "$site/"
 # GitHub Pages: the custom domain, and no Jekyll.
 host=${url#*://}
 host=${host%%/*}

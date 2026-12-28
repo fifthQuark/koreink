@@ -63,7 +63,7 @@ runs the scripts in `scripts/release/` (D90):
 |---|---|---|
 | `apk.sh OUT REPO...` | `ci/Containerfile.alpine` | Builds and signs the Alpine packages of each repository (Kore Ink and Kore Ink Reader) with abuild, into `OUT/ARCH/` with a signed `APKINDEX.tar.gz` |
 | `deb.sh OUT REPO...` | `ci/Containerfile.debian` | Builds the Debian packages of each repository into `OUT/` |
-| `site.sh SITE APKDIR DEBDIR` | `debian:forky` | Builds the site: both repositories, two update files for each distribution and processor (Kore Ink's, and Kore Ink Reader's as its own entry), `updates/index.toml` and its signature, `install.sh` and the install page from `site/` |
+| `site.sh SITE APKDIR DEBDIR WEBSITE` | `debian:forky` | Builds the site: the pages and `install.sh` of a koreink-website checkout (`WEBSITE`), with both repositories, two update files for each distribution and processor (Kore Ink's, and Kore Ink Reader's as its own entry), and `updates/index.toml` with its signature |
 
 The workflow needs these repository secrets:
 
@@ -74,11 +74,14 @@ The workflow needs these repository secrets:
 | `DEB_GPG_KEY` | An armoured GPG private key (`gpg --armor --export-secret-keys`) that signs the apt repository |
 | `DEB_GPG_PASSPHRASE` | Its passphrase, or empty |
 | `READER_TOKEN` | Only while Kore Ink Reader's repository is private: a token that can read it |
+| `WEBSITE_TOKEN` | A token that can read koreink-website and push to it (Contents: read and write), for its `pages` branch |
 
 Also commit the public half of `ALPINE_KEY` to `data/update-keys/` (its README says how), so that Debian devices
-trust the site's updates too. The site is always kept as the run's `site` artifact; it is published with
-GitHub Pages only when **publish** is ticked, which needs this repository to be public and Settings > Pages >
-Source set to GitHub Actions, with `koreink.org` as the custom domain. Raise the release (`pkgrel` and
+trust the site's updates too. The site is always kept as the run's `site` artifact. When **publish** is ticked,
+the workflow replaces koreink-website's `pages` branch with it, as one commit, so old releases' packages do not stay
+in that repository's history. To serve it, make koreink-website public and set its Settings > Pages to deploy from
+the `pages` branch, with `koreink.org` as the custom domain. Make the source repositories public before the first published release
+too: Kore Ink Reader is AGPL-3.0, so its source has to be offered with its packages. Raise the release (`pkgrel` and
 `debian/changelog`) before each run, as for an update file.
 
 To try the scripts without the real keys, make throwaway ones and give them the same names:
@@ -89,4 +92,5 @@ export ALPINE_KEY="$(cat test.rsa)" ALPINE_KEY_NAME=koreink-test.rsa
 ```
 
 and `SITE_URL=http://192.168.1.5:8000` for a copy of the site served on your own network
-(`KOREINK_UPDATE_INDEX=http://192.168.1.5:8000/updates/index.toml` points Settings at it).
+(`KOREINK_UPDATE_INDEX=http://192.168.1.5:8000/updates/index.toml` points Settings at it), with a koreink-website
+checkout as the last argument of `site.sh`.
