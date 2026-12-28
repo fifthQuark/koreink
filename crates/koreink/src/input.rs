@@ -197,15 +197,24 @@ pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
             pointer.axis(state, frame);
             pointer.frame(state);
         }
-        // Devices with keys, so Settings can offer Page Turn Buttons for a remote (docs/04).
+        // Devices with keys, so Settings can offer Page Turn Buttons for a remote (docs/04), and
+        // pens, so it can offer Pen (docs/06).
         InputEvent::DeviceAdded { device } => {
             if device.has_capability(DeviceCapability::Keyboard) && state.key_devices.len() < 64 {
                 state.key_devices.insert(device.name());
                 state.state_changed = true;
             }
+            if device.has_capability(DeviceCapability::TabletTool) {
+                state.pen_device_added(&tablet_of(&device), built_in(&device));
+            }
         }
-        InputEvent::DeviceRemoved { device } if state.key_devices.remove(&device.name()) => {
-            state.state_changed = true;
+        InputEvent::DeviceRemoved { device } => {
+            if state.key_devices.remove(&device.name()) {
+                state.state_changed = true;
+            }
+            if device.has_capability(DeviceCapability::TabletTool) {
+                state.pen_device_removed(&tablet_of(&device));
+            }
         }
         _ => {}
     }
@@ -218,6 +227,19 @@ pub fn tablet_of<D: Device>(device: &D) -> TabletDescriptor {
     let mut t = TabletDescriptor::from(device);
     t.usb_id = t.usb_id.map(|(product, vendor)| (vendor, product));
     t
+}
+
+/// True when the kernel marks the device as built into the screen (`INPUT_PROP_DIRECT`), read
+/// from its sysfs `properties`. A pen tablet on a desk is not (docs/06).
+fn built_in<D: Device>(device: &D) -> bool {
+    let Some(path) = device.syspath() else {
+        return false;
+    };
+    ["device/properties", "properties"]
+        .iter()
+        .filter_map(|f| std::fs::read(path.join(f)).ok())
+        .find(|b| b.len() <= 256)
+        .is_some_and(|b| crate::pen::direct_from_properties(&String::from_utf8_lossy(&b)))
 }
 
 /// Pressure, tilt and distance of a pen event, where they changed.

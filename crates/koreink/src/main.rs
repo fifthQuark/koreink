@@ -281,6 +281,7 @@ fn run(text: &Text) -> Result<(), String> {
         );
     }
     compositor.state.buttons = buttons;
+    compositor.state.pens.settings = tables::pen_settings();
     if let Some(path) = koreink::gesture::settings_path() {
         let (table, problems) = koreink::gesture::load(&path);
         for p in problems {
