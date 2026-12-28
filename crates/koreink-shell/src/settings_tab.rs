@@ -19,6 +19,7 @@ mod dict_page;
 mod fonts_page;
 mod home_page;
 mod keyboard_page;
+mod pen_page;
 mod plugins_page;
 mod size_page;
 mod sleep_page;
@@ -162,6 +163,10 @@ enum Screen {
     KeyboardTry,
     /// Page turn buttons.
     PageButtons,
+    /// Pen: test and choices (docs/06).
+    Pen,
+    /// Pen > Side Button.
+    PenSideButton,
     /// Set up page turn buttons by pressing them.
     ButtonSetup,
     /// Choosing the language the download list shows dictionaries for.
@@ -283,6 +288,12 @@ pub struct SettingsTab {
     page_buttons: RefCell<crate::control::PageButtons>,
     /// Where Set Up by Pressing is.
     setup: RefCell<buttons_page::Setup>,
+    /// Pens, as the compositor reports them.
+    pen: RefCell<crate::control::PenState>,
+    /// The Pen page's test area.
+    pen_test: Rc<pen_page::PenTest>,
+    /// The calibration page, while it is open.
+    pen_calibration: RefCell<Option<Rc<pen_page::Calibration>>>,
     /// Starts the keyboard app; the shell gives it.
     keyboard_runner: RefCell<Option<Rc<crate::keyboards::Runner>>>,
     /// Page Turn Buttons shows Remote rather than This Device.
@@ -339,6 +350,9 @@ impl SettingsTab {
             dict_filter: RefCell::new(None),
             page_buttons: RefCell::new(crate::control::PageButtons::default()),
             setup: RefCell::new(buttons_page::Setup::default()),
+            pen: RefCell::new(crate::control::PenState::default()),
+            pen_test: Rc::new(pen_page::PenTest::default()),
+            pen_calibration: RefCell::new(None),
             buttons_remote: Cell::new(false),
             keyboard_runner: RefCell::new(None),
             buttons_turn: Cell::new(0),
@@ -519,6 +533,8 @@ impl SettingsTab {
             Some(Screen::DictFirst { lang }) => self.dict_first_page(ui, &page, &lang),
             Some(Screen::DictAdd { page: n }) => self.dict_add_page(ui, &page, n, width, height),
             Some(Screen::PageButtons) => self.buttons_page(ui, &page),
+            Some(Screen::Pen) => self.pen_page(ui, &page),
+            Some(Screen::PenSideButton) => self.pen_side_button_page(ui, &page),
             Some(Screen::Keyboard) => self.keyboard_page(ui, &page, height),
             Some(Screen::KeyboardApp) => self.keyboard_app_page(ui, &page),
             Some(Screen::KeyboardLangAdd) => self.keyboard_lang_add_page(ui, &page),
@@ -825,6 +841,9 @@ impl SettingsTab {
         );
         self.opens(&b, Screen::Keyboard);
         rows.push(b.upcast());
+        if let Some(b) = self.pen_row(ui) {
+            rows.push(b.upcast());
+        }
         if self.page_buttons.borrow().any() {
             let b = ui.row(&tr!(t, "shell-buttons-title"), &self.buttons_words(), true);
             self.opens(&b, Screen::PageButtons);

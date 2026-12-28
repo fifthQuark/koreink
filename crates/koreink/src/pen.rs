@@ -16,6 +16,9 @@ pub const TRIAL: Duration = Duration::from_secs(15);
 /// Most pen devices remembered at once.
 const MAX_DEVICES: usize = 16;
 
+/// A point in panel pixels.
+pub type Point = (f64, f64);
+
 /// A position map: `x' = m0·x + m1·y + m2`, `y' = m3·x + m4·y + m5`, in panel pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Map(pub [f64; 6]);
@@ -48,7 +51,7 @@ impl Map {
 
     /// The least-squares affine map taking each `from` point to its `to` point, or `None` when
     /// the points do not fix one (fewer than three, or all in a line).
-    pub fn fit(pairs: &[((f64, f64), (f64, f64))]) -> Option<Map> {
+    pub fn fit(pairs: &[(Point, Point)]) -> Option<Map> {
         if pairs.len() < 3 {
             return None;
         }
@@ -178,7 +181,7 @@ impl Pressure {
         match self {
             Pressure::Soft => p.powf(0.6),
             Pressure::Normal => p,
-            Pressure::Firm => p.powf(1.7),
+            Pressure::Firm => p.powf(1.6),
         }
     }
 

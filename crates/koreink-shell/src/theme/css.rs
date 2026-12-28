@@ -37,7 +37,8 @@
 //! | `ki-message` | Message box |
 //! | `ki-button.main` | The page's one main action |
 //! | `ki-progress`, `ki-progress > .done` | How far through first start |
-//! | `ki-stats-numbers`, `ki-stat`, `ki-stat-number` | Reading stats' three numbers in one panel |
+//! | `ki-stats-numbers`, `ki-stat`, `ki-stat-number` | Numbers side by side in one panel: Reading stats, and the Pen page's values |
+//! | `ki-pen-area` | The Pen page's area to draw in |
 //! | `ki-chart`, `ki-chart-bars`, `ki-chart-column.selected`, `ki-chart-bar`, `ki-chart-label.selected` | A bar chart: one color, the chosen bar darkest and its label bold |
 
 use std::fmt::Write as _;
@@ -177,7 +178,7 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
 .ki-progress {{ border: {border}px solid {line}; border-radius: {gap}px; min-height: {gap}px; }}
 .ki-progress > .done {{ background-color: {fg}; }}
 .ki-stat {{ padding: {gap}px; }}
-.ki-group.ki-stats-numbers, .ki-group.ki-chart {{ margin-bottom: 0; }}
+.ki-group.ki-stats-numbers, .ki-group.ki-chart, .ki-group.ki-pen-area {{ margin-bottom: 0; }}
 .ki-stat + .ki-stat {{ border-left: {divider}; }}
 .ki-stat-number {{ font-size: {title}px; font-weight: 700; }}
 .ki-chart {{ padding: {row_padding}px; }}

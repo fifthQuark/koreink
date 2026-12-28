@@ -56,7 +56,7 @@ The riskiest original part, and it needs no compositor.
 - [x] Policy state machine with recorded-event tests: typing, scrolling, page turns, video
 - [x] `adapters/none`, plus timeout and adapter-crash tests
 - [x] Pen events and palm rejection, with the simulator checks in `docs/06`
-- [ ] **v2** Pen calibration and pressure curve
+- [x] **v2** Pen calibration and pressure curve (D94)
 - [x] Check: scrolling switches to two-level, then settles to full quality
 - [x] Check: touch and mapped pixels line up in all four rotations
 

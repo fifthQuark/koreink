@@ -371,6 +371,7 @@ impl Shell {
                 self.screen.update(&s);
                 self.recents.update(&s);
                 self.home.settings().set_page_buttons(&s.buttons);
+                self.home.settings().set_pen(&s.pen);
                 self.keyboard
                     .set_devices(&s.buttons.devices, &s.buttons.built_in);
                 let changed = *self.state.borrow() != s;
