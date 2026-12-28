@@ -648,9 +648,9 @@ mod tests {
         let body = format!(
             r#"{{"koreink-plugins": 1, "name": {{"en": "Home", "he": "בית"}},
               "plugins": [
-                {{"id": "org.example.tide", "name": "Tide Tables", "version": "1.0",
-                  "description": {{"en": "Tides", "he": "גאות"}},
-                  "file": "tide-tables-1.0.tar.xz", "size": 1200, "sha256": "{sha}"}},
+                {{"id": "org.example.sample-articles", "name": "Sample Articles", "version": "1.0",
+                  "description": {{"en": "Articles", "he": "מאמרים"}},
+                  "file": "sample-articles-1.0.tar.xz", "size": 1200, "sha256": "{sha}"}},
                 {{"id": "org.example.nohash", "name": "No Hash", "file": "a.tar", "size": 5}},
                 {{"id": "org.example.plain", "name": "Plain", "file": "http://far.example.org/p.tar",
                   "size": 5, "sha256": "{sha}"}}
@@ -660,12 +660,12 @@ mod tests {
         assert_eq!(i.name.as_ref().unwrap().get(&["he"]), "בית");
         assert_eq!(i.plugins.len(), 1);
         let p = &i.plugins[0];
-        assert_eq!(p.id, "org.example.tide");
+        assert_eq!(p.id, "org.example.sample-articles");
         assert_eq!(
             p.url.to_string(),
-            "https://plugins.example.org/koreink/tide-tables-1.0.tar.xz"
+            "https://plugins.example.org/koreink/sample-articles-1.0.tar.xz"
         );
-        assert_eq!(p.description.as_ref().unwrap().get(&["en"]), "Tides");
+        assert_eq!(p.description.as_ref().unwrap().get(&["en"]), "Articles");
     }
 
     #[test]
@@ -736,10 +736,10 @@ mod tests {
         let (a, b) = (hex(b"toml"), hex(b"prog"));
         let body = format!(
             r#"{{"koreink-plugins": 1, "plugins": [
-                {{"id": "org.example.tide", "name": "Tide Tables", "version": "1.1",
-                  "folder": "tide-tables", "files": [
+                {{"id": "org.example.sample-articles", "name": "Sample Articles", "version": "1.1",
+                  "folder": "sample-articles", "files": [
                     {{"path": "plugin.toml", "size": 4, "sha256": "{a}"}},
-                    {{"path": "bin/tide tables", "size": 4, "sha256": "{b}", "run": true}}]}},
+                    {{"path": "bin/sample articles", "size": 4, "sha256": "{b}", "run": true}}]}},
                 {{"id": "org.example.climb", "name": "Climb", "files": [
                     {{"path": "../plugin.toml", "size": 4, "sha256": "{a}"}}]}},
                 {{"id": "org.example.twice", "name": "Twice", "files": [
@@ -754,12 +754,12 @@ mod tests {
         let i = parse(body.as_bytes(), &base()).unwrap();
         // Only the plain one; a folder on another https server is allowed too.
         let ids: Vec<&str> = i.plugins.iter().map(|p| p.id.as_str()).collect();
-        assert_eq!(ids, ["org.example.tide", "org.example.away"]);
+        assert_eq!(ids, ["org.example.sample-articles", "org.example.away"]);
         let p = &i.plugins[0];
         assert_eq!(p.size, 8);
         assert_eq!(
             p.files[1].url.to_string(),
-            "https://plugins.example.org/koreink/tide-tables/bin/tide%20tables"
+            "https://plugins.example.org/koreink/sample-articles/bin/sample%20articles"
         );
         assert!(p.files[1].runs && !p.files[0].runs);
     }
@@ -801,12 +801,12 @@ mod tests {
         let toml = b"id = 1".to_vec();
         let prog = b"#!/bin/sh".to_vec();
         let at = serve_files(vec![
-            ("/p/tide/plugin.toml", toml.clone()),
-            ("/p/tide/bin/run", prog.clone()),
+            ("/p/sample-articles/plugin.toml", toml.clone()),
+            ("/p/sample-articles/bin/run", prog.clone()),
         ]);
         let body = format!(
-            r#"{{"koreink-plugins": 1, "plugins": [{{"id": "org.example.tide", "name": "T",
-                "folder": "tide/", "files": [
+            r#"{{"koreink-plugins": 1, "plugins": [{{"id": "org.example.sample-articles", "name": "T",
+                "folder": "sample-articles/", "files": [
                   {{"path": "plugin.toml", "size": {}, "sha256": "{}"}},
                   {{"path": "bin/run", "size": {}, "sha256": "{}", "run": true}}]}}]}}"#,
             toml.len(),
@@ -817,7 +817,7 @@ mod tests {
         let base = Url::parse(&format!("{at}/p/plugins.json")).unwrap();
         let i = parse(body.as_bytes(), &base).unwrap();
         let got = download(&i.plugins[0], &dir).unwrap();
-        assert_eq!(got, dir.join("org.example.tide"));
+        assert_eq!(got, dir.join("org.example.sample-articles"));
         assert_eq!(std::fs::read(got.join("bin/run")).unwrap(), prog);
         #[cfg(unix)]
         {
@@ -829,12 +829,12 @@ mod tests {
             assert_eq!(mode & 0o777, 0o755);
         }
         // A file that is not what the list says leaves nothing behind.
-        let at = serve_files(vec![("/p/tide/plugin.toml", b"id = 2".to_vec())]);
+        let at = serve_files(vec![("/p/sample-articles/plugin.toml", b"id = 2".to_vec())]);
         let base = Url::parse(&format!("{at}/p/plugins.json")).unwrap();
         let mut p = parse(body.as_bytes(), &base).unwrap().plugins.remove(0);
         p.files.truncate(1);
         assert_eq!(download(&p, &dir), Err(Failed::NotTheFile));
-        assert!(!dir.join("org.example.tide").exists());
+        assert!(!dir.join("org.example.sample-articles").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

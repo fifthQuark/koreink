@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The example plugin in `examples/plugins/tide-tables`, which `docs/21-writing-plugins.md`
+//! The example plugin in `examples/plugins/sample-articles`, which `docs/21-writing-plugins.md`
 //! walks through, works as the guide says: through the same runner the shell uses, and inside
 //! bubblewrap where it is installed.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -12,14 +12,14 @@ use koreink_plugin::protocol::{self, Content, ErrorKind, Folders, Hello, ItemKin
 use koreink_plugin::runner::{Dirs, Plugin, RunError, Sandbox, command};
 
 fn folder() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/plugins/tide-tables")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/plugins/sample-articles")
 }
 
 fn run(sandbox: &Sandbox, name: &str) {
     let text = std::fs::read_to_string(folder().join("plugin.toml")).unwrap();
     let manifest = Manifest::parse(&text).unwrap();
-    assert_eq!(manifest.id, "org.example.tide-tables");
-    assert_eq!(manifest.name.get(&["he"]), "לוחות גאות");
+    assert_eq!(manifest.id, "org.example.sample-articles");
+    assert_eq!(manifest.name.get(&["he"]), "מאמרים לדוגמה");
     assert!(manifest.has(Ability::Search));
     assert!(manifest.network.is_empty());
 
@@ -46,7 +46,7 @@ fn run(sandbox: &Sandbox, name: &str) {
     };
     let mut cmd = command(&manifest, &folder(), &dirs, sandbox);
     let mut p = Plugin::start_with(&mut cmd, &hello, |_| {}, Duration::from_secs(10)).unwrap();
-    assert_eq!(p.hello.name.as_deref(), Some("Tide Tables"));
+    assert_eq!(p.hello.name.as_deref(), Some("Sample Articles"));
 
     let mut call = |req| p.call(req, |_, _| {}, |_| {});
     let top = protocol::page(&call(protocol::list(None, None)).unwrap());
