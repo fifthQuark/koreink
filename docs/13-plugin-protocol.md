@@ -257,6 +257,7 @@ plugin {"id":8,"ok":{"marks":[{"word":"quay","style":"underline"}],"panel":{"kin
 ```
 
 An Anki plugin keeps cards on the device, then writes a file Anki can import or sends them to Anki on a computer over Wi-Fi when the person asks.
+The working example in `examples/plugins/anki` keeps cards in its data folder and exports an Anki-compatible CSV.
 
 **Rules**
 

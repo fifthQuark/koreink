@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+id = "org.example.anki"
+name = "Anki"
+description = "Save selected text and dictionary lookups as Anki cards, then export them as CSV."
+protocol = 1
+exec = "./anki.py"
+abilities = ["reader"]
+network = []
+index = "none"
+
+[reader]
+sees = ["selection", "lookup", "book"]
+changes = ["marks"]
+
+[[reader.button]]
+id = "add"
+label = "Add to Anki"
+icon = "cards"
+places = ["selection", "lookup"]
+
+[[reader.button]]
+id = "make"
+label = "Make Anki cards"
+places = ["menu"]
