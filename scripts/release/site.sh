@@ -21,8 +21,9 @@
 # CHANNEL is normal (the default) or testing (D97). A testing site is served under testing/ on
 # koreink.org (scripts/release/pages.sh puts it there), so its address, and the repositories its
 # install.sh adds, end in /testing, and its list of files says what testing versions are.
-# SITE_URL (default https://koreink.org, or https://koreink.org/testing for testing), ALPINE_RELEASE
-# (v3.24) and DEB_SUITE (forky) can be changed for a test copy of the site. POSIX sh.
+# SITE_URL (default https://koreink.org, or https://koreink.org/testing for testing), NORMAL_URL
+# (the normal channel's address, which a testing install.sh also adds: SITE_URL without /testing),
+# ALPINE_RELEASE (v3.24) and DEB_SUITE (forky) can be changed for a test copy of the site. POSIX sh.
 set -eu
 usage="usage: scripts/release/site.sh SITEDIR APKDIR|- DEBDIR|- WEBSITEDIR" # text-check: not for people (developer script)
 site=${1:?$usage}
@@ -39,6 +40,8 @@ case $channel in
     *) echo "CHANNEL is normal or testing, not $channel" >&2; exit 2 ;; # text-check: not for people (developer script)
 esac
 url=${url%/}
+# The normal channel's address, which a testing install.sh adds besides its own (D97).
+normal_url=${NORMAL_URL:-${url%/testing}}
 alpine_release=${ALPINE_RELEASE:-v3.24}
 suite=${DEB_SUITE:-forky}
 
@@ -165,6 +168,7 @@ openssl dgst -sha256 -sign "$key" -out "$index.sig" "$index"
 
 # The install script, with the site's address and the keys' checksums written in.
 sed -i -e "s|@SITE_URL@|$url|g" \
+    -e "s|@NORMAL_URL@|$normal_url|g" \
     -e "s|@ALPINE_RELEASE@|$alpine_release|g" \
     -e "s|@APK_KEY_NAME@|$name.pub|g" \
     -e "s|@APK_KEY_SHA256@|$apk_key_sha|g" \
@@ -177,7 +181,7 @@ sed -i -e "s|@SITE_URL@|$url|g" \
     if [ "$channel" = testing ]; then
         echo '<html lang="en"><head><meta charset="utf-8"><title>koreink.org testing</title></head><body>'
         echo '<h1>koreink.org testing</h1>'
-        echo '<p>Testing versions of Kore Ink, before they are ready. They can have mistakes that lose settings or keep a device from starting until it is repaired with a computer. Devices get them with Settings &gt; About &gt; Update Channel &gt; Testing.</p>'
+        echo '<p>Testing versions of Kore Ink, before they are ready. They can have mistakes that lose settings or keep a device from starting until it is repaired with a computer. Devices get them with Settings &gt; Update Kore Ink &gt; Update Channel &gt; Testing.</p>'
         echo "<p>Install with: <code>curl -fsSL $url/install.sh | sh</code></p>"
     else
         echo '<html lang="en"><head><meta charset="utf-8"><title>koreink.org</title></head><body>'

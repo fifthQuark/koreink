@@ -11,8 +11,8 @@ name: Release
 # Ink's version, such as v0.1.0-r12.
 #
 # "channel" (D97) says where it goes: normal is koreink.org itself, which every device reads;
-# testing is koreink.org/testing, which only devices set to Settings > About > Update Channel >
-# Testing read, and its release is marked as a pre-release. Publishing one channel keeps the other
+# testing is koreink.org/testing, which only devices set to Settings > Update Kore Ink > Update
+# Channel > Testing read, and its release is marked as a pre-release. Publishing one channel keeps the other
 # (scripts/release/pages.sh). A version is published from one commit only: a run that would give
 # an existing version's tag to another commit stops before anything is published, so raise the
 # release first. Publishing the same commit as normal after testing makes its release a full one.
@@ -204,7 +204,7 @@ jobs:
           if [ "$CHANNEL" = testing ]; then
             title="Kore Ink $pkgver-r$pkgrel (testing)"
             more="--prerelease"
-            notes="A testing version of Kore Ink and Kore Ink Reader for Alpine and Debian, x86_64 and aarch64. It can have mistakes. Devices get it with Settings > About > Update Channel > Testing, or from https://koreink.org/testing/install.sh. The alpine and debian zips hold the signed packages; the koreink-update files are what Settings > About installs."
+            notes="A testing version of Kore Ink and Kore Ink Reader for Alpine and Debian, x86_64 and aarch64. It can have mistakes. Devices get it with Settings > Update Kore Ink > Update Channel > Testing, or from https://koreink.org/testing/install.sh. The alpine and debian zips hold the signed packages; the koreink-update files are what Settings > About installs."
           else
             title="Kore Ink $pkgver-r$pkgrel"
             more=

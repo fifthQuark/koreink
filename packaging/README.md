@@ -89,8 +89,8 @@ too: Kore Ink Reader is AGPL-3.0, so its source has to be offered with its packa
 
 **Testing versions (D97).** Run the workflow with **channel** set to `testing` to publish to koreink.org/testing instead:
 `site.sh` builds it with `CHANNEL=testing`, and `scripts/release/pages.sh PAGES SITE CHANNEL` puts it under `testing/` of
-the `pages` branch while keeping the normal site, and the other way round. Devices set to Settings > About > Update
-Channel > Testing read both lists and get the newest; `https://koreink.org/testing/install.sh` installs from the testing
+the `pages` branch while keeping the normal site, and the other way round. Devices set to Settings > Update Kore Ink >
+Update Channel > Testing read both lists and get the newest; `https://koreink.org/testing/install.sh` installs from the testing
 repositories. The release is marked as a pre-release. A version number belongs to one commit: raise `pkgrel` for a
 testing version as for any release, or the workflow stops before publishing. To make a tested build the normal
 release, publish the same commit again with **channel** `normal`; its release then becomes a full one.

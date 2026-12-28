@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Updates from Kore Ink's web site (D90). Settings > About > Update Kore Ink reads the site's
+//! Updates from Kore Ink's web site (D90). Settings > Update Kore Ink reads the site's
 //! signed list of updates (`koreink_update::Release`) when the page opens, never in the background
 //! (docs/08), and offers the newest update for this device of Kore Ink and, as its own entry, of
 //! Kore Ink Reader, each when it is newer than what is installed.
 //! The download is checked against the list's size and SHA-256, and then goes through the same
 //! checks and root helper as an update file the person picks (D82).
 //!
-//! The update channel (D97), chosen in Settings > About: Normal reads the site's list, Testing
+//! The update channel (D97), chosen in Settings > Update Kore Ink > Update Channel: Normal reads the site's list, Testing
 //! reads it and the testing list under `testing/` too, and offers the newest of both.
 
 use std::io::{Read as _, Write as _};

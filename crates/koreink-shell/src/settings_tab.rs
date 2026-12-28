@@ -827,6 +827,14 @@ impl SettingsTab {
         let b = ui.row(&tr!(t, "shell-settings-storage"), &free, true);
         self.opens(&b, Screen::Storage);
         rows.push(b.upcast());
+        // Updates are a row of their own, not under About (D97, the owner's ask).
+        let b = ui.row(
+            &tr!(t, "shell-update-title"),
+            &update_page::channel_name(t, crate::update_site::channel()),
+            true,
+        );
+        self.opens(&b, Screen::Update);
+        rows.push(b.upcast());
         let b = ui.row(
             &tr!(t, "shell-settings-about"),
             &tr!(
@@ -1357,19 +1365,8 @@ impl SettingsTab {
         for r in &rows {
             r.set_can_target(false);
         }
-        let update = ui.row(&tr!(t, "shell-update-title"), "", true);
-        self.opens(&update, Screen::Update);
-        // Normal or testing updates (D97).
-        let channel = ui.row(
-            &tr!(t, "shell-update-channel"),
-            &update_page::channel_name(t, crate::update_site::channel()),
-            true,
-        );
-        self.opens(&channel, Screen::UpdateChannel);
         let credits = ui.row(&tr!(t, "shell-credits-title"), "", true);
         self.opens(&credits, Screen::Licenses { page: 1 });
-        rows.push(update.upcast());
-        rows.push(channel.upcast());
         rows.push(credits.upcast());
         page.append(&ui.list(vec![Group {
             heading: None,

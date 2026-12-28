@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Settings > About > Update Kore Ink (D82, docs/04 "System updates"): choose an update file,
+//! Settings > Update Kore Ink (D82, docs/04 "System updates"; under About until D97): choose an update file,
 //! see what it would replace, and install it through polkit and the root helper
 //! (`koreink-update`). The checks are in the `koreink_update` crate; this page shows them.
 //!
@@ -237,6 +237,17 @@ impl SettingsTab {
         page.append(&title);
         match state {
             State::Idle => {
+                // Normal or Testing (D97), above what the site offers for it.
+                let channel = ui.row(
+                    &tr!(t, "shell-update-channel"),
+                    &channel_name(t, update_site::channel()),
+                    true,
+                );
+                self.opens(&channel, Screen::UpdateChannel);
+                page.append(&ui.list(vec![Group {
+                    heading: None,
+                    rows: vec![channel.upcast()],
+                }]));
                 let main_used = self.online_part(ui, page);
                 page.append(&ui.heading(&tr!(t, "shell-update-file-heading")));
                 page.append(&self.para(ui, &tr!(t, "shell-update-words")));
@@ -305,7 +316,7 @@ impl SettingsTab {
         }
     }
 
-    /// Settings > About > Update Channel (D97): Normal or Testing, with what Testing means.
+    /// Settings > Update Kore Ink > Update Channel (D97): Normal or Testing, with what Testing means.
     pub(super) fn update_channel_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
         let t = &self.text;
         let now = update_site::channel();
