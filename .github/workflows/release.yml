@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Builds and signs Kore Ink and Kore Ink Reader for Alpine and Debian, x86_64 and aarch64, and
-# builds koreink.org from them and the koreink-website repository: its pages and install script,
-# with the package repositories, the update files and their signed list for Settings > About
+# builds koreink.org from them and the koreink-website repository, as a file host: the install
+# script, the package repositories, the update files and their signed list for Settings > About
 # (D90, scripts/release/).
 name: Release
 # Runs only when started by hand (Actions > Release > Run workflow), as CI does. The site is

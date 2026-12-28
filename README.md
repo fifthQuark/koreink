@@ -52,9 +52,9 @@ Reader (`koreink-reader`) as its own step. It runs as root, or through `doas` or
 | `--repo-only` | Adds the repository and its key, and installs nothing |
 
 For example, `curl -fsSL https://koreink.org/install.sh | sh -s -- --no-reader`. The script is in the
-[koreink-website](https://github.com/fifthQuark/koreink-website) repository, and koreink.org shows the same steps by
-hand. After that, Settings > About > Update Kore Ink finds new versions of Kore Ink and Kore Ink Reader on the site
-(D90), and `apk upgrade` or `apt upgrade` updates them too.
+[koreink-website](https://github.com/fifthQuark/koreink-website) repository; koreink.org itself only hosts files. After that, Settings > About > Update
+Kore Ink finds new versions of Kore Ink and Kore Ink Reader on the site (D90), and `apk upgrade` or `apt upgrade`
+updates them too.
 
 A login manager then lists a **Kore Ink** session, or run `koreink-session` from a text console.
 
