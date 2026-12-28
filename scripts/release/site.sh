@@ -1,8 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Builds the koreink.org web site from built packages (D90): the pages, install script and other
-# files of the koreink-website repository, with the Alpine and Debian repositories, an update file
-# for each, and the signed list of updates that Settings > About reads. Runs as root in
+# Builds koreink.org from built packages (D90). It is a file host, with no pages of its own (the
+# owner, 2026-12-28): the install script and other files of the koreink-website repository, the
+# Alpine and Debian repositories, an update file for each, the signed list of updates that
+# Settings > About reads, and a plain list of every file as index.html. Runs as root in
 # debian:forky:
 #
 #   scripts/release/site.sh SITEDIR APKDIR DEBDIR WEBSITEDIR
@@ -10,7 +11,7 @@
 # APKDIR holds scripts/release/apk.sh's output (ARCH/ folders with signed APKINDEX files), DEBDIR
 # the .deb files from scripts/release/deb.sh. Either may be "-" to leave that distribution out.
 # WEBSITEDIR is a checkout of koreink-website: everything in it but .git, .github and README.md
-# goes to the site, and in install.sh and the .html files the @NAME@ words below are filled in.
+# goes to the site, and in its install.sh the @NAME@ words below are filled in.
 #
 # Keys, as the release workflow's secrets give them:
 #   ALPINE_KEY, ALPINE_KEY_NAME  the RSA key that signed the Alpine packages; it also signs the
@@ -154,17 +155,25 @@ for z in "$site"/updates/*.zip; do
 done
 openssl dgst -sha256 -sign "$key" -out "$index.sig" "$index"
 
-# The install script and the pages, with the keys' checksums written in.
-for f in "$site/install.sh" "$site"/*.html; do
-    [ -f "$f" ] || continue
-    sed -i -e "s|@SITE_URL@|$url|g" \
-        -e "s|@ALPINE_RELEASE@|$alpine_release|g" \
-        -e "s|@APK_KEY_NAME@|$name.pub|g" \
-        -e "s|@APK_KEY_SHA256@|$apk_key_sha|g" \
-        -e "s|@DEB_SUITE@|$suite|g" \
-        -e "s|@DEB_KEY_SHA256@|$deb_key_sha|g" \
-        "$f"
-done
+# The install script, with the site's address and the keys' checksums written in.
+sed -i -e "s|@SITE_URL@|$url|g" \
+    -e "s|@ALPINE_RELEASE@|$alpine_release|g" \
+    -e "s|@APK_KEY_NAME@|$name.pub|g" \
+    -e "s|@APK_KEY_SHA256@|$apk_key_sha|g" \
+    -e "s|@DEB_SUITE@|$suite|g" \
+    -e "s|@DEB_KEY_SHA256@|$deb_key_sha|g" \
+    "$site/install.sh"
+# A plain list of every file, since GitHub Pages lists no folders.
+{
+    echo '<!doctype html>'
+    echo '<html lang="en"><head><meta charset="utf-8"><title>koreink.org</title></head><body>'
+    echo '<h1>koreink.org</h1>'
+    echo "<p>Files for Kore Ink. Install with: <code>curl -fsSL $url/install.sh | sh</code></p>"
+    echo '<ul>'
+    (cd "$site" && find . -type f ! -name index.html ! -name CNAME ! -name .nojekyll | sed 's|^\./||' | sort) |
+        while read -r f; do echo "<li><a href=\"$f\">$f</a></li>"; done
+    echo '</ul></body></html>'
+} > "$site/index.html"
 # GitHub Pages: the custom domain, and no Jekyll.
 host=${url#*://}
 host=${host%%/*}
