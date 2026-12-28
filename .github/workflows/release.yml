@@ -6,12 +6,14 @@
 name: Release
 # Runs only when started by hand (Actions > Release > Run workflow), as CI does. The site is
 # always built and kept as the "site" artifact to look at. With "publish" ticked it replaces the
-# "pages" branch of koreink-website, which GitHub Pages serves as koreink.org.
+# "pages" branch of koreink-website, which GitHub Pages serves as koreink.org, and puts the
+# packages and update files on this repository's Releases page, under a tag named after Kore
+# Ink's version, such as v0.1.0-r12.
 on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish the site to koreink.org (the pages branch of koreink-website)
+        description: Publish the site to koreink.org (the pages branch of koreink-website) and the packages to Releases
         type: boolean
         default: false
 
@@ -114,3 +116,52 @@ jobs:
           git add -A
           git commit -q -m "koreink.org from koreink $FROM"
           git push --force origin pages
+
+  # The same packages, for people who download them by hand: a zip for each distribution and
+  # processor, as release v1 had, and the update files Settings > About installs. The tag is
+  # v<pkgver>-r<pkgrel> from packaging/alpine/APKBUILD and is made on the commit that was built.
+  # Run again with the same version, the release keeps its tag and its files are replaced.
+  release:
+    needs: site
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: packaging/alpine/APKBUILD
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "{alpine,debian}-*"
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: site
+      - name: Make the release's files
+        run: |
+          mkdir assets
+          for d in packages/*/; do
+            (cd "$d" && zip -q -r -X "$GITHUB_WORKSPACE/assets/$(basename "$d").zip" .)
+          done
+          cp site/updates/*.zip assets/
+          ls -l assets
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          pkgver=$(sed -n 's/^pkgver=//p' packaging/alpine/APKBUILD)
+          pkgrel=$(sed -n 's/^pkgrel=//p' packaging/alpine/APKBUILD)
+          tag="v$pkgver-r$pkgrel"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" assets/* --clobber
+          else
+            gh release create "$tag" assets/* --target "$SHA" \
+              --title "Kore Ink $pkgver-r$pkgrel" --generate-notes \
+              --notes "Kore Ink and Kore Ink Reader for Alpine and Debian, x86_64 and aarch64. To install, see https://koreink.org/install.sh or the README. The alpine and debian zips hold the signed packages; the koreink-update files are what Settings > About installs."
+          fi
+          echo "Release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag"
