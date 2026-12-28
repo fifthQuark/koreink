@@ -37,6 +37,8 @@
 //! | `ki-message` | Message box |
 //! | `ki-button.main` | The page's one main action |
 //! | `ki-progress`, `ki-progress > .done` | How far through first start |
+//! | `ki-stats-numbers`, `ki-stat`, `ki-stat-number` | Reading stats' three numbers in one panel |
+//! | `ki-chart`, `ki-chart-bars`, `ki-chart-column.selected`, `ki-chart-bar`, `ki-chart-label.selected` | A bar chart: one color, the chosen bar darkest and its label bold |
 
 use std::fmt::Write as _;
 
@@ -174,8 +176,19 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
 .ki-check-row, .ki-check-row:checked {{ background-color: {bg}; color: {fg}; }}
 .ki-progress {{ border: {border}px solid {line}; border-radius: {gap}px; min-height: {gap}px; }}
 .ki-progress > .done {{ background-color: {fg}; }}
+.ki-stat {{ padding: {gap}px; }}
+.ki-group.ki-stats-numbers, .ki-group.ki-chart {{ margin-bottom: 0; }}
+.ki-stat + .ki-stat {{ border-left: {divider}; }}
+.ki-stat-number {{ font-size: {title}px; font-weight: 700; }}
+.ki-chart {{ padding: {row_padding}px; }}
+.ki-chart-bars {{ border-bottom: {border}px solid {line}; }}
+.ki-chart-column {{ background: none; border: none; border-radius: 0; padding: 0; min-height: 0; min-width: 0; }}
+.ki-chart-bar {{ background-color: {mid}; border-radius: {radius}px {radius}px 0 0; }}
+.ki-chart-column.selected .ki-chart-bar {{ background-color: {fg}; }}
+.ki-chart-label.selected {{ font-weight: 700; }}
 ",
         name = t.name.replace("*/", ""),
+        mid = mid(c.text, c.background),
         focus = t.border,
         inner_radius = radius.saturating_sub(t.border),
         inset = (t.gap / 2).max(2),
@@ -232,6 +245,19 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
         o.push_str("/* shading pattern: drawn by components */\n"); // text-check: not for people (stylesheet)
     }
     o
+}
+
+/// Halfway between two colors, for the bars of a chart that are not chosen (docs/10: one color,
+/// the chosen bar darkest).
+fn mid(a: Rgb, b: Rgb) -> String {
+    let m = |i: usize| -> u8 {
+        let (x, y) = (
+            a.0.get(i).copied().unwrap_or(0),
+            b.0.get(i).copied().unwrap_or(0),
+        );
+        u8::try_from((u16::from(x) + u16::from(y)) / 2).unwrap_or(128)
+    };
+    Rgb([m(0), m(1), m(2)]).hex()
 }
 
 fn border(t: &Tokens, sides: Sides, line: &str) -> String {

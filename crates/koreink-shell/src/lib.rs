@@ -30,6 +30,7 @@ pub mod setup;
 pub mod shell;
 pub mod sleep;
 pub mod sources;
+pub mod stats;
 pub mod sync_run;
 pub mod theme;
 pub mod ui;

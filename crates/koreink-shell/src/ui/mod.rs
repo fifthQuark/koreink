@@ -18,7 +18,7 @@ use koreink_text::{Direction, Text};
 
 use crate::theme::Tokens;
 
-pub use parts::{Choice, Tab, Tile, entry_of, typing_in};
+pub use parts::{Choice, ICON_MM, Tab, Tile, entry_of, typing_in};
 pub use templates::{Footer, Group};
 
 /// Where the icons are in the program's resources.

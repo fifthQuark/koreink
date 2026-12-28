@@ -19,5 +19,5 @@ pub use db::{
 };
 pub use details::Details;
 pub use fingerprint::fingerprint;
-pub use reading::{ReadingLog, Sitting, SyncedTime, Timer};
+pub use reading::{ReadingLog, Sitting, Summary, SyncedTime, Timer};
 pub use views::{Group, by_author, by_opened, by_series, by_title, title_key};

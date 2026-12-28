@@ -25,7 +25,7 @@ color-mapping library and a touch shell, written in Rust.
 17. `docs/17-reader.md`: the built-in reader's pages, features, dictionaries and plugins
 18. `docs/18-users-and-first-start.md`: Linux users, Reading mode, PIN, permissions, setup and tour
 19. `docs/19-library.md`: Library tab, series, collections, editing book details
-20. `docs/20-versions.md`: **what belongs to versions 1, 2 and 3.** Build version 1 only, until the owner says otherwise
+20. `docs/20-versions.md`: **what belongs to versions 1, 2 and 3.** On the `v2` branch, build version 2, in the order the owner chooses (D92). Fixes for version 1 go to `main`
 21. `docs/05-roadmap.md`: milestones with acceptance checks, in the order given there
 
 **Pictures of every screen are in `docs/design/`.** Read `docs/design/README.md` first. Look at the picture before building a screen, and compare your own screenshot with it afterwards.

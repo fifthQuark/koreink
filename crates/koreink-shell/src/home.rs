@@ -179,6 +179,27 @@ impl Home {
                 glib_idle_draw(&home);
             }
         }));
+        // Reading stats lives with the Library; Back from it goes to where it was opened.
+        for from in [Tab::Books, Tab::Settings] {
+            let weak = Rc::downgrade(&home);
+            let open: Rc<dyn Fn()> = Rc::new(move || {
+                if let Some(home) = weak.upgrade() {
+                    let back = Rc::downgrade(&home);
+                    home.tab.set(Tab::Library);
+                    home.library.open_stats(Rc::new(move || {
+                        if let Some(home) = back.upgrade() {
+                            home.tab.set(from);
+                            glib_idle_draw(&home);
+                        }
+                    }));
+                    glib_idle_draw(&home);
+                }
+            });
+            match from {
+                Tab::Books => home.books.set_stats(open),
+                _ => home.settings.on_open_stats(open),
+            }
+        }
         let weak = Rc::downgrade(&home);
         home.books.set_details(Rc::new(move |fp| {
             if let Some(home) = weak.upgrade() {

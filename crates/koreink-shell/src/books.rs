@@ -176,6 +176,7 @@ pub struct Books {
     redraw: RefCell<Option<Rc<dyn Fn()>>>,
     to_library: RefCell<Option<Rc<dyn Fn()>>>,
     to_search: RefCell<Option<Rc<dyn Fn()>>>,
+    to_stats: RefCell<Option<Rc<dyn Fn()>>>,
     to_details: RefCell<Option<OnBook>>,
     monitors: RefCell<Vec<gio::FileMonitor>>,
     /// The page of Recent Books shown, from 1.
@@ -269,6 +270,7 @@ impl Books {
             redraw: RefCell::new(None),
             to_library: RefCell::new(None),
             to_search: RefCell::new(None),
+            to_stats: RefCell::new(None),
             to_details: RefCell::new(None),
             monitors: RefCell::new(Vec::new()),
             page: Cell::new(1),
@@ -285,6 +287,11 @@ impl Books {
     /// Search, which runs `go`: the Library's search, over every book.
     pub fn set_search(&self, go: Rc<dyn Fn()>) {
         self.to_search.replace(Some(go));
+    }
+
+    /// The chart button beside Search, which runs `go`: Reading stats (docs/10).
+    pub fn set_stats(&self, go: Rc<dyn Fn()>) {
+        self.to_stats.replace(Some(go));
     }
 
     /// Press and hold on a book runs `go` with its fingerprint: its details in the Library.
@@ -741,7 +748,7 @@ impl Books {
         b
     }
 
-    /// The title row of Recent Books: its heading, then Search.
+    /// The title row of Recent Books: its heading, then Search and Reading stats.
     fn recent_title(self: &Rc<Self>, ui: &Ui, shelf: &Shelf) -> gtk4::Box {
         let t = &self.text;
         let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
@@ -760,6 +767,15 @@ impl Books {
             let search = ui.action("magnifying-glass", &tr!(t, "shell-library-search"));
             search.connect_clicked(move |_| go());
             row.append(&search);
+        }
+        let to_stats = self.to_stats.borrow().clone();
+        if let Some(go) = to_stats {
+            let stats = ui.action("chart-bar", &tr!(t, "shell-stats-title"));
+            // The design shows the icon alone; its name stays for screen readers and the check.
+            stats.set_child(Some(&ui.icon("chart-bar", crate::ui::ICON_MM)));
+            stats.set_tooltip_text(Some(&tr!(t, "shell-stats-title")));
+            stats.connect_clicked(move |_| go());
+            row.append(&stats);
         }
         row
     }

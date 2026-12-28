@@ -260,6 +260,8 @@ pub struct SettingsTab {
     dark: RefCell<Option<DarkSwitch>>,
     /// Called after the book folders change.
     folders_changed: RefCell<Option<Rc<dyn Fn()>>>,
+    /// Opens Reading stats (docs/10), which lives with the Library.
+    open_stats: RefCell<Option<Rc<dyn Fn()>>>,
     /// Called after the fonts change, to restyle the shell.
     look_changed: RefCell<Option<Rc<dyn Fn()>>>,
     /// A line shown once, such as why a change was not saved.
@@ -325,6 +327,7 @@ impl SettingsTab {
             redraw: RefCell::new(None),
             dark: RefCell::new(None),
             folders_changed: RefCell::new(None),
+            open_stats: RefCell::new(None),
             look_changed: RefCell::new(None),
             note: RefCell::new(None),
             languages: RefCell::new(None),
@@ -372,6 +375,11 @@ impl SettingsTab {
     /// `f` runs after the book folders change.
     pub fn on_folders_changed(&self, f: Rc<dyn Fn()>) {
         self.folders_changed.replace(Some(f));
+    }
+
+    /// The Reading Stats row runs `go`.
+    pub fn on_open_stats(&self, go: Rc<dyn Fn()>) {
+        self.open_stats.replace(Some(go));
     }
 
     /// What starts the keyboard app, so Keyboard App can change it.
@@ -720,6 +728,17 @@ impl SettingsTab {
         let b = ui.row(&tr!(t, "shell-dict-title"), &self.dict_count_words(), true);
         self.opens(&b, Screen::Dictionaries);
         rows.push(b.upcast());
+        let open_stats = self.open_stats.borrow().clone();
+        if let Some(go) = open_stats {
+            let time = crate::stats::duration(t, crate::stats::last_week_seconds().unwrap_or(0));
+            let b = ui.row(
+                &tr!(t, "shell-stats-title"),
+                &tr!(t, "shell-stats-row-value", time = time),
+                true,
+            );
+            b.connect_clicked(move |_| go());
+            rows.push(b.upcast());
+        }
         let b = ui.row(&tr!(t, "shell-plugins-title"), &self.plugins_words(), true);
         self.opens(&b, Screen::Plugins);
         rows.push(b.upcast());

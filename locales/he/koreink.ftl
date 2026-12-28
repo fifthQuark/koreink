@@ -1041,3 +1041,25 @@ shell-plugins-no-program = התוכנה שהתוסף הזה צריך לא נמצ
 shell-plugins-too-large = הקובץ הזה גדול מדי בשביל תוסף.
 shell-plugins-no-space = אין מספיק מקום במכשיר.
 shell-plugins-unreadable = לא ניתן היה לקרוא את הקובץ, או לכתוב לתיקיית התוספים.
+
+## Reading stats (docs/10, Stats.png).
+
+shell-stats-title = סטטיסטיקת קריאה
+shell-stats-week = 7 הימים האחרונים
+shell-stats-month = 4 שבועות
+shell-stats-year = השנה
+shell-stats-time-read = זמן קריאה
+shell-stats-finished = הסתיימו
+shell-stats-days-read = ימי קריאה
+shell-stats-days-of = { $read } מתוך { $days }
+shell-stats-per-day = דקות ביום
+shell-stats-per-week = דקות בשבוע
+shell-stats-per-month = שעות בחודש
+shell-stats-bar-value = { $when }: { $time }
+shell-stats-today = היום
+shell-stats-minutes = { $minutes } דק׳
+shell-stats-hours = { $hours } שע׳
+shell-stats-hours-minutes = { $hours } שע׳ { $minutes } דק׳
+shell-stats-nothing = עדיין לא נקרא דבר בזמן הזה.
+shell-stats-row-value = { $time } ב־7 ימים
+shell-library-row-time-read = זמן קריאה

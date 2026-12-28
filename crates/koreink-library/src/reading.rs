@@ -306,6 +306,94 @@ impl ReadingLog {
             |r| r.get(0),
         )?)
     }
+
+    /// Reading stats for a stretch of time (docs/10, Reading stats): seconds read in each of
+    /// `bars` (start and end, in seconds since 1970, end left out), whether each of `days` had a
+    /// minute of reading, the books read most, and how many books were marked Finished. This
+    /// device's sittings count together with the other devices' from the account's history
+    /// (D91), which never holds this device's own. A sitting across a boundary counts on each
+    /// side for its part.
+    pub fn summary(
+        &self,
+        bars: &[(i64, i64)],
+        days: &[(i64, i64)],
+    ) -> Result<Summary, LibraryError> {
+        let from = bars.iter().chain(days).map(|s| s.0).min().unwrap_or(0);
+        let to = bars.iter().chain(days).map(|s| s.1).max().unwrap_or(0);
+        let mut st = self.db.prepare(
+            "SELECT book, start, seconds FROM sittings WHERE start < ?2 AND start + seconds > ?1
+             UNION ALL
+             SELECT book, start, seconds FROM history WHERE start < ?2 AND start + seconds > ?1",
+        )?;
+        let rows = st.query_map([from, to], |r| {
+            Ok(Sitting {
+                book: r.get(0)?,
+                start: r.get(1)?,
+                seconds: r.get(2)?,
+            })
+        })?;
+        let mut out = Summary {
+            bars: vec![0; bars.len()],
+            days: days.len(),
+            ..Summary::default()
+        };
+        let mut day_seconds = vec![0; days.len()];
+        let mut books: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+        for s in rows {
+            let s = s?;
+            let span = (s.start, s.start + s.seconds.max(0));
+            let mut in_bars = 0;
+            for (bar, b) in out.bars.iter_mut().zip(bars) {
+                let o = overlap(span, *b);
+                *bar += o;
+                in_bars += o;
+            }
+            for (day, d) in day_seconds.iter_mut().zip(days) {
+                *day += overlap(span, *d);
+            }
+            if in_bars > 0 {
+                *books.entry(s.book).or_default() += in_bars;
+            }
+        }
+        out.seconds = out.bars.iter().sum();
+        out.days_read = day_seconds.iter().filter(|s| **s >= 60).count();
+        let mut books: Vec<(String, i64)> = books.into_iter().collect();
+        books.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        out.books = books;
+        let (bar_from, bar_to) = (
+            bars.iter().map(|s| s.0).min().unwrap_or(0),
+            bars.iter().map(|s| s.1).max().unwrap_or(0),
+        );
+        out.finished = self.db.query_row(
+            "SELECT count(DISTINCT book) FROM statuses
+             WHERE status = 'finished' AND time >= ?1 AND time < ?2",
+            [bar_from, bar_to],
+            |r| r.get(0),
+        )?;
+        Ok(out)
+    }
+}
+
+/// Seconds that `a` and `b` share, each a start and an end left out.
+fn overlap(a: (i64, i64), b: (i64, i64)) -> i64 {
+    (a.1.min(b.1) - a.0.max(b.0)).max(0)
+}
+
+/// Reading in a stretch of time, from [`ReadingLog::summary`].
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Summary {
+    /// Seconds read in each bar.
+    pub bars: Vec<i64>,
+    /// Seconds read in all the bars together.
+    pub seconds: i64,
+    /// Books marked Finished in that time.
+    pub finished: i64,
+    /// Days with at least a minute of reading.
+    pub days_read: usize,
+    /// Days asked about.
+    pub days: usize,
+    /// Each book read in that time, with its seconds, most first.
+    pub books: Vec<(String, i64)>,
 }
 
 /// A book's reading time on every device, as the sync server last said.
@@ -482,6 +570,50 @@ mod tests {
                 }
             ]
         );
+        let _ = std::fs::remove_dir_all(&dir);
+        Ok(())
+    }
+
+    #[test]
+    fn summary_splits_sittings_over_bars_and_days() -> Result<(), LibraryError> {
+        let dir = std::env::temp_dir().join(format!("koreink-summary-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut log = ReadingLog::open(&dir.join("reading.db"))?;
+        const DAY: i64 = 86_400;
+        // Day 0: 30 minutes of "a". Across midnight into day 1: 20 minutes of "b", 10 each side.
+        log.sitting("a", 1000, 1800)?;
+        log.sitting("b", DAY - 600, 1200)?;
+        // Day 2: 30 seconds only, which is not a day read. Before the stretch: left out.
+        log.sitting("a", 2 * DAY + 100, 30)?;
+        log.sitting("c", -5000, 600)?;
+        // Another device read "c" on day 1, from the account's history.
+        log.set_history(&[Sitting {
+            book: "c".into(),
+            start: DAY + 5000,
+            seconds: 3600,
+        }])?;
+        log.status("a", Status::Finished, 500)?;
+        log.status("a", Status::Finished, 2000)?;
+        log.status("b", Status::Reading, 2000)?;
+        log.status("c", Status::Finished, -100)?;
+        let days: Vec<(i64, i64)> = (0..3).map(|d| (d * DAY, (d + 1) * DAY)).collect();
+        let s = log.summary(&days, &days)?;
+        assert_eq!(s.bars, vec![1800 + 600, 600 + 3600, 30]);
+        assert_eq!(s.seconds, 1800 + 1200 + 3600 + 30);
+        assert_eq!(s.days_read, 2);
+        assert_eq!(s.days, 3);
+        assert_eq!(s.finished, 1, "a, twice, counts once; c was before");
+        assert_eq!(
+            s.books,
+            vec![
+                ("c".to_owned(), 3600),
+                ("a".to_owned(), 1830),
+                ("b".to_owned(), 1200)
+            ]
+        );
+        // One bar over the same three days gives the same total.
+        let one = log.summary(&[(0, 3 * DAY)], &days)?;
+        assert_eq!(one.bars, vec![s.seconds]);
         let _ = std::fs::remove_dir_all(&dir);
         Ok(())
     }

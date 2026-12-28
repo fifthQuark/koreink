@@ -14,14 +14,15 @@ use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use koreink_library::{
-    Book, Collection, Group, Library, Removed, Status, by_author, by_opened, by_series, by_title,
-    now, removed_store,
+    Book, Collection, Group, Library, ReadingLog, Removed, Status, by_author, by_opened, by_series,
+    by_title, now, removed_store,
 };
 use koreink_text::{Text, tr};
 
 use crate::books::open_book;
 use crate::library_prefs::{Only, Prefs, SORTS, Sort, present};
 use crate::sources;
+use crate::stats::{self, Period};
 use crate::ui::{Choice, Footer, Ui};
 
 /// The five views.
@@ -74,6 +75,8 @@ enum Screen {
     Only { what: Filter },
     /// A question before removing or deleting a book, over the page below.
     Ask { what: Ask, fp: String },
+    /// Reading stats (docs/10), for a period, with the bar tapped last, if any.
+    Stats { period: Period, bar: Option<usize> },
 }
 
 /// The three Show only choices.
@@ -105,6 +108,10 @@ struct Data {
     removed_with_notes: Vec<String>,
     /// The reader is signed in to a sync server that can forget a book (CrossPoint Sync).
     sync_can_forget: bool,
+    /// Reading stats for each period, in the order of `Period::ALL`.
+    stats: Vec<stats::PeriodStats>,
+    /// Seconds read on every device, by book (`ReadingLog::time_read`).
+    time_read: HashMap<String, i64>,
 }
 
 impl Data {
@@ -240,6 +247,9 @@ pub struct LibraryTab {
     /// Book lists as a list instead of covers, from Sort and filter.
     list: Cell<bool>,
     redraw: RefCell<Option<Rc<dyn Fn()>>>,
+    /// Where Back from the last page goes when it was opened from another tab, such as Reading
+    /// stats from Books or Settings.
+    return_to: RefCell<Option<Rc<dyn Fn()>>>,
 }
 
 impl std::fmt::Debug for LibraryTab {
@@ -256,8 +266,26 @@ fn read_data(folders: &[PathBuf]) -> Result<Data, String> {
     lib.scan(folders).map_err(|e| e.to_string())?;
     // Books removed more than 30 days ago are deleted now (docs/19).
     lib.expire_removed(now()).map_err(|e| e.to_string())?;
+    let books = lib.all().map_err(|e| e.to_string())?;
+    let removed = lib.removed().map_err(|e| e.to_string())?;
+    // Reading times: a log that cannot be read leaves the stats empty, not the library.
+    let (stats, time_read) = match ReadingLog::open_default() {
+        Ok(log) => {
+            let time_read = books
+                .iter()
+                .chain(removed.iter().map(|r| &r.book))
+                .filter_map(|b| {
+                    log.time_read(&b.fingerprint)
+                        .ok()
+                        .map(|s| (b.fingerprint.clone(), s))
+                })
+                .collect();
+            (stats::read(&log), time_read)
+        }
+        Err(_) => (Vec::new(), HashMap::new()),
+    };
     Ok(Data {
-        books: lib.all().map_err(|e| e.to_string())?,
+        books,
         collections: lib.collections().map_err(|e| e.to_string())?,
         members: lib.memberships().map_err(|e| e.to_string())?,
         prefs: Prefs::load(&lib),
@@ -268,8 +296,10 @@ fn read_data(folders: &[PathBuf]) -> Result<Data, String> {
             .filter(|r| matches!(lib.removed_notes(&r.book.fingerprint), Ok(Some(_))))
             .map(|r| r.book.fingerprint.clone())
             .collect(),
-        removed: lib.removed().map_err(|e| e.to_string())?,
+        removed,
         sync_can_forget: sync_can_forget(),
+        stats,
+        time_read,
     })
 }
 
@@ -353,6 +383,7 @@ impl LibraryTab {
             said: RefCell::new(None),
             list: Cell::new(false),
             redraw: RefCell::new(None),
+            return_to: RefCell::new(None),
         })
     }
 
@@ -365,6 +396,27 @@ impl LibraryTab {
     pub fn go_home(&self) {
         self.stack.borrow_mut().clear();
         self.page.set(1);
+        self.return_to.replace(None);
+    }
+
+    /// Reading stats, from the Books tab or Settings; Back from it runs `back_to`.
+    pub fn open_stats(self: &Rc<Self>, back_to: Rc<dyn Fn()>) {
+        self.go_home();
+        self.return_to.replace(Some(back_to));
+        self.push(Screen::Stats {
+            period: Period::Week,
+            bar: None,
+        });
+        // The times change while reading, so they are read again each time the page opens.
+        self.refresh();
+    }
+
+    /// Show `s` in place of the page on top, such as another period of Reading stats.
+    fn replace_top(self: &Rc<Self>, s: Screen) {
+        if let Some(top) = self.stack.borrow_mut().last_mut() {
+            *top = s;
+        }
+        self.redraw();
     }
 
     /// Search over every book, from the Books tab.
@@ -453,6 +505,13 @@ impl LibraryTab {
         let left = self.stack.borrow_mut().pop();
         if matches!(left, Some(Screen::NewCollection { .. })) {
             self.typed.borrow_mut().clear();
+        }
+        if self.stack.borrow().is_empty() {
+            let to = self.return_to.borrow_mut().take();
+            if let Some(to) = to {
+                to();
+                return;
+            }
         }
         self.redraw();
     }
@@ -1235,6 +1294,10 @@ impl LibraryTab {
                 page.append(&ui.paragraph(&tr!(t, "shell-library-books", count = found.len())));
                 self.book_grid(ui, page, &found, width, height, n);
             }
+            Screen::Stats { period, bar } => {
+                page.append(&self.title_row(ui, &tr!(t, "shell-stats-title")));
+                self.stats_page(ui, page, data, period, bar, width, height);
+            }
             Screen::Book { fp } => {
                 let Some(book) = data.book(&fp).cloned() else {
                     self.stack.borrow_mut().pop();
@@ -1315,6 +1378,75 @@ impl LibraryTab {
             }
             Screen::Only { what } => self.only_page(ui, page, data, what),
         }
+    }
+
+    /// Reading stats for `period` (`Stats.png`): a tap on a period shows it, on a bar shows its
+    /// time, on a book opens its details.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one page, laid out from its parts"
+    )]
+    fn stats_page(
+        self: &Rc<Self>,
+        ui: &Ui,
+        page: &gtk4::Box,
+        data: &Data,
+        period: Period,
+        bar: Option<usize>,
+        width: i32,
+        height: i32,
+    ) {
+        let shown = data.stats.get(period.index()).cloned().unwrap_or_default();
+        // The books read most that are on the device or removed from it; time read on other
+        // devices for books that were never here still counts in the numbers and the chart.
+        let found: Vec<(Book, i64)> = shown
+            .summary
+            .books
+            .iter()
+            .filter_map(|(fp, s)| data.book(fp).map(|b| (b.clone(), *s)))
+            .collect();
+        let lines: Vec<stats::BookLine> = found
+            .iter()
+            .map(|(b, s)| stats::BookLine {
+                title: b.title.clone(),
+                author: b.authors.join(", "),
+                cover: b.cover.clone(),
+                seconds: *s,
+                finished: b.status == Status::Finished,
+            })
+            .collect();
+        let fps: Vec<String> = found.iter().map(|(b, _)| b.fingerprint.clone()).collect();
+        let (me1, me2, me3) = (Rc::clone(self), Rc::clone(self), Rc::clone(self));
+        stats::page(
+            ui,
+            &self.text,
+            page,
+            period,
+            &shown,
+            bar,
+            &lines,
+            width,
+            height,
+            stats::Actions {
+                period: Box::new(move |p| {
+                    me1.replace_top(Screen::Stats {
+                        period: p,
+                        bar: None,
+                    })
+                }),
+                bar: Box::new(move |i| {
+                    me2.replace_top(Screen::Stats {
+                        period,
+                        bar: Some(i),
+                    })
+                }),
+                book: Box::new(move |i| {
+                    if let Some(fp) = fps.get(i) {
+                        me3.push(Screen::Book { fp: fp.clone() });
+                    }
+                }),
+            },
+        );
     }
 
     /// A book's status, as a panel rising over its details (`BookStatus.png`). A tap sets it.
@@ -1850,6 +1982,19 @@ impl LibraryTab {
         other.connect_clicked(move |_| me.push(Screen::OpenWith { fp: fp.clone() }));
 
         let mut rows: Vec<gtk4::Widget> = Vec::new();
+        // Time read on every device; a book not read for a minute yet has no row (docs/20:
+        // nothing half-working is shown).
+        let time_read = data.time_read.get(&book.fingerprint).copied().unwrap_or(0);
+        if time_read >= 60 {
+            let row = ui.row(
+                &tr!(t, "shell-library-row-time-read"),
+                &stats::duration(t, time_read),
+                false,
+            );
+            row.set_can_target(false);
+            row.set_focusable(false);
+            rows.push(row.upcast());
+        }
         if let Some((series, number)) = &book.series {
             let value = match number {
                 Some(n) => tr!(

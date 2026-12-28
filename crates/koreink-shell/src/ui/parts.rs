@@ -10,7 +10,7 @@ use super::Ui;
 use crate::theme::Control;
 
 /// Icon height for icons inside controls: bold Phosphor icons are used up to 6 mm (docs/10).
-const ICON_MM: f64 = 5.0;
+pub const ICON_MM: f64 = 5.0;
 
 /// One option on a Choice page.
 #[derive(Debug, Clone)]

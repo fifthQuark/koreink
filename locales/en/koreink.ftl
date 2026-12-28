@@ -2161,3 +2161,44 @@ shell-plugins-too-large = This file is too large for a plugin.
 shell-plugins-no-space = There is not enough room on this device.
 # Install refused: the file or folder could not be read or written.
 shell-plugins-unreadable = The file could not be read, or the plugins folder could not be written.
+
+## Reading stats (docs/10, Stats.png).
+
+# Title of the Reading stats page, the chart button on Books, and its row in Settings.
+shell-stats-title = Reading Stats
+# Reading stats: the three choices at the top.
+shell-stats-week = Last 7 Days
+# Reading stats: the three choices at the top.
+shell-stats-month = 4 Weeks
+# Reading stats: the three choices at the top.
+shell-stats-year = This Year
+# Reading stats: the names under the three numbers.
+shell-stats-time-read = Time Read
+# Reading stats: the names under the three numbers.
+shell-stats-finished = Finished
+# Reading stats: the names under the three numbers.
+shell-stats-days-read = Days Read
+# Reading stats: days with reading out of the days in the period, such as "6 of 7".
+shell-stats-days-of = { $read } of { $days }
+# Reading stats: the chart's heading for each period.
+shell-stats-per-day = Minutes a Day
+# Reading stats: the chart's heading for each period.
+shell-stats-per-week = Minutes a Week
+# Reading stats: the chart's heading for each period.
+shell-stats-per-month = Hours a Month
+# Reading stats: the chosen bar's value beside the chart's heading, such as "Today: 65 min" or "Mon: 40 min". $when is "Today" or the label under the bar.
+shell-stats-bar-value = { $when }: { $time }
+# Reading stats: the bar for today.
+shell-stats-today = Today
+# A time read, in whole minutes, such as "40 min".
+shell-stats-minutes = { $minutes } min
+# A time read in whole hours, such as "2 h".
+shell-stats-hours = { $hours } h
+# A time read, such as "5 h 40 min".
+shell-stats-hours-minutes = { $hours } h { $minutes } min
+# Reading stats: in place of the book list when nothing was read in the period.
+shell-stats-nothing = Nothing read in this time yet.
+# Settings: the Reading Stats row's value, the time read in the last 7 days, such as "5 h 40 min in 7 days".
+shell-stats-row-value = { $time } in 7 days
+# Book details: the row with the time read on every device.
+shell-library-row-time-read = Time Read

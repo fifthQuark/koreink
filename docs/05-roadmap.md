@@ -88,7 +88,7 @@ The riskiest original part, and it needs no compositor.
 - [ ] **v2** App details page and icon choice for light, dark, color and gray (`docs/08`)
 - [ ] **v2** **Try early:** can a running app be told light or dark on its own? See "Limits" in `docs/08`
 - [x] Recording reading times, from the first book opened (`docs/10`, D58)
-- [ ] **v2** Reading stats page
+- [x] **v2** Reading stats page (D92)
 - [ ] Default-reader setting on `mimeapps.list`
 - [ ] **v2** Get apps with both backends, battery list and the `docs/08` checks
 - [ ] The checks in `docs/09` pass on Debian and Alpine
