@@ -99,7 +99,7 @@ pub struct Window {
     pub focused: bool,
 }
 
-/// What the compositor reports about pens (docs/06, D94).
+/// What the compositor reports about pens (docs/06, D95).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PenState {
     /// Pen devices connected now.

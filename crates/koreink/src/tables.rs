@@ -82,7 +82,7 @@ pub fn page_buttons() -> (crate::buttons::Buttons, Vec<PathBuf>) {
     (Buttons::new(&files, &device_compatible(), chosen), bad)
 }
 
-/// The person's pen choices from `~/.config/koreink/pen.toml` (docs/06, D94). A missing or broken
+/// The person's pen choices from `~/.config/koreink/pen.toml` (docs/06, D95). A missing or broken
 /// file gives the defaults.
 pub fn pen_settings() -> crate::pen::Settings {
     crate::gesture::settings_path()

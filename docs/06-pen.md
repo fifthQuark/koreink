@@ -52,7 +52,7 @@ project. Device data goes there, never in Kore Ink. Check a device with `libinpu
 
 ## Test and calibrate
 
-Settings > Pen (built, D94). **The Pen row appears when libinput reports a pen (tablet tool) device. Calibrate Position
+Settings > Pen (built, D95). **The Pen row appears when libinput reports a pen (tablet tool) device. Calibrate Position
 appears only for one built into the screen** (`INPUT_PROP_DIRECT`). A pen tablet plugged in by USB does not count for
 calibration, since it is not tied to the screen, but it does show the test.
 
@@ -66,7 +66,7 @@ most 5 times a second, in `fast` class. Values the pen cannot report are left ou
    point is more than 3 mm from the fit, ask for that point again.
 3. Show the average error in millimeters before and after, then Save, Try again or Cancel.
 4. Apply it in the unrotated panel's coordinates, before rotation. Kore Ink applies it in the compositor for every device
-   (D94), which docs allowed where a device takes no libinput calibration matrix.
+   (D95), which docs allowed where a device takes no libinput calibration matrix.
 5. Save per device, by vendor, product and name, and load it when the device appears. A reset button restores the default.
 
 **A bad calibration must not trap anyone.** Cancel and reset always work by finger. A new calibration also undoes itself

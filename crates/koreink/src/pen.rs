@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Pen choices and calibration (docs/06 "Test and calibrate", D94): the pressure curve, the side
+//! Pen choices and calibration (docs/06 "Test and calibrate", D95): the pressure curve, the side
 //! button and the hand rule from `~/.config/koreink/pen.toml`, the pen devices seen, and the
 //! position map fitted from five taps. The map is applied here, in the unrotated panel's
 //! coordinates, before rotation, for every backend.

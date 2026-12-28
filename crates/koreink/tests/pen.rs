@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Pen checks from docs/06: a recorded pen log replayed into the compositor reaches a tablet-v2
 //! client with the same pressure, tilt and IDs; a palm during a stroke gives no input; the pen
-//! lands right in all four rotations; calibration, the side button and the hand rule (D94).
+//! lands right in all four rotations; calibration, the side button and the hand rule (D95).
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,

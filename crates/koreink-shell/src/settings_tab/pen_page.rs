@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Settings > Pen (docs/06 "Test and calibrate", D94; designs `Pen` and `PenCalibrate`): an area
+//! Settings > Pen (docs/06 "Test and calibrate", D95; designs `Pen` and `PenCalibrate`): an area
 //! to draw in with live values, Calibrate Position, Pressure, Ignore Hand While Writing and Side
 //! Button. Choices are saved in `~/.config/koreink/pen.toml`, which the compositor reads again
 //! after each change; the compositor applies them, so they reach every app.

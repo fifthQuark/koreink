@@ -318,7 +318,7 @@ pub struct Koreink {
     long_press: Option<(i32, Point<f64, Logical>, Duration)>,
     /// The next commit of the window in front is committed over the whole screen.
     whole_on_commit: bool,
-    /// Pen devices, the person's pen choices and calibration (docs/06, D94).
+    /// Pen devices, the person's pen choices and calibration (docs/06, D95).
     pub pens: crate::pen::Pens,
     /// The side button is held with Side Button set to Erase: the pen is an eraser.
     erasing: bool,
