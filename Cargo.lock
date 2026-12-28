@@ -1424,6 +1424,7 @@ dependencies = [
 name = "koreink-plugin"
 version = "0.1.0"
 dependencies = [
+ "flate2",
  "lzma-rs",
  "serde_json",
  "tar",

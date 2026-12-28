@@ -193,6 +193,8 @@ pub struct Manifest {
     pub name: Text,
     /// One line saying what it does, if given.
     pub description: Option<Text>,
+    /// The plugin's own version, such as `1.2`, if given; shown when it is updated (D93).
+    pub version: Option<String>,
     /// Protocol version. Only 1 exists.
     pub protocol: u32,
     /// The program to run: a name on `PATH`, or a path relative to the manifest's folder.
@@ -253,6 +255,13 @@ impl Manifest {
         }
         let name = text_of(root, "name")?.ok_or(Problem::Missing("name"))?;
         let description = text_of(root, "description")?;
+        let version = string(root, "version")?;
+        if version
+            .as_deref()
+            .is_some_and(|v| v.is_empty() || v.len() > 64 || v.chars().any(char::is_control))
+        {
+            return Err(Problem::BadValue("version".into()));
+        }
         let protocol = match root.get("protocol") {
             None => return Err(Problem::Missing("protocol")),
             Some(item) => item
@@ -333,6 +342,7 @@ impl Manifest {
             id,
             name,
             description,
+            version,
             protocol,
             exec,
             abilities,
