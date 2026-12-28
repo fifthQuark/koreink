@@ -53,7 +53,8 @@ pub struct ListedFile {
     pub url: Url,
     /// Its size in bytes.
     pub size: u64,
-    /// Its SHA-256, in lower-case hex.
+    /// Its SHA-256, in lower-case hex; empty for a file read at a fixed commit of a GitHub
+    /// repository, which is checked by size.
     pub sha256: String,
     /// It is a program, to be made runnable.
     pub runs: bool,
@@ -138,16 +139,28 @@ pub(crate) fn allowed(url: &Url) -> bool {
     url.is_secure() || (url.scheme == "http" && url.is_local())
 }
 
-/// Read the list at `url`. Runs off the main thread.
+/// Read the list at `url`: a `plugins.json`, or a GitHub repository whose folders are plugins.
+/// Runs off the main thread.
 pub fn fetch(url: &Url) -> Result<Index, Failed> {
     if !allowed(url) {
         return Err(Failed::Address);
     }
+    if let Some(repo) = GitHub::from(url) {
+        let api = Url::parse(GITHUB_API).ok_or(Failed::Address)?;
+        let raw = Url::parse(GITHUB_RAW).ok_or(Failed::Address)?;
+        return repo.list(&api, &raw);
+    }
+    let body = get_small(url, "application/json, */*;q=0.1", MAX_LIST)?;
+    parse(&body.0, &body.1)
+}
+
+/// Read `url` into memory, at most `max` bytes, and say where it was read in the end.
+fn get_small(url: &Url, accept: &str, max: u64) -> Result<(Vec<u8>, Url), Failed> {
     let got = http::get(
         url,
-        "application/json, */*;q=0.1",
+        accept,
         None,
-        MAX_LIST,
+        max,
         Sink::Memory(Vec::new()),
         &mut http::NoWatch,
     )
@@ -155,7 +168,185 @@ pub fn fetch(url: &Url) -> Result<Index, Failed> {
     let Sink::Memory(body) = got.sink else {
         return Err(Failed::NotAList);
     };
-    parse(&body, &got.url)
+    Ok((body, got.url))
+}
+
+const GITHUB_API: &str = "https://api.github.com/"; // text-check: not for people (an address)
+const GITHUB_RAW: &str = "https://raw.githubusercontent.com/"; // text-check: not for people (an address)
+/// Largest listing of a repository's files.
+const MAX_TREE: u64 = 8 * 1024 * 1024;
+
+/// A GitHub repository given as a source, such as `https://github.com/owner/plugins`, or
+/// `.../tree/BRANCH` for another branch than the default (D93). Each folder at its top holding a
+/// `plugin.toml` is a plugin, and that file says its id, name, description and version, so the
+/// repository needs no `plugins.json`. Files are read at one commit, so a list and its downloads
+/// always match.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GitHub {
+    /// The owner, a user or an organization.
+    pub owner: String,
+    /// The repository's name.
+    pub repo: String,
+    /// The branch or tag, or `None` for the default branch.
+    pub reference: Option<String>,
+}
+
+/// A name GitHub allows for an owner or a repository.
+fn github_name(n: &str) -> bool {
+    !n.is_empty()
+        && n.len() <= 100
+        && !n.starts_with('.')
+        && n.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+}
+
+impl GitHub {
+    /// The repository `url` names, if it is a GitHub repository's address.
+    pub fn from(url: &Url) -> Option<GitHub> {
+        if !url.is_secure() || !matches!(url.host.as_str(), "github.com" | "www.github.com") {
+            return None;
+        }
+        let parts: Vec<&str> = url.path.split('/').filter(|p| !p.is_empty()).collect();
+        let (owner, repo, rest) = match parts.as_slice() {
+            [o, r, rest @ ..] => (*o, r.trim_end_matches(".git"), rest),
+            _ => return None,
+        };
+        if !github_name(owner) || !github_name(repo) {
+            return None;
+        }
+        let reference = match rest {
+            [] => None,
+            ["tree", r @ ..] if !r.is_empty() => {
+                let r = r.join("/");
+                // Branch and tag names: plain words between slashes.
+                if r.split('/').all(|p| {
+                    !p.is_empty()
+                        && p != ".."
+                        && p.bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+                }) {
+                    Some(r)
+                } else {
+                    return None;
+                }
+            }
+            _ => return None,
+        };
+        Some(GitHub {
+            owner: owner.to_owned(),
+            repo: repo.to_owned(),
+            reference,
+        })
+    }
+
+    /// The repository's plugins, read through GitHub's interface at `api` and its files at `raw`.
+    pub fn list(&self, api: &Url, raw: &Url) -> Result<Index, Failed> {
+        let base = format!("repos/{}/{}/", self.owner, self.repo); // text-check: not for people (an address)
+        // The commit the branch is at now.
+        let reference = self.reference.as_deref().unwrap_or("HEAD");
+        let at = api
+            .join(&format!("{base}commits/{reference}")) // text-check: not for people (an address)
+            .ok_or(Failed::Address)?;
+        let (sha, _) = get_small(&at, "application/vnd.github.sha", 1024)?;
+        let commit = String::from_utf8(sha).map_err(|_| Failed::NotAList)?;
+        let commit = commit.trim().to_ascii_lowercase();
+        if commit.len() != 40 || !commit.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(Failed::NotAList);
+        }
+        let at = api
+            .join(&format!("{base}git/trees/{commit}?recursive=1")) // text-check: not for people (an address)
+            .ok_or(Failed::Address)?;
+        let (tree, _) = get_small(&at, "application/vnd.github+json", MAX_TREE)?;
+        let tree: serde_json::Value =
+            serde_json::from_slice(&tree).map_err(|_| Failed::NotAList)?;
+        let entries = tree
+            .get("tree")
+            .and_then(serde_json::Value::as_array)
+            .ok_or(Failed::NotAList)?;
+        let folder_of = |e: &serde_json::Value| -> Option<String> {
+            let path = e.get("path")?.as_str()?;
+            let (folder, name) = path.split_once('/')?;
+            (name == "plugin.toml" && e.get("type")?.as_str()? == "blob").then(|| folder.to_owned())
+        };
+        let files_at = raw
+            .join(&format!("{}/{}/{commit}/", self.owner, self.repo)) // text-check: not for people (an address)
+            .ok_or(Failed::Address)?;
+        let mut plugins = Vec::new();
+        for folder in entries.iter().filter_map(folder_of) {
+            if let Some(p) = self.plugin(entries, &folder, &files_at) {
+                plugins.push(p);
+            }
+        }
+        Ok(Index {
+            name: Some(Words {
+                english: format!("{}/{}", self.owner, self.repo), // text-check: not for people (a repository's name)
+                translated: Default::default(),
+            }),
+            plugins,
+        })
+    }
+
+    /// The plugin in `folder`, from the repository's list of files, or `None` when it cannot be
+    /// installed: a link or another repository inside, a name that is not plain, too large, or a
+    /// `plugin.toml` that cannot be read.
+    fn plugin(
+        &self,
+        entries: &[serde_json::Value],
+        folder: &str,
+        files_at: &Url,
+    ) -> Option<Listed> {
+        let prefix = format!("{folder}/");
+        let at = files_at.join(&format!("{}/", escaped(Path::new(folder))?))?;
+        let mut files = Vec::new();
+        let mut total = 0u64;
+        for e in entries {
+            let Some(path) = e.get("path").and_then(serde_json::Value::as_str) else {
+                continue;
+            };
+            let Some(inside) = path.strip_prefix(&prefix) else {
+                continue;
+            };
+            let mode = e.get("mode").and_then(serde_json::Value::as_str)?;
+            match (e.get("type").and_then(serde_json::Value::as_str)?, mode) {
+                ("tree", _) => continue,
+                ("blob", "100644" | "100755") => {}
+                // A link or another repository: not plain files.
+                _ => return None,
+            }
+            let path = koreink_plugin::install::plain_path(inside)?;
+            let size = e.get("size").and_then(serde_json::Value::as_u64)?;
+            total = total.checked_add(size)?;
+            if total > MAX_PLUGIN || files.len() >= koreink_plugin::install::MAX_ENTRIES {
+                return None;
+            }
+            files.push(ListedFile {
+                url: at.join(&escaped(&path)?)?,
+                path,
+                size,
+                // Read at one commit, whose files GitHub never changes; the size is checked.
+                sha256: String::new(),
+                runs: mode == "100755",
+            });
+        }
+        let toml_file = files.iter().find(|f| f.path == Path::new("plugin.toml"))?;
+        let (text, _) = get_small(
+            &toml_file.url,
+            "text/plain, */*",
+            koreink_plugin::manifest::MAX_FILE as u64,
+        )
+        .ok()?;
+        let m = koreink_plugin::manifest::Manifest::parse(std::str::from_utf8(&text).ok()?).ok()?;
+        Some(Listed {
+            id: m.id,
+            name: m.name,
+            version: m.version.unwrap_or_default(),
+            description: m.description,
+            url: at,
+            size: total,
+            sha256: String::new(),
+            files,
+        })
+    }
 }
 
 /// Read a list from `body`, read at `base`.
@@ -438,7 +629,7 @@ fn matches(path: &Path, want_size: u64, want_sha256: &str) -> bool {
         }
     }
     let hex: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    size == want_size && hex == want_sha256
+    size == want_size && (want_sha256.is_empty() || hex == want_sha256)
 }
 
 #[cfg(test)]
@@ -662,5 +853,104 @@ mod tests {
         assert_eq!(download(&p, &dir), Err(Failed::NotTheFile));
         assert!(!dir.join("t-2.tar").exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn github_repository_addresses() {
+        let gh = |s: &str| GitHub::from(&Url::parse(s).unwrap());
+        assert_eq!(
+            gh("https://github.com/fifthQuark/KoreInk-plugins"),
+            Some(GitHub {
+                owner: "fifthQuark".into(),
+                repo: "KoreInk-plugins".into(),
+                reference: None
+            })
+        );
+        assert_eq!(
+            gh("https://github.com/o/r.git/").map(|g| g.repo),
+            Some("r".to_owned())
+        );
+        assert_eq!(
+            gh("https://github.com/o/r/tree/feature/x").and_then(|g| g.reference),
+            Some("feature/x".to_owned())
+        );
+        assert_eq!(gh("https://github.com/o"), None);
+        assert_eq!(gh("https://github.com/o/r/blob/main/a"), None);
+        assert_eq!(gh("https://github.com/o/r/tree/../x"), None);
+        assert_eq!(gh("https://example.org/o/r"), None);
+    }
+
+    #[test]
+    fn a_github_repository_lists_its_plugin_folders() {
+        let commit = "0123456789abcdef0123456789abcdef01234567";
+        let toml = "id = \"org.example.anki\"\nname = \"Anki\"\nversion = \"0.2\"\n\
+                    description = \"Cards\"\nprotocol = 1\nexec = \"./anki.py\"\n\
+                    abilities = [\"reader\"]\n";
+        let tree = format!(
+            r#"{{"sha": "x", "truncated": false, "tree": [
+              {{"path": "README.md", "mode": "100644", "type": "blob", "size": 5}},
+              {{"path": "anki", "mode": "040000", "type": "tree"}},
+              {{"path": "anki/plugin.toml", "mode": "100644", "type": "blob", "size": {}}},
+              {{"path": "anki/anki.py", "mode": "100755", "type": "blob", "size": 9}},
+              {{"path": "anki/tests", "mode": "040000", "type": "tree"}},
+              {{"path": "anki/tests/test anki.py", "mode": "100644", "type": "blob", "size": 3}},
+              {{"path": "linked", "mode": "040000", "type": "tree"}},
+              {{"path": "linked/plugin.toml", "mode": "100644", "type": "blob", "size": 3}},
+              {{"path": "linked/run", "mode": "120000", "type": "blob", "size": 9}},
+              {{"path": "notes/readme.txt", "mode": "100644", "type": "blob", "size": 3}}
+            ]}}"#,
+            toml.len()
+        );
+        let raw = format!("/raw/o/plugins/{commit}/anki/");
+        let at = serve_files(vec![
+            (
+                "/api/repos/o/plugins/commits/HEAD",
+                commit.as_bytes().to_vec(),
+            ),
+            (
+                Box::leak(
+                    format!("/api/repos/o/plugins/git/trees/{commit}?recursive=1").into_boxed_str(),
+                ),
+                tree.into_bytes(),
+            ),
+            (
+                Box::leak(format!("{raw}plugin.toml").into_boxed_str()),
+                toml.as_bytes().to_vec(),
+            ),
+        ]);
+        let repo = GitHub::from(&Url::parse("https://github.com/o/plugins").unwrap()).unwrap();
+        let i = repo
+            .list(
+                &Url::parse(&format!("{at}/api/")).unwrap(),
+                &Url::parse(&format!("{at}/raw/")).unwrap(),
+            )
+            .unwrap();
+        // The folder with a link inside is left out, and a folder without plugin.toml is not one.
+        assert_eq!(i.plugins.len(), 1);
+        let p = &i.plugins[0];
+        assert_eq!(
+            (p.id.as_str(), p.version.as_str()),
+            ("org.example.anki", "0.2")
+        );
+        assert_eq!(p.name.get(&["en"]), "Anki");
+        assert_eq!(p.files.len(), 3);
+        let py = p
+            .files
+            .iter()
+            .find(|f| f.path == Path::new("anki.py"))
+            .unwrap();
+        assert!(py.runs);
+        assert_eq!(py.url.to_string(), format!("{at}{raw}anki.py"));
+        let spaced = p
+            .files
+            .iter()
+            .find(|f| f.path == Path::new("tests/test anki.py"))
+            .unwrap();
+        assert!(
+            spaced
+                .url
+                .to_string()
+                .ends_with("/anki/tests/test%20anki.py")
+        );
+        assert!(spaced.sha256.is_empty());
     }
 }
