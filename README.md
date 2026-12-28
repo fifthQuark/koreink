@@ -3,11 +3,6 @@
 A reading environment for e-ink: a Linux desktop for e-readers and e-ink tablets, for black-and-white
 and color panels. It is a Wayland compositor, a color-mapping library and a touch shell, written in Rust.
 
-Status: version 1 is complete and merged, tagged `v1-canary` until it has run on a real device. The first device is the
-Boox Go Color 7 Gen 2 running Nura (postmarketOS); the steps for that run are in `docs/plans/m5.md`. What version 1
-holds, and what waits for versions 2 and 3, is in `docs/20-versions.md`; the milestones are in `docs/05-roadmap.md`,
-whose "Future versions" table also lists what comes after version 1, such as a Page Turn Buttons page shaped by each
-device.
 
 ## What version 1 does
 
