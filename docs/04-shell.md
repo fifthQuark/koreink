@@ -220,6 +220,7 @@ history and totals are kept for Reading stats (D91).
 - During installing: a full page with plain words and a percentage, no sleep, and "Keep it plugged in". It is drawn before anything is replaced.
 - Reader app updates do not need this, except when they come with the system.
 - **Now (D82, D90):** updates from koreink.org, read when the page opens, or from a file the person picks, both signed with a trusted key and installed through `koreink-update`. The site's update is downloaded and checked against the site's signed list first.
+- **Update channel (D97):** Settings > Update Kore Ink (a row of its own, no longer under About) > Update Channel, Normal or Testing. Testing also reads koreink.org/testing and offers the newest of both, with a warning that testing versions can have mistakes. Going back to Normal never installs an older version: the testing version stays until a newer normal one comes out.
 - **Until recovery exists (`docs/05`), a failed update may need a computer to repair.** Say so in the release notes, and test an update by cutting the power at each stage before offering updates on a real device.
 
 ## Helping ordinary apps

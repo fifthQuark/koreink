@@ -9,6 +9,13 @@ name: Release
 # "pages" branch of koreink-website, which GitHub Pages serves as koreink.org, and puts the
 # packages and update files on this repository's Releases page, under a tag named after Kore
 # Ink's version, such as v0.1.0-r12.
+#
+# "channel" (D97) says where it goes: normal is koreink.org itself, which every device reads;
+# testing is koreink.org/testing, which only devices set to Settings > Update Kore Ink > Update
+# Channel > Testing read, and its release is marked as a pre-release. Publishing one channel keeps the other
+# (scripts/release/pages.sh). A version is published from one commit only: a run that would give
+# an existing version's tag to another commit stops before anything is published, so raise the
+# release first. Publishing the same commit as normal after testing makes its release a full one.
 on:
   workflow_dispatch:
     inputs:
@@ -16,9 +23,21 @@ on:
         description: Publish the site to koreink.org (the pages branch of koreink-website) and the packages to Releases
         type: boolean
         default: false
+      channel:
+        description: Update channel. Testing goes to koreink.org/testing, for devices set to Testing
+        type: choice
+        options:
+          - normal
+          - testing
+        default: normal
 
 permissions:
   contents: read
+
+# One publish at a time, since each one rewrites the pages branch from what is on it.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   packages:
@@ -90,9 +109,10 @@ jobs:
           ALPINE_KEY_NAME: ${{ secrets.ALPINE_KEY_NAME }}
           DEB_GPG_KEY: ${{ secrets.DEB_GPG_KEY }}
           DEB_GPG_PASSPHRASE: ${{ secrets.DEB_GPG_PASSPHRASE }}
+          CHANNEL: ${{ inputs.channel }}
         run: |
           docker run --rm -e ALPINE_KEY -e ALPINE_KEY_NAME -e DEB_GPG_KEY -e DEB_GPG_PASSPHRASE \
-            -v "$PWD:/w" docker.io/library/debian:forky \
+            -e CHANNEL -v "$PWD:/w" docker.io/library/debian:forky \
             sh /w/koreink/scripts/release/site.sh /w/site /w/apk /w/deb /w/koreink-website
           sudo chown -R "$(id -u)" site
       - uses: actions/upload-artifact@v4
@@ -100,22 +120,45 @@ jobs:
           name: site
           path: site
           include-hidden-files: true
-      # The pages branch holds only the newest site, one commit, so the package files of old
-      # releases do not pile up in the repository's history. main keeps the website's sources.
+      # Before anything is published: the release's tag is new, or already on this commit.
+      - name: Check the version is not taken
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          pkgver=$(sed -n 's/^pkgver=//p' koreink/packaging/alpine/APKBUILD)
+          pkgrel=$(sed -n 's/^pkgrel=//p' koreink/packaging/alpine/APKBUILD)
+          tag="v$pkgver-r$pkgrel"
+          have=$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha 2>/dev/null || true)
+          if [ -n "$have" ] && [ "$have" != "$SHA" ]; then
+            echo "::error::$tag was published from $have. Raise pkgrel and debian/changelog before publishing this commit."
+            exit 1
+          fi
+      # The pages branch holds only the newest site of each channel, one commit, so the package
+      # files of old releases do not pile up in the repository's history. main keeps the
+      # website's sources.
       - name: Publish to koreink-website's pages branch
         if: inputs.publish
         env:
           FROM: ${{ github.sha }}
+          CHANNEL: ${{ inputs.channel }}
         run: |
           cd koreink-website
-          git checkout -q --orphan pages
-          git rm -q -rf .
-          cp -a ../site/. .
+          if git fetch -q --depth 1 origin pages; then
+            git checkout -q -B pages FETCH_HEAD
+          else
+            git checkout -q --orphan pages
+            git rm -q -rf .
+          fi
+          sh ../koreink/scripts/release/pages.sh . ../site "$CHANNEL"
+          git checkout -q --orphan published
           git config user.name "Kore Ink release"
           git config user.email "koreink-release@users.noreply.github.com"
           git add -A
-          git commit -q -m "koreink.org from koreink $FROM"
-          git push --force origin pages
+          git commit -q -m "koreink.org ($CHANNEL) from koreink $FROM"
+          git push --force origin published:pages
 
   # The same packages, for people who download them by hand: a zip for each distribution and
   # processor, as release v1 had, and the update files Settings > About installs. The tag is
@@ -153,15 +196,29 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
+          CHANNEL: ${{ inputs.channel }}
         run: |
           pkgver=$(sed -n 's/^pkgver=//p' packaging/alpine/APKBUILD)
           pkgrel=$(sed -n 's/^pkgrel=//p' packaging/alpine/APKBUILD)
           tag="v$pkgver-r$pkgrel"
+          if [ "$CHANNEL" = testing ]; then
+            title="Kore Ink $pkgver-r$pkgrel (testing)"
+            more="--prerelease"
+            notes="A testing version of Kore Ink and Kore Ink Reader for Alpine and Debian, x86_64 and aarch64. It can have mistakes. Devices get it with Settings > Update Kore Ink > Update Channel > Testing, or from https://koreink.org/testing/install.sh. The alpine and debian zips hold the signed packages; the koreink-update files are what Settings > About installs."
+          else
+            title="Kore Ink $pkgver-r$pkgrel"
+            more=
+            notes="Kore Ink and Kore Ink Reader for Alpine and Debian, x86_64 and aarch64. To install, see https://koreink.org/install.sh or the README. The alpine and debian zips hold the signed packages; the koreink-update files are what Settings > About installs."
+          fi
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" assets/* --clobber
+            # The same build published as normal after testing becomes a full release.
+            if [ "$CHANNEL" = normal ]; then
+              gh release edit "$tag" --prerelease=false --title "$title"
+            fi
           else
-            gh release create "$tag" assets/* --target "$SHA" \
-              --title "Kore Ink $pkgver-r$pkgrel" --generate-notes \
-              --notes "Kore Ink and Kore Ink Reader for Alpine and Debian, x86_64 and aarch64. To install, see https://koreink.org/install.sh or the README. The alpine and debian zips hold the signed packages; the koreink-update files are what Settings > About installs."
+            # shellcheck disable=SC2086 # more is one word or none
+            gh release create "$tag" assets/* --target "$SHA" $more \
+              --title "$title" --generate-notes --notes "$notes"
           fi
           echo "Release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$tag"

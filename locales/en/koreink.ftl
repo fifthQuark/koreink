@@ -1316,7 +1316,7 @@ shell-settings-about-name = Kore Ink
 
 ## Updates from a file (D82, docs/04 "System updates")
 
-# Settings > About row, and the title of its page.
+# Settings row in This Device (D97; under About before), and the title of its page. Its value is the update channel.
 shell-update-title = Update Kore Ink
 # Update page: the words before a file is chosen.
 shell-update-words = Kore Ink can install an update from a file on this device or a memory card. An update file's name starts with koreink-update and ends in .tar or .zip.
@@ -1430,6 +1430,22 @@ shell-update-done-reader = Kore Ink Reader is updated to { $version }. It uses t
 shell-update-look-for-more = Look for Other Updates
 # Settings > About: the row with Kore Ink Reader's version, shown when it is installed.
 shell-settings-about-reader = Kore Ink Reader
+# Update page (D97): the row at its top that chooses which updates it offers, and that row's page title.
+shell-update-channel = Update Channel
+# Update Channel: released versions. Also the row's value.
+shell-update-channel-normal = Normal
+# Update Channel: early versions, to try what comes next. Also the row's value.
+shell-update-channel-testing = Testing
+# Update Channel: the line under Normal.
+shell-update-channel-normal-note = Ready for everyone
+# Update Channel: the line under Testing.
+shell-update-channel-testing-note = Not ready yet
+# Update Channel: the warning under the choices, shown whichever is chosen, and what going back to Normal does.
+shell-update-channel-warning = Testing versions come before they are ready. Their mistakes can lose settings, or keep the device from starting until it is repaired with a computer. Going back to Normal does not install an older version: a testing version stays until a newer normal one comes out.
+# Update page: under the site's heading while Testing is chosen.
+shell-update-testing-on = This device gets testing versions too, which can have mistakes.
+# Update page: the installed version is newer than any on the site, as after going back to Normal from Testing. { $name } is Kore Ink or Kore Ink Reader, { $installed } and { $newest } are versions, { $site } is the site's name.
+shell-update-ahead = { $name } { $installed } is newer than the newest version on { $site }, { $newest }, as after a testing version. It stays installed, and the next version newer than it will be offered here.
 
 ## Licenses and credits (docs/14, Licenses.png, LicenseText.png)
 

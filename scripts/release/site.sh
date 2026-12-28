@@ -18,8 +18,12 @@
 #                                update files and their list (data/update-keys/README.md)
 #   DEB_GPG_KEY                  an armoured GPG private key for the apt repository
 #   DEB_GPG_PASSPHRASE           its passphrase, if it has one
-# SITE_URL (default https://koreink.org), ALPINE_RELEASE (v3.24) and DEB_SUITE (forky) can be
-# changed for a test copy of the site. POSIX sh.
+# CHANNEL is normal (the default) or testing (D97). A testing site is served under testing/ on
+# koreink.org (scripts/release/pages.sh puts it there), so its address, and the repositories its
+# install.sh adds, end in /testing, and its list of files says what testing versions are.
+# SITE_URL (default https://koreink.org, or https://koreink.org/testing for testing), NORMAL_URL
+# (the normal channel's address, which a testing install.sh also adds: SITE_URL without /testing),
+# ALPINE_RELEASE (v3.24) and DEB_SUITE (forky) can be changed for a test copy of the site. POSIX sh.
 set -eu
 usage="usage: scripts/release/site.sh SITEDIR APKDIR|- DEBDIR|- WEBSITEDIR" # text-check: not for people (developer script)
 site=${1:?$usage}
@@ -29,8 +33,15 @@ website=${4:?$usage}
 [ -f "$website/install.sh" ] || { echo "$website: not a koreink-website checkout" >&2; exit 2; } # text-check: not for people (developer script)
 website=$(cd "$website" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
-url=${SITE_URL:-https://koreink.org}
+channel=${CHANNEL:-normal}
+case $channel in
+    normal) url=${SITE_URL:-https://koreink.org} ;;
+    testing) url=${SITE_URL:-https://koreink.org/testing} ;;
+    *) echo "CHANNEL is normal or testing, not $channel" >&2; exit 2 ;; # text-check: not for people (developer script)
+esac
 url=${url%/}
+# The normal channel's address, which a testing install.sh adds besides its own (D97).
+normal_url=${NORMAL_URL:-${url%/testing}}
 alpine_release=${ALPINE_RELEASE:-v3.24}
 suite=${DEB_SUITE:-forky}
 
@@ -157,6 +168,7 @@ openssl dgst -sha256 -sign "$key" -out "$index.sig" "$index"
 
 # The install script, with the site's address and the keys' checksums written in.
 sed -i -e "s|@SITE_URL@|$url|g" \
+    -e "s|@NORMAL_URL@|$normal_url|g" \
     -e "s|@ALPINE_RELEASE@|$alpine_release|g" \
     -e "s|@APK_KEY_NAME@|$name.pub|g" \
     -e "s|@APK_KEY_SHA256@|$apk_key_sha|g" \
@@ -166,15 +178,23 @@ sed -i -e "s|@SITE_URL@|$url|g" \
 # A plain list of every file, since GitHub Pages lists no folders.
 {
     echo '<!doctype html>'
-    echo '<html lang="en"><head><meta charset="utf-8"><title>koreink.org</title></head><body>'
-    echo '<h1>koreink.org</h1>'
-    echo "<p>Files for Kore Ink. Install with: <code>curl -fsSL $url/install.sh | sh</code></p>"
+    if [ "$channel" = testing ]; then
+        echo '<html lang="en"><head><meta charset="utf-8"><title>koreink.org testing</title></head><body>'
+        echo '<h1>koreink.org testing</h1>'
+        echo '<p>Testing versions of Kore Ink, before they are ready. They can have mistakes that lose settings or keep a device from starting until it is repaired with a computer. Devices get them with Settings &gt; Update Kore Ink &gt; Update Channel &gt; Testing.</p>'
+        echo "<p>Install with: <code>curl -fsSL $url/install.sh | sh</code></p>"
+    else
+        echo '<html lang="en"><head><meta charset="utf-8"><title>koreink.org</title></head><body>'
+        echo '<h1>koreink.org</h1>'
+        echo "<p>Files for Kore Ink. Install with: <code>curl -fsSL $url/install.sh | sh</code></p>"
+    fi
     echo '<ul>'
     (cd "$site" && find . -type f ! -name index.html ! -name CNAME ! -name .nojekyll | sed 's|^\./||' | sort) |
         while read -r f; do echo "<li><a href=\"$f\">$f</a></li>"; done
     echo '</ul></body></html>'
 } > "$site/index.html"
-# GitHub Pages: the custom domain, and no Jekyll.
+# GitHub Pages: the custom domain, and no Jekyll. A testing site has them too; pages.sh keeps
+# only the top ones.
 host=${url#*://}
 host=${host%%/*}
 echo "$host" > "$site/CNAME"

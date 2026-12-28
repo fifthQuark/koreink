@@ -87,6 +87,14 @@ the `pages` branch, with `koreink.org` as the custom domain. Make the source rep
 too: Kore Ink Reader is AGPL-3.0, so its source has to be offered with its packages. Raise the release (`pkgrel` and
 `debian/changelog`) before each run, as for an update file.
 
+**Testing versions (D97).** Run the workflow with **channel** set to `testing` to publish to koreink.org/testing instead:
+`site.sh` builds it with `CHANNEL=testing`, and `scripts/release/pages.sh PAGES SITE CHANNEL` puts it under `testing/` of
+the `pages` branch while keeping the normal site, and the other way round. Devices set to Settings > Update Kore Ink >
+Update Channel > Testing read both lists and get the newest; `https://koreink.org/testing/install.sh` installs from the testing
+repositories. The release is marked as a pre-release. A version number belongs to one commit: raise `pkgrel` for a
+testing version as for any release, or the workflow stops before publishing. To make a tested build the normal
+release, publish the same commit again with **channel** `normal`; its release then becomes a full one.
+
 To try the scripts without the real keys, make throwaway ones and give them the same names:
 
 ```sh
@@ -95,5 +103,6 @@ export ALPINE_KEY="$(cat test.rsa)" ALPINE_KEY_NAME=koreink-test.rsa
 ```
 
 and `SITE_URL=http://192.168.1.5:8000` for a copy of the site served on your own network
-(`KOREINK_UPDATE_INDEX=http://192.168.1.5:8000/updates/index.toml` points Settings at it), with a koreink-website
+(`KOREINK_UPDATE_INDEX=http://192.168.1.5:8000/updates/index.toml` points Settings at it, and
+`KOREINK_UPDATE_TESTING_INDEX=http://192.168.1.5:8000/testing/updates/index.toml` at a testing copy), with a koreink-website
 checkout as the last argument of `site.sh`.
