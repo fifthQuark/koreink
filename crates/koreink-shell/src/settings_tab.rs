@@ -210,6 +210,8 @@ enum Screen {
     About,
     /// Updating Kore Ink from a file (D82).
     Update,
+    /// Normal or testing updates (D97).
+    UpdateChannel,
     /// Licenses and credits, a page of them at a time.
     Licenses { page: u32 },
     /// One component's license, a page of its text at a time.
@@ -541,6 +543,7 @@ impl SettingsTab {
             Some(Screen::Storage) => self.storage_page(ui, &page),
             Some(Screen::About) => self.about_page(ui, &page),
             Some(Screen::Update) => self.update_page(ui, &page),
+            Some(Screen::UpdateChannel) => self.update_channel_page(ui, &page),
             Some(Screen::Licenses { page: n }) => self.licenses_page(ui, &page, n, width, height),
             Some(Screen::License { index, page: n }) => {
                 self.license_page(ui, &page, index, n, width, height);
@@ -1356,9 +1359,17 @@ impl SettingsTab {
         }
         let update = ui.row(&tr!(t, "shell-update-title"), "", true);
         self.opens(&update, Screen::Update);
+        // Normal or testing updates (D97).
+        let channel = ui.row(
+            &tr!(t, "shell-update-channel"),
+            &update_page::channel_name(t, crate::update_site::channel()),
+            true,
+        );
+        self.opens(&channel, Screen::UpdateChannel);
         let credits = ui.row(&tr!(t, "shell-credits-title"), "", true);
         self.opens(&credits, Screen::Licenses { page: 1 });
         rows.push(update.upcast());
+        rows.push(channel.upcast());
         rows.push(credits.upcast());
         page.append(&ui.list(vec![Group {
             heading: None,
