@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Harbor (docs/11): blue controls, with orange and yellow for Airplane and Fast mode.
+name = "Harbor"
+base = "plain"
+
+[color]
+accent = "#1f4f7a"
+
+[controls]
+on = "#84b8f4"
+airplane = "#f9ab66"
+fast = "#f8d233"
+front_light = "#f8d233"
+warmth = "#f9ab66"
+
+[shading]
+amount = "light"
+kind = "flat"
+where = ["title"]

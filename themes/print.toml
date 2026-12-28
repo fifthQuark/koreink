@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Print (docs/11): square corners, double borders, hatch shading. Until patterns are drawn
+# (D94), hatch shows as flat shading.
+name = "Print"
+base = "plain"
+
+[color]
+accent = "#000000"
+
+[corners]
+style = "square"
+size_mm = 0.0
+
+[border]
+style = "double"
+width_mm = 0.35
+
+[shading]
+amount = "light"
+kind = "hatch"
+where = ["selected", "title"]

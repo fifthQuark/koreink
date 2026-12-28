@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Garden (docs/11): green and amber, rounder corners.
+name = "Garden"
+base = "plain"
+
+[color]
+accent = "#2f5d2f"
+
+[controls]
+on = "#9fd07e"
+airplane = "#f2bd5c"
+fast = "#f2bd5c"
+front_light = "#f2bd5c"
+warmth = "#f2bd5c"
+
+[corners]
+style = "rounded"
+size_mm = 3.0
+
+[shading]
+amount = "light"
+kind = "flat"
+where = ["title"]

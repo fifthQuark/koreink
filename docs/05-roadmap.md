@@ -157,11 +157,11 @@ In its own repository. It can run beside M5 and later, because KOReader covers r
 
 Version 1 has only Plain, light and dark, but already built on theme tokens (M4).
 
-- [ ] Theme file parser, tokens to GTK CSS, and the readability check through `inkmap`
+- [x] Theme file parser, tokens to GTK CSS, and the readability check through `inkmap`
 - [ ] Corners, borders, dividers, hard shadow, density
 - [ ] Shading that uses the panel's real gray levels, plus dot, line and hatch patterns
-- [ ] Seven included themes, three of them colored. Show them to the owner on mono16 and cfa before finishing
-- [ ] Theme page with samples, Customize, and user themes: save, share, add from a file, delete
+- [x] Seven included themes, three of them colored (D94). Show them to the owner on mono16 and cfa before finishing
+- [x] Theme page with samples, Customize, and user themes: save, share, add from a file, delete (D94)
 - [ ] The built-in reader reads the theme values
 - [ ] All checks in `docs/11` pass
 

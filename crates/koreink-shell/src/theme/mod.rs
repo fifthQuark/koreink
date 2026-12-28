@@ -4,7 +4,7 @@
 //!
 //! A theme is data, never code or CSS (D14). The path is fixed: theme file, then [`Tokens`], then
 //! the generated stylesheet. Components use tokens only, so a new theme never touches a page.
-//! M4 ships one theme, Plain; the others arrive in M7.
+//! Plain is built in; it and the other included themes are files in `themes/` (D94).
 mod css;
 mod file;
 mod tokens;
@@ -15,7 +15,7 @@ pub use css::{css, json};
 pub use file::{
     Amount, BorderPlaces, BorderStyle, Colors, Control, Corners, Density, Divider, MAX_FILE,
     MonoColors, Problem, ProblemKind, Rgb, Rows, ShadeKind, ShadePlaces, Shadow, Sides, Theme,
-    parse,
+    parse, safe_name,
 };
 pub use tokens::{
     Corrected, Inkmap, MIN_CONTRAST, Monitor, Screen, Seen, Tokens, contrast, tokens,

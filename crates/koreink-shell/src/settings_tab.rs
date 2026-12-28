@@ -22,6 +22,7 @@ mod keyboard_page;
 mod plugins_page;
 mod size_page;
 mod sleep_page;
+mod theme_page;
 mod update_page;
 mod wifi_page;
 
@@ -178,6 +179,14 @@ enum Screen {
     SleepAfter,
     /// The sleep picture.
     SleepPicture,
+    /// The themes, each drawn small (docs/11).
+    Theme,
+    /// Changing a theme, shown at once.
+    ThemeEdit,
+    /// A name for a new theme made from an included one, or a new name for an own theme.
+    ThemeName { rename: bool },
+    /// Asking before deleting an own theme.
+    ThemeDelete,
     /// Wi-Fi.
     Wifi,
     /// The password for a network, over the Wi-Fi page.
@@ -229,6 +238,8 @@ pub enum PickFor {
     Plugin,
     /// The owner's own sleep picture (D85).
     Photo,
+    /// A theme file (D94).
+    Theme,
 }
 
 /// A language offered on the Language page: its tag and its name in itself.
@@ -308,6 +319,8 @@ pub struct SettingsTab {
     plugin_lists: RefCell<std::collections::HashMap<String, plugins_page::ListState>>,
     /// Told true while an update installs and false after, so the device does not sleep.
     updating: RefCell<Option<Changed>>,
+    /// The theme editor, while it is open.
+    theme_edit: RefCell<Option<theme_page::Edit>>,
 }
 
 impl std::fmt::Debug for SettingsTab {
@@ -351,6 +364,7 @@ impl SettingsTab {
             plugins: RefCell::new(plugins_page::State::default()),
             plugin_lists: RefCell::new(std::collections::HashMap::new()),
             updating: RefCell::new(None),
+            theme_edit: RefCell::new(None),
         })
     }
 
@@ -415,6 +429,12 @@ impl SettingsTab {
 
     /// Back to the list.
     pub fn go_home(&self) {
+        // Leaving Settings leaves the theme editor too, without saving.
+        self.theme_edit.replace(None);
+        if crate::themes::draft().is_some() {
+            crate::themes::set_draft(None);
+            self.fonts_changed();
+        }
         self.stack.borrow_mut().clear();
         self.list_page.set(1);
         self.sub_page.set(1);
@@ -463,6 +483,10 @@ impl SettingsTab {
         let left = self.stack.borrow_mut().pop();
         if left == Some(Screen::ButtonSetup) {
             self.stop_setup();
+        }
+        if left == Some(Screen::ThemeEdit) {
+            // Back leaves the editor without saving, and the theme in use shows again.
+            self.leave_editor();
         }
         self.redraw();
     }
@@ -533,6 +557,10 @@ impl SettingsTab {
             Some(Screen::SleepBattery) => self.sleep_battery_page(ui, &page, height),
             Some(Screen::SleepAfter) => self.sleep_after_page(ui, &page),
             Some(Screen::SleepPicture) => self.sleep_screen_page(ui, &page, height),
+            Some(Screen::Theme) => self.theme_page(ui, &page, height),
+            Some(Screen::ThemeEdit) => self.theme_edit_page(ui, &page, height),
+            Some(Screen::ThemeName { rename }) => self.theme_name_page(ui, &page, rename),
+            Some(Screen::ThemeDelete) => self.theme_delete_page(ui, &page),
             Some(Screen::Wifi) => self.wifi_page(ui, &page, height),
             Some(Screen::WifiJoin { ssid }) => self.wifi_join_page(ui, &page, &ssid, height),
             Some(Screen::WifiForget { ssid }) => self.wifi_forget_page(ui, &page, &ssid, height),
@@ -750,6 +778,9 @@ impl SettingsTab {
         // Screen.
         let sleep = crate::sleep::settings();
         let mut rows: Vec<gtk4::Widget> = Vec::new();
+        let b = ui.row(&tr!(t, "shell-theme-title"), &self.theme_name(), true);
+        self.opens(&b, Screen::Theme);
+        rows.push(b.upcast());
         let b = ui.row(
             &tr!(t, "shell-sleep-screen"),
             &self.picture_name(sleep.picture),
@@ -1037,6 +1068,7 @@ impl SettingsTab {
             PickFor::Update => tr!(t, "shell-update-choose"),
             PickFor::Plugin => tr!(t, "shell-plugins-choose"),
             PickFor::Photo => tr!(t, "shell-sleep-photo-choose"),
+            PickFor::Theme => tr!(t, "shell-theme-choose"),
         };
         page.append(&self.title_row(ui, &title));
         let (places, here): (Vec<(String, PathBuf)>, Option<PathBuf>) = match dir {
@@ -1092,6 +1124,7 @@ impl SettingsTab {
             (Some(h), PickFor::Update) => update_files(h),
             (Some(h), PickFor::Plugin) => plugins_page::plugin_files(h),
             (Some(h), PickFor::Photo) => sleep_page::picture_files(h),
+            (Some(h), PickFor::Theme) => theme_page::theme_files(h),
             _ => Vec::new(),
         };
         let mut items: Vec<(String, PathBuf, bool)> =
@@ -1118,6 +1151,8 @@ impl SettingsTab {
                         me.plugin_chosen(p.clone());
                     } else if purpose == PickFor::Photo {
                         me.photo_chosen(&p);
+                    } else if purpose == PickFor::Theme {
+                        me.theme_chosen(&p);
                     } else {
                         me.update_chosen(p.clone());
                     }
@@ -1132,6 +1167,8 @@ impl SettingsTab {
                 tr!(t, "shell-plugins-none-here")
             } else if purpose == PickFor::Photo {
                 tr!(t, "shell-sleep-photo-none-here")
+            } else if purpose == PickFor::Theme {
+                tr!(t, "shell-theme-none-here")
             } else {
                 tr!(t, "shell-settings-folder-none-inside")
             };

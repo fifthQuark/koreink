@@ -901,7 +901,7 @@ fn tokens(start: &Start, dark: bool, fonts: &crate::fonts::Fonts) -> theme::Toke
         mono: start.mono,
         two_levels: false,
     };
-    let mut t = theme::tokens(&theme::Theme::plain(), &screen, &theme::Monitor);
+    let mut t = theme::tokens(&crate::themes::current(), &screen, &theme::Monitor);
     fonts.apply(&mut t);
     t
 }

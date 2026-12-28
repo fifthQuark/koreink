@@ -1063,3 +1063,65 @@ shell-stats-hours-minutes = { $hours } שע׳ { $minutes } דק׳
 shell-stats-nothing = עדיין לא נקרא דבר בזמן הזה.
 shell-stats-row-value = { $time } ב־7 ימים
 shell-library-row-time-read = זמן קריאה
+
+## Themes
+
+shell-theme-title = ערכת נושא
+shell-theme-built-in = מובנית
+shell-theme-built-in-color = מובנית, בצבע
+shell-theme-made = נוצרה על ידך
+shell-theme-added = נוספה מקובץ
+shell-theme-in-use = בשימוש
+shell-theme-corrected = חלק מהטקסט בערכה הזו יהיה חלש מדי במסך הזה, ולכן הוא מוצג בשחור או בלבן.
+shell-theme-customize = התאמה של { $name }
+shell-theme-rename-delete = שינוי שם או מחיקה
+shell-theme-delete = מחיקת הערכה
+shell-theme-delete-button = מחיקה
+shell-theme-add = הוספה מקובץ
+shell-theme-tap-control = יש להקיש על פקד ואז לבחור את הצבע שלו.
+shell-theme-corners = פינות
+shell-theme-borders = מסגרות
+shell-theme-shading = הצללה
+shell-theme-spacing = ריווח
+shell-theme-square = ישרות
+shell-theme-round = מעוגלות
+shell-theme-rounder = עגולות יותר
+shell-theme-thin = דקות
+shell-theme-medium = בינוניות
+shell-theme-thick = עבות
+shell-theme-none = בלי
+shell-theme-light = קלה
+shell-theme-medium-shade = בינונית
+shell-theme-heavy = כבדה
+shell-theme-compact = צפוף
+shell-theme-normal = רגיל
+shell-theme-roomy = מרווח
+shell-theme-readable = קל לקריאה במסך הזה, וגם בשחור־לבן.
+shell-theme-share = שיתוף כקובץ
+shell-theme-save = שמירה
+shell-theme-shared = נשמר בשם { $file }. אפשר להעתיק את הקובץ כדי לשתף את הערכה.
+shell-theme-saved = { $name } נשמרה ונמצאת בשימוש.
+shell-theme-new-name = שם לערכה החדשה
+shell-theme-new-name-about = ערכות מובנות נשארות כמו שהן, ולכן השינויים ב־{ $name } נשמרים כערכה חדשה.
+shell-theme-name = שם
+shell-theme-name-not-allowed = אי אפשר להשתמש בשם הזה. אפשר להשתמש באותיות, מספרים ורווחים.
+shell-theme-delete-title = למחוק את { $name }?
+shell-theme-delete-words = הערכה תימחק מהמכשיר, וייעשה שוב שימוש בערכה הפשוטה.
+shell-theme-deleted = { $name } נמחקה.
+shell-theme-choose = בחירת קובץ ערכה
+shell-theme-none-here = אין כאן קובצי ערכות. שמות של קובצי ערכות מסתיימים ב־.koretheme.
+shell-theme-added-done = { $name } נוספה ונמצאת בשימוש.
+shell-theme-added-with-problems = { $name } נוספה ונמצאת בשימוש. { $count ->
+    [one] הגדרה אחת לא נקראה, ולכן היא כמו בערכה הפשוטה.
+   *[other] { $count } הגדרות לא נקראו, ולכן הן כמו בערכה הפשוטה.
+}
+shell-theme-too-large = הקובץ גדול מדי בשביל ערכה. ערכה היא לכל היותר 64KB.
+shell-theme-not-theme = הקובץ הזה אינו ערכה.
+shell-theme-green = ירוק
+shell-theme-blue = כחול
+shell-theme-violet = סגול
+shell-theme-pink = ורוד
+shell-theme-orange = כתום
+shell-theme-yellow = צהוב
+shell-theme-gray = אפור
+shell-theme-white = לבן

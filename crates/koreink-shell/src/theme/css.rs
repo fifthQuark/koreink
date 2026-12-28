@@ -18,7 +18,12 @@
 //! | `ki-footer` | Page footer |
 //! | `ki-caption` | Small text |
 //! | `ki-continue` | Continue Reading on the Book list home page: one wide bordered row |
-//! | `ki-home-choice`, `ki-home-card`, `ki-home-card.selected` | A home page to choose in Settings: the button, and the page drawn small in its frame |
+//! | `ki-home-choice`, `ki-home-card`, `ki-home-card.selected` | A home page or theme to choose in Settings: the button, and the page drawn small in its frame |
+//! | `ki-home-card.ki-add` | Add from a File on the Theme page, with a dashed border |
+//! | `ki-preview-icon` | An icon on a theme drawn small: black, as on every light tile |
+//! | `ki-edit-tile`, `ki-edit-tile.chosen` | A control in the theme editor; the one a color goes to has a thick border |
+//! | `ki-swatch` | A color offered in the theme editor, drawn by the component |
+//! | `ki-readable` | The theme editor's readability line, in a panel |
 //! | `ki-cover` | Cover tile; `ki-cover-art` is the box drawn for a book with no cover, `ki-cover-picture` a book's own cover |
 //! | `ki-bar` | Top bar |
 //! | `ki-segments`, `ki-segment.selected` | A row of choices, such as file formats |
@@ -142,6 +147,14 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
 .ki-home-choice {{ background: none; border: none; padding: 0; color: {fg}; }}
 .ki-home-card {{ border: {border}px solid {line}; border-radius: {radius}px; padding: {gap}px; margin: {border}px; background: none; color: {fg}; }}
 .ki-home-card.selected {{ border: {underline}px solid {accent}; margin: 0; }}
+.ki-home-card.ki-add {{ border-style: dashed; }}
+.ki-preview-icon {{ color: {black}; }}
+.ki-tile.ki-edit-tile {{ min-height: {edit_tile}px; }}
+.ki-tile.on.ki-edit-tile .ki-tile-name {{ font-weight: 400; }}
+.ki-tile.ki-edit-tile.chosen {{ border: {underline}px solid {accent}; }}
+.ki-tile.on.ki-edit-tile.chosen .ki-tile-name {{ font-weight: 700; }}
+.ki-swatch {{ background: none; border: none; padding: 0; min-height: {touch}px; min-width: 0; }}
+.ki-readable {{ padding: {row_padding}px; }}
 .ki-bar {{ min-height: {touch}px; padding: 0 {margin}px; background-color: {bg}; color: {fg}; border: none; border-radius: 0; }}
 .ki-segments {{ border: {border}px solid {line}; border-radius: {radius}px; }}
 .ki-segment {{ min-height: {touch}px; border: none; border-radius: 0; background: none; color: {fg}; }}
@@ -188,6 +201,7 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
 .ki-chart-label.selected {{ font-weight: 700; }}
 ",
         name = t.name.replace("*/", ""),
+        black = Rgb::BLACK.hex(),
         mid = mid(c.text, c.background),
         focus = t.border,
         inner_radius = radius.saturating_sub(t.border),
@@ -202,6 +216,7 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
         row = t.row,
         row_padding = t.row_padding,
         tile = t.touch * 2,
+        edit_tile = t.touch * 3 / 2,
         switch = t.touch * 2,
         underline = t.border * 2,
         border = t.border,

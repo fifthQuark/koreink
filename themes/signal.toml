@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Signal (docs/11): a color for each control. Black text on each keeps at least 4.6:1.
+name = "Signal"
+base = "plain"
+
+[controls]
+wifi = "#7ccf9a"
+bluetooth = "#84b8f4"
+airplane = "#f9ab66"
+color = "#f3a6cd"
+dark = "#c3b2ef"
+fast = "#f8d233"
+front_light = "#f8d233"
+warmth = "#f9ab66"
