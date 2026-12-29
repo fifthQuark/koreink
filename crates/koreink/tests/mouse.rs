@@ -330,7 +330,7 @@ fn hints(rx: &Receiver<serde_json::Value>) -> Vec<serde_json::Value> {
 }
 
 #[test]
-fn the_cursor_moves_with_the_fastest_refresh_in_every_mode_and_on_the_boox() {
+fn the_cursor_moves_as_pen_strokes_do_in_every_mode_and_on_the_boox() {
     setup();
     for (panel, mode) in [
         ("generic-mono16", None),
@@ -362,10 +362,17 @@ fn the_cursor_moves_with_the_fastest_refresh_in_every_mode_and_on_the_boox() {
             "{panel} {mode:?}: drawn at once"
         );
         let got = hints(&rx);
-        let moved: Vec<_> = got.iter().filter(|h| h["why"] == "pointer").collect();
+        // The same hints as a pen stroke: reason `pen`, `fast`, or under epdd's own policy
+        // what a pen stroke gets there.
+        let class = if panel == "onyx-gocolor7-gen2" {
+            "text"
+        } else {
+            "fast"
+        };
+        let moved: Vec<_> = got.iter().filter(|h| h["why"] == "pen").collect();
         assert!(!moved.is_empty(), "{panel} {mode:?}: {got:?}");
         assert!(
-            moved.iter().all(|h| h["class"] == "fast"),
+            moved.iter().all(|h| h["class"] == class),
             "{panel} {mode:?}: {got:?}"
         );
         // What the cursor passed over is redrawn in full quality once the mouse rests.

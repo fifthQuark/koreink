@@ -640,7 +640,7 @@ impl Koreink {
                 self.screen.shadow_mut(),
             )
             .unwrap_or_default();
-        // Only the cursor moved: drawn with the fastest refresh, and settled later (D96).
+        // Only the cursor moved: refreshed as pen strokes are, and settled later (D96).
         let pointer_only = !damage.is_empty()
             && match (self.cursor_rect, cursor_rect) {
                 (None, None) => false,
@@ -659,7 +659,7 @@ impl Koreink {
         let quality = if full {
             Quality::Full
         } else {
-            self.policy.quality(now, pointer_only)
+            self.policy.quality(now)
         };
         let update = self.screen.update_measured(&damage, quality);
         let mut refresh = self.policy.classify(
