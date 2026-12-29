@@ -43,6 +43,21 @@ pub enum Failure {
     BadReply,
 }
 
+/// Reading mode's lock as the compositor reports it (docs/18).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Lock {
+    /// Locked now.
+    pub locked: bool,
+    /// A PIN or password is being checked.
+    pub checking: bool,
+    /// The last one was wrong.
+    pub wrong: bool,
+    /// The last one could not be checked.
+    pub failed: bool,
+    /// Apps waiting hidden.
+    pub hidden: u32,
+}
+
 /// What the compositor reports (docs/01 `get-state`). Fields the shell does not use are left out.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct State {
@@ -68,6 +83,8 @@ pub struct State {
     pub cleaning: bool,
     /// The cover: `Some(true)` closed, `Some(false)` open, `None` when there is no cover sensor.
     pub cover: Option<bool>,
+    /// Reading mode's lock, held by the compositor (docs/18).
+    pub lock: Lock,
     /// The color mode for all apps: `natural`, `vivid` or `gray`.
     pub tone: String,
     /// Color strength, 0 to 100.
@@ -353,6 +370,17 @@ impl State {
                 .unwrap_or_default(),
             idle: v.get("idle").and_then(Value::as_bool).unwrap_or(false),
             cleaning: v.get("cleaning").and_then(Value::as_bool).unwrap_or(false),
+            lock: Lock {
+                locked: v.pointer("/lock/locked").and_then(Value::as_bool) == Some(true),
+                checking: v.pointer("/lock/checking").and_then(Value::as_bool) == Some(true),
+                wrong: v.pointer("/lock/tried").and_then(Value::as_str) == Some("wrong"),
+                failed: v.pointer("/lock/tried").and_then(Value::as_str) == Some("failed"),
+                hidden: v
+                    .pointer("/lock/hidden")
+                    .and_then(Value::as_u64)
+                    .and_then(|n| u32::try_from(n).ok())
+                    .unwrap_or(0),
+            },
             cover: match v.get("cover").and_then(Value::as_str) {
                 Some("closed") => Some(true),
                 Some("open") => Some(false),

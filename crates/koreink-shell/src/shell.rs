@@ -61,6 +61,8 @@ pub struct Shell {
     home: Rc<Home>,
     sleep: Rc<crate::sleep::Sleep>,
     low: Rc<crate::battery::LowBattery>,
+    /// The permission dialog (docs/18).
+    permission: Rc<crate::permission::Permission>,
     /// The light's level before the light gesture turned it off.
     light_before: Cell<u8>,
     /// Starts the on-screen keyboard app and keeps it running (docs/15).
@@ -138,6 +140,9 @@ impl Shell {
         let home = Home::new(app, ui.clone());
         let sleep = crate::sleep::Sleep::new(app, text.clone(), ui.clone());
         let low = crate::battery::LowBattery::new(app, text.clone(), ui.clone());
+        // The permission dialog, and the shell as polkit's agent for the session (docs/18).
+        let permission = crate::permission::Permission::new(app, text.clone(), ui.clone());
+        permission.start_agent();
         let screen = crate::screen_panel::ScreenPanel::new(app, text.clone(), ui.clone());
         let recents = crate::recents::Recents::new(app, text.clone(), ui.clone());
         let shell = Rc::new(Shell {
@@ -152,6 +157,7 @@ impl Shell {
             home,
             sleep,
             low,
+            permission,
             light_before: Cell::new(40),
             keyboard: crate::keyboards::Runner::new(),
             screen,
@@ -192,6 +198,19 @@ impl Shell {
         // The front light goes off while the device sleeps, and comes back as it was.
         let weak = Rc::downgrade(&shell);
         shell.sleep.on_change(Rc::new(move |asleep| {
+            // Reading mode after sleep (docs/18): the lock is taken as the device goes to
+            // sleep, so nothing hidden is ever shown on waking; Ask opens on the PIN pad.
+            let rm = crate::people::ReadingMode::saved();
+            if asleep && rm.on && rm.after_sleep != crate::people::AfterSleep::AsLeft {
+                crate::settings_tab::lock_now();
+            }
+            if !asleep
+                && rm.on
+                && rm.after_sleep == crate::people::AfterSleep::Ask
+                && let Some(s) = weak.upgrade()
+            {
+                s.home.show_unlock();
+            }
             if !asleep {
                 // The timer does not count time asleep.
                 crate::sync_run::syncer().schedule();
@@ -372,6 +391,7 @@ impl Shell {
                 self.recents.update(&s);
                 self.home.settings().set_page_buttons(&s.buttons);
                 self.home.settings().set_pen(&s.pen);
+                self.home.set_lock(s.lock);
                 self.keyboard
                     .set_devices(&s.buttons.devices, &s.buttons.built_in);
                 let changed = *self.state.borrow() != s;
@@ -437,6 +457,7 @@ impl Shell {
         *self.ui.borrow_mut() = ui.clone();
         self.sleep.set_ui(ui.clone());
         self.low.set_ui(ui.clone());
+        self.permission.set_ui(ui.clone());
         self.screen.set_ui(ui.clone());
         self.recents.set_ui(ui.clone());
         self.home.set_ui(ui);

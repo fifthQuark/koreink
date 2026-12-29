@@ -1506,6 +1506,13 @@ impl Koreink {
         location: Point<f64, Logical>,
     ) -> Option<(WlSurface, Point<f64, Logical>)> {
         let layers = layer_map_for_output(&self.output);
+        // The permission dialog takes every touch while it is up (docs/18).
+        if let Some(d) = layers.layers().find(|l| crate::lock::is_dialog(l)) {
+            let loc = layers.layer_geometry(d)?.loc;
+            return d
+                .surface_under(location - loc.to_f64(), WindowSurfaceType::ALL)
+                .map(|(s, p)| (s, (p + loc).to_f64()));
+        }
         let layer_at = |layer: Layer| {
             layers.layer_under(layer, location).and_then(|l| {
                 let loc = layers.layer_geometry(l)?.loc;
@@ -1830,6 +1837,10 @@ impl Koreink {
     pub fn focus(&mut self, window: Option<Window>) {
         // While locked, an ordinary app's window never takes the keyboard (docs/18).
         let window = window.filter(|w| w.toplevel().is_some_and(|t| self.may_show(t.wl_surface())));
+        // The permission dialog keeps the keyboard while it is up.
+        if self.dialog_layer().is_some() {
+            return;
+        }
         let serial = SERIAL_COUNTER.next_serial();
         if let Some(w) = &window {
             self.space.raise_element(w, true);
@@ -2302,6 +2313,9 @@ impl WlrLayerShellHandler for Koreink {
         let mapped = layer_map_for_output(&self.output).map_layer(&layer);
         if mapped.is_ok() {
             self.layout_changed();
+            if crate::lock::is_dialog(&layer) {
+                self.dialog_shown(&layer);
+            }
         }
     }
 
@@ -2316,10 +2330,14 @@ impl WlrLayerShellHandler for Koreink {
                 .find(|l| l.layer_surface() == &surface)
                 .cloned()
         };
+        let was_dialog = found.as_ref().is_some_and(crate::lock::is_dialog);
         if let Some(layer) = found {
             layer_map_for_output(&self.output).unmap_layer(&layer);
         }
         self.forget_dead();
+        if was_dialog && self.dialog_layer().is_none() {
+            self.dialog_gone();
+        }
         self.layout_changed();
         self.pending = true;
     }

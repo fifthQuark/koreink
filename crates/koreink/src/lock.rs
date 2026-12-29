@@ -82,6 +82,26 @@ pub struct Lock {
     answers: Option<Sender<Option<i32>>>,
     /// Environment for programs started trusted: `WAYLAND_DISPLAY`, `KOREINK_SOCKET`.
     pub env: Vec<(String, String)>,
+    /// Apps' top and overlay layer surfaces, hidden while the permission dialog is up.
+    dialog_hidden: Vec<LayerSurface>,
+}
+
+/// The shell's permission dialog (docs/18): while it is up it gets every touch and key, and
+/// nothing of an app's is drawn over it.
+pub const DIALOG: &str = "koreink-permission";
+
+/// True when `l` is the permission dialog of a trusted program.
+pub fn is_dialog(l: &LayerSurface) -> bool {
+    l.namespace() == DIALOG && trust_of(l.wl_surface()) != Trust::App
+}
+
+/// True when `l` could be drawn over the dialog.
+fn covers(l: &LayerSurface) -> bool {
+    matches!(
+        l.layer(),
+        smithay::wayland::shell::wlr_layer::Layer::Top
+            | smithay::wayland::shell::wlr_layer::Layer::Overlay
+    )
 }
 
 impl Lock {
@@ -195,13 +215,66 @@ impl Koreink {
         true
     }
 
-    /// A new layer surface of an ordinary app while locked: kept hidden.
+    /// A new layer surface of an ordinary app while locked, or one that would cover the
+    /// permission dialog: kept hidden.
     pub fn hide_new_layer(&mut self, layer: &LayerSurface) -> bool {
-        if self.may_show(layer.wl_surface()) {
-            return false;
+        if !self.may_show(layer.wl_surface()) {
+            self.lock.hidden_layers.push(layer.clone());
+            return true;
         }
-        self.lock.hidden_layers.push(layer.clone());
-        true
+        if self.dialog_layer().is_some() && trust_of(layer.wl_surface()) == Trust::App && covers(layer) {
+            self.lock.dialog_hidden.push(layer.clone());
+            return true;
+        }
+        false
+    }
+
+    /// The permission dialog, while it is up.
+    pub fn dialog_layer(&self) -> Option<LayerSurface> {
+        layer_map_for_output(&self.output)
+            .layers()
+            .find(|l| is_dialog(l))
+            .cloned()
+    }
+
+    /// The dialog came up: apps' surfaces that could cover it go, and it takes the keyboard.
+    pub fn dialog_shown(&mut self, dialog: &LayerSurface) {
+        let covering: Vec<LayerSurface> = layer_map_for_output(&self.output)
+            .layers()
+            .filter(|l| trust_of(l.wl_surface()) == Trust::App && covers(l))
+            .cloned()
+            .collect();
+        for l in covering {
+            layer_map_for_output(&self.output).unmap_layer(&l);
+            self.lock.dialog_hidden.push(l);
+        }
+        if let Some(keyboard) = self.seat.get_keyboard() {
+            let serial = smithay::utils::SERIAL_COUNTER.next_serial();
+            keyboard.set_focus(self, Some(dialog.wl_surface().clone()), serial);
+        }
+        self.relayout();
+    }
+
+    /// The dialog went: what it hid comes back, unless the lock still hides it.
+    pub fn dialog_gone(&mut self) {
+        for l in std::mem::take(&mut self.lock.dialog_hidden) {
+            if !l.wl_surface().is_alive() {
+                continue;
+            }
+            if self.lock.locked {
+                self.lock.hidden_layers.push(l);
+            } else {
+                let _ = layer_map_for_output(&self.output).map_layer(&l);
+            }
+        }
+        let top = self
+            .space
+            .elements()
+            .rev()
+            .find(|w| w.toplevel().is_some_and(|t| self.may_show(t.wl_surface())))
+            .cloned();
+        self.focus(top);
+        self.relayout();
     }
 
     /// A hidden window committed: keep its state current, and answer its first commit, so an

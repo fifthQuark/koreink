@@ -2404,3 +2404,275 @@ shell-theme-yellow = Yellow
 shell-theme-gray = Gray
 # Theme editor: the name of a color offered for a control.
 shell-theme-white = White
+
+# In Reading mode, the tab in the gear's place: a lock and this word. Opens the PIN pad.
+shell-tab-unlock = Unlock
+
+# Under the person's name on the PIN pad. { $button } is the button's name, such as Open.
+shell-pin-line = Press { $button } when done
+
+# Under the person's name when typing the password instead of the PIN. { $button } is the button's name.
+shell-pin-password-line = Type your password, then press { $button }
+
+# The password field on the PIN pad, for screen readers.
+shell-pin-password-field = Password
+
+# For screen readers: how many digits of the PIN are typed. The digits are never read out.
+shell-pin-typed =
+    { $count ->
+        [0] Nothing Typed
+        [one] One Digit Typed
+       *[other] { $count } Digits Typed
+    }
+
+# The key that removes the last digit typed.
+shell-pin-erase = Erase
+
+# A digit key on the PIN pad. { $digit } is 0 to 9.
+shell-pin-digit = { $digit }
+
+# Button under the password field: back to the PIN pad.
+shell-pin-use-pin = Use PIN
+
+# Button under the PIN pad: type the password instead.
+shell-pin-use-password = Use Password
+
+# The PIN pad's main key, which sends what was typed to leave Reading mode.
+shell-pin-open = Open
+
+# After five wrong PINs: only the password works, until it is used once.
+shell-pin-password-only = Too many wrong tries. Use your password this time, and the PIN works again after.
+
+# After a wrong PIN, while the next try must wait. { $seconds } is the wait, { $left } tries left.
+shell-pin-wait =
+    Wrong PIN. Try again in { $seconds } seconds. { $left ->
+        [one] One try left before only the password works.
+       *[other] { $left } tries left before only the password works.
+    }
+
+# After a wrong PIN. { $left } is how many tries are left.
+shell-pin-wrong =
+    Wrong PIN. { $left ->
+        [one] One try left before only the password works.
+       *[other] { $left } tries left before only the password works.
+    }
+
+# After a wrong password, or a wrong PIN for someone with no PIN status.
+shell-pin-wrong-password = That is not right. Try again.
+
+# When what was typed cannot be checked at all, such as when the checking program is missing.
+shell-pin-cannot-check = It cannot be checked right now. Try again, or restart the device.
+
+# Settings row and page title: the people on the device.
+shell-users-title = Users
+
+# Value of the Users row: how many people use the device.
+shell-users-count =
+    { $count ->
+        [one] One Person
+       *[other] { $count } People
+    }
+
+# Heading of the list of people on the Users page.
+shell-users-people = People
+
+# Button on the Users page, and the main button of its page: add a person.
+shell-users-add = Add
+
+# Under the person's own name on the Users page, when they are an administrator.
+shell-users-you-admin = You. Can change the device
+
+# Under the person's own name on the Users page.
+shell-users-you = You. Own books and settings
+
+# Under another administrator's name.
+shell-users-admin = Can change the device
+
+# Under a standard user's name.
+shell-users-standard = Own books and settings
+
+# When a person's page is opened but the user no longer exists.
+shell-users-gone = This person is no longer on the device.
+
+# Row on a person's page, and its page: the name shown.
+shell-users-name = Name
+
+# Row on a person's page: the Linux user name, which cannot change.
+shell-users-user-name = User Name
+
+# Switch on a person's page: an administrator, who may install, update and change users.
+shell-users-can-change = Can Change the Device
+
+# Under the switch when this person is the only administrator.
+shell-users-last-admin = There must always be one person who can change the device, so this one stays.
+
+# Group heading on a person's page.
+shell-users-account = Account
+
+# Row on a person's own page, and its page: the PIN.
+shell-users-pin = PIN
+
+# Row on a person's own page, and its page.
+shell-users-change-password = Change Password
+
+# Group heading on a person's own page.
+shell-users-signing-in = Signing In
+
+# Switch on a person's own page: Reading mode is offered.
+shell-users-reading-open = Open Without a PIN, for Reading Only
+
+# Row on a person's own page: opens the Reading Mode page.
+shell-users-what-stays-open = What Stays Open
+
+# Page title, group heading and a choice for After sleep: Reading mode, the lock you can read on.
+shell-reading-title = Reading Mode
+
+# Row and button: lock the session to Reading mode at once.
+shell-reading-lock-now = Lock to Reading Mode Now
+
+# Button on another person's page, and in the question that follows.
+shell-users-remove = Remove This User
+
+# When a change to a user or the PIN was not allowed, or no password was given.
+shell-users-not-allowed = Not changed: it was not allowed, or no password was given.
+
+# When a change to a user or the PIN could not be made for another reason.
+shell-users-failed = Not changed: the device's user service did not answer.
+
+# Heading on the Reading Mode page.
+shell-reading-open-heading = Open Without a PIN
+
+# Under Open Without a PIN on the Reading Mode page.
+shell-reading-open-words = Your books, notes, highlights and place. Dictionaries, page formatting, the light and dark mode.
+
+# Group heading on the Reading Mode page: what the person may also leave open.
+shell-reading-also-open = Also Open
+
+# Row on the Reading Mode page: which books show.
+shell-reading-books = Books
+
+# Choice: every book shows in Reading mode.
+shell-reading-books-all = All
+
+# Choice: only the books in one folder show in Reading mode. Also the title of the folder chooser for it.
+shell-reading-books-folder = One Folder
+
+# Switch on the Reading Mode page.
+shell-reading-catalog = Get Books from Catalog
+
+# Switch on the Reading Mode page.
+shell-reading-plugins = Use Plugins Inside a Book
+
+# Switch on the Reading Mode page.
+shell-reading-new-wifi = Join New Wi-Fi Networks
+
+# Heading on the Reading Mode page.
+shell-reading-always-locked = Always Locked
+
+# Under Always Locked on the Reading Mode page.
+shell-reading-locked-words = Apps, files, deleting books and all other settings need your PIN. Installing and changing users need your password.
+
+# Said plainly on the Reading Mode page: what Reading mode cannot do (docs/18).
+shell-reading-limits = Reading mode is a lock on your own session, like a phone's lock screen. Everything still runs as you, so a serious fault in Kore Ink or in a book file could reach your files, and the device is not encrypted. To lend it, choose One Folder, or add a user for that person.
+
+# On the Reading Mode page when another reader is the default.
+shell-reading-built-in-reader = Reading mode always opens books in Kore Ink's own reader, which can be locked. Other readers can open files and apps.
+
+# Heading on the Reading Mode page: what opens when the device wakes.
+shell-reading-after-sleep = After Sleep
+
+# Choice for After Sleep: nothing is asked.
+shell-reading-as-left = As I Left It
+
+# Choice for After Sleep: the full lock screen.
+shell-reading-ask = Ask
+
+# At the top of the PIN page.
+shell-pin-about = A PIN is 4 to 8 digits. It signs you in on this device and opens Reading mode. Installing, updating and changing users always need your password.
+
+# Main button on the PIN page when a PIN is set.
+shell-pin-change = Change PIN
+
+# Main button on the PIN page when no PIN is set.
+shell-pin-set = Set a PIN
+
+# Button on the PIN page when a PIN is set.
+shell-pin-remove = Remove PIN
+
+# When the new PIN typed twice differs.
+shell-pin-not-same = The two PINs were not the same. Type the new PIN again.
+
+# Over the PIN pad when choosing a new PIN.
+shell-pin-new = New PIN
+
+# Over the PIN pad when typing the new PIN a second time.
+shell-pin-again = Type It Again
+
+# Under New PIN, and when a PIN is too short or long.
+shell-pin-rules = 4 to 8 digits
+
+# The PIN pad's main key when choosing a new PIN.
+shell-pin-next = Next
+
+# When a new PIN is too easy to guess.
+shell-pin-too-simple = That PIN is too easy to guess, such as 1234 or 0000. Choose another.
+
+# At the top of the Change Password page.
+shell-password-about = Your password is asked for installing, updating and changing users, and works wherever your PIN does.
+
+# Field on the Change Password page.
+shell-password-new = New Password
+
+# Field on the Change Password page.
+shell-password-again = New Password Again
+
+# Main button on the Change Password and Name pages.
+shell-password-save = Save
+
+# When the new password is empty or typed differently twice.
+shell-password-not-same = The two passwords were not the same.
+
+# Title of the page for adding a person.
+shell-users-add-title = Add a User
+
+# Under the title of setup's user step and of Add a User.
+shell-setup-user-words = This makes a normal Linux user, the same as on any computer.
+
+# Field name: the password.
+shell-password-title = Password
+
+# When adding a person without a name.
+shell-users-need-name = Type a name.
+
+# When the user name has other characters.
+shell-users-bad-user-name = A user name uses lowercase letters a to z, digits, - and _, and starts with a letter.
+
+# When the user name is already used.
+shell-users-taken = That user name is already used on this device.
+
+# When adding a person without a password.
+shell-users-need-password = Type a password.
+
+# Question before removing a person. { $name } is their name.
+shell-users-remove-title = Remove { $name }?
+
+# Under the question before removing a person.
+shell-users-remove-words = They can no longer sign in. Their books and notes stay in their folder on the device.
+
+# The permission dialog's window title, for screen readers and window lists.
+shell-permission-title = Permission
+
+# The list of people in the permission dialog, for screen readers: who gives the password.
+shell-permission-who = Whose Password
+
+# In the permission dialog, under the question polkit asks, such as Install Chess?
+shell-permission-words = This changes the device. It needs the password of someone who can do that.
+
+# The permission dialog's main button.
+shell-permission-allow = Allow
+
+# In the permission dialog when only the system's own administrator account may allow it.
+shell-permission-root = Administrator
+
+# In the permission dialog after a wrong password.
+shell-permission-wrong = That password did not work. Try again.

@@ -248,7 +248,7 @@ impl SettingsTab {
     }
 
     /// A message at the bottom, over the page.
-    fn overlay(&self, page: &gtk4::Box, m: &gtk4::Box) {
+    pub(super) fn overlay(&self, page: &gtk4::Box, m: &gtk4::Box) {
         m.set_valign(gtk4::Align::End);
         m.set_vexpand(true);
         page.append(m);
