@@ -37,7 +37,7 @@ The compositor listens on `$XDG_RUNTIME_DIR/koreink-refresh.sock` (mode 0600), J
     koreink   -> {"id":7,"class":"text","why":"typing","color":false,"rects":[[0,120,1404,60]]}
     adapter -> {"id":7,"ok":true}
 
-- `why` (optional) says what caused the refresh: `typing`, `motion`, `pen`, `menu`, `page`, `settle`,
+- `why` (optional) says what caused the refresh: `typing`, `motion`, `pen`, `pointer` (only the mouse cursor moved), `menu`, `page`, `settle`,
   `wake` or `switch`. `color` (optional) says whether the changed area has color. Adapters use them to
   choose between waveforms of one class, such as DU or A2 for `fast` and GL16 or GCC16 for `text`
   (D46). Adapters ignore fields they do not know.
@@ -100,7 +100,9 @@ clean_hold_ms = 0          ; how long each plain screen stays; 0 is settle_ms, a
 
 1. **Collect.** Gather changes for `min_interval_ms`. After an idle period, draw at once so
    that taps feel immediate.
-2. **Classify.** Only two-level changes: `fast`. Motion detected: `fast`, mapped with
+2. **Classify.** Only the mouse cursor moved: `fast` with `why` `pointer`, mapped with `Quality::Fast1Bit`
+   and drawn at once, in every mode and also under `policy = driver`, so the panel can use its fastest waveform
+   (A2) there (D96). Only two-level changes: `fast`. Motion detected: `fast`, mapped with
    `Quality::Fast1Bit`. Large multi-level area: `quality`. Otherwise: `text`.
 3. **Settle.** After `settle_ms` with no change, redraw fast areas in full quality.
 4. **Clear ghosts.** Add up the changed area. Past `full_after_area`, request one `full`
@@ -110,7 +112,7 @@ clean_hold_ms = 0          ; how long each plain screen stays; 0 is settle_ms, a
 
    | Name on screen | `set-mode` | Behavior |
    |---|---|---|
-   | Crisp | `quality` | Never uses `fast` |
+   | Crisp | `quality` | Never uses `fast`, except where only the mouse cursor moved |
    | Balanced (default) | `auto` | Rules 1 to 4 |
    | Fast | `fast` | Motion rules start at once and settling waits longer |
    | Fastest | `fastest` | Always two levels, never settles by itself |

@@ -60,6 +60,8 @@ pub enum Why {
     Wake,
     /// Another app came to the front, or Home was opened.
     Switch,
+    /// Only the mouse cursor moved: the fastest waveform there is, as for the pen (D96).
+    Pointer,
 }
 
 impl Why {
@@ -74,6 +76,7 @@ impl Why {
             Why::Settle => "settle",
             Why::Wake => "wake",
             Why::Switch => "switch",
+            Why::Pointer => "pointer",
         }
     }
 }
@@ -91,6 +94,8 @@ pub enum Input {
     PenIn,
     /// The pen went away.
     PenOut,
+    /// A mouse or touchpad moved the cursor.
+    Pointer,
 }
 
 /// Natural breaks, where a flashing clean refresh does not disturb anyone.
@@ -189,6 +194,8 @@ impl Default for Config {
 const TYPING: Duration = Duration::from_millis(1000);
 /// Touches are ignored this long after the pen leaves (docs/06), and no settle starts.
 const PEN_AFTER: Duration = Duration::from_millis(200);
+/// How long after the cursor last moved its changes are still drawn at once (D96).
+const POINTER_AFTER: Duration = Duration::from_millis(200);
 
 /// The policy's state.
 #[derive(Debug, Clone)]
@@ -205,6 +212,10 @@ pub struct Policy {
     touching: bool,
     /// Areas drawn fast wait for a settle redraw.
     fast_pending: bool,
+    /// Some of them were drawn fast for the cursor; they settle under any policy (D96).
+    pointer_pending: bool,
+    /// The cursor moved until about then.
+    pointer_until: Option<Duration>,
     area_sum: f64,
     pages: u32,
     full_wanted: bool,
@@ -227,6 +238,8 @@ impl Policy {
             pen_until: None,
             touching: false,
             fast_pending: false,
+            pointer_pending: false,
+            pointer_until: None,
             area_sum: 0.0,
             pages: 0,
             full_wanted: false,
@@ -298,6 +311,7 @@ impl Policy {
                 self.pen = false;
                 self.pen_until = Some(now + PEN_AFTER);
             }
+            Input::Pointer => self.pointer_until = Some(now + POINTER_AFTER),
         }
     }
 
@@ -325,14 +339,15 @@ impl Policy {
         self.area_sum = 0.0;
         self.pages = 0;
         self.fast_pending = false;
+        self.pointer_pending = false;
         self.motion = false;
         self.large.clear();
     }
 
-    /// When changes collected by `now` should be drawn: at once after an idle period or while
-    /// the pen writes, otherwise `min_interval` after the last draw.
+    /// When changes collected by `now` should be drawn: at once after an idle period, while
+    /// the pen writes or while the cursor moves, otherwise `min_interval` after the last draw.
     pub fn due(&self, now: Duration) -> Duration {
-        if self.pen_active(now) {
+        if self.pen_active(now) || self.pointer_until.is_some_and(|t| now < t) {
             return now;
         }
         match self.last_draw {
@@ -351,7 +366,10 @@ impl Policy {
     /// When fast areas should be redrawn in full quality, if they are waiting. Never while the
     /// pen is near, and not before it has been gone a moment.
     pub fn settle_due(&self, now: Duration) -> Option<Duration> {
-        if !self.fast_pending || self.cfg.driver || self.mode == Mode::Fastest {
+        if !self.fast_pending
+            || (self.cfg.driver && !self.pointer_pending)
+            || self.mode == Mode::Fastest
+        {
             return None;
         }
         let at = self.last_change.unwrap_or(now) + self.settle_wait();
@@ -364,8 +382,13 @@ impl Policy {
         })
     }
 
-    /// How to map the next draw: two levels while in motion or in Fastest mode.
-    pub fn quality(&self, now: Duration) -> Quality {
+    /// How to map the next draw: two levels while in motion or in Fastest mode, and whenever
+    /// only the cursor moved (`pointer`), in every mode and under every policy, so the panel can
+    /// use its fastest waveform there (D96).
+    pub fn quality(&self, now: Duration, pointer: bool) -> Quality {
+        if pointer {
+            return Quality::Fast1Bit;
+        }
         if self.cfg.driver || self.mode == Mode::Quality {
             return Quality::Full;
         }
@@ -407,11 +430,23 @@ impl Policy {
             }
         }
         let break_why = self.next_why.take();
+        // Only the cursor moved: the fastest class, in every mode and under every policy, with
+        // its own reason so adapters pick their fastest waveform (A2); what it passed over
+        // settles once the mouse rests (D96).
+        if c.pointer {
+            self.fast_pending = true;
+            self.pointer_pending = true;
+            return Refresh {
+                class: RefreshClass::Fast,
+                why: Some(Why::Pointer),
+                color: c.color,
+            };
+        }
         let why = if pen {
             Some(Why::Pen)
         } else if typing {
             Some(Why::Typing)
-        } else if (self.motion || c.pointer) && !self.cfg.driver {
+        } else if self.motion && !self.cfg.driver {
             Some(Why::Motion)
         } else {
             break_why
@@ -433,9 +468,7 @@ impl Policy {
         if self.mode == Mode::Fastest {
             return RefreshClass::Fast;
         }
-        // The cursor moving on its own is drawn fast, and what it passed over settles later
-        // (D96).
-        if (pen || self.motion || c.pointer) && !crisp {
+        if (pen || self.motion) && !crisp {
             self.fast_pending = true;
             return RefreshClass::Fast;
         }
@@ -452,6 +485,7 @@ impl Policy {
     /// Fast areas are being redrawn in full quality now.
     pub fn settled(&mut self, now: Duration) -> Refresh {
         self.fast_pending = false;
+        self.pointer_pending = false;
         self.motion = false;
         self.large.clear();
         self.last_draw = Some(now);
@@ -516,7 +550,7 @@ mod tests {
                 }
                 Ev::Draw(c) => {
                     let due = p.due(now);
-                    let q = p.quality(due);
+                    let q = p.quality(due, false);
                     let r = p.classify(due, *c);
                     out.push((due.as_millis() as u64, r, q, std::mem::take(&mut full)));
                 }
@@ -769,7 +803,7 @@ mod tests {
         let r = p.classify(ms(1000), small_text());
         assert_eq!((r.class, r.why), (RefreshClass::Text, Some(Why::Typing)));
         for i in 0..6u64 {
-            assert_eq!(p.quality(ms(3000 + i * 130)), Quality::Full);
+            assert_eq!(p.quality(ms(3000 + i * 130), false), Quality::Full);
             let r = p.classify(ms(3000 + i * 130), scroll());
             assert_eq!(r.class, RefreshClass::Text);
         }
@@ -778,24 +812,42 @@ mod tests {
     }
 
     #[test]
-    fn a_moving_cursor_is_fast_and_settles_without_starting_motion() {
-        let mut p = Policy::new(Config::default());
+    fn a_moving_cursor_is_the_fastest_refresh_in_every_mode_and_settles() {
         let cursor = Change {
             area: 0.001,
             two_level: false,
             color: false,
             pointer: true,
         };
-        let r = p.classify(ms(0), cursor);
-        assert_eq!(r.class, RefreshClass::Fast);
-        assert_eq!(r.why, Some(Why::Motion));
-        assert!(p.fast_pending());
-        assert!(!p.in_motion(), "the rest of the screen keeps full quality");
-        assert_eq!(p.quality(ms(10)), Quality::Full);
-        assert!(p.settle_due(ms(10)).is_some());
-        // Crisp mode never draws fast.
-        let mut crisp = Policy::new(Config::default());
-        crisp.set_mode(Mode::Quality);
-        assert_eq!(crisp.classify(ms(0), cursor).class, RefreshClass::Text);
+        for mode in [Mode::Auto, Mode::Quality, Mode::Fast] {
+            let mut p = Policy::new(Config::default());
+            p.set_mode(mode);
+            assert_eq!(p.quality(ms(0), true), Quality::Fast1Bit, "{mode:?}");
+            let r = p.classify(ms(0), cursor);
+            assert_eq!((r.class, r.why), (RefreshClass::Fast, Some(Why::Pointer)));
+            assert!(p.fast_pending());
+            assert!(!p.in_motion(), "the rest of the screen keeps its own rules");
+            assert_eq!(p.quality(ms(10), false), Quality::Full);
+            assert!(p.settle_due(ms(10)).is_some(), "{mode:?}");
+        }
+        // Drawn at once while the mouse moves, not after the collect interval.
+        let mut p = Policy::new(Config::default());
+        p.classify(ms(0), cursor);
+        assert_eq!(p.due(ms(20)), ms(120));
+        p.input(ms(20), Input::Pointer);
+        assert_eq!(p.due(ms(20)), ms(20));
+        assert_eq!(p.due(ms(300)), ms(300));
+        // Under a driver's own policy too: the fastest class, and the settle pass.
+        let mut d = Policy::new(Config {
+            driver: true,
+            ..Config::default()
+        });
+        assert_eq!(d.quality(ms(0), true), Quality::Fast1Bit);
+        assert_eq!(d.classify(ms(0), cursor).class, RefreshClass::Fast);
+        assert!(d.settle_due(ms(10)).is_some());
+        let settled = d.settled(ms(500));
+        assert_eq!(settled.class, RefreshClass::Quality);
+        assert!(d.settle_due(ms(600)).is_none());
+        assert_eq!(d.classify(ms(700), small_text()).class, RefreshClass::Text);
     }
 }

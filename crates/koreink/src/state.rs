@@ -640,7 +640,7 @@ impl Koreink {
                 self.screen.shadow_mut(),
             )
             .unwrap_or_default();
-        // Only the cursor moved: drawn fast, and settled later (D96).
+        // Only the cursor moved: drawn with the fastest refresh, and settled later (D96).
         let pointer_only = !damage.is_empty()
             && match (self.cursor_rect, cursor_rect) {
                 (None, None) => false,
@@ -650,14 +650,16 @@ impl Koreink {
                 }
             };
         self.cursor_rect = cursor_rect;
-        if std::mem::take(&mut self.remap) {
+        let remap = std::mem::take(&mut self.remap);
+        if remap {
             damage = vec![self.screen.full()];
         }
         let full = std::mem::take(&mut self.full);
+        let pointer_only = pointer_only && !remap && !full;
         let quality = if full {
             Quality::Full
         } else {
-            self.policy.quality(now)
+            self.policy.quality(now, pointer_only)
         };
         let update = self.screen.update_measured(&damage, quality);
         let mut refresh = self.policy.classify(
@@ -666,7 +668,7 @@ impl Koreink {
                 area: update.area,
                 two_level: update.two_level,
                 color: update.color,
-                pointer: pointer_only && !full,
+                pointer: pointer_only,
             },
         );
         if full {
@@ -1196,6 +1198,8 @@ impl Koreink {
         pointer.frame(self);
         if self.mouse.shown {
             self.pending = true;
+            let now = self.now();
+            self.policy.input(now, Input::Pointer);
         }
     }
 

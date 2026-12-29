@@ -94,8 +94,9 @@ Kore Ink adds what an e-ink screen needs (D96):
   when a finger or the pen touches the screen or the last one is unplugged. Without a mouse or touchpad there is never a
   cursor, whatever else sends pointer events. It is drawn by the compositor, above everything, from the system's cursor theme, without
   animation, about 4 mm tall, and larger with Size of everything.
-- **Moving the cursor costs little.** When only the cursor changed, the change is refreshed `fast` and what it passed
-  over is redrawn in full quality once the mouse rests.
+- **The cursor moves with the fastest refresh there is.** When only the cursor changed, it is drawn at once, in black and
+  white, as `fast` with reason `pointer` (A2 where the panel has it), in every mode; what it passed over is redrawn in
+  full quality once the mouse rests.
 - **Edges.** Pushing the pointer on past the top edge (about 10 mm more, within a second) does what `edge-top` does, and past
   the bottom edge what `edge-bottom` does. Clicking the bar opens quick settings, as a tap does.
 - **In Kore Ink's own pages** the wheel turns the page, one page per notch, and never scrolls. A right click does what
