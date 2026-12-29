@@ -53,6 +53,7 @@ color appears where the panel can show it.
 | R52 | Bold text and fonts for dyslexia on the Fonts page. A size setting for everything, for easier tapping |
 | R53 | Every element has a proper label from the start. The screen reader itself comes later |
 | R54 | A Licenses and credits page |
+| R55 | Works with KDE Connect, and does everything KDE Connect does where the hardware allows (the owner, 2026-12-28) |
 | R40 | Squeekboard is the first on-screen keyboard. Settings can edit its layouts and choose another keyboard app |
 | R39 | Audiobooks, in a future version |
 | R38 | Physical page turn buttons work everywhere it makes sense, and can be configured |
@@ -162,6 +163,13 @@ See `docs/07`.
 **D62. Hebrew, 2026-12-24.** A first Hebrew translation of every message, written by Claude, so the right-to-left layout can be checked and version 1 has one right-to-left language complete (docs/20). docs/15 asks that translations be made or checked by people who speak the language, so it needs that check before a release. The clock is wrapped in left-to-right isolation marks so that hours come before minutes.
 
 **D63. Fonts, 2026-12-24.** Settings > Fonts (docs/15) is built: Kore Ink's font, bold and text size (Small 90%, Normal, Large 115%, Larger 130%), and the font for books and articles with bold and "Offer this font to readers", with the readers listed as using it or their own setting. The lists show only installed fonts from docs/15, plus one chosen that is not in them. The offered font reaches the built-in reader through `theme.json`; a font chosen in the reader's menu still wins, and bold makes the reader's thickness steps start from bold. First start's font now sets this same font, so the two never disagree. Not yet: telling other apps through the settings portal (no portal exists yet, as for dark mode), "Add a font from a file", and "Other scripts". At Large and Larger, and in OpenDyslexic, the text size choices go under their label and the Fonts page leaves out the book sample, so the page still fits.
+
+**D98. KDE Connect in version 2, 2026-12-28.** The owner asked whether a KDE Connect compatible endpoint fits the plan, then: "make sure it is feature complete with kde-connect" and "add it to the roadmap". It is step 12 of version 2, its own step after Everyday gaps (`docs/20`), with its design in `docs/22`. Nothing is built yet. Details chosen without the owner, so they can be changed:
+- **Its own step, not part of Everyday gaps.** Everyday gaps is a list of small things; this is a program, a protocol and about fifteen pages, with its own design document. It comes after Everyday gaps because its notifications, calls and messages need step 11's notifications, and it also leans on step 4 (permission dialog, PIN, Reading mode), step 10 (the pen, for the drawing tablet) and mouse support (D96, on v1.5) for the pointer. Its files feature covers step 11's "books by cable" without a cable.
+- **Feature complete** means every plugin in KDE's own `kdeconnect-kde` (31) and what only the Android app adds, each listed in `docs/22` with its packets and what Kore Ink sends and receives. Two things do not fit and are said so there: nothing arrives while the device sleeps, and Kore Ink does not give its own extra screen to others. Rows for sound or a modem are hidden on devices without them.
+- **Our own small program, `koreink-connect`,** with the shell drawing every page, so Reading mode and the PIN hold. KDE's code is GPL and is not copied; `kdeconnect-proto` (MIT) is checked first.
+- **Off at first,** with no timers, and nothing while asleep (`docs/08`). Each person has their own identity and paired devices.
+- **The rule on adding.** `docs/20` says adding to a version means moving something out, and steps 5 to 13 may move to a 2.1. The owner added it; which step, if any, moves out is still the owner's choice.
 
 **D92. Version 2 begins with Reading stats, 2026-12-28.** The owner asked to start version 2 on a new branch, `v2` (in Kore Ink and Kore Ink Reader), and chose the Reading stats page as its first item. The page (`Stats.png`, docs/10) and the Time Read row on Book details are built. Details chosen without the owner, so they can be changed:
 - **Where it opens.** The chart button beside Search on Books, and a Reading Stats row in Settings under Home and Reading, after Dictionaries, whose value is the time read in the last 7 days. The page lives with the Library, so a book on it opens its details; Back from the page goes to the tab it was opened from.
@@ -628,6 +636,7 @@ Reader does it. Kore Ink offers only the general `opens` hook and the default-re
 | Updates from a file (D82) | `koreink-update`: checks the file and runs apk or apt as root through `pkexec`; signatures checked with `openssl` | **New, small** |
 | Updates from koreink.org (D90) | A signed list of update files on the site, read with the shell's own HTTP code (libcurl) and installed by `koreink-update`; the site's repositories made by abuild, apt-ftparchive and GPG | **New, small** (the list and the scripts) |
 | Reading time, status, dates, history, covers and the sleep journal from the sync server (D91) | CrossPoint Sync's routes through `koreink-sync`'s client; `synced`, `history` and `totals` tables in `reading.db` | **New, small** |
+| Phones and computers over KDE Connect (D98) | `koreink-connect`, on `kdeconnect-proto` (MIT, rustls) if it passes review; files from phones through rclone's SFTP; a second screen through FreeRDP, run as an app | **New, medium** (the program and its pages) |
 | Who an app is shown to | `koreink-app-scope`, through polkit | **New, small** |
 | Checking a PIN | `koreink-pin`, called by Linux's `pam_exec` | **New, small.** Security-sensitive, needs outside review |
 | Notifications, file manager, terminal | Whatever the distribution offers | Reused |

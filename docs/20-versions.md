@@ -67,7 +67,7 @@ is used together with "Kore Ink", never with "Kore" alone (D43).
 | Buttons and connections | Page turn buttons, Wi-Fi | Remotes only if already paired by the system |
 | Device | Language, keyboard, sleep and battery, storage and time, about | Keyboard: languages and which app, no layout editor. Sleep and battery: no use by app. About: version, tour, licenses, no updates |
 
-**Version 2 adds:** Theme (instead of dark mode), top bar, pen, gestures, Bluetooth, reading stats, plugins, users, apps.
+**Version 2 adds:** Theme (instead of dark mode), top bar, pen, gestures, Bluetooth, phones and computers (KDE Connect), reading stats, plugins, users, apps.
 
 Rows for hardware that is missing are hidden, as always. A setting outside this list has a sensible fixed value, and is read from its settings file, so testers can change it by hand.
 
@@ -88,7 +88,8 @@ Rows for hardware that is missing are hidden, as always. A setting outside this 
 9. **Reader, second part:** the "Second version" column, as chosen with the owner, and sharing notes with KOReader.
 10. **Pen:** test and calibration pages, and Rnote compared with Xournal++.
 11. **Everyday gaps:** Wi-Fi sign-in pages, notifications, screenshots, SD cards, time zone while traveling, books by cable where the device allows it.
-12. **A second real device,** and a measured color panel.
+12. **KDE Connect:** phones and computers that use KDE Connect, GSConnect or Valent pair with the device, and everything KDE Connect does works where the hardware allows: files, links and text, clipboard, notifications both ways, calls and messages, the phone as touchpad and keyboard, presenter, the pen as a drawing tablet, a second screen, media, volume, commands, lock, finding each other, battery and browsing files (`docs/22`). Added by the owner (D98).
+13. **A second real device,** and a measured color panel.
 
 Steps 1 to 4 must be in version 2. The others may move to a 2.1 if they hold it up.
 
@@ -118,7 +119,7 @@ Requirements are listed in `docs/00`.
 | **Always, from the start** | R1, R2, R3, R4, R6, R8, R12, R13, R14, R20, R21, R28, R30, R33, R53 |
 | **1** | R5, R7, R9, R10, R16, R22, R27, R29, R34, R35, R37, R38, R47, R51, R52, R54 |
 | **1 in part, finished in 2** | R11 (run in 1, install in 2), R32 (`.sdr` format in 1, sharing in 2), R40 (choose in 1, edit in 2), R44 (all but the user steps in 1), R48 (series and collections in 1, correcting in 2), R50 (notices in 1, updates in 2) |
-| **2** | R15, R17, R18, R19, R23, R24, R25, R26, R36, R41, R42, R43, R45, R49 |
+| **2** | R15, R17, R18, R19, R23, R24, R25, R26, R36, R41, R42, R43, R45, R49, R55 |
 | **3** | R31, R39 |
 
 ## Not planned

@@ -249,7 +249,7 @@ without opening it.
 | Home and reading | Home page, default reader, book folders |
 | Screen | Front light, warmth, screen modes, sleep screen, top bar, theme, color, dark mode, text size, rotation |
 | Pen, touch and buttons | Pen (`docs/06`), gestures (`docs/04`), page turn buttons (`docs/04`) |
-| Connections | Wi-Fi, Bluetooth |
+| Connections | Wi-Fi, Bluetooth, Phones and Computers (KDE Connect, `docs/22`) |
 | Text and size | Fonts: Kore Ink's own font, bold and size, and the font for books and articles (`docs/15`). Size of everything |
 | Reading and plugins | Dictionaries (`docs/17`), reading stats, plugins with On or Off, find more |
 | Device | Users (`docs/18`), apps: who new ones are for, battery use, updates (`docs/08`), language, keyboard (`docs/15`), sleep and battery, storage and time, about and updates (`docs/04`) with licenses (`docs/14`) |
