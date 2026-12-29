@@ -1,0 +1,12 @@
+#%PAM-1.0
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Signing in at Kore Ink's greeter (docs/18), used by greetd with service = "koreink-greeter".
+# Members of koreink-nopass open with one tap; the greeter then starts their session locked in
+# Reading mode. Everyone else gives a PIN (koreink-pin) or the password. Installed as
+# /etc/pam.d/koreink-greeter on Alpine.
+auth     [success=done default=ignore]  pam_succeed_if.so quiet user ingroup koreink-nopass
+auth     [success=done default=ignore]  pam_exec.so quiet expose_authtok /usr/libexec/koreink/koreink-pin check
+auth     requisite                      pam_unix.so try_first_pass
+auth     optional                       pam_exec.so quiet expose_authtok /usr/libexec/koreink/koreink-pin password-used
+account  include                        base-account
+session  include                        base-session

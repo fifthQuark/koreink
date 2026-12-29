@@ -326,6 +326,8 @@ pub struct Koreink {
     pen_at: Option<Point<f64, Logical>>,
     /// The pen tip is on the panel.
     pen_down: bool,
+    /// Reading mode's lock (docs/18).
+    pub lock: crate::lock::Lock,
 }
 
 impl Koreink {
@@ -484,6 +486,7 @@ impl Koreink {
             erasing: false,
             pen_at: None,
             pen_down: false,
+            lock: crate::lock::Lock::new(),
         })
     }
 
@@ -1553,6 +1556,12 @@ impl Koreink {
         self.pending = true;
     }
 
+    /// Lay out again after the lock hid or showed surfaces.
+    pub(crate) fn relayout(&mut self) {
+        self.layout_changed();
+        self.pending = true;
+    }
+
     /// Size of the space absolute pointer positions arrive in.
     pub fn input_area(&self) -> (i32, i32) {
         self.presenter.input_area().unwrap_or_else(|| {
@@ -1779,6 +1788,20 @@ impl Koreink {
         m.insert("windows".into(), Value::Array(windows));
         m.insert("idle".into(), json!(self.idle));
         m.insert("cleaning".into(), json!(self.cleaning));
+        // Reading mode (docs/18): how many apps wait hidden, never which.
+        m.insert(
+            "lock".into(),
+            json!({
+                "locked": self.lock.locked,
+                "checking": self.lock.checking,
+                "hidden": self.hidden_count(),
+                "tried": match self.lock.tried {
+                    None => Value::Null,
+                    Some(crate::lock::Tried::Wrong) => json!("wrong"),
+                    Some(crate::lock::Tried::Failed) => json!("failed"),
+                },
+            }),
+        );
         m
     }
 
@@ -1805,6 +1828,8 @@ impl Koreink {
 
     /// Raise `window` and give it keyboard focus.
     pub fn focus(&mut self, window: Option<Window>) {
+        // While locked, an ordinary app's window never takes the keyboard (docs/18).
+        let window = window.filter(|w| w.toplevel().is_some_and(|t| self.may_show(t.wl_surface())));
         let serial = SERIAL_COUNTER.next_serial();
         if let Some(w) = &window {
             self.space.raise_element(w, true);
@@ -1899,6 +1924,18 @@ impl Koreink {
 #[derive(Debug, Default)]
 pub struct ClientState {
     compositor: CompositorClientState,
+    /// Who the client is: only programs the compositor started itself are trusted (docs/18).
+    pub trust: crate::lock::Trust,
+}
+
+impl ClientState {
+    /// Data for a client the compositor connected itself.
+    pub fn trusted(trust: crate::lock::Trust) -> ClientState {
+        ClientState {
+            trust,
+            ..ClientState::default()
+        }
+    }
 }
 
 impl ClientData for ClientState {
@@ -1963,6 +2000,7 @@ impl CompositorHandler for Koreink {
             {
                 window.on_commit();
             }
+            self.commit_hidden(&root);
             let in_front = self
                 .seat
                 .get_keyboard()
@@ -2032,6 +2070,9 @@ impl XdgShellHandler for Koreink {
         self.configure_full(&surface);
         let loc = self.area_for(&surface).loc;
         let window = Window::new_wayland_window(surface);
+        if self.hide_new_window(&window, loc) {
+            return;
+        }
         self.space.map_element(window.clone(), loc, true);
         self.focus(Some(window));
     }
@@ -2080,7 +2121,13 @@ impl XdgShellHandler for Koreink {
         if let Some(w) = gone {
             self.space.unmap_elem(&w);
         }
-        let top = self.space.elements().next_back().cloned();
+        self.forget_dead();
+        let top = self
+            .space
+            .elements()
+            .rev()
+            .find(|w| w.toplevel().is_some_and(|t| self.may_show(t.wl_surface())))
+            .cloned();
         self.focus(top);
     }
 }
@@ -2248,8 +2295,11 @@ impl WlrLayerShellHandler for Koreink {
     ) {
         let wl = surface.wl_surface().clone();
         self.dead_layers.retain(|s| s != &wl && s.is_alive());
-        let mapped =
-            layer_map_for_output(&self.output).map_layer(&LayerSurface::new(surface, namespace));
+        let layer = LayerSurface::new(surface, namespace);
+        if self.hide_new_layer(&layer) {
+            return;
+        }
+        let mapped = layer_map_for_output(&self.output).map_layer(&layer);
         if mapped.is_ok() {
             self.layout_changed();
         }
@@ -2269,6 +2319,7 @@ impl WlrLayerShellHandler for Koreink {
         if let Some(layer) = found {
             layer_map_for_output(&self.output).unmap_layer(&layer);
         }
+        self.forget_dead();
         self.layout_changed();
         self.pending = true;
     }

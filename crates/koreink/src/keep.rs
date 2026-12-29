@@ -18,7 +18,7 @@ use crate::run::THREAD_STACK;
 use crate::state::Koreink;
 
 /// A program to keep running.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct Program {
     /// The program, found on `PATH` if it has no slash.
     pub program: PathBuf,
@@ -26,7 +26,24 @@ pub struct Program {
     pub args: Vec<String>,
     /// Extra environment, such as `WAYLAND_DISPLAY`.
     pub env: Vec<(String, String)>,
+    /// Started as a trusted client of this display (docs/18): the shell is shown in Reading
+    /// mode because the compositor connected it itself.
+    pub trusted: Option<(
+        smithay::reexports::wayland_server::DisplayHandle,
+        crate::lock::Trust,
+    )>,
 }
+
+impl PartialEq for Program {
+    fn eq(&self, other: &Self) -> bool {
+        self.program == other.program
+            && self.args == other.args
+            && self.env == other.env
+            && self.trusted.as_ref().map(|t| t.1) == other.trusted.as_ref().map(|t| t.1)
+    }
+}
+
+impl Eq for Program {}
 
 /// How long to wait before starting a program again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,13 +154,21 @@ fn start(handle: &LoopHandle<'static, Koreink>, kept: &Rc<RefCell<Kept>>, log: &
         let k = kept.borrow();
         (k.program.clone(), k.ended.clone())
     };
-    let mut cmd = std::process::Command::new(&program.program);
-    cmd.args(&program.args);
-    for (k, v) in &program.env {
-        cmd.env(k, v);
-    }
     let started = Instant::now();
-    let spawned = cmd.spawn().and_then(|mut child| {
+    let child = match &program.trusted {
+        Some((dh, trust)) => crate::lock::connect_trusted(dh, *trust).and_then(|socket| {
+            crate::lock::spawn_with_socket(&program.program, &program.args, &program.env, &socket)
+        }),
+        None => {
+            let mut cmd = std::process::Command::new(&program.program);
+            cmd.args(&program.args);
+            for (k, v) in &program.env {
+                cmd.env(k, v);
+            }
+            cmd.spawn()
+        }
+    };
+    let spawned = child.and_then(|mut child| {
         std::thread::Builder::new()
             .name("koreink-keep".into())
             .stack_size(THREAD_STACK)

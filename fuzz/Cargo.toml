@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# cargo +nightly fuzz run profile   (docs/02 test 7). Not part of the workspace: needs nightly.
+# cargo +nightly fuzz run profile   (docs/02 test 7); cargo +nightly fuzz run pin (docs/18). Not part of the workspace: needs nightly.
 [package]
 name = "inkmap-fuzz"
 version = "0.0.0"
@@ -13,10 +13,18 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "=0.4.10"
 inkmap = { path = "../crates/inkmap" }
+koreink-pin = { path = "../crates/koreink-pin" }
 
 [[bin]]
 name = "profile"
 path = "fuzz_targets/profile.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pin"
+path = "fuzz_targets/pin.rs"
 test = false
 doc = false
 bench = false

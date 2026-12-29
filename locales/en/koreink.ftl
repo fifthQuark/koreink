@@ -125,6 +125,10 @@ compositor-help =
       --adapter PROGRAM  A refresh adapter to start, such as
                        koreink-adapter-epdd, kept running the same way. Can be
                        given more than once
+      --locked         Start locked in Reading mode, as a session opened
+                       without a PIN must
+      --auth PROGRAM   What checks a PIN or password to leave Reading mode.
+                       Without it, /usr/libexec/koreink/koreink-auth
       --help           Show this text
       --version        Show the version
 

@@ -403,6 +403,8 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             state.focus(Some(w));
             Ok(none)
         }
+        // A hidden app cannot be found, and nothing is closed from the locked screen.
+        Request::Close { .. } if state.lock.locked => Err(ErrorCode::Locked),
         Request::Close { app_id } => {
             let w = state
                 .find_window(app_id.as_deref())
@@ -424,6 +426,55 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
         Request::PageTurned => {
             state.app_page_turned();
             Ok(none)
+        }
+        Request::Lock => {
+            state.lock();
+            Ok(none)
+        }
+        Request::Unlock { secret } => {
+            if !state.lock.locked {
+                return Ok(none);
+            }
+            if crate::lock::check(state, secret) {
+                Ok(none)
+            } else {
+                Err(ErrorCode::Failed)
+            }
+        }
+        Request::Start { role } => {
+            let (program, args, trust) = match role {
+                ipc::StartRole::Reader(files) => {
+                    let mut args = Vec::new();
+                    if state.lock.locked {
+                        // The reader's own locked setting: no links to apps, no saving or
+                        // sharing elsewhere (docs/18).
+                        args.push("--locked".to_owned());
+                    }
+                    args.extend(files);
+                    (
+                        std::path::PathBuf::from(crate::lock::READER),
+                        args,
+                        crate::lock::Trust::Reader,
+                    )
+                }
+                ipc::StartRole::Keyboard(id) => {
+                    let command = crate::lock::keyboard_command(&crate::lock::keyboard_dirs(), &id)
+                        .ok_or(ErrorCode::BadValue)?;
+                    let (program, args) = command.split_first().ok_or(ErrorCode::BadValue)?;
+                    (
+                        std::path::PathBuf::from(program),
+                        args.to_vec(),
+                        crate::lock::Trust::Keyboard,
+                    )
+                }
+            };
+            let env = state.lock.env.clone();
+            let dh = state.dh.clone();
+            let pid = crate::lock::spawn_trusted(&dh, &program, &args, &env, trust)
+                .map_err(|_| ErrorCode::Failed)?;
+            let mut m = Map::new();
+            m.insert("pid".into(), Value::from(pid));
+            Ok(m)
         }
         Request::Shot { path, what } => {
             crate::shot::save(&state.screen, what, &path).map_err(|_| ErrorCode::Failed)?;

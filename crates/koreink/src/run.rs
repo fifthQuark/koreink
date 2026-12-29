@@ -100,6 +100,8 @@ impl Compositor {
             })
             .map_err(|e| StartError::Io(std::io::Error::other(e.to_string())))?;
 
+        crate::lock::listen(&handle, &mut state)?;
+
         Ok(Compositor {
             display,
             event_loop,
@@ -173,6 +175,26 @@ impl Compositor {
             .handle()
             .insert_client(stream, client_data())
             .map(|_| ())
+    }
+
+    /// The display, to connect trusted clients (docs/18).
+    pub fn display_handle(&self) -> smithay::reexports::wayland_server::DisplayHandle {
+        self.display.handle()
+    }
+
+    /// Lock to Reading mode now, as a session that started without a PIN must (docs/18).
+    pub fn lock(&mut self) {
+        self.state.lock();
+    }
+
+    /// Environment for the trusted programs the shell asks the compositor to start.
+    pub fn set_program_env(&mut self, env: Vec<(String, String)>) {
+        self.state.lock.env = env;
+    }
+
+    /// The program that checks a PIN or password, in place of `koreink-auth`.
+    pub fn set_checker(&mut self, checker: std::path::PathBuf) {
+        self.state.lock.checker = checker;
     }
 
     /// Time since the start.

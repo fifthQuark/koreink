@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<!-- Setting or removing a Kore Ink PIN (docs/18, "PIN"). The shell runs
+     pkexec /usr/libexec/koreink/koreink-pin set-own|clear-own for the person's own PIN, which
+     needs their own password, or set|clear USER for someone else's, which needs an
+     administrator. A PIN never changes a password, and is never enough to change one. -->
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<policyconfig>
+  <vendor>Kore Ink</vendor>
+  <vendor_url>https://github.com/fifthQuark/koreink</vendor_url>
+  <action id="org.koreink.pin.own">
+    <description>Change your own Kore Ink PIN</description>
+    <description xml:lang="he">שינוי ה-PIN שלך ב-Kore Ink</description>
+    <message>Changing your PIN needs your password.</message>
+    <message xml:lang="he">שינוי ה-PIN דורש את הסיסמה שלך.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-pin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">set-own</annotate>
+  </action>
+  <action id="org.koreink.pin.own-clear">
+    <description>Remove your own Kore Ink PIN</description>
+    <description xml:lang="he">הסרת ה-PIN שלך ב-Kore Ink</description>
+    <message>Removing your PIN needs your password.</message>
+    <message xml:lang="he">הסרת ה-PIN דורשת את הסיסמה שלך.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-pin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">clear-own</annotate>
+  </action>
+  <action id="org.koreink.pin.other">
+    <description>Change another person's Kore Ink PIN</description>
+    <description xml:lang="he">שינוי PIN של אדם אחר ב-Kore Ink</description>
+    <message>Changing someone else's PIN needs an administrator.</message>
+    <message xml:lang="he">שינוי PIN של מישהו אחר דורש מנהל מערכת.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-pin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">set</annotate>
+  </action>
+  <action id="org.koreink.pin.other-clear">
+    <description>Remove another person's Kore Ink PIN</description>
+    <description xml:lang="he">הסרת PIN של אדם אחר ב-Kore Ink</description>
+    <message>Removing someone else's PIN needs an administrator.</message>
+    <message xml:lang="he">הסרת PIN של מישהו אחר דורשת מנהל מערכת.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-pin</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">clear</annotate>
+  </action>
+</policyconfig>

@@ -74,6 +74,10 @@ compositor-help =
                        מחדש בכל פעם שהיא נעצרת
       --adapter PROGRAM  מתאם רענון להפעלה, כמו koreink-adapter-epdd,
                        שנשמר פועל באותה דרך. אפשר לתת יותר מאחד
+      --locked         התחלה נעולה במצב קריאה, כפי שחייבת הפעלה
+                       שנפתחה בלי PIN
+      --auth PROGRAM   התוכנית שבודקת PIN או סיסמה ליציאה ממצב קריאה.
+                       בלעדיה, ‎/usr/libexec/koreink/koreink-auth
       --help           הצגת הטקסט הזה
       --version        הצגת הגרסה
 compositor-needs-value = { $option } צריך ערך.

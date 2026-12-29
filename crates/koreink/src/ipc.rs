@@ -117,6 +117,21 @@ pub enum Request {
     /// An app turned a page by itself, such as a reader after a tap (docs/03): a natural break,
     /// and its next picture is committed over the whole screen.
     PageTurned,
+    /// Lock to Reading mode (docs/18). Anyone may lock; nothing here opens the lock except a
+    /// right secret.
+    Lock,
+    /// Check `secret`, a PIN or password, with `koreink-auth`; a right one opens the lock. The
+    /// answer comes as a state change: `lock.locked` false, or `lock.tried`.
+    Unlock {
+        /// What was typed.
+        secret: String,
+    },
+    /// Start a trusted program: the built-in reader with these book files, or keyboard app
+    /// `id` from the system's own list. They are shown in Reading mode (docs/18).
+    Start {
+        /// Which kind.
+        role: StartRole,
+    },
     /// Save a PNG of the screen at `path`, which must be absolute.
     Shot {
         /// Where to write.
@@ -124,6 +139,15 @@ pub enum Request {
         /// Which frame.
         what: ShotKind,
     },
+}
+
+/// What `start` starts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StartRole {
+    /// `koreink-reader` with these absolute book paths.
+    Reader(Vec<String>),
+    /// The keyboard app with this id.
+    Keyboard(String),
 }
 
 /// A step of calibrating the pen.
@@ -235,6 +259,8 @@ pub enum ErrorCode {
     NoShell,
     /// The request was valid but could not be done.
     Failed,
+    /// Not while locked in Reading mode.
+    Locked,
 }
 
 impl ErrorCode {
@@ -250,6 +276,7 @@ impl ErrorCode {
             ErrorCode::NoWindow => "no-window",
             ErrorCode::NoShell => "no-shell",
             ErrorCode::Failed => "failed",
+            ErrorCode::Locked => "locked",
         }
     }
 }
@@ -354,6 +381,40 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
             Request::Reading { path }
         }
         "page-turned" => Request::PageTurned,
+        "lock" => Request::Lock,
+        "unlock" => Request::Unlock {
+            secret: text("secret")
+                .filter(|t| !t.is_empty() && t.len() <= 1024 && !t.contains('\0'))
+                .ok_or(ErrorCode::BadValue)?
+                .to_owned(),
+        },
+        "start" => Request::Start {
+            role: match text("role") {
+                Some("reader") => {
+                    let files: Vec<String> = match obj.get("files") {
+                        None => Vec::new(),
+                        Some(Value::Array(a)) if a.len() <= 64 => a
+                            .iter()
+                            .map(|v| {
+                                v.as_str()
+                                    .filter(|p| crate::lock::reader_arg(p))
+                                    .map(str::to_owned)
+                                    .ok_or(ErrorCode::BadValue)
+                            })
+                            .collect::<Result<_, _>>()?,
+                        Some(_) => return Err(ErrorCode::BadValue),
+                    };
+                    StartRole::Reader(files)
+                }
+                Some("keyboard") => StartRole::Keyboard(
+                    text("id")
+                        .filter(|i| !i.is_empty() && i.len() <= 64)
+                        .ok_or(ErrorCode::BadValue)?
+                        .to_owned(),
+                ),
+                _ => return Err(ErrorCode::BadValue),
+            },
+        },
         "focus" => Request::Focus { app_id: app_id()? },
         "close" => Request::Close { app_id: app_id()? },
         "rotate" => match obj.get("value") {
