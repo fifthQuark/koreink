@@ -1,3 +1,24 @@
+koreink (0.1.0+r14) unstable; urgency=medium
+
+  * Version 1.5 testing release.
+  * A plugin source is added by its domain, such as plugins.koreink.org (D99).
+  * With Kore Ink Reader 0.1.0+r4, plugins add buttons and forms to the
+    reader (D99).
+
+ -- Kore Ink <koreink@invalid>  Tue, 29 Dec 2026 14:40:00 +0200
+
+koreink (0.1.0+r13) unstable; urgency=medium
+
+  * Version 1.5 testing release.
+  * Plugins install from a .zip or a folder, plugin sources can be a GitHub
+    repository of plugin folders, and plugins can be updated (D93).
+  * Mouse and touchpad: a cursor while one is connected, the wheel turns
+    pages, and Settings > This Device > Mouse and Touchpad (D96).
+  * Settings > Update Kore Ink is its own row, with an Update Channel choice:
+    Normal, or Testing from koreink.org/testing (D97).
+
+ -- Kore Ink <koreink@invalid>  Mon, 28 Dec 2026 23:30:00 +0000
+
 koreink (0.1.0+r12) unstable; urgency=medium
 
   * Settings > About > Update Kore Ink finds and downloads new versions from

@@ -27,7 +27,10 @@ ctl-help =
       cover open|closed                 Pretend the cover opened or closed
       key DEVICE CODE                   Pretend a key was pressed on an input device
       touch down|move X Y, touch up     Pretend a finger, in panel pixels, for tests
+      mouse move X Y, mouse move-by DX DY, mouse press|release [left|right|middle], mouse scroll N
+                                        Pretend a mouse, for tests
       reload-buttons                    Read the page buttons' files again
+      reload-mouse                      Read the mouse and touchpad settings again
       set-sleep-after MINUTES           Sleep after this long without a touch; 0 never
       rotate [0|90|180|270]             Turn the picture clockwise, or a further quarter turn
       shot FILE [--source|--simulated]  Save the screen as a PNG picture
@@ -1258,7 +1261,7 @@ shell-fonts-note-languages = Most languages
 shell-settings-storage = Storage and Time
 # Settings row and page title: the Kore Ink version.
 shell-settings-about = About
-# Settings > About: the version, as in "Version 0.1.0". { $version } is the version.
+# Settings > About: the version, as in "Version 1.5". { $version } is the version.
 shell-settings-version = Version { $version }
 # Settings > Default reader: a segment for EPUB books.
 shell-settings-format-epub = EPUB
@@ -1310,10 +1313,12 @@ shell-settings-gb-tenths = { $whole }.{ $tenths } GB
 shell-settings-mb = { $size } MB
 # Settings > About: the first row, Kore Ink's name; its value is the version.
 shell-settings-about-name = Kore Ink
+# Settings > About (D98): the row under Kore Ink's version with the installed packages' own version, such as 0.1.0-r13.
+shell-settings-about-build = Build
 
 ## Updates from a file (D82, docs/04 "System updates")
 
-# Settings > About row, and the title of its page.
+# Settings row in This Device (D97; under About before), and the title of its page. Its value is the update channel.
 shell-update-title = Update Kore Ink
 # Update page: the words before a file is chosen.
 shell-update-words = Kore Ink can install an update from a file on this device or a memory card. An update file's name starts with koreink-update and ends in .tar or .zip.
@@ -1427,6 +1432,22 @@ shell-update-done-reader = Kore Ink Reader is updated to { $version }. It uses t
 shell-update-look-for-more = Look for Other Updates
 # Settings > About: the row with Kore Ink Reader's version, shown when it is installed.
 shell-settings-about-reader = Kore Ink Reader
+# Update page (D97): the row at its top that chooses which updates it offers, and that row's page title.
+shell-update-channel = Update Channel
+# Update Channel: released versions. Also the row's value.
+shell-update-channel-normal = Normal
+# Update Channel: early versions, to try what comes next. Also the row's value.
+shell-update-channel-testing = Testing
+# Update Channel: the line under Normal.
+shell-update-channel-normal-note = Ready for everyone
+# Update Channel: the line under Testing.
+shell-update-channel-testing-note = Not ready yet
+# Update Channel: the warning under the choices, shown whichever is chosen, and what going back to Normal does.
+shell-update-channel-warning = Testing versions come before they are ready. Their mistakes can lose settings, or keep the device from starting until it is repaired with a computer. Going back to Normal does not install an older version: a testing version stays until a newer normal one comes out.
+# Update page: under the site's heading while Testing is chosen.
+shell-update-testing-on = This device gets testing versions too, which can have mistakes.
+# Update page: the installed version is newer than any on the site, as after going back to Normal from Testing. { $name } is Kore Ink or Kore Ink Reader, { $installed } and { $newest } are versions, { $site } is the site's name.
+shell-update-ahead = { $name } { $installed } is newer than the newest version on { $site }, { $newest }, as after a testing version. It stays installed, and the next version newer than it will be offered here.
 
 ## Licenses and credits (docs/14, Licenses.png, LicenseText.png)
 
@@ -1844,6 +1865,31 @@ shell-buttons-step = Step { $step } of 2
 shell-buttons-cancel = Cancel
 # Set Up Buttons: leave once finished.
 shell-buttons-finished = Done
+
+# Settings row and page title, shown while a mouse or touchpad is connected.
+shell-mouse-title = Mouse and Touchpad
+# Mouse and Touchpad: the heading over the speed choices.
+shell-mouse-speed = Pointer Speed
+# Mouse and Touchpad: a pointer speed.
+shell-mouse-slow = Slow
+# Mouse and Touchpad: a pointer speed.
+shell-mouse-normal = Normal
+# Mouse and Touchpad: a pointer speed.
+shell-mouse-fast = Fast
+# Mouse and Touchpad: the heading over which button is the main one.
+shell-mouse-main-button = Main Button
+# Mouse and Touchpad: the left button is the main one.
+shell-mouse-left = Left
+# Mouse and Touchpad: the right button is the main one.
+shell-mouse-right = Right
+# Mouse and Touchpad switch: content moves the way the fingers or the wheel move.
+shell-mouse-natural = Natural Scrolling
+# Mouse and Touchpad switch, shown with a touchpad: a tap is a click.
+shell-mouse-tap = Tap to Click
+# Mouse and Touchpad: how a mouse reaches what edge swipes do.
+shell-mouse-edges = Push the pointer on past the top or bottom edge to do what a swipe from that edge does.
+# Mouse and Touchpad: what the wheel does in Kore Ink's own pages.
+shell-mouse-wheel = In Kore Ink's pages the wheel turns the page, and a right click does what press and hold does.
 # Settings row and page title.
 shell-keyboard-title = Keyboard
 # Keyboard page heading.
@@ -2048,11 +2094,11 @@ shell-plugins-installed = Installed
 # Button: choose a plugin file to install.
 shell-plugins-install = Install a Plugin
 # Words under the list.
-shell-plugins-about = A plugin adds to Kore Ink, such as a source of books. To install one, copy its file, ending in .tar or .tar.xz, to this device first, for example into your Books folder.
+shell-plugins-about = A plugin adds to Kore Ink, such as a source of books. To install one, copy its file, ending in .tar, .tar.xz or .zip, to this device first, for example into your Books folder.
 # Title of the file picker, and a button to choose another file.
 shell-plugins-choose = Choose a Plugin File
 # The picker found no plugin files in this folder.
-shell-plugins-none-here = No plugin files here. Plugin files end in .tar or .tar.xz.
+shell-plugins-none-here = No plugin files here. Plugin files end in .tar, .tar.xz or .zip.
 # The plugin's page when it was removed meanwhile.
 shell-plugins-gone = This plugin is no longer installed.
 # Button and confirmation: remove a plugin.
@@ -2096,15 +2142,15 @@ shell-plugins-sources-about = A plugin source is a web address of a list of plug
 # Button: add a plugin source; also the page's title.
 shell-plugins-source-add = Add a Source
 # Field: the address of a plugin source.
-shell-plugins-source-address = Address of the List
+shell-plugins-source-address = Address of the Source
 # Add a Source page: under the field.
-shell-plugins-source-add-about = The address of a plugins.json file, starting with https://. Addresses on your own network may start with http://.
+shell-plugins-source-add-about = For example, plugins.example.org, or the address of a public GitHub repository of plugin folders. An address on your own network may start with http://.
 # Button on the Add a Source page.
 shell-plugins-source-add-button = Add
 # While a source's list is read.
 shell-plugins-source-reading = Reading the list…
 # The address typed cannot be used.
-shell-plugins-source-bad-address = Type an address starting with https://, or http:// on your own network.
+shell-plugins-source-bad-address = Type an address such as plugins.example.org. Only addresses on your own network may start with http://.
 # The source could not be reached.
 shell-plugins-source-offline = Could not reach the source. Check Wi-Fi and the address.
 # The source answered with something that is not a list of plugins.
@@ -2161,3 +2207,16 @@ shell-plugins-too-large = This file is too large for a plugin.
 shell-plugins-no-space = There is not enough room on this device.
 # Install refused: the file or folder could not be read or written.
 shell-plugins-unreadable = The file could not be read, or the plugins folder could not be written.
+
+# Settings > Plugins: a plugin's page, the row with its own version, such as 1.2.
+shell-plugins-version = Version
+# Settings > Plugins: a plugin's page, the button that installs a newer copy from a file or folder.
+shell-plugins-update-from-file = Update from a File
+# Install a Plugin: the file is a newer or other version of a plugin installed before. { $old } and { $new } are versions such as 1.0 and 1.1.
+shell-plugins-updates = It updates version { $old } to { $new }.
+# A plugin source's list: the version of that plugin installed on this device, such as 1.0.
+shell-plugins-installed-version = Installed: { $version }
+# A plugin source's list: the button that downloads a different version of an installed plugin.
+shell-plugins-update-button = Update
+# Choose a Plugin File: the button that installs the folder shown, when it is a plugin's folder.
+shell-plugins-use-folder = Use This Plugin Folder

@@ -21,7 +21,10 @@ ctl-help =
       cover open|closed                 הדמיה של פתיחת הכיסוי או סגירתו
       key DEVICE CODE                   הדמיה של לחיצה על מקש בהתקן קלט
       touch down|move X Y, touch up     אצבע מדומה, בפיקסלים של המסך, לבדיקות
+      mouse move X Y, mouse move-by DX DY, mouse press|release [left|right|middle], mouse scroll N
+                                        עכבר מדומה, לבדיקות
       reload-buttons                    קריאה מחדש של קובצי לחצני הדפדוף
+      reload-mouse                      קריאה מחדש של הגדרות העכבר ומשטח המגע
       set-sleep-after MINUTES           שינה אחרי זמן כזה בלי מגע; 0 אף פעם
       rotate [0|90|180|270]             סיבוב התמונה עם כיוון השעון, או ברבע סיבוב נוסף
       shot FILE [--source|--simulated]  שמירת המסך כתמונת PNG
@@ -516,6 +519,7 @@ shell-settings-gb = { $size } GB
 shell-settings-gb-tenths = { $whole }.{ $tenths } GB
 shell-settings-mb = { $size } MB
 shell-settings-about-name = Kore Ink
+shell-settings-about-build = גרסת בנייה
 
 ## Updates from a file (D82, docs/04 "System updates")
 
@@ -576,6 +580,14 @@ shell-update-all-current = הכול מעודכן. אין ב־{ $site } גרסה 
 shell-update-done-reader = ‏Kore Ink Reader עודכן ל־{ $version }. הגרסה החדשה תפעל בפעם הבאה שהוא ייפתח.
 shell-update-look-for-more = חיפוש עדכונים אחרים
 shell-settings-about-reader = Kore Ink Reader
+shell-update-channel = ערוץ עדכונים
+shell-update-channel-normal = רגיל
+shell-update-channel-testing = בדיקות
+shell-update-channel-normal-note = מוכנות לכולם
+shell-update-channel-testing-note = עוד לא מוכנות
+shell-update-channel-warning = גרסאות בדיקה מגיעות לפני שהן מוכנות. תקלות בהן עלולות למחוק הגדרות, או למנוע מהמכשיר לעלות עד שמתקנים אותו בעזרת מחשב. חזרה לרגיל לא מתקינה גרסה ישנה יותר: גרסת בדיקה נשארת עד שיוצאת גרסה רגילה חדשה ממנה.
+shell-update-testing-on = המכשיר הזה מקבל גם גרסאות בדיקה, שייתכנו בהן תקלות.
+shell-update-ahead = ‏{ $name } { $installed } חדשה מהגרסה החדשה ביותר ב־{ $site }, { $newest }, כמו אחרי גרסת בדיקה. היא נשארת מותקנת, והגרסה הבאה שחדשה ממנה תוצע כאן.
 shell-credits-title = רישיונות וקרדיטים
 shell-credits-intro = ‏Kore Ink היא תוכנה חופשית, ברישיון MIT או Apache 2.0. היא נשענת על העבודה של המיזמים האלה. תודה.
 shell-credits-save = שמירת הכול כקובץ
@@ -875,6 +887,18 @@ shell-buttons-setup-title = הגדרת לחצנים
 shell-buttons-step = שלב { $step } מתוך 2
 shell-buttons-cancel = ביטול
 shell-buttons-finished = סיום
+shell-mouse-title = עכבר ומשטח מגע
+shell-mouse-speed = מהירות הסמן
+shell-mouse-slow = איטית
+shell-mouse-normal = רגילה
+shell-mouse-fast = מהירה
+shell-mouse-main-button = הכפתור הראשי
+shell-mouse-left = שמאלי
+shell-mouse-right = ימני
+shell-mouse-natural = גלילה טבעית
+shell-mouse-tap = הקשה ללחיצה
+shell-mouse-edges = דחיפת הסמן אל מעבר לקצה העליון או התחתון עושה את מה שעושה החלקה מאותו קצה.
+shell-mouse-wheel = בדפים של Kore Ink הגלגלת מדפדפת, ולחיצה ימנית עושה את מה שעושה לחיצה ארוכה.
 shell-keyboard-title = מקלדת
 shell-keyboard-on-screen = מקלדת על המסך
 shell-keyboard-app = אפליקציית מקלדת
@@ -982,9 +1006,9 @@ shell-plugins-yours = הותקן על ידך
 shell-plugins-built-in = מובנה
 shell-plugins-installed = מותקן
 shell-plugins-install = התקנת תוסף
-shell-plugins-about = תוסף מוסיף ל־Kore Ink, למשל מקור של ספרים. כדי להתקין תוסף, קודם מעתיקים את הקובץ שלו, שמסתיים ב־‎.tar או ב־‎.tar.xz, למכשיר הזה, למשל לתיקיית הספרים.
+shell-plugins-about = תוסף מוסיף ל־Kore Ink, למשל מקור של ספרים. כדי להתקין תוסף, קודם מעתיקים את הקובץ שלו, שמסתיים ב־‎.tar, ב־‎.tar.xz או ב־‎.zip, למכשיר הזה, למשל לתיקיית הספרים.
 shell-plugins-choose = בחירת קובץ תוסף
-shell-plugins-none-here = אין כאן קובצי תוספים. קובצי תוספים מסתיימים ב־‎.tar או ב־‎.tar.xz.
+shell-plugins-none-here = אין כאן קובצי תוספים. קובצי תוספים מסתיימים ב־‎.tar, ב־‎.tar.xz או ב־‎.zip.
 shell-plugins-gone = התוסף הזה כבר לא מותקן.
 shell-plugins-remove = הסרה
 shell-plugins-remove-title = להסיר את { $name }?
@@ -1008,11 +1032,11 @@ shell-plugins-sources-count = { $count ->
 shell-plugins-sources-none = עדיין אין מקורות תוספים.
 shell-plugins-sources-about = מקור תוספים הוא כתובת אינטרנט של רשימת תוספים להורדה. ב־Kore Ink אין מקור מובנה: כדאי להוסיף רק מקורות שסומכים עליהם.
 shell-plugins-source-add = הוספת מקור
-shell-plugins-source-address = כתובת הרשימה
-shell-plugins-source-add-about = הכתובת של קובץ plugins.json, שמתחילה ב־https://‎. כתובות ברשת שלך יכולות להתחיל ב־http://‎.
+shell-plugins-source-address = כתובת המקור
+shell-plugins-source-add-about = לדוגמה, plugins.example.org, או כתובת של מאגר GitHub ציבורי עם תיקיות תוספים. כתובת ברשת שלך יכולה להתחיל ב־http://‎.
 shell-plugins-source-add-button = הוספה
 shell-plugins-source-reading = קורא את הרשימה…
-shell-plugins-source-bad-address = יש להקליד כתובת שמתחילה ב־https://‎, או ב־http://‎ ברשת שלך.
+shell-plugins-source-bad-address = יש להקליד כתובת כמו plugins.example.org. רק כתובות ברשת שלך יכולות להתחיל ב־http://‎.
 shell-plugins-source-offline = לא ניתן להגיע למקור. כדאי לבדוק את ה־Wi-Fi ואת הכתובת.
 shell-plugins-source-not-a-list = אין רשימת תוספים בכתובת הזו.
 shell-plugins-source-not-the-file = ההורדה אינה הקובץ שהרשימה מתארת, ולכן לא נעשה בה שימוש.
@@ -1041,3 +1065,10 @@ shell-plugins-no-program = התוכנה שהתוסף הזה צריך לא נמצ
 shell-plugins-too-large = הקובץ הזה גדול מדי בשביל תוסף.
 shell-plugins-no-space = אין מספיק מקום במכשיר.
 shell-plugins-unreadable = לא ניתן היה לקרוא את הקובץ, או לכתוב לתיקיית התוספים.
+
+shell-plugins-version = גרסה
+shell-plugins-update-from-file = עדכון מקובץ
+shell-plugins-updates = הוא מעדכן את גרסה { $old } לגרסה { $new }.
+shell-plugins-installed-version = מותקנת: { $version }
+shell-plugins-update-button = עדכון
+shell-plugins-use-folder = שימוש בתיקיית התוסף הזאת

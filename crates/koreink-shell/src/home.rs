@@ -204,6 +204,8 @@ impl Home {
             }
         });
         home.window.add_controller(tap);
+        // The wheel turns the page and never scrolls it (D96).
+        home.ui.borrow().wheel_pages(&home.window);
         let weak = Rc::downgrade(&home);
         home.window.connect_focus_widget_notify(move |_| {
             if let Some(home) = weak.upgrade() {

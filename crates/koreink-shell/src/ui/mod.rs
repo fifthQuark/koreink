@@ -67,6 +67,9 @@ impl std::fmt::Debug for Hold {
     }
 }
 
+/// A page footer's Previous and Next buttons, so the wheel can press them (D96).
+type Pager = (glib::WeakRef<gtk4::Button>, glib::WeakRef<gtk4::Button>);
+
 /// What every component needs: the person's text, the theme tokens, and the list of names given.
 #[derive(Debug, Clone)]
 pub struct Ui {
@@ -78,6 +81,7 @@ pub struct Ui {
     pub px_per_mm: f64,
     names: Rc<RefCell<Vec<Named>>>,
     holds: Rc<RefCell<Vec<Hold>>>,
+    pagers: Rc<RefCell<Vec<Pager>>>,
 }
 
 impl Ui {
@@ -89,6 +93,7 @@ impl Ui {
             px_per_mm,
             names: Rc::default(),
             holds: Rc::default(),
+            pagers: Rc::default(),
         }
     }
 
@@ -172,7 +177,8 @@ impl Ui {
     }
 
     /// Do `action` when `widget`, named `name`, is pressed and held, as for a book's details
-    /// (docs/10). The press then does not count as a tap.
+    /// (docs/10), or clicked with a mouse's right button (D96). The press then does not count as
+    /// a tap.
     pub fn on_hold<W: IsA<gtk4::Widget>>(&self, widget: &W, name: &str, action: Rc<dyn Fn()>) {
         let g = gtk4::GestureLongPress::new();
         g.set_propagation_phase(gtk4::PropagationPhase::Capture);
@@ -182,11 +188,79 @@ impl Ui {
             a();
         });
         widget.add_controller(g);
+        let right = gtk4::GestureClick::new();
+        right.set_button(gdk::BUTTON_SECONDARY);
+        right.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        let a = action.clone();
+        right.connect_pressed(move |g, _, _, _| {
+            g.set_state(gtk4::EventSequenceState::Claimed);
+            a();
+        });
+        widget.add_controller(right);
         self.holds.borrow_mut().push(Hold(
             widget.upcast_ref::<gtk4::Widget>().downgrade(),
             name.to_owned(),
             action,
         ));
+    }
+
+    /// Remember a page footer's Previous and Next, so the wheel turns pages (D96).
+    pub(crate) fn add_pager(&self, prev: &gtk4::Button, next: &gtk4::Button) {
+        let mut pagers = self.pagers.borrow_mut();
+        pagers.retain(|(p, n)| p.upgrade().is_some() && n.upgrade().is_some());
+        pagers.push((prev.downgrade(), next.downgrade()));
+    }
+
+    /// Turn pages with the wheel or two fingers on a touchpad in `window`: one notch, one page,
+    /// as Previous and Next do. Nothing in the window ever scrolls smoothly (docs/04, "Visual
+    /// rules"); a slider under the pointer keeps the wheel for itself (D96).
+    pub fn wheel_pages<W: IsA<gtk4::Widget>>(&self, window: &W) {
+        let c = gtk4::EventControllerScroll::new(
+            gtk4::EventControllerScrollFlags::BOTH_AXES
+                | gtk4::EventControllerScrollFlags::DISCRETE,
+        );
+        c.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        let pagers = self.pagers.clone();
+        let rtl = self.rtl();
+        c.connect_scroll(move |c, dx, dy| {
+            let Some(window) = c.widget() else {
+                return glib::Propagation::Stop;
+            };
+            let over_slider = c
+                .current_event()
+                .and_then(|e| e.position())
+                .and_then(|(x, y)| window.pick(x, y, gtk4::PickFlags::DEFAULT))
+                .is_some_and(|w| {
+                    std::iter::successors(Some(w), gtk4::prelude::WidgetExt::parent)
+                        .any(|w| w.is::<gtk4::Range>())
+                });
+            if over_slider {
+                return glib::Propagation::Proceed;
+            }
+            // Down, or towards the end of the line, is the next page.
+            let ahead = if dy != 0.0 {
+                dy > 0.0
+            } else if dx != 0.0 {
+                (dx > 0.0) != rtl
+            } else {
+                return glib::Propagation::Stop;
+            };
+            let pager = pagers.borrow().iter().rev().find_map(|(p, n)| {
+                let (p, n) = (p.upgrade()?, n.upgrade()?);
+                (n.is_mapped()
+                    && n.root()
+                        .is_some_and(|r| r.upcast_ref::<gtk4::Widget>() == &window))
+                .then_some((p, n))
+            });
+            if let Some((prev, next)) = pager {
+                let b = if ahead { next } else { prev };
+                if b.is_sensitive() {
+                    b.emit_clicked();
+                }
+            }
+            glib::Propagation::Stop
+        });
+        window.add_controller(c);
     }
 
     /// Act on the shown control named `name`, as a tap would, for screenshots of a path through

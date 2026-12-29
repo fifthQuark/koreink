@@ -210,15 +210,27 @@ impl SettingsTab {
         };
         let where_row = ui.row(&tr!(t, "shell-plugins-installed"), &place, false);
         where_row.set_can_target(false);
+        let mut rows: Vec<gtk4::Widget> = vec![where_row.upcast()];
+        if let Some(v) = &p.manifest.version {
+            let row = ui.row(&tr!(t, "shell-plugins-version"), v, false);
+            row.set_can_target(false);
+            rows.push(row.upcast());
+        }
         parts.insert(
             0,
             ui.list(vec![Group {
                 heading: None,
-                rows: vec![where_row.upcast()],
+                rows,
             }])
             .upcast(),
         );
         if p.own {
+            // A newer copy comes from a file or a folder like the first one, or from a plugin
+            // source's list, where it shows Update (D93).
+            let update = ui.button(&tr!(t, "shell-plugins-update-from-file"), false);
+            let me = Rc::clone(self);
+            update.connect_clicked(move |_| me.choose_plugin_file());
+            parts.push(update.upcast());
             let remove = ui.button(&tr!(t, "shell-plugins-remove"), false);
             self.opens(&remove, Screen::PluginRemove { id: id.to_owned() });
             parts.push(remove.upcast());
@@ -357,10 +369,15 @@ impl SettingsTab {
                 );
                 parts.extend(self.plugin_facts(ui, m));
                 if let Some(same) = installed().into_iter().find(|p| p.manifest.id == m.id) {
-                    let words = if same.own {
-                        tr!(t, "shell-plugins-replaces")
-                    } else {
-                        tr!(t, "shell-plugins-replaces-built-in")
+                    let words = match (same.own, &same.manifest.version, &m.version) {
+                        (true, Some(old), Some(new)) if old != new => tr!(
+                            t,
+                            "shell-plugins-updates",
+                            old = old.clone(),
+                            new = new.clone()
+                        ),
+                        (true, _, _) => tr!(t, "shell-plugins-replaces"),
+                        (false, _, _) => tr!(t, "shell-plugins-replaces-built-in"),
                     };
                     parts.push(self.para(ui, &words).upcast());
                 }
@@ -747,9 +764,25 @@ impl SettingsTab {
                 card.append(&ui.paragraph(&self.words(d)));
             }
             let there = have.iter().find(|i| i.manifest.id == p.id);
+            // The version installed, when its plugin.toml gives one (D93).
+            let installed_version = there.and_then(|i| i.manifest.version.clone());
+            if let Some(v) = &installed_version {
+                let l = ui.text_label(&tr!(
+                    t,
+                    "shell-plugins-installed-version",
+                    version = v.clone()
+                ));
+                l.set_xalign(0.0);
+                card.append(&l);
+            }
+            let newer =
+                matches!(&installed_version, Some(v) if !p.version.is_empty() && *v != p.version);
             let (words, can) = match (downloading, there) {
                 (Some(id), _) if id == p.id => (tr!(t, "shell-plugins-downloading"), false),
-                // A plugin says no version of its own, so one installed may be older.
+                (_, Some(_)) if newer => {
+                    (tr!(t, "shell-plugins-update-button"), downloading.is_none())
+                }
+                // The same version, or one that says no version, so it may be older.
                 (_, Some(_)) => (tr!(t, "shell-plugins-again-button"), downloading.is_none()),
                 (_, None) => (tr!(t, "shell-plugins-get-button"), downloading.is_none()),
             };
@@ -802,7 +835,7 @@ impl SettingsTab {
     }
 
     /// Download a listed plugin, check it against the list, then show it on the Install page,
-    /// as for a file.
+    /// as for a file. A plugin kept as a folder on the source comes down as a folder.
     fn download_plugin(self: &Rc<Self>, url: &str, p: &Listed) {
         let Some(dir) = install_work_dir().map(|d| d.with_file_name("plugin-downloads")) else {
             return;
@@ -841,9 +874,15 @@ impl SettingsTab {
     }
 }
 
-/// A source's address as shown: without `https://`.
+/// A source's address as shown, and as it can be typed: without `https://`, and only the domain
+/// when the list is at its top.
 fn shown_address(url: &str) -> String {
-    url.trim_start_matches("https://").to_owned() // text-check: not for people (a scheme)
+    let a = url.trim_start_matches("https://"); // text-check: not for people (a scheme)
+    a.strip_suffix(plugin_repo::LIST)
+        .and_then(|a| a.strip_suffix('/'))
+        .filter(|a| !a.trim_start_matches("http://").contains('/')) // text-check: not for people (a scheme)
+        .unwrap_or(a)
+        .to_owned()
 }
 
 fn failed_words(t: &Text, e: Failed) -> String {

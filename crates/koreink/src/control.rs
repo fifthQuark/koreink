@@ -318,6 +318,39 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             state.touch_frame();
             Ok(none)
         }
+        Request::Mouse(what) => {
+            let time = u32::try_from(state.now().as_millis()).unwrap_or(u32::MAX);
+            // A pretend mouse is a connected mouse, so Settings shows its page.
+            if !state.mouse.devices.contains(PRETEND_MOUSE) {
+                state.pointer_device_added(PRETEND_MOUSE.to_owned(), false);
+            }
+            match what {
+                crate::ipc::MouseDo::MoveTo(x, y) => {
+                    let at = state.panel_to_logical((f64::from(x), f64::from(y)));
+                    state.pointer_used();
+                    state.pointer_moved_to(at, time);
+                }
+                crate::ipc::MouseDo::MoveBy(dx, dy) => {
+                    state.pointer_moved_by((f64::from(dx), f64::from(dy)).into(), time);
+                }
+                crate::ipc::MouseDo::Button(button, pressed) => {
+                    state.pointer_button(button, pressed, time);
+                }
+                crate::ipc::MouseDo::Scroll(notches) => {
+                    use smithay::backend::input::{Axis, AxisSource};
+                    let frame = smithay::input::pointer::AxisFrame::new(time)
+                        .source(AxisSource::Wheel)
+                        .value(Axis::Vertical, f64::from(notches) * 15.0)
+                        .v120(Axis::Vertical, notches * 120);
+                    state.pointer_axis(frame);
+                }
+            }
+            Ok(none)
+        }
+        Request::ReloadMouse => {
+            state.reload_mouse();
+            Ok(none)
+        }
         Request::Key { device, code } => {
             for pressed in [true, false] {
                 if !state.page_key(&device, code, pressed) && pressed {
@@ -389,6 +422,9 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
         }
     }
 }
+
+/// The device name of the pretend mouse.
+const PRETEND_MOUSE: &str = "koreink-pretend-mouse";
 
 /// The touch slot of a pretend finger, apart from real ones.
 const PRETEND_SLOT: i32 = 9;

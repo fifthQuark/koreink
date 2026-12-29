@@ -85,6 +85,24 @@ the swipe from the top.
 
 Keyboard: Super (home), Super+Tab (recents), Super+R (refresh), Super+Q (close).
 
+## Mouse and touchpad
+
+A mouse or touchpad works in every app, as on a desktop: apps get the pointer, buttons and wheel through `wl_pointer`.
+Kore Ink adds what an e-ink screen needs (D96):
+
+- **The cursor shows only while a mouse or touchpad is used.** It appears when a connected one moves or clicks, and goes
+  when a finger or the pen touches the screen or the last one is unplugged. Without a mouse or touchpad there is never a
+  cursor, whatever else sends pointer events. It is drawn by the compositor, above everything, from the system's cursor theme, without
+  animation, about 4 mm tall, and larger with Size of everything.
+- **Moving the cursor costs little.** When only the cursor changed, the change is refreshed `fast` and what it passed
+  over is redrawn in full quality once the mouse rests.
+- **Edges.** Pushing the pointer on past the top edge (about 10 mm more, within a second) does what `edge-top` does, and past
+  the bottom edge what `edge-bottom` does. Clicking the bar opens quick settings, as a tap does.
+- **In Kore Ink's own pages** the wheel turns the page, one page per notch, and never scrolls. A right click does what
+  press and hold does. Nothing changes when the cursor passes over a control: a hover highlight would cost a refresh.
+- **Settings > Mouse and Touchpad**, shown while one is connected: pointer speed, main button, natural scrolling, and tap to
+  click for a touchpad (`~/.config/koreink/mouse.toml`).
+
 ## Page turn buttons
 
 Built-in buttons, Bluetooth page turners and volume keys are all key presses to Linux. The compositor turns them into two standard keys, so **apps need nothing special**:
@@ -202,6 +220,7 @@ history and totals are kept for Reading stats (D91).
 - During installing: a full page with plain words and a percentage, no sleep, and "Keep it plugged in". It is drawn before anything is replaced.
 - Reader app updates do not need this, except when they come with the system.
 - **Now (D82, D90):** updates from koreink.org, read when the page opens, or from a file the person picks, both signed with a trusted key and installed through `koreink-update`. The site's update is downloaded and checked against the site's signed list first.
+- **Update channel (D97):** Settings > Update Kore Ink (a row of its own, no longer under About) > Update Channel, Normal or Testing. Testing also reads koreink.org/testing and offers the newest of both, with a warning that testing versions can have mistakes. Going back to Normal never installs an older version: the testing version stays until a newer normal one comes out.
 - **Until recovery exists (`docs/05`), a failed update may need a computer to repair.** Say so in the release notes, and test an update by cutting the power at each stage before offering updates on a real device.
 
 ## Helping ordinary apps

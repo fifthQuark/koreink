@@ -4,7 +4,7 @@ This is the guide for people who write plugins. `docs/13` is the design of the p
 this page says exactly what to write, with the messages as Kore Ink sends and reads them today. Where the two
 differ, the code in `crates/koreink-plugin` is right, and this page is fixed to match it.
 
-A working example is in `examples/plugins/tide-tables`: a source with one folder of two articles, in about 80 lines
+A working example is in `examples/plugins/sample-articles`: a source with one folder of two articles, in about 80 lines
 of Python. A test (`crates/koreink-plugin/tests/example.rs`) runs it through the same code the shell uses, with and
 without the sandbox, so it stays true.
 
@@ -29,21 +29,21 @@ messages in `crates/koreink-plugin/tests/messages.txt`.
 A folder with a `plugin.toml` and the program, plus anything else the program needs:
 
 ```
-tide-tables/
+sample-articles/
   plugin.toml
-  tide-tables.py      (the program, executable)
+  sample-articles.py  (the program, executable)
 ```
 
 ### `plugin.toml`
 
 | Key | Needed | Meaning |
 |---|---|---|
-| `id` | yes | A name no other plugin has, written backwards like a web address: `org.example.tide-tables`. Letters, digits, `.`, `-` and `_` only. It names the plugin's folders, so keep it forever |
+| `id` | yes | A name no other plugin has, written backwards like a web address: `org.example.sample-articles`. Letters, digits, `.`, `-` and `_` only. It names the plugin's folders, so keep it forever |
 | `name` | yes | Its name, as people see it |
 | `name_translations` | no | `{ he = "...", de = "..." }`. English, in `name`, is used where there is no translation. Or write `name.en` and `name.he` instead of `name` |
 | `description` | no | One or two sentences, shown in Settings > Plugins. Translated the same way |
 | `protocol` | yes | `1` |
-| `exec` | yes | The program. With a slash, such as `./tide-tables.py`, it is in the plugin's folder; without one, such as `rclone-plugin`, it is found on the system's `PATH`. Never `..` |
+| `exec` | yes | The program. With a slash, such as `./sample-articles.py`, it is in the plugin's folder; without one, such as `rclone-plugin`, it is found on the system's `PATH`. Never `..` |
 | `abilities` | no | What Kore Ink may ask: `list`, `search`, `content`, `refresh`, `state`, `actions`, `reader`. Kore Ink asks nothing else |
 | `opens` | no | File types it turns into books, as media types: `["text/x-opml"]` |
 | `network` | no | Where it connects, shown to the person: `[]` for nowhere, `["*"]` for anywhere, or addresses. **Not enforced** in protocol 1, and Settings says so |
@@ -106,12 +106,12 @@ short and plain. `part` is how far, from 0 to 1, or left out.
 
 ```json
 {"id": 1, "method": "hello", "protocol": 1, "lang": "he", "langs": ["he", "en"],
- "dir": "/home/me/.cache/koreink/downloads/org.example.tide-tables",
+ "dir": "/home/me/.cache/koreink/downloads/org.example.sample-articles",
  "dirs": {"data": "...", "cache": "...", "download": "..."},
  "screen": {"width": 1264, "height": 1680}, "color": true, "dark": false}
 ```
 
-Answer with `{"name": "Tide Tables", "version": "1.0"}`. Both are optional.
+Answer with `{"name": "Sample Articles", "version": "1.0"}`. Both are optional.
 
 ### `setup`
 
@@ -229,12 +229,12 @@ For articles it removes scripts, forms, styles, frames and remote pictures, and 
 A plugin is an ordinary program, so it can be tried in a terminal before Kore Ink sees it:
 
 ```sh
-cd examples/plugins/tide-tables
+cd examples/plugins/sample-articles
 printf '%s\n' \
   '{"id":1,"method":"hello","protocol":1,"lang":"en","langs":["en"],"dir":"/tmp"}' \
   '{"id":2,"method":"list","folder":null,"page":null}' \
   '{"id":3,"method":"list","folder":"tides","page":null}' \
-  '{"id":4,"method":"content","item":"neap","dir":"/tmp"}' | ./tide-tables.py
+  '{"id":4,"method":"content","item":"neap","dir":"/tmp"}' | ./sample-articles.py
 ```
 
 Each line printed is one reply. To run it inside Kore Ink's runner, copy `crates/koreink-plugin/tests/example.rs`.
@@ -244,10 +244,11 @@ Each line printed is one reply. To run it inside Kore Ink's runner, copy `crates
 Pack the folder, with the plugin's folder at the top of the archive:
 
 ```sh
-tar -cJf tide-tables-1.0.tar.xz tide-tables/
+tar -cJf sample-articles-1.0.tar.xz sample-articles/
 ```
 
-A plain `.tar` works too. Keep the program executable in the archive; Kore Ink also makes the program named in
+A plain `.tar` works too, and so does a `.zip` (`zip -r sample-articles-1.0.zip sample-articles/`), with only stored or
+deflated files and no encryption. Keep the program executable in the archive; Kore Ink also makes the program named in
 `exec` executable when it installs. Archives may hold only plain files and folders: links, devices and names with
 `..` are refused.
 
@@ -265,17 +266,21 @@ To let people download plugins, put the archives on a web server beside a `plugi
 address in **Settings > Plugins > Plugin Sources > Add a Source**; Kore Ink has no source built in. Each plugin then
 has **Get**, which downloads it, checks it, and shows the same Install page as a file.
 
+Put `plugins.json` at the top of the domain, and the domain is all a person types: `plugins.example.org` stands for
+`https://plugins.example.org/plugins.json`. An address ending in `/` works the same way. Any other address must be the
+list's own, in full.
+
 ```json
 {
   "koreink-plugins": 1,
   "name": { "en": "Harbor Plugins", "he": "תוספי הנמל" },
   "plugins": [
     {
-      "id": "org.example.tide-tables",
-      "name": { "en": "Tide Tables", "he": "לוחות גאות" },
+      "id": "org.example.sample-articles",
+      "name": { "en": "Sample Articles", "he": "מאמרים לדוגמה" },
       "version": "1.0",
-      "description": "High and low tide times for harbors near you.",
-      "file": "tide-tables-1.0.tar.xz",
+      "description": "Two short example articles about tides.",
+      "file": "sample-articles-1.0.tar.xz",
       "size": 1840,
       "sha256": "…64 hex digits…"
     }
@@ -292,10 +297,79 @@ has **Get**, which downloads it, checks it, and shows the same Install page as a
 - The archive's own `plugin.toml` decides what is installed. A list can say anything about a plugin, so the Install
   page shows what the archive says, as for a file.
 
-`sha256sum tide-tables-1.0.tar.xz` and `stat -c %s tide-tables-1.0.tar.xz` give the two values.
+`sha256sum sample-articles-1.0.tar.xz` and `stat -c %s sample-articles-1.0.tar.xz` give the two values.
+
+### A plugin kept as a folder
+
+A source may keep a plugin as its folder instead of an archive (D93). A web server cannot list a folder, so the entry
+names every file, in place of `file`, `size` and `sha256`:
+
+```json
+{
+  "id": "org.example.sample-articles",
+  "name": "Sample Articles",
+  "version": "1.1",
+  "folder": "sample-articles/",
+  "files": [
+    { "path": "plugin.toml", "size": 212, "sha256": "…" },
+    { "path": "sample-articles", "size": 1630, "sha256": "…", "run": true },
+    { "path": "data/articles.json", "size": 5120, "sha256": "…" }
+  ]
+}
+```
+
+- `folder` is relative to the list's address, or a whole address; without it, the plugin's id is the folder's name.
+- Each `path` is inside the folder, with `/` between folders: no leading `/`, no `..`, no `\`, each path once.
+  `"run": true` marks a program, which is made runnable.
+- Every file must match its `size` and `sha256`, all files together at most 64 MB and 4096 files, as for an archive;
+  otherwise the whole plugin is left out of the list, or thrown away when a download does not match.
+- The files come down into one folder, which then goes through the same checks and Install page as an archive.
+
+### A GitHub repository of plugin folders
+
+A source can also be a GitHub repository's address, such as `https://github.com/owner/plugins`, or
+`https://github.com/owner/plugins/tree/BRANCH` for a branch other than the default (D93). It needs no `plugins.json`:
+each folder at the top of the repository that holds a `plugin.toml` is one plugin, and its `plugin.toml` gives the
+id, name, description and version shown in the list.
+
+```
+plugins/
+  anki/
+    plugin.toml
+    anki.py          (executable in git: it is made runnable)
+    README.md
+  sample-articles/
+    plugin.toml
+    ...
+```
+
+- The list and the downloads are read at one commit, the branch's newest when the list is read, so a download always
+  matches what the list showed. Each file is checked against the size GitHub gives.
+- A plugin folder that holds a link or another repository (a submodule), or a name that is not plain, is left out,
+  as is one over 64 MB or 4096 files, or whose `plugin.toml` cannot be read.
+- The repository must be public: Kore Ink does not sign in to GitHub. A private repository's list comes back empty
+  or as "no list of plugins at that address".
+- Reading a list uses two requests to GitHub's interface, which allows 60 an hour without signing in.
+
+### Updating
+
+Give `plugin.toml` a `version` (docs/13). Installing a plugin whose id is already installed replaces it, so an update
+is the same as an install:
+
+- **From a file or a folder:** Settings > Plugins > Install a Plugin, or the plugin's page > Update from a File. A
+  plugin's folder, not packed, can be chosen too: open it and choose Use This Plugin Folder. The Install page says
+  which version it replaces.
+- **From a source:** when the list's `version` differs from the installed plugin's, its button reads Update; with the
+  same version, or none, it reads Get Again.
 
 ## What this version shows
 
 Version 1 of Kore Ink speaks all of protocol 1 (D52), and Settings > Plugins installs any plugin (D84). The pages that
 show a plugin's work come in order (`docs/20`): today the Catalog tab shows the built-in OPDS plugin's catalogs.
-Sources from other plugins, sections and home pages from plugins, and plugin buttons in the reader follow.
+
+Version 1.5 adds plugins to the built-in reader: buttons in the places `selection`, `lookup` and `menu`, every kind of
+`panel`, and `marks`, kept while the book is open. Icons built in for buttons: `cards`, `translate`, `globe`, `book`,
+`note-pencil`, `magnifying-glass`, `export` and `copy`; any other name shows a puzzle piece.
+
+Sources from other plugins, sections and home pages from plugins follow, and in the reader the place `gesture`,
+`reader_event`, and the changes `add_note`, `edit_note`, `goto`, `dictionary` and `status`.

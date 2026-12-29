@@ -7,13 +7,37 @@
 use smithay::backend::renderer::Bind;
 use smithay::backend::renderer::Color32F;
 use smithay::backend::renderer::damage::OutputDamageTracker;
-use smithay::backend::renderer::element::surface::WaylandSurfaceRenderElement;
+use smithay::backend::renderer::element::Kind;
+use smithay::backend::renderer::element::memory::{
+    MemoryRenderBuffer, MemoryRenderBufferRenderElement,
+};
+use smithay::backend::renderer::element::surface::{
+    WaylandSurfaceRenderElement, render_elements_from_surface_tree,
+};
 use smithay::backend::renderer::pixman::{PixmanError, PixmanRenderer};
 use smithay::desktop::{Space, Window};
 use smithay::output::Output;
 use smithay::reexports::pixman::{FormatCode, Image, Operation};
+use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::{Physical, Point};
 
 use inkmap::Rect;
+
+smithay::backend::renderer::element::render_elements! {
+    /// The cursor, drawn above everything else (D96).
+    CursorElement<=PixmanRenderer>;
+    Surface=WaylandSurfaceRenderElement<PixmanRenderer>,
+    Picture=MemoryRenderBufferRenderElement<PixmanRenderer>,
+}
+
+/// The cursor to draw, where its top left corner goes in the turned output's physical pixels.
+#[derive(Debug)]
+pub enum Cursor<'a> {
+    /// A picture from the cursor theme.
+    Picture(&'a MemoryRenderBuffer, Point<f64, Physical>),
+    /// A surface an app gave for its cursor, drawn at the output's scale.
+    Surface(&'a WlSurface, Point<i32, Physical>),
+}
 
 /// Why drawing could not start.
 #[derive(Debug)]
@@ -54,29 +78,69 @@ impl Draw {
         self.age = 0;
     }
 
-    /// Combine `space` for `output` and copy the damaged areas into `shadow`, which is `w` by `h`
-    /// with a stride of `w`. Returns the damaged areas.
+    /// Combine `space` for `output`, with `cursor` on top, and copy the damaged areas into
+    /// `shadow`, which is `w` by `h` with a stride of `w`. Returns the damaged areas, and where the
+    /// cursor is in panel pixels.
     pub fn render(
         &mut self,
         output: &Output,
         space: &Space<Window>,
+        cursor: Option<Cursor<'_>>,
         shadow: &mut [u32],
-    ) -> Result<Vec<Rect>, PixmanError> {
+    ) -> Result<(Vec<Rect>, Option<Rect>), PixmanError> {
+        let scale = output.current_scale().fractional_scale();
+        let elements: Vec<CursorElement> = match cursor {
+            None => Vec::new(),
+            Some(Cursor::Picture(buffer, at)) => MemoryRenderBufferRenderElement::from_buffer(
+                &mut self.renderer,
+                at,
+                buffer,
+                None,
+                None,
+                None,
+                Kind::Cursor,
+            )
+            .map(|e| vec![CursorElement::Picture(e)])
+            .unwrap_or_default(),
+            Some(Cursor::Surface(surface, at)) => render_elements_from_surface_tree(
+                &mut self.renderer,
+                surface,
+                at,
+                scale,
+                1.0,
+                Kind::Cursor,
+            ),
+        };
+        let transform = output.current_transform();
+        let (w, h) = (self.w, self.h);
+        let turned =
+            transform.transform_size(smithay::utils::Size::<i32, _>::from((w as i32, h as i32)));
+        let to_panel = |r: smithay::utils::Rectangle<i32, Physical>| -> Option<Rect> {
+            let r = transform.invert().transform_rect_in(r, &turned);
+            let x0 = usize::try_from(r.loc.x.max(0)).ok()?;
+            let y0 = usize::try_from(r.loc.y.max(0)).ok()?;
+            let x1 = usize::try_from((r.loc.x + r.size.w).max(0)).ok()?.min(w);
+            let y1 = usize::try_from((r.loc.y + r.size.h).max(0)).ok()?.min(h);
+            (x0 < x1 && y0 < y1).then(|| Rect::new(x0, y0, x1 - x0, y1 - y0))
+        };
+        let cursor_rect = {
+            use smithay::backend::renderer::element::Element;
+            elements
+                .iter()
+                .map(|e| e.geometry(scale.into()))
+                .reduce(|a, b| a.merge(b))
+                .and_then(to_panel)
+        };
         let damage = {
             let mut fb = self.renderer.bind(&mut self.target)?;
-            let result = smithay::desktop::space::render_output::<
-                _,
-                WaylandSurfaceRenderElement<PixmanRenderer>,
-                _,
-                _,
-            >(
+            let result = smithay::desktop::space::render_output::<_, CursorElement, _, _>(
                 output,
                 &mut self.renderer,
                 &mut fb,
                 1.0,
                 self.age,
                 [space],
-                &[],
+                &elements,
                 &mut self.tracker,
                 Color32F::new(1.0, 1.0, 1.0, 1.0),
             );
@@ -87,33 +151,19 @@ impl Draw {
                 }
                 Err(_) => {
                     self.age = 0;
-                    return Ok(Vec::new());
+                    return Ok((Vec::new(), cursor_rect));
                 }
             }
         };
         self.age = 1;
-        let (w, h) = (self.w, self.h);
         // Damage comes in the turned output's space; the image is in panel pixels.
-        let transform = output.current_transform();
-        let turned =
-            transform.transform_size(smithay::utils::Size::<i32, _>::from((w as i32, h as i32)));
-        let rects: Vec<Rect> = damage
-            .iter()
-            .map(|r| transform.invert().transform_rect_in(*r, &turned))
-            .filter_map(|r| {
-                let x0 = usize::try_from(r.loc.x.max(0)).ok()?;
-                let y0 = usize::try_from(r.loc.y.max(0)).ok()?;
-                let x1 = usize::try_from((r.loc.x + r.size.w).max(0)).ok()?.min(w);
-                let y1 = usize::try_from((r.loc.y + r.size.h).max(0)).ok()?.min(h);
-                (x0 < x1 && y0 < y1).then(|| Rect::new(x0, y0, x1 - x0, y1 - y0))
-            })
-            .collect();
+        let rects: Vec<Rect> = damage.iter().filter_map(|r| to_panel(*r)).collect();
         if rects.is_empty() || shadow.len() < w * h {
-            return Ok(rects);
+            return Ok((rects, cursor_rect));
         }
         let Ok(mut dst) = Image::from_slice_mut(FormatCode::X8R8G8B8, w, h, shadow, w * 4, false)
         else {
-            return Ok(Vec::new());
+            return Ok((Vec::new(), cursor_rect));
         };
         for r in &rects {
             let (x, y) = (r.x as i32, r.y as i32);
@@ -127,6 +177,6 @@ impl Draw {
                 (r.w as i32, r.h as i32),
             );
         }
-        Ok(rects)
+        Ok((rects, cursor_rect))
     }
 }

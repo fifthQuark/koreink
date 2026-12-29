@@ -46,6 +46,8 @@ The riskiest original part, and it needs no compositor.
 ## M3 Input and refresh policy
 
 - [x] Touch, pointer, keyboard, on-screen keyboard, rotation
+- [x] Mouse and touchpad (version 1.5, D96): a cursor only while one is used, drawn `fast`; edge push; the wheel turns
+      Kore Ink's pages; right click as press and hold; Settings > Mouse and Touchpad
 - [x] text-input-v3 and input-method-v2 tested with fcitx5, including its candidate window
 - [x] Squeekboard running, with the six checks in `docs/15` (results in `docs/plans/m3.md`). **Report the results to the owner before building the layout editor**
 - [x] Page turn buttons (`docs/04`): data files, set up by pressing, rotation, hold, remotes. Tested with recorded key events from the table there.
@@ -138,6 +140,7 @@ In its own repository. It can run beside M5 and later, because KOReader covers r
 - [ ] Low battery notices, and turning off at 3% without losing the place
 - [ ] **v2** System updates with the minimum charge, tried by cutting the power at each stage
 - [ ] Updates from koreink.org (D90): the Release workflow run with the owner's keys, the site published, `install.sh` on the device, and an update found and installed from Settings
+- [ ] Testing updates (D97): a testing version published to koreink.org/testing without touching the normal site, found and installed by a device set to Testing, and the same device back on Normal keeping it until a newer normal version
 - [ ] **v2** Rnote and Xournal++ compared on a pen device (`docs/06`)
 - [ ] Page turn buttons: data file, all four rotations, and no page turns while asleep
 - [ ] Adapter for that driver, if it has refresh controls

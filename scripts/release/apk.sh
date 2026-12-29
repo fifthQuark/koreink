@@ -25,6 +25,11 @@ keys=/root/.abuild
 mkdir -p "$keys"
 chmod 700 "$keys"
 name=${ALPINE_KEY_NAME:?ALPINE_KEY_NAME names the key, such as koreink-61a2b3c4.rsa}
+# abuild names a key NAME.rsa and its public half NAME.rsa.pub, and apk trusts a package only when
+# /etc/apk/keys has a file of the very name it was signed with. A name without .rsa gets it, so the
+# same key always gives the same name (D97: 0.1.0-r12 and r13 were signed as NAME.pub and
+# NAME.rsa.pub, and devices that trusted one refused the other).
+case $name in *.rsa) ;; *) name=$name.rsa ;; esac
 (umask 077 && printf '%s\n' "${ALPINE_KEY:?ALPINE_KEY holds the private key}" > "$keys/$name")
 openssl rsa -in "$keys/$name" -pubout -out "$keys/$name.pub" 2>/dev/null
 cp "$keys/$name.pub" /etc/apk/keys/
