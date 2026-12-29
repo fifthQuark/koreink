@@ -1,3 +1,12 @@
+koreink (0.1.0+r14) unstable; urgency=medium
+
+  * Version 1.5 testing release.
+  * A plugin source is added by its domain, such as plugins.koreink.org (D99).
+  * With Kore Ink Reader 0.1.0+r4, plugins add buttons and forms to the
+    reader (D99).
+
+ -- Kore Ink <koreink@invalid>  Tue, 29 Dec 2026 14:40:00 +0200
+
 koreink (0.1.0+r13) unstable; urgency=medium
 
   * Version 1.5 testing release.
