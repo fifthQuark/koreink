@@ -326,6 +326,8 @@ impl Ui {
         let row = hbox(0);
         row.add_css_class("ki-segments");
         row.set_homogeneous(true);
+        // The chosen part's fill stays inside the rounded corners.
+        row.set_overflow(gtk4::Overflow::Hidden);
         for (i, name) in names.iter().enumerate() {
             let b = gtk4::Button::new();
             b.set_child(Some(&centered(name, &[])));

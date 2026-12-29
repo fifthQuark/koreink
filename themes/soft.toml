@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Soft (docs/11): rounder corners, light flat shading, a line under rows.
+name = "Soft"
+base = "plain"
+
+[corners]
+style = "rounded"
+size_mm = 3.0
+
+[border]
+rows = "bottom"
+
+[shading]
+amount = "light"
+kind = "flat"
+where = ["selected", "title"]

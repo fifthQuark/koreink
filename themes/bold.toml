@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Bold (docs/11): square corners, thick borders, a hard shadow, the largest contrast.
+name = "Bold"
+base = "plain"
+
+[color]
+accent = "#000000"
+
+[controls]
+on = "#ffffff"
+
+[corners]
+style = "square"
+size_mm = 0.0
+
+[border]
+width_mm = 0.6
+
+[shading]
+amount = "heavy"
+kind = "flat"
+where = ["title"]
+
+[depth]
+shadow = "hard"

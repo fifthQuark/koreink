@@ -2202,3 +2202,121 @@ shell-stats-nothing = Nothing read in this time yet.
 shell-stats-row-value = { $time } in 7 days
 # Book details: the row with the time read on every device.
 shell-library-row-time-read = Time Read
+
+## Themes (docs/11, D94)
+
+# Settings row and page title: the theme, which changes how Kore Ink looks.
+shell-theme-title = Theme
+# Theme page: under a theme's name, a theme that comes with Kore Ink.
+shell-theme-built-in = Built In
+# Theme page: under a theme's name, a theme that comes with Kore Ink and colors the controls.
+shell-theme-built-in-color = Built In, Color
+# Theme page: under a theme's name, a theme the owner made on this device.
+shell-theme-made = Made by You
+# Theme page: under a theme's name, a theme the owner added from a file.
+shell-theme-added = Added from a File
+# Theme page: under the name of the theme in use.
+shell-theme-in-use = In Use
+# Theme page and editor: some text colors were replaced because they were too faint on this screen.
+shell-theme-corrected = Some text in this theme would be too faint on this screen, so it shows in black or white.
+# Theme page row: opens the theme editor on the theme in use. { $name } is the theme's name.
+shell-theme-customize = Customize { $name }
+# Theme page row and page title: for the owner's own theme in use, a new name or deleting it.
+shell-theme-rename-delete = Rename or Delete
+# Button on the Rename or Delete page: deletes the owner's own theme in use, after asking.
+shell-theme-delete = Delete This Theme
+# Button on the page that asks before deleting a theme.
+shell-theme-delete-button = Delete
+# Theme page: the card that adds a theme from a file, and the file chooser's purpose.
+shell-theme-add = Add from a File
+# Theme editor: the line above the controls.
+shell-theme-tap-control = Tap a control, then choose its color.
+# Theme editor: the row that chooses corners.
+shell-theme-corners = Corners
+# Theme editor: the row that chooses border width.
+shell-theme-borders = Borders
+# Theme editor: the row that chooses how much shading.
+shell-theme-shading = Shading
+# Theme editor: the row that chooses spacing.
+shell-theme-spacing = Spacing
+# Theme editor: square corners.
+shell-theme-square = Square
+# Theme editor: slightly rounded corners.
+shell-theme-round = Round
+# Theme editor: more rounded corners.
+shell-theme-rounder = Rounder
+# Theme editor: thin borders.
+shell-theme-thin = Thin
+# Theme editor: medium borders.
+shell-theme-medium = Medium
+# Theme editor: thick borders.
+shell-theme-thick = Thick
+# Theme editor: no shading.
+shell-theme-none = None
+# Theme editor: light shading.
+shell-theme-light = Light
+# Theme editor: medium shading.
+shell-theme-medium-shade = Medium
+# Theme editor: heavy shading.
+shell-theme-heavy = Heavy
+# Theme editor: less space.
+shell-theme-compact = Compact
+# Theme editor: normal space.
+shell-theme-normal = Normal
+# Theme editor: more space.
+shell-theme-roomy = Roomy
+# Theme editor: the theme passes the readability check here and in black and white.
+shell-theme-readable = Easy to read on this screen, and in black and white.
+# Theme editor button: writes the theme to one file that can be copied to another device.
+shell-theme-share = Share as a File
+# Theme editor button: saves the theme and uses it.
+shell-theme-save = Save
+# After Share as a File. { $file } is where the file was written, such as ~/evening-desk.koretheme.
+shell-theme-shared = Saved as { $file }. Copy this file to share the theme.
+# After saving a theme. { $name } is its name.
+shell-theme-saved = { $name } is saved and in use.
+# Page title: naming a theme made from an included one.
+shell-theme-new-name = Name the New Theme
+# Above the name field. { $name } is the included theme that was changed.
+shell-theme-new-name-about = Included themes stay as they are, so your changes to { $name } are saved as a new theme.
+# The name field's label.
+shell-theme-name = Name
+# A name that has characters a theme name cannot have, or none at all.
+shell-theme-name-not-allowed = This name cannot be used. Use letters, numbers and spaces.
+# Title of the page that asks before deleting a theme. { $name } is its name.
+shell-theme-delete-title = Delete { $name }?
+# Under that title.
+shell-theme-delete-words = The theme is deleted from this device, and Plain is used again.
+# After deleting a theme. { $name } is its name.
+shell-theme-deleted = { $name } was deleted.
+# Title of the file chooser when adding a theme.
+shell-theme-choose = Choose a Theme File
+# In the file chooser, when a folder holds no theme files.
+shell-theme-none-here = No theme files here. Theme files end in .koretheme.
+# After adding a theme from a file. { $name } is its name.
+shell-theme-added-done = Added { $name }, and it is in use.
+# After adding a theme from a file with settings that could not be read. { $name } is its name.
+shell-theme-added-with-problems = Added { $name }, and it is in use. { $count ->
+    [one] One setting could not be read, so it is as in Plain.
+   *[other] { $count } settings could not be read, so they are as in Plain.
+}
+# The chosen file is over the 64 KB a theme may be.
+shell-theme-too-large = This file is too large to be a theme. A theme is at most 64 KB.
+# The chosen file could not be read as a theme.
+shell-theme-not-theme = This file is not a theme.
+# Theme editor: the name of a color offered for a control.
+shell-theme-green = Green
+# Theme editor: the name of a color offered for a control.
+shell-theme-blue = Blue
+# Theme editor: the name of a color offered for a control.
+shell-theme-violet = Violet
+# Theme editor: the name of a color offered for a control.
+shell-theme-pink = Pink
+# Theme editor: the name of a color offered for a control.
+shell-theme-orange = Orange
+# Theme editor: the name of a color offered for a control.
+shell-theme-yellow = Yellow
+# Theme editor: the name of a color offered for a control.
+shell-theme-gray = Gray
+# Theme editor: the name of a color offered for a control.
+shell-theme-white = White

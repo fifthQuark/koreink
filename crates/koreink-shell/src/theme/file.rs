@@ -624,7 +624,7 @@ fn color_slot<'a>(colors: &'a mut Colors, key: &str) -> Option<&'a mut Rgb> {
 
 /// A name, font or icon theme: short, one line, and nothing that could be a path, an address or
 /// a stylesheet (docs/11: "no paths, addresses or scripts").
-fn safe_name(text: &str) -> Option<String> {
+pub fn safe_name(text: &str) -> Option<String> {
     let ok = !text.trim().is_empty()
         && text.chars().count() <= MAX_NAME
         && !text.contains("..")
