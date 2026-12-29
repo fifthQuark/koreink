@@ -131,7 +131,10 @@ jobs:
           pkgver=$(sed -n 's/^pkgver=//p' koreink/packaging/alpine/APKBUILD)
           pkgrel=$(sed -n 's/^pkgrel=//p' koreink/packaging/alpine/APKBUILD)
           tag="v$pkgver-r$pkgrel"
-          have=$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha 2>/dev/null || true)
+          # gh prints GitHub's error on standard output when there is no such tag: keep nothing then.
+          if ! have=$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha 2>/dev/null); then
+            have=
+          fi
           if [ -n "$have" ] && [ "$have" != "$SHA" ]; then
             echo "::error::$tag was published from $have. Raise pkgrel and debian/changelog before publishing this commit."
             exit 1
