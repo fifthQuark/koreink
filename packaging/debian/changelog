@@ -1,3 +1,11 @@
+koreink (0.1.0+r15) unstable; urgency=medium
+
+  * Version 1.5 testing release.
+  * The mouse cursor moves with the fastest refresh the panel has, in every
+    mode (D96).
+
+ -- Kore Ink <koreink@invalid>  Tue, 29 Dec 2026 23:05:00 +0200
+
 koreink (0.1.0+r14) unstable; urgency=medium
 
   * Version 1.5 testing release.
