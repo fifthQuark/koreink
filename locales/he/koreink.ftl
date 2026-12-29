@@ -17,6 +17,8 @@ ctl-help =
       home                              הצגת הבית
       set-size small|normal|large|larger|largest
                                         הגדלה או הקטנה של הכול יחד
+      lock                              נעילה למצב קריאה. רק PIN או סיסמה
+                                        שמוקלדים במכשיר פותחים אותה
       sleep                             שינה או התעוררות, כמו כפתור ההפעלה
       cover open|closed                 הדמיה של פתיחת הכיסוי או סגירתו
       key DEVICE CODE                   הדמיה של לחיצה על מקש בהתקן קלט
@@ -53,6 +55,7 @@ ctl-error-bad-value = Kore Ink דחה ערך בבקשה.
 ctl-error-not-yet = הגרסה הזו של Kore Ink עדיין לא יכולה לעשות את זה.
 ctl-error-no-window = אין חלון אפליקציה מתאים.
 ctl-error-no-shell = המעטפת של Kore Ink לא פועלת.
+ctl-error-locked = לא כשהמכשיר נעול במצב קריאה.
 ctl-error-failed = Kore Ink לא הצליח לעשות את זה.
 compositor-version = Kore Ink { $version }
 compositor-help =
@@ -1271,3 +1274,4 @@ shell-permission-words = זה משנה את המכשיר. נדרשת הסיסמ�
 shell-permission-allow = אישור
 shell-permission-root = מנהל המערכת
 shell-permission-wrong = הסיסמה הזו לא עבדה. אפשר לנסות שוב.
+shell-tour-settings-words-locked = גלגל השיניים בסוף הלשוניות פותח את ההגדרות. במצב קריאה הוא מנעול, שנפתח עם ה-PIN.

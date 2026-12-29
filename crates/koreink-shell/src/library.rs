@@ -2050,23 +2050,20 @@ impl LibraryTab {
         row.connect_clicked(move |_| me.push(Screen::Status { fp: fp.clone() }));
         rows.push(row.upcast());
         // A book on the device can be removed; a removed one is brought back from its list.
-        let removable = (data
-            .books
-            .iter()
-            .any(|b| b.fingerprint == book.fingerprint)
+        let removable = (data.books.iter().any(|b| b.fingerprint == book.fingerprint)
             && !crate::people::locked())
         .then(|| {
-                let b = ui.button(&tr!(t, "shell-library-remove"), false);
-                let me = Rc::clone(self);
-                let fp = book.fingerprint.clone();
-                b.connect_clicked(move |_| {
-                    me.push(Screen::Ask {
-                        what: Ask::Remove,
-                        fp: fp.clone(),
-                    })
-                });
-                b
+            let b = ui.button(&tr!(t, "shell-library-remove"), false);
+            let me = Rc::clone(self);
+            let fp = book.fingerprint.clone();
+            b.connect_clicked(move |_| {
+                me.push(Screen::Ask {
+                    what: Ask::Remove,
+                    fp: fp.clone(),
+                })
             });
+            b
+        });
         let body = ui.detail(
             &pic,
             &book.title,

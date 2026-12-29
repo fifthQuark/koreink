@@ -48,6 +48,9 @@ const AGENT_XML: &str = r#"<node>
   </interface>
 </node>"#;
 
+/// Answers what was typed for a person: told `None` when it worked, or the line to show.
+pub type Answer = Rc<dyn Fn(&Person, String, Rc<dyn Fn(Option<String>)>)>;
+
 /// What the dialog asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Secret {
@@ -71,7 +74,7 @@ pub struct Ask {
     pub button: String,
     /// Told what was typed, and for whom; answers with an error line to show, or `None` when
     /// it worked and the dialog closes.
-    pub answer: Rc<dyn Fn(&Person, String, Rc<dyn Fn(Option<String>)>)>,
+    pub answer: Answer,
     /// Told when the person cancels.
     pub cancel: Rc<dyn Fn()>,
 }
@@ -265,19 +268,25 @@ impl Permission {
                 let me = Rc::clone(self);
                 let open: Rc<dyn Fn(String)> = Rc::new(move |typed| me.send(typed));
                 let me = Rc::clone(self);
-                card.append(&self.pad.page(
-                    &ui,
-                    crate::unlock::PadPage {
-                        name: a.who.get(chosen).map(|p| p.name.clone()).unwrap_or_default(),
-                        why: None,
-                        open_name: a.button.clone(),
-                        open,
-                        back: Rc::new(move || me.cancelled()),
-                        checking: self.busy.get(),
-                        password_too: false,
-                        redraw,
-                    },
-                ));
+                card.append(
+                    &self.pad.page(
+                        &ui,
+                        crate::unlock::PadPage {
+                            name: a
+                                .who
+                                .get(chosen)
+                                .map(|p| p.name.clone())
+                                .unwrap_or_default(),
+                            why: None,
+                            open_name: a.button.clone(),
+                            open,
+                            back: Rc::new(move || me.cancelled()),
+                            checking: self.busy.get(),
+                            password_too: false,
+                            redraw,
+                        },
+                    ),
+                );
             }
         }
         back.append(&card);
@@ -331,7 +340,9 @@ impl Permission {
             let Ok(node) = gio::DBusNodeInfo::for_xml(AGENT_XML) else {
                 return;
             };
-            let Some(iface) = node.lookup_interface("org.freedesktop.PolicyKit1.AuthenticationAgent") else {
+            let Some(iface) =
+                node.lookup_interface("org.freedesktop.PolicyKit1.AuthenticationAgent")
+            else {
                 return;
             };
             let me2 = Rc::clone(&me);
@@ -365,7 +376,12 @@ impl Permission {
         });
     }
 
-    fn polkit_call(self: &Rc<Self>, method: &str, params: &glib::Variant, invocation: gio::DBusMethodInvocation) {
+    fn polkit_call(
+        self: &Rc<Self>,
+        method: &str,
+        params: &glib::Variant,
+        invocation: gio::DBusMethodInvocation,
+    ) {
         match method {
             "BeginAuthentication" => {
                 let parsed = params.get::<(
@@ -438,7 +454,11 @@ impl Permission {
             }
             "CancelAuthentication" => {
                 let cookie = params.get::<(String,)>().map(|c| c.0).unwrap_or_default();
-                let ours = self.polkit.borrow().as_ref().is_some_and(|(c, _)| *c == cookie);
+                let ours = self
+                    .polkit
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|(c, _)| *c == cookie);
                 if ours {
                     if let Some((_, inv)) = self.polkit.replace(None) {
                         inv.return_dbus_error(
@@ -460,7 +480,13 @@ impl Permission {
 
     /// Give `password` to polkit's helper for `user` and `cookie`. The helper answers polkit
     /// itself; the dialog only learns whether it worked.
-    fn run_helper(self: &Rc<Self>, user: &str, cookie: &str, password: String, done: Rc<dyn Fn(Option<String>)>) {
+    fn run_helper(
+        self: &Rc<Self>,
+        user: &str,
+        cookie: &str,
+        password: String,
+        done: Rc<dyn Fn(Option<String>)>,
+    ) {
         let me = Rc::clone(self);
         let user = user.to_owned();
         let cookie = cookie.to_owned();
@@ -538,7 +564,8 @@ async fn helper_session(user: &str, cookie: &str, password: String) -> bool {
                 .is_ok()
         }
     };
-    if !send(format!("{cookie}\n")).await { // text-check: not for people (a protocol line)
+    if !send(format!("{cookie}\n")).await {
+        // text-check: not for people (a protocol line)
         return false;
     }
     let lines = gio::DataInputStream::new(&input);
@@ -557,10 +584,12 @@ async fn helper_session(user: &str, cookie: &str, password: String) -> bool {
         }
         if line.starts_with("PAM_PROMPT_ECHO_OFF") && !answered {
             answered = true;
-            if !send(format!("{password}\n")).await { // text-check: not for people (a protocol line)
+            if !send(format!("{password}\n")).await {
+                // text-check: not for people (a protocol line)
                 return false;
             }
-        } else if line.starts_with("PAM_PROMPT_ECHO_OFF") || line.starts_with("PAM_PROMPT_ECHO_ON") {
+        } else if line.starts_with("PAM_PROMPT_ECHO_OFF") || line.starts_with("PAM_PROMPT_ECHO_ON")
+        {
             // A second question (a code, or the password again) cannot be answered here.
             return false;
         }

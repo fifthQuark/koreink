@@ -14,7 +14,8 @@ license="MIT OR Apache-2.0"
 # queue koreink-shell as a separate build and fail with a cyclical dependency.
 # polkit and openssl: Settings > About installs updates through pkexec, and checks their
 # signature with openssl (D82).
-depends="koreink-shell polkit openssl"
+# linux-pam: the lock and the PIN check through PAM (D99); accountsservice: Settings > Users.
+depends="koreink-shell polkit openssl linux-pam accountsservice"
 makedepends="
 	cargo
 	rust
@@ -29,7 +30,10 @@ makedepends="
 	curl-dev
 	sqlite-dev
 	zlib-dev
+	linux-pam-dev
 	"
+# The group that may read and count PIN tries (docs/18, D99), made before installing.
+install="$pkgname.pre-install $pkgname.post-install $pkgname.post-upgrade"
 subpackages="
 	$pkgname-shell:shell
 	$pkgname-adapter-epdd:adapter_epdd
@@ -48,17 +52,17 @@ build() {
 	# The compositor without the nested window, which needs GL (D42).
 	cargo build --release --locked -p koreink --no-default-features --features kms
 	cargo build --release --locked -p koreink-shell -p koreink-opds -p koreink-adapter-epdd \
-		-p koreink-update
+		-p koreink-update -p koreink-pin -p koreink-auth
 }
 
 check() {
 	cd "$builddir"
-	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library -p koreink-sync -p koreink-update
+	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library -p koreink-sync -p koreink-update -p koreink-pin
 }
 
 package() {
 	cd "$builddir"
-	sh scripts/install.sh "$pkgdir" /usr "$CARGO_TARGET_DIR/release"
+	PAM_FLAVOR=alpine sh scripts/install.sh "$pkgdir" /usr "$CARGO_TARGET_DIR/release"
 }
 
 shell() {

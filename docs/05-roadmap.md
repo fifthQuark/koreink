@@ -104,10 +104,10 @@ The riskiest original part, and it needs no compositor.
 After the M4 pages exist. Needs a full image or virtual machine, not only the simulator. Test on Debian and Alpine.
 
 - [ ] greetd, the greeter, and a session for an ordinary user
-- [ ] Permission dialog for polkit, used by Get apps, Users, updates and saved Wi-Fi
-- [ ] Reading mode: the lock in the compositor, the locked pages and reader, and after sleep. **Review with the owner before going on**
+- [x] Permission dialog for polkit, used by Get apps, Users, updates and saved Wi-Fi (D99; Get apps comes with step 5)
+- [ ] Reading mode: the lock in the compositor, the locked pages and reader, and after sleep. **Review with the owner before going on** (built in D99, waiting for that review; the reader's own locked setting is still to do)
 - [ ] `koreink-app-scope`: Just me or Everyone, the default, and uninstalling (`docs/08`)
-- [ ] `koreink-pin`, with fuzz tests and a review by someone who did not write it
+- [ ] `koreink-pin`, with fuzz tests and a review by someone who did not write it (built with its fuzz target in D99; the review is still to do)
 - [ ] Setup steps, skipping, and the tour made from the real pages
 - [ ] All checks in `docs/18` pass
 

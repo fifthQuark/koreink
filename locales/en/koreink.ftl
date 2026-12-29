@@ -23,6 +23,8 @@ ctl-help =
       home                              Show Home
       set-size small|normal|large|larger|largest
                                         Make everything larger or smaller together
+      lock                              Lock to Reading mode. Only a PIN or
+                                        password typed on the device opens it
       sleep                             Sleep or wake, as the power key does
       cover open|closed                 Pretend the cover opened or closed
       key DEVICE CODE                   Pretend a key was pressed on an input device
@@ -95,6 +97,8 @@ ctl-error-no-window = No app window matches.
 
 # Shown by koreinkctl home when the shell is not running.
 ctl-error-no-shell = The Kore Ink shell is not running.
+# Shown by koreinkctl when a command is not allowed while the device is locked in Reading mode.
+ctl-error-locked = Not while the device is locked in Reading mode.
 
 # Shown by koreinkctl when Kore Ink understood the request but failed, for example writing a picture.
 ctl-error-failed = Kore Ink could not do that.
@@ -2676,3 +2680,6 @@ shell-permission-root = Administrator
 
 # In the permission dialog after a wrong password.
 shell-permission-wrong = That password did not work. Try again.
+
+# The tour's Settings slide, when Reading mode is on: the same words and one more sentence about the lock.
+shell-tour-settings-words-locked = The gear at the end of the tabs opens Settings. In Reading mode it is a lock, opened with your PIN.

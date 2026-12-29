@@ -32,6 +32,17 @@ for f in "$root"/data/update-keys/*.pub; do
     [ -e "$f" ] || continue
     install -m 644 "$f" "$share/koreink/update-keys/"
 done
+# People (docs/18, D99): the PIN checker and the lock's PAM check, their PAM files and the PIN
+# policy. koreink-pin is made set-group-id koreink-pin by the package's own install script, once
+# that group exists. PAM_FLAVOR says which distribution's PAM files: debian or alpine.
+install -D -m 755 "$build/koreink-pin" "$dest$prefix/libexec/koreink/koreink-pin"
+install -D -m 755 "$build/koreink-auth" "$dest$prefix/libexec/koreink/koreink-auth"
+install -D -m 644 "$root/data/polkit/org.koreink.pin.policy" \
+    "$share/polkit-1/actions/org.koreink.pin.policy"
+flavor=${PAM_FLAVOR:-debian}
+for f in koreink-unlock koreink-greeter; do
+    install -D -m 644 "$root/data/pam/$f.$flavor" "$dest/etc/pam.d/$f"
+done
 install -D -m 644 "$root/session/koreink.desktop" "$share/wayland-sessions/koreink.desktop"
 install -D -m 644 "$root/session/koreink-mimeapps.list" "$share/applications/koreink-mimeapps.list"
 

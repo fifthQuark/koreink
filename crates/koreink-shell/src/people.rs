@@ -108,7 +108,9 @@ pub fn me() -> String {
 /// True when `user` opens at the greeter with one tap.
 pub fn opens_without_secret(user: &str) -> bool {
     let groups = std::fs::read_to_string("/etc/group").unwrap_or_default(); // text-check: not for people (a path)
-    group_members(&groups, NOPASS_GROUP).iter().any(|m| m == user)
+    group_members(&groups, NOPASS_GROUP)
+        .iter()
+        .any(|m| m == user)
 }
 
 /// The last administrator cannot be removed or made standard (docs/18).
@@ -384,22 +386,26 @@ pub fn change_own_pin(pin: Option<String>, then: impl FnOnce(Result<(), PinRefus
         return;
     }
     let mut then = Some(then);
-    gtk4::glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
-        match receive.try_recv() {
-            Ok(answer) => {
-                if let Some(t) = then.take() {
-                    t(answer);
-                }
-                gtk4::glib::ControlFlow::Break
+    gtk4::glib::timeout_add_local(std::time::Duration::from_millis(200), move || match receive
+        .try_recv()
+    {
+        Ok(answer) => {
+            if let Some(t) = then.take() {
+                t(answer);
             }
-            Err(std::sync::mpsc::TryRecvError::Empty) => gtk4::glib::ControlFlow::Continue,
-            Err(_) => gtk4::glib::ControlFlow::Break,
+            gtk4::glib::ControlFlow::Break
         }
+        Err(std::sync::mpsc::TryRecvError::Empty) => gtk4::glib::ControlFlow::Continue,
+        Err(_) => gtk4::glib::ControlFlow::Break,
     });
 }
 
 fn run_pin_helper(pin: Option<String>) -> Result<(), PinRefused> {
-    let verb = if pin.is_some() { "set-own" } else { "clear-own" };
+    let verb = if pin.is_some() {
+        "set-own"
+    } else {
+        "clear-own"
+    };
     let mut child = std::process::Command::new("pkexec")
         .args([PIN_HELPER, verb])
         .stdin(std::process::Stdio::piped())
@@ -579,7 +585,12 @@ pub fn remove_user(uid: u32, then: impl FnOnce(Result<(), Refused>) + 'static) {
 /// Make `user` an administrator or a standard user.
 pub fn set_admin(user: &str, admin: bool, then: impl FnOnce(Result<(), Refused>) + 'static) {
     use gtk4::glib::variant::ToVariant;
-    user_call(user, "SetAccountType", (i32::from(admin),).to_variant(), then);
+    user_call(
+        user,
+        "SetAccountType",
+        (i32::from(admin),).to_variant(),
+        then,
+    );
 }
 
 /// Change the name shown for `user`.

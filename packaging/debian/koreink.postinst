@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# PINs (docs/18, D99): koreink-pin reads and counts tries in a folder only root and the
+# koreink-pin group can use, so it runs set-group-id koreink-pin. koreink-nopass holds the
+# people who open at the greeter with one tap, always locked in Reading mode.
+set -e
+if [ "$1" = configure ]; then
+    getent group koreink-pin >/dev/null || addgroup --system koreink-pin
+    getent group koreink-nopass >/dev/null || addgroup --system koreink-nopass
+    if ! dpkg-statoverride --list /usr/libexec/koreink/koreink-pin >/dev/null; then
+        dpkg-statoverride --update --add root koreink-pin 2755 /usr/libexec/koreink/koreink-pin
+    fi
+    install -d -o root -g koreink-pin -m 2770 /var/lib/koreink/pin
+fi
+#DEBHELPER#
+exit 0

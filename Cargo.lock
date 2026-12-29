@@ -1488,6 +1488,7 @@ dependencies = [
  "koreink-text",
  "koreink-update",
  "lzma-rs",
+ "rustix 1.1.7",
  "serde_json",
  "sha2",
  "tar",

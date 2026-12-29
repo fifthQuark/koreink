@@ -341,7 +341,8 @@ impl Home {
         let pad = Rc::clone(&self.pad);
         let r = redraw.clone();
         let open: Rc<dyn Fn(String)> = Rc::new(move |secret| {
-            let sent = crate::control::send(&serde_json::json!({"cmd": "unlock", "secret": secret}));
+            let sent =
+                crate::control::send(&serde_json::json!({"cmd": "unlock", "secret": secret}));
             if sent.is_err() {
                 pad.say(tr!(text, "shell-pin-cannot-check"));
                 r();

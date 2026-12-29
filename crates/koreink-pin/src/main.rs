@@ -137,9 +137,8 @@ fn main() -> ExitCode {
         ["set", user] => change(dir, Some((*user).to_owned()), true),
         ["clear", user] => change(dir, Some((*user).to_owned()), false),
         _ => {
-            eprintln!(
-                "usage: koreink-pin check|password-used|status|set-own|clear-own|set USER|clear USER"
-            ); // text-check: not for people (usage)
+            // text-check: not for people (usage)
+            eprintln!("usage: koreink-pin check|password-used|status|set-own|clear-own|set|clear");
             code(2)
         }
     }

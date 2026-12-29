@@ -163,7 +163,7 @@ impl Pad {
             let dots = gtk4::Box::new(gtk4::Orientation::Horizontal, gap * 2);
             dots.set_halign(gtk4::Align::Center);
             let typed = self.typed.borrow().chars().count();
-            for i in 0..typed.max(4).min(12) {
+            for i in 0..typed.clamp(4, 12) {
                 let d = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
                 d.add_css_class("ki-pin-dot");
                 if i < typed {
@@ -188,7 +188,10 @@ impl Pad {
             // Keys keep their places in right-to-left languages, as on a phone.
             keys.set_direction(gtk4::TextDirection::Ltr);
             let key_size = ui.tokens.touch as i32 * 3 / 2;
-            for (i, d) in ['1', '2', '3', '4', '5', '6', '7', '8', '9'].iter().enumerate() {
+            for (i, d) in ['1', '2', '3', '4', '5', '6', '7', '8', '9']
+                .iter()
+                .enumerate()
+            {
                 let b = self.digit_key(ui, *d, key_size, &p.redraw);
                 let i = i32::try_from(i).unwrap_or(0);
                 keys.attach(&b, i % 3, i / 3, 1, 1);
@@ -241,7 +244,13 @@ impl Pad {
         page
     }
 
-    fn digit_key(self: &Rc<Self>, ui: &Ui, d: char, size: i32, redraw: &Rc<dyn Fn()>) -> gtk4::Button {
+    fn digit_key(
+        self: &Rc<Self>,
+        ui: &Ui,
+        d: char,
+        size: i32,
+        redraw: &Rc<dyn Fn()>,
+    ) -> gtk4::Button {
         let n = d.to_digit(10).unwrap_or(0);
         let shown = tr!(ui.text, "shell-pin-digit", digit = n);
         let b = ui.button(&shown, false);

@@ -18,7 +18,11 @@ use crate::ui::{Group, Ui};
 impl SettingsTab {
     /// The value of the Users row: how many people.
     pub(super) fn users_words(&self) -> String {
-        tr!(self.text, "shell-users-count", count = people::people().len())
+        tr!(
+            self.text,
+            "shell-users-count",
+            count = people::people().len()
+        )
     }
 
     /// What a person's row says under their name.
@@ -77,8 +81,19 @@ impl SettingsTab {
             .map(|p| {
                 let icon = ui.icon("user", 7.0);
                 ui.decorative(&icon);
-                let b = ui.group_row(None, icon.upcast_ref(), &p.name, &self.person_line(p, &me), "");
-                self.opens(&b, Screen::User { user: p.user.clone() });
+                let b = ui.group_row(
+                    None,
+                    icon.upcast_ref(),
+                    &p.name,
+                    &self.person_line(p, &me),
+                    "",
+                );
+                self.opens(
+                    &b,
+                    Screen::User {
+                        user: p.user.clone(),
+                    },
+                );
                 b.upcast()
             })
             .collect();
@@ -104,7 +119,12 @@ impl SettingsTab {
 
         // Account.
         let name = ui.row(&tr!(t, "shell-users-name"), &p.name, true);
-        self.opens(&name, Screen::UserRename { user: p.user.clone() });
+        self.opens(
+            &name,
+            Screen::UserRename {
+                user: p.user.clone(),
+            },
+        );
         let user_name = ui.row(&tr!(t, "shell-users-user-name"), &p.user, false);
         user_name.set_can_target(false);
         let admin = ui.switch_row(&tr!(t, "shell-users-can-change"), p.admin);
@@ -146,7 +166,13 @@ impl SettingsTab {
                     },
                     true,
                 );
-                self.opens(&b, Screen::Pin { step: 0, first: String::new() });
+                self.opens(
+                    &b,
+                    Screen::Pin {
+                        step: 0,
+                        first: String::new(),
+                    },
+                );
                 rows.push(b.upcast());
             }
             let b = ui.row(&tr!(t, "shell-users-change-password"), "", true);
@@ -188,7 +214,12 @@ impl SettingsTab {
             );
         } else if i_am_admin && !last {
             let b = ui.button(&tr!(t, "shell-users-remove"), false);
-            self.opens(&b, Screen::UserRemove { user: p.user.clone() });
+            self.opens(
+                &b,
+                Screen::UserRemove {
+                    user: p.user.clone(),
+                },
+            );
             parts.push(b.upcast());
         }
         let me2 = Rc::clone(self);
@@ -233,7 +264,10 @@ impl SettingsTab {
         l.set_hexpand(true);
         l.set_xalign(0.0);
         books_row.append(&l);
-        let names = [tr!(t, "shell-reading-books-all"), tr!(t, "shell-reading-books-folder")];
+        let names = [
+            tr!(t, "shell-reading-books-all"),
+            tr!(t, "shell-reading-books-folder"),
+        ];
         let seg = ui.segments(&names, usize::from(rm.books != Books::All));
         let mut b = seg.first_child();
         let mut i = 0;
@@ -265,9 +299,15 @@ impl SettingsTab {
         }
         type Set = fn(&mut ReadingMode, bool);
         let switches: [(String, bool, Set); 3] = [
-            (tr!(t, "shell-reading-catalog"), rm.catalog, |r, on| r.catalog = on),
-            (tr!(t, "shell-reading-plugins"), rm.plugins, |r, on| r.plugins = on),
-            (tr!(t, "shell-reading-new-wifi"), rm.new_wifi, |r, on| r.new_wifi = on),
+            (tr!(t, "shell-reading-catalog"), rm.catalog, |r, on| {
+                r.catalog = on
+            }),
+            (tr!(t, "shell-reading-plugins"), rm.plugins, |r, on| {
+                r.plugins = on
+            }),
+            (tr!(t, "shell-reading-new-wifi"), rm.new_wifi, |r, on| {
+                r.new_wifi = on
+            }),
         ];
         for (name, on, set) in switches {
             let row = ui.switch_row(&name, on);
@@ -371,7 +411,13 @@ impl SettingsTab {
                 },
                 true,
             );
-            self.opens(&set, Screen::Pin { step: 1, first: String::new() });
+            self.opens(
+                &set,
+                Screen::Pin {
+                    step: 1,
+                    first: String::new(),
+                },
+            );
             if status.has_pin {
                 let remove = ui.button(&tr!(t, "shell-pin-remove"), false);
                 let me = Rc::clone(self);
@@ -396,7 +442,10 @@ impl SettingsTab {
                     Ok(()) => {
                         me.pin_pad.clear();
                         me.stack.borrow_mut().pop();
-                        me.open(Screen::Pin { step: 2, first: typed });
+                        me.open(Screen::Pin {
+                            step: 2,
+                            first: typed,
+                        });
                     }
                     Err(r) => {
                         me.pin_pad.say(me.pin_refused_words(r));
@@ -410,7 +459,10 @@ impl SettingsTab {
             } else {
                 me.pin_pad.clear();
                 me.stack.borrow_mut().pop();
-                me.open(Screen::Pin { step: 1, first: String::new() });
+                me.open(Screen::Pin {
+                    step: 1,
+                    first: String::new(),
+                });
                 me.pin_pad.say(tr!(me.text, "shell-pin-not-same"));
                 me.redraw();
             }
@@ -479,7 +531,8 @@ impl SettingsTab {
             };
             let (a, b) = (a.text().to_string(), b.text().to_string());
             if a.is_empty() || a != b {
-                me.note.replace(Some(tr!(me.text, "shell-password-not-same")));
+                me.note
+                    .replace(Some(tr!(me.text, "shell-password-not-same")));
                 me.redraw();
                 return;
             }
@@ -553,7 +606,9 @@ impl SettingsTab {
         let add = ui.button(&tr!(t, "shell-users-add"), true);
         let me = Rc::clone(self);
         add.connect_clicked(move |_| {
-            let get = |e: &Option<gtk4::Entry>| e.as_ref().map(|e| e.text().to_string()).unwrap_or_default();
+            let get = |e: &Option<gtk4::Entry>| {
+                e.as_ref().map(|e| e.text().to_string()).unwrap_or_default()
+            };
             let (n, u, p) = (get(&name_e), get(&user_e), get(&pass_e));
             let t = &me.text;
             let problem = if n.trim().is_empty() {

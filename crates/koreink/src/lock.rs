@@ -222,7 +222,10 @@ impl Koreink {
             self.lock.hidden_layers.push(layer.clone());
             return true;
         }
-        if self.dialog_layer().is_some() && trust_of(layer.wl_surface()) == Trust::App && covers(layer) {
+        if self.dialog_layer().is_some()
+            && trust_of(layer.wl_surface()) == Trust::App
+            && covers(layer)
+        {
             self.lock.dialog_hidden.push(layer.clone());
             return true;
         }
