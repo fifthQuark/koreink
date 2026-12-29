@@ -519,6 +519,7 @@ shell-settings-gb = { $size } GB
 shell-settings-gb-tenths = { $whole }.{ $tenths } GB
 shell-settings-mb = { $size } MB
 shell-settings-about-name = Kore Ink
+shell-settings-about-build = גרסת בנייה
 
 ## Updates from a file (D82, docs/04 "System updates")
 

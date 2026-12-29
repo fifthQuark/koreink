@@ -849,11 +849,7 @@ impl SettingsTab {
         rows.push(b.upcast());
         let b = ui.row(
             &tr!(t, "shell-settings-about"),
-            &tr!(
-                t,
-                "shell-settings-version",
-                version = env!("CARGO_PKG_VERSION")
-            ),
+            &tr!(t, "shell-settings-version", version = crate::RELEASE),
             true,
         );
         self.opens(&b, Screen::About);
@@ -1351,16 +1347,20 @@ impl SettingsTab {
         // so an update shows here (D82).
         use koreink_update::System as _;
         let sys = koreink_update::Real::new();
-        let version = sys
+        let build = sys
             .installed("koreink") // text-check: not for people (a package name)
             .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned());
+        // Kore Ink's version as people know it, such as 1.5, and the packages' own as the build
+        // (D98).
         let mut rows: Vec<gtk4::Widget> = vec![
             ui.row(
                 &tr!(t, "shell-settings-about-name"),
-                &tr!(t, "shell-settings-version", version = version),
+                &tr!(t, "shell-settings-version", version = crate::RELEASE),
                 false,
             )
             .upcast(),
+            ui.row(&tr!(t, "shell-settings-about-build"), &build, false)
+                .upcast(),
         ];
         // Kore Ink Reader is a separate package with its own version and updates (D90).
         // text-check: not for people (a package name)

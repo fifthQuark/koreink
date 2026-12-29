@@ -1261,7 +1261,7 @@ shell-fonts-note-languages = Most languages
 shell-settings-storage = Storage and Time
 # Settings row and page title: the Kore Ink version.
 shell-settings-about = About
-# Settings > About: the version, as in "Version 0.1.0". { $version } is the version.
+# Settings > About: the version, as in "Version 1.5". { $version } is the version.
 shell-settings-version = Version { $version }
 # Settings > Default reader: a segment for EPUB books.
 shell-settings-format-epub = EPUB
@@ -1313,6 +1313,8 @@ shell-settings-gb-tenths = { $whole }.{ $tenths } GB
 shell-settings-mb = { $size } MB
 # Settings > About: the first row, Kore Ink's name; its value is the version.
 shell-settings-about-name = Kore Ink
+# Settings > About (D98): the row under Kore Ink's version with the installed packages' own version, such as 0.1.0-r13.
+shell-settings-about-build = Build
 
 ## Updates from a file (D82, docs/04 "System updates")
 
