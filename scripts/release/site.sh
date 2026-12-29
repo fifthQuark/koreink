@@ -53,10 +53,24 @@ secret=$(mktemp -d)
 chmod 700 "$secret"
 trap 'rm -rf "$secret"' EXIT
 name=${ALPINE_KEY_NAME:?ALPINE_KEY_NAME names the update key, such as koreink-61a2b3c4.rsa}
+# As in apk.sh: abuild names a key NAME.rsa and its public half NAME.rsa.pub, and apk trusts a
+# package only when /etc/apk/keys has a file of the very name it was signed with. A name without
+# .rsa gets it, so the same key always gives the same name (D97: 0.1.0-r12 and r13 were signed as NAME.pub and
+# NAME.rsa.pub, and devices that trusted one refused the other).
+case $name in *.rsa) ;; *) name=$name.rsa ;; esac
 key=$secret/$name
 (umask 077 && printf '%s\n' "${ALPINE_KEY:?ALPINE_KEY holds the update key}" > "$key")
 pub=$secret/$name.pub
 openssl rsa -in "$key" -pubout -out "$pub" 2>/dev/null
+# The same key committed under another name in data/update-keys means the packages would be signed
+# with a name devices do not have.
+for k in "$root"/data/update-keys/*.pub; do
+    [ -f "$k" ] || continue
+    if cmp -s "$k" "$pub" && [ "${k##*/}" != "$name.pub" ]; then
+        echo "ALPINE_KEY_NAME gives $name.pub, but this key is ${k##*/} in data/update-keys" >&2 # text-check: not for people (developer script)
+        exit 2
+    fi
+done
 
 rm -rf "$site"
 mkdir -p "$site"
