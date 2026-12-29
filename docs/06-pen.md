@@ -52,8 +52,9 @@ project. Device data goes there, never in Kore Ink. Check a device with `libinpu
 
 ## Test and calibrate
 
-Settings > Pen. **The Pen row appears only if libinput reports a pen (tablet tool) device built into the screen.** A pen
-tablet plugged in by USB does not count for calibration, since it is not tied to the screen, but it does show the test.
+Settings > Pen (built, D95). **The Pen row appears when libinput reports a pen (tablet tool) device. Calibrate Position
+appears only for one built into the screen** (`INPUT_PROP_DIRECT`). A pen tablet plugged in by USB does not count for
+calibration, since it is not tied to the screen, but it does show the test.
 
 **Test page:** an area to draw in, and live values for pressure, tilt, tool (pen or eraser) and button. Values update at
 most 5 times a second, in `fast` class. Values the pen cannot report are left out.
@@ -64,8 +65,8 @@ most 5 times a second, in `fast` class. Values the pen cannot report are left ou
 2. Fit an affine map (six numbers) by least squares. Five points leave some over, so a bad tap can be noticed: if one
    point is more than 3 mm from the fit, ask for that point again.
 3. Show the average error in millimeters before and after, then Save, Try again or Cancel.
-4. Apply it through libinput's calibration matrix, in the unrotated panel's coordinates, before rotation. Check that the
-   device accepts a matrix. If it does not, apply the same map in the compositor.
+4. Apply it in the unrotated panel's coordinates, before rotation. Kore Ink applies it in the compositor for every device
+   (D95), which docs allowed where a device takes no libinput calibration matrix.
 5. Save per device, by vendor, product and name, and load it when the device appears. A reset button restores the default.
 
 **A bad calibration must not trap anyone.** Cancel and reset always work by finger. A new calibration also undoes itself
@@ -85,17 +86,18 @@ after 15 seconds unless confirmed with the pen.
 
 ## Acceptance checks
 
-- [ ] A recorded pen event log, replayed in the simulator, gives a tablet-v2 test client the same
+- [x] A recorded pen event log, replayed in the simulator, gives a tablet-v2 test client the same
       pressure and tilt values, with the right vendor and product ID
 - [ ] The built-in reader, KOReader, a GTK app without pen features and the shell can all be used by pen alone,
       with no Kore Ink-side emulation
 - [ ] One tap gives exactly one click in each of them
-- [ ] A palm touch during a stroke produces no input
-- [ ] Pen position is correct in all four rotations
+- [x] A palm touch during a stroke produces no input
+- [x] Pen position is correct in all four rotations
 - [ ] On hardware: pressure and eraser work in Xournal++ and Krita
-- [ ] A simulated pen that is shifted, scaled and slightly turned lands within 0.5 mm after calibration, in all rotations
-- [ ] A calibration made from random taps can be left without using the pen
-- [ ] With no pen device, Settings has no Pen row
+- [x] A simulated pen that is shifted, scaled and slightly turned lands within 0.5 mm after calibration, in all rotations
+- [x] A calibration made from random taps can be left without using the pen: it is refused, asked for again, or undone
+      after 15 seconds; Cancel works by finger
+- [x] With no pen device, Settings has no Pen row
 
 ## The app for handwritten notes
 
@@ -107,8 +109,8 @@ Test both on the first pen device, then keep one as the suggested app. Neither i
 | For | Pen first, adapts to small screens | Desktop, many small toolbar buttons |
 | PDFs | Marks them up | Marks them up |
 | Files | Own format. Exports SVG, PDF and Xournal++ | `.xopp`, long used |
-| Alpine | Packaged, also for ARM | Check |
-| Debian | **Check.** Otherwise Flatpak | Packaged |
+| Alpine | Packaged, 0.13.1 (17 MiB) | Packaged, 1.3.8 (4.7 MiB) |
+| Debian | Not packaged in forky (checked 2026-12-28), so Flatpak | Packaged, 1.3.8 (9.0 MiB) |
 | Risk | May draw with the graphics chip and scroll smoothly, which e-ink handles badly | Small buttons. Older toolkit |
 
 Compare: delay from pen to line in `pen` mode, memory with a 50-page notebook, ghosting while writing, and whether the size setting makes buttons easy to tap. If the results are close, choose Rnote.

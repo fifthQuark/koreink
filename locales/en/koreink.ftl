@@ -1844,6 +1844,86 @@ shell-buttons-step = Step { $step } of 2
 shell-buttons-cancel = Cancel
 # Set Up Buttons: leave once finished.
 shell-buttons-finished = Done
+# Settings row and page title (docs/06).
+shell-pen-title = Pen
+# Settings row value for Pen.
+shell-pen-row-value = Test and Calibrate
+# Pen page: heading over the area to draw in, and that area's name.
+shell-pen-draw = Draw Here to Test
+# Pen page: wipes the test area.
+shell-pen-clear = Clear
+# Pen page value name, and the Pressure row: how hard the pen presses.
+shell-pen-pressure = Pressure
+# Pen page value name: how far the pen leans.
+shell-pen-tilt = Tilt
+# Pen page value name: pen or eraser.
+shell-pen-tool = Tool
+# Pen page value name: the pen's side button.
+shell-pen-button = Button
+# Pen page value: tilt in degrees.
+shell-pen-degrees = { $value }°
+# Pen page value: the tool is the pen's tip.
+shell-pen-tool-pen = Pen
+# Pen page value: the tool is the eraser.
+shell-pen-tool-eraser = Eraser
+# Pen page value: no button held.
+shell-pen-button-none = None
+# Pen page value: a button is held.
+shell-pen-button-pressed = Pressed
+# Pen page row: opens calibration.
+shell-pen-calibrate = Calibrate Position
+# Calibrate Position value: never calibrated.
+shell-pen-not-done = Not Done Yet
+# Calibrate Position value: calibrated.
+shell-pen-done = Done
+# Pen page row: forget the calibration.
+shell-pen-reset = Reset Position
+# Pressure choice: a light touch counts for more.
+shell-pen-soft = Soft
+# Pressure choice: as the pen reports it.
+shell-pen-normal = Normal
+# Pressure choice: it takes a firmer press.
+shell-pen-firm = Firm
+# Pen page switch: touches are ignored while the pen is near the screen.
+shell-pen-ignore-hand = Ignore Hand While Writing
+# Pen page row and page title: what the pen's side button does.
+shell-pen-side-button = Side Button
+# Side Button choice: the pen erases while it is held.
+shell-pen-side-erase = Erase
+# Side Button choice.
+shell-pen-side-right-click = Right Click
+# Side Button choice: it does nothing.
+shell-pen-side-nothing = Nothing
+# Pen settings could not be saved.
+shell-pen-not-saved = The pen settings could not be saved.
+# Title of the calibration screen.
+shell-pen-calibrate-title = Calibrate the Pen
+# Calibration: what to do.
+shell-pen-cross-title = Tap the center of the cross
+# Calibration: which cross. { $n } is 1 to 5.
+shell-pen-cross-text = Cross { $n } of 5. Hold the pen the way you write.
+# Calibration: a tap was far from the others. { $n } is 1 to 5.
+shell-pen-cross-again = That tap was more than 3 mm from the others. Tap cross { $n } again.
+# Calibration: finished measuring.
+shell-pen-measured = Pen measured
+# Calibration result. { $before } and { $after } are millimeters, such as 1.8.
+shell-pen-measured-text = It was off by { $before } mm on average, and is now off by { $after } mm. Tap Save with the pen within 15 seconds to keep it.
+# Calibration: keep the new position.
+shell-pen-save = Save
+# Calibration: start again from the first cross.
+shell-pen-try-again = Try Again
+# Calibration: leave without changing anything.
+shell-pen-cancel = Cancel
+# Calibration: Save was tapped with a finger.
+shell-pen-save-with-pen = Tap Save with the pen. That shows the new position works.
+# Calibration: the new position was not kept.
+shell-pen-not-kept-title = The old position is back
+# Calibration: why.
+shell-pen-not-kept = Save was not tapped with the pen within 15 seconds, so nothing changed.
+# Calibration could not start or finish.
+shell-pen-cannot-title = The pen cannot be calibrated now
+# Calibration could not start or finish: what to do.
+shell-pen-cannot = Try again later, or restart the device.
 # Settings row and page title.
 shell-keyboard-title = Keyboard
 # Keyboard page heading.

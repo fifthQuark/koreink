@@ -18,6 +18,7 @@ pub mod keep;
 pub mod kms;
 #[cfg(feature = "nested")]
 pub mod nested;
+pub mod pen;
 pub mod policy;
 pub mod present;
 pub mod refresh;

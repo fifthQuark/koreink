@@ -78,6 +78,8 @@ pub struct State {
     pub clean_every: u32,
     /// Page turn buttons (docs/04).
     pub buttons: PageButtons,
+    /// Pen devices and calibration (docs/06).
+    pub pen: PenState,
     /// The window in front asked to fill the whole screen, so the bar is hidden.
     pub full_screen: bool,
     /// The app in front's own refresh mode, when it has one.
@@ -95,6 +97,67 @@ pub struct Window {
     pub title: String,
     /// In front.
     pub focused: bool,
+}
+
+/// What the compositor reports about pens (docs/06, D95).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PenState {
+    /// Pen devices connected now.
+    pub devices: Vec<PenDevice>,
+    /// Calibration taps are being collected.
+    pub collecting: bool,
+    /// The device whose new calibration is being tried, for 15 seconds.
+    pub trying: Option<String>,
+}
+
+/// One pen device.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PenDevice {
+    /// The name its calibration is saved under.
+    pub key: String,
+    /// Built into the screen, so it can be calibrated.
+    pub built_in: bool,
+    /// It has a saved calibration.
+    pub calibrated: bool,
+}
+
+impl PenState {
+    fn from_json(v: Option<&Value>) -> PenState {
+        let Some(v) = v else {
+            return PenState::default();
+        };
+        PenState {
+            devices: v
+                .get("devices")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .take(16)
+                        .filter_map(|d| {
+                            Some(PenDevice {
+                                key: d.get("key")?.as_str()?.to_owned(),
+                                built_in: d.get("built_in").and_then(Value::as_bool) == Some(true),
+                                calibrated: d.get("calibrated").and_then(Value::as_bool)
+                                    == Some(true),
+                            })
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            collecting: v.get("collecting").and_then(Value::as_bool) == Some(true),
+            trying: v.get("trying").and_then(Value::as_str).map(str::to_owned),
+        }
+    }
+
+    /// Any pen at all: Settings shows Pen.
+    pub fn any(&self) -> bool {
+        !self.devices.is_empty()
+    }
+
+    /// The pen built into the screen, which can be calibrated.
+    pub fn built_in(&self) -> Option<&PenDevice> {
+        self.devices.iter().find(|d| d.built_in)
+    }
 }
 
 /// What the compositor reports about page turn buttons.
@@ -308,6 +371,7 @@ impl State {
                 .and_then(|n| u32::try_from(n).ok())
                 .unwrap_or(0),
             buttons: PageButtons::from_json(v.get("page_buttons")),
+            pen: PenState::from_json(v.get("pen")),
             full_screen,
             app_mode: own
                 .and_then(|a| a.get("mode"))
@@ -393,6 +457,11 @@ pub fn parse_event(line: &[u8]) -> Option<Event> {
 
 /// Send one command and wait briefly for its reply.
 pub fn send(cmd: &Value) -> Result<(), Failure> {
+    ask(cmd).map(|_| ())
+}
+
+/// Send one command and return the compositor's whole answer, when it says ok.
+pub fn ask(cmd: &Value) -> Result<Value, Failure> {
     let path = socket_path().ok_or(Failure::NoCompositor)?;
     let mut stream = UnixStream::connect(path).map_err(|_| Failure::NoCompositor)?;
     stream
@@ -409,7 +478,7 @@ pub fn send(cmd: &Value) -> Result<(), Failure> {
         .map_err(|_| Failure::BadReply)?;
     let v: Value = serde_json::from_slice(&reply).map_err(|_| Failure::BadReply)?;
     if v.get("ok").and_then(Value::as_bool) == Some(true) {
-        Ok(())
+        Ok(v)
     } else {
         Err(Failure::Refused(
             v.get("error")
