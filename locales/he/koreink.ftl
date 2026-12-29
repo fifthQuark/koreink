@@ -37,11 +37,12 @@ ctl-version = koreinkctl { $version }
 ctl-no-command = לא ניתנה פקודה. מה אפשר לעשות מופיע ב־“koreinkctl --help”.
 ctl-unknown-command = פקודה לא מוכרת: { $command }. מה אפשר לעשות מופיע ב־“koreinkctl --help”.
 adapter-epdd-help =
-    שימוש: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean]
+    שימוש: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean] [--pen]
 
     מוסר לשירות הלוח epdd באיזה מצב משתמשת האפליקציה שבחזית, דרך ה־FIFO שלו
     (‎/run/epd/app אלא אם ניתן --fifo). עם --clean, גם הפיכת דף, מעבר בין אפליקציות
-    ויקיצה מבקשים מ־epdd לנקות את המסך.
+    ויקיצה מבקשים מ־epdd לנקות את המסך. עם --pen, משיכות עט וסמן העכבר בתנועה
+    מבקשים מ־epdd את המסלול המהיר של העט.
 adapter-epdd-unknown-option = אפשרות לא מוכרת: { $option }. האפשרויות מופיעות ב־“koreink-adapter-epdd --help”.
 ctl-needs-value = { $option } צריך ערך.
 ctl-bad-number = { $option } צריך מספר שלם בין 0 ל־100.

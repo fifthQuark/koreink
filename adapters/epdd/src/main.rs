@@ -12,6 +12,10 @@
 //! - With `--clean`, a `full` hint for a natural break becomes `clean`. epdd does not take that
 //!   line yet; the port has to add it (docs/plans/m3.md).
 //!
+//! - With `--pen`, a hint whose reason is `pen` (a pen stroke, or the mouse cursor moving, D96)
+//!   becomes `pen X Y W H`, the area it covers, so epdd can draw it with its pen fast path. epdd
+//!   does not take that line yet; docs/plans/epdd-pen.md says what it would need.
+//!
 //! Hints are answered at once: epdd reads the screen itself, so there is nothing to wait for.
 #![forbid(unsafe_code)]
 
@@ -31,6 +35,7 @@ struct Options {
     fifo: PathBuf,
     socket: Option<PathBuf>,
     clean: bool,
+    pen: bool,
 }
 
 fn main() -> ExitCode {
@@ -49,6 +54,7 @@ fn options(text: &Text) -> Result<Option<Options>, String> {
         fifo: PathBuf::from(FIFO),
         socket: None,
         clean: false,
+        pen: false,
     };
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -64,6 +70,7 @@ fn options(text: &Text) -> Result<Option<Options>, String> {
             "--fifo" => o.fifo = PathBuf::from(value("--fifo")?),
             "--socket" => o.socket = Some(PathBuf::from(value("--socket")?)),
             "--clean" => o.clean = true,
+            "--pen" => o.pen = true,
             other => return Err(tr!(text, "adapter-epdd-unknown-option", option = other)),
         }
     }
@@ -97,8 +104,30 @@ fn app_word(app: &str) -> Option<&str> {
     .then_some(app)
 }
 
+/// The area a hint covers, as `X Y W H` in panel pixels: the smallest rectangle holding all its
+/// rectangles. `None` without any.
+fn covered(v: &Value) -> Option<String> {
+    let mut area: Option<(u64, u64, u64, u64)> = None;
+    for r in v.get("rects")?.as_array()?.iter().take(256) {
+        let n: Vec<u64> = r.as_array()?.iter().filter_map(Value::as_u64).collect();
+        let [x, y, w, h] = n.as_slice() else {
+            continue;
+        };
+        if *w == 0 || *h == 0 || x.max(y).max(w).max(h) > &100_000 {
+            continue;
+        }
+        let (x0, y0, x1, y1) = (*x, *y, x + w, y + h);
+        area = Some(match area {
+            None => (x0, y0, x1, y1),
+            Some((a, b, c, d)) => (a.min(x0), b.min(y0), c.max(x1), d.max(y1)),
+        });
+    }
+    let (x0, y0, x1, y1) = area?;
+    Some(format!("{x0} {y0} {} {}", x1 - x0, y1 - y0)) // text-check: not for people
+}
+
 /// Turn one message from Kore Ink into the answer and the FIFO lines.
-fn translate(v: &Value, clean: bool) -> Reply {
+fn translate(v: &Value, clean: bool, pen: bool) -> Reply {
     if let Some(mode) = v.get("mode").and_then(Value::as_str) {
         let app = v.get("app").and_then(Value::as_str).and_then(app_word);
         let mut line = String::from("profile");
@@ -124,6 +153,12 @@ fn translate(v: &Value, clean: bool) -> Reply {
     // A full hint with no reason is a clean asked for by hand, such as Clean in quick settings.
     if clean && class == "full" && matches!(why, "page" | "switch" | "wake" | "") {
         lines.push("clean".to_owned());
+    }
+    if pen
+        && why == "pen"
+        && let Some(area) = covered(v)
+    {
+        lines.push(format!("pen {area}")); // text-check: not for people
     }
     Reply::Answer(Some(json!({"id": id, "ok": true})), lines)
 }
@@ -189,7 +224,7 @@ fn run(text: &Text) -> Result<(), String> {
             continue;
         }
         let v: Value = serde_json::from_slice(&line).unwrap_or(Value::Null);
-        let Reply::Answer(answer, lines) = translate(&v, o.clean);
+        let Reply::Answer(answer, lines) = translate(&v, o.clean, o.pen);
         if let Err(e) = write_fifo(&o.fifo, &lines) {
             eprintln!("epdd fifo {}: {e}", o.fifo.display()); // text-check: not for people
         }
@@ -217,7 +252,7 @@ mod tests {
     use super::*;
 
     fn lines(v: Value, clean: bool) -> Vec<String> {
-        let Reply::Answer(_, l) = translate(&v, clean);
+        let Reply::Answer(_, l) = translate(&v, clean, false);
         l
     }
 
@@ -258,7 +293,7 @@ mod tests {
     #[test]
     fn hints_are_answered_and_natural_breaks_clean_when_asked() {
         let hint = json!({"id": 7, "class": "full", "why": "page", "color": true, "rects": []});
-        let Reply::Answer(answer, l) = translate(&hint, true);
+        let Reply::Answer(answer, l) = translate(&hint, true, false);
         assert_eq!(answer, Some(json!({"id": 7, "ok": true})));
         assert_eq!(l, vec!["clean"]);
         assert!(
@@ -275,9 +310,31 @@ mod tests {
         }
         // Garbage is ignored.
         assert_eq!(
-            translate(&json!(null), true),
+            translate(&json!(null), true, true),
             Reply::Answer(None, Vec::new())
         );
+    }
+
+    #[test]
+    fn pen_steps_become_pen_lines_when_asked() {
+        let step = json!({"id": 3, "class": "text", "why": "pen",
+            "rects": [[100, 100, 72, 72], [140, 100, 72, 72]]});
+        let Reply::Answer(answer, l) = translate(&step, false, true);
+        assert_eq!(answer, Some(json!({"id": 3, "ok": true})));
+        assert_eq!(l, vec!["pen 100 100 112 72"]);
+        // Off unless asked, until epdd takes the line.
+        let Reply::Answer(_, l) = translate(&step, false, false);
+        assert!(l.is_empty());
+        // Other reasons, no area, or nonsense: nothing.
+        for v in [
+            json!({"id": 4, "class": "fast", "why": "typing", "rects": [[0, 0, 5, 5]]}),
+            json!({"id": 5, "class": "fast", "why": "pen", "rects": []}),
+            json!({"id": 6, "class": "fast", "why": "pen", "rects": [[0, 0, 0, 5], ["a"], [1, 2, 3]]}),
+            json!({"id": 7, "class": "fast", "why": "pen"}),
+        ] {
+            let Reply::Answer(_, l) = translate(&v, false, true);
+            assert!(l.is_empty(), "{v}");
+        }
     }
 
     #[test]

@@ -51,11 +51,12 @@ ctl-unknown-command = Unknown command: { $command }. Run “koreinkctl --help”
 
 # Shown by "koreink-adapter-epdd --help".
 adapter-epdd-help =
-    Usage: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean]
+    Usage: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean] [--pen]
 
     Tells the epdd panel daemon which mode the app in front uses, through its
     FIFO (/run/epd/app unless --fifo is given). With --clean, page turns, app
-    changes and waking also ask epdd to clean the screen.
+    changes and waking also ask epdd to clean the screen. With --pen, pen
+    strokes and the moving mouse cursor ask epdd for its pen fast path.
 
 # Shown for an option koreink-adapter-epdd does not know. { $option } is what was typed.
 adapter-epdd-unknown-option = Unknown option: { $option }. Run “koreink-adapter-epdd --help” to see the options.
