@@ -2142,15 +2142,15 @@ shell-plugins-sources-about = A plugin source is a web address of a list of plug
 # Button: add a plugin source; also the page's title.
 shell-plugins-source-add = Add a Source
 # Field: the address of a plugin source.
-shell-plugins-source-address = Address of the List
+shell-plugins-source-address = Address of the Source
 # Add a Source page: under the field.
-shell-plugins-source-add-about = The address of a plugins.json file, or of a public GitHub repository of plugin folders, starting with https://. Addresses on your own network may start with http://.
+shell-plugins-source-add-about = For example, plugins.example.org, or the address of a public GitHub repository of plugin folders. An address on your own network may start with http://.
 # Button on the Add a Source page.
 shell-plugins-source-add-button = Add
 # While a source's list is read.
 shell-plugins-source-reading = Reading the list…
 # The address typed cannot be used.
-shell-plugins-source-bad-address = Type an address starting with https://, or http:// on your own network.
+shell-plugins-source-bad-address = Type an address such as plugins.example.org. Only addresses on your own network may start with http://.
 # The source could not be reached.
 shell-plugins-source-offline = Could not reach the source. Check Wi-Fi and the address.
 # The source answered with something that is not a list of plugins.

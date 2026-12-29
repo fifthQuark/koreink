@@ -266,6 +266,10 @@ To let people download plugins, put the archives on a web server beside a `plugi
 address in **Settings > Plugins > Plugin Sources > Add a Source**; Kore Ink has no source built in. Each plugin then
 has **Get**, which downloads it, checks it, and shows the same Install page as a file.
 
+Put `plugins.json` at the top of the domain, and the domain is all a person types: `plugins.example.org` stands for
+`https://plugins.example.org/plugins.json`. An address ending in `/` works the same way. Any other address must be the
+list's own, in full.
+
 ```json
 {
   "koreink-plugins": 1,
@@ -362,4 +366,10 @@ is the same as an install:
 
 Version 1 of Kore Ink speaks all of protocol 1 (D52), and Settings > Plugins installs any plugin (D84). The pages that
 show a plugin's work come in order (`docs/20`): today the Catalog tab shows the built-in OPDS plugin's catalogs.
-Sources from other plugins, sections and home pages from plugins, and plugin buttons in the reader follow.
+
+Version 1.5 adds plugins to the built-in reader: buttons in the places `selection`, `lookup` and `menu`, every kind of
+`panel`, and `marks`, kept while the book is open. Icons built in for buttons: `cards`, `translate`, `globe`, `book`,
+`note-pencil`, `magnifying-glass`, `export` and `copy`; any other name shows a puzzle piece.
+
+Sources from other plugins, sections and home pages from plugins follow, and in the reader the place `gesture`,
+`reader_event`, and the changes `add_note`, `edit_note`, `goto`, `dictionary` and `status`.

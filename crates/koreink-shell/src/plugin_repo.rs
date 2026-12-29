@@ -118,8 +118,12 @@ fn path() -> Option<PathBuf> {
     crate::settings::path().and_then(|p| p.parent().map(|d| d.join(FILE)))
 }
 
+/// The list's file name, which nobody has to type.
+pub const LIST: &str = "plugins.json"; // text-check: not for people (a file name)
+
 /// The address typed, as a source address: `https`, or `http` on the local network. An address
-/// without a scheme is taken as `https`.
+/// without a scheme is taken as `https`. A domain alone, or an address ending in `/`, stands for
+/// the `plugins.json` there; a GitHub repository's address and any other are kept as typed.
 pub fn address(typed: &str) -> Result<Url, Failed> {
     let t = typed.trim();
     let full = if t.contains("://") {
@@ -127,7 +131,10 @@ pub fn address(typed: &str) -> Result<Url, Failed> {
     } else {
         format!("https://{t}") // text-check: not for people (a scheme)
     };
-    let url = Url::parse(&full).ok_or(Failed::Address)?;
+    let mut url = Url::parse(&full).ok_or(Failed::Address)?;
+    if url.query.is_none() && url.path.ends_with('/') && GitHub::from(&url).is_none() {
+        url.path.push_str(LIST);
+    }
     if allowed(&url) {
         Ok(url)
     } else {
@@ -683,6 +690,41 @@ mod tests {
         );
         assert!(address("http://192.168.1.5/p.json").is_ok());
         assert_eq!(address("not an address at all"), Err(Failed::Address));
+    }
+
+    #[test]
+    fn a_domain_is_enough() {
+        let at = |t: &str| address(t).unwrap().to_string();
+        let list = "https://plugins.example.org/plugins.json";
+        for typed in [
+            "plugins.example.org",
+            " Plugins.Example.org ",
+            "plugins.example.org/",
+            "https://plugins.example.org",
+            "plugins.example.org/plugins.json",
+        ] {
+            assert_eq!(at(typed), list, "{typed}");
+        }
+        assert_eq!(
+            at("example.org/koreink/"),
+            "https://example.org/koreink/plugins.json"
+        );
+        assert_eq!(
+            at("http://192.168.1.5:8000"),
+            "http://192.168.1.5:8000/plugins.json"
+        );
+        // Anything more exact is used as typed.
+        assert_eq!(at("example.org/list"), "https://example.org/list");
+        assert_eq!(at("example.org/?list=1"), "https://example.org/?list=1");
+        assert_eq!(address("http://plugins.example.org"), Err(Failed::Address));
+        // A GitHub repository stays one, with or without the last slash.
+        for typed in ["github.com/owner/plugins", "github.com/owner/plugins/"] {
+            let url = address(typed).unwrap();
+            assert!(
+                GitHub::from(&url).is_some_and(|g| g.repo == "plugins"),
+                "{typed}"
+            );
+        }
     }
 
     /// Serve `body` once on a local port, and give the base address.

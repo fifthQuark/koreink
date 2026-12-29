@@ -874,9 +874,15 @@ impl SettingsTab {
     }
 }
 
-/// A source's address as shown: without `https://`.
+/// A source's address as shown, and as it can be typed: without `https://`, and only the domain
+/// when the list is at its top.
 fn shown_address(url: &str) -> String {
-    url.trim_start_matches("https://").to_owned() // text-check: not for people (a scheme)
+    let a = url.trim_start_matches("https://"); // text-check: not for people (a scheme)
+    a.strip_suffix(plugin_repo::LIST)
+        .and_then(|a| a.strip_suffix('/'))
+        .filter(|a| !a.trim_start_matches("http://").contains('/')) // text-check: not for people (a scheme)
+        .unwrap_or(a)
+        .to_owned()
 }
 
 fn failed_words(t: &Text, e: Failed) -> String {
