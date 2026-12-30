@@ -6,6 +6,7 @@
 
 mod db;
 pub mod details;
+pub mod edits;
 pub mod fingerprint;
 pub mod md5;
 pub mod reading;
@@ -18,6 +19,7 @@ pub use db::{
     default_sort, now, removed_store,
 };
 pub use details::Details;
+pub use edits::{EditError, Edits, Field, field_text, suggest};
 pub use fingerprint::fingerprint;
 pub use reading::{ReadingLog, Sitting, Summary, SyncedTime, Timer};
 pub use views::{Group, by_author, by_opened, by_series, by_title, title_key};

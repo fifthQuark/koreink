@@ -17,7 +17,7 @@ const MAX_DEPTH: usize = 16;
 /// Most files looked at in one scan.
 const MAX_FILES: usize = 200_000;
 /// Largest cover kept.
-const MAX_COVER: usize = 8 * 1024 * 1024;
+pub(crate) const MAX_COVER: usize = 8 * 1024 * 1024;
 /// The library's own note of how covers were last looked for, and its value now: books read
 /// with an older way that found no cover are looked at again.
 const COVER_FINDER_KEY: &str = "cover_finder"; // text-check: not for people
@@ -67,7 +67,13 @@ CREATE TABLE IF NOT EXISTS prefs (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
-PRAGMA user_version = 3;
+CREATE TABLE IF NOT EXISTS edits (
+    fingerprint TEXT NOT NULL,
+    field TEXT NOT NULL,
+    value TEXT NOT NULL,
+    PRIMARY KEY (fingerprint, field)
+);
+PRAGMA user_version = 4;
 ";
 
 /// A book's status (docs/10, Book status).
@@ -242,19 +248,22 @@ fn path_text(p: &Path) -> Option<&str> {
 /// The library database.
 #[derive(Debug)]
 pub struct Library {
-    db: Connection,
-    covers: PathBuf,
+    pub(crate) db: Connection,
+    pub(crate) covers: PathBuf,
 }
 
-/// The columns [`Library::row`] reads, in its order, then `$rest`.
+/// The columns [`Library::row`] reads, in its order, then `$rest`. They come from
+/// `shown_books`: each book's own details with the person's edits over them (docs/19), so every
+/// page shows the same title.
 macro_rules! select_books {
     ($rest:literal) => {
         concat!(
-            "SELECT fingerprint, path, format, title, authors, series, series_number, cover, status, opened, author_sort, added, size, language, year FROM books ",
+            "SELECT fingerprint, path, format, title, authors, series, series_number, cover, status, opened, author_sort, added, size, language, year FROM shown_books ",
             $rest
         )
     };
 }
+pub(crate) use select_books;
 
 impl Library {
     /// Open, or make, the database at `db`. Covers are kept in `covers`.
@@ -266,6 +275,7 @@ impl Library {
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")?;
         conn.execute_batch(SCHEMA)?;
+        conn.execute_batch(crate::edits::SHOWN_BOOKS)?;
         Ok(Library {
             db: conn,
             covers: covers.to_owned(),
@@ -284,7 +294,7 @@ impl Library {
             &cache.join("koreink/covers"),
         )
     }
-    fn row(&self, r: &rusqlite::Row<'_>) -> rusqlite::Result<Book> {
+    pub(crate) fn row(&self, r: &rusqlite::Row<'_>) -> rusqlite::Result<Book> {
         let authors: String = r.get(4)?;
         let series: Option<String> = r.get(5)?;
         let cover: Option<String> = r.get(7)?;
@@ -316,7 +326,11 @@ impl Library {
         })
     }
 
-    fn query(&self, sql: &str, args: impl rusqlite::Params) -> Result<Vec<Book>, LibraryError> {
+    pub(crate) fn query(
+        &self,
+        sql: &str,
+        args: impl rusqlite::Params,
+    ) -> Result<Vec<Book>, LibraryError> {
         let mut st = self.db.prepare(sql)?;
         let rows = st.query_map(args, |r| self.row(r))?;
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
@@ -567,15 +581,7 @@ impl Library {
         fingerprint: &str,
         bytes: &[u8],
     ) -> Result<bool, LibraryError> {
-        let ext = if bytes.starts_with(b"\x89PNG") {
-            "png"
-        } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
-            "jpg"
-        } else if bytes.starts_with(b"GIF8") {
-            "gif"
-        } else if bytes.len() > 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-            "webp"
-        } else {
+        let Some(ext) = picture_ext(bytes) else {
             return Ok(false);
         };
         if bytes.len() > MAX_COVER || fingerprint.contains(['/', '.']) {
@@ -636,7 +642,7 @@ impl Library {
         self.query(
             select_books!(
                 "WHERE present = 1 AND fingerprint IN (SELECT fingerprint FROM collection_books WHERE collection = ?1)
-                 ORDER BY (SELECT added FROM collection_books c WHERE c.collection = ?1 AND c.fingerprint = books.fingerprint) DESC"
+                 ORDER BY (SELECT added FROM collection_books c WHERE c.collection = ?1 AND c.fingerprint = shown_books.fingerprint) DESC"
             ),
             [collection],
         )
@@ -974,6 +980,21 @@ fn free_name(path: &Path) -> PathBuf {
         }
     }
     path.to_owned()
+}
+
+/// The file extension for a picture's bytes: PNG, JPEG, GIF or WebP, or `None` for anything else.
+pub(crate) fn picture_ext(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"\x89PNG") {
+        Some("png")
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some("jpg")
+    } else if bytes.starts_with(b"GIF8") {
+        Some("gif")
+    } else if bytes.len() > 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        Some("webp")
+    } else {
+        None
+    }
 }
 
 /// "Adela Marlowe" sorts as "Marlowe, Adela". Names in scripts without spaces stay as they are.

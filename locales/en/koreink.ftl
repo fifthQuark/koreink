@@ -2761,3 +2761,96 @@ shell-switch-user-sign-out = Sign Out
 
 # When signing out did not work.
 shell-switch-user-failed = Could not sign out. Turn the device off and on instead.
+
+## Editing book details and changing several books (docs/19, D104)
+
+# Library title row: button that starts choosing books to change at once.
+shell-library-choose = Choose Books
+# Book details: row that opens Edit details; also the title of that page.
+shell-library-edit-details = Edit Details
+# Edit details: name of the title field.
+shell-edit-field-title = Title
+# Edit details: name of the author field; also on Set Author.
+shell-edit-field-author = Author
+# Edit details: name of the field for how the author sorts, such as "Calloway, Ines".
+shell-edit-field-sort = Sort Author As
+# Edit details: name of the series field; also on Set Series and Rename Series.
+shell-edit-field-series = Series
+# Edit details: name of the field for the book's number in its series.
+shell-edit-field-number = Book Number
+# Edit details: name of the language field, and title of the list it opens.
+shell-edit-field-language = Language
+# Edit details: name of the year field.
+shell-edit-field-year = Year
+# Edit details: button under the cover, opens Choose a Picture.
+shell-edit-cover = Cover
+# Edit details: the note on every edit, shown bold, before the words below.
+shell-edit-only-here = Only on this device.
+# Edit details: the words after "Only on this device." in the note.
+shell-edit-only-here-words = The book file, and the server or catalog it came from, may still show the old details.
+# Edit details: button at the bottom that brings back all the book's own details.
+shell-edit-use-own = Use the Book's Own
+# Main button of Edit details, Set Series, Set Author and Rename Series.
+shell-edit-save = Save
+# Edit details: line under a changed field; tapping it brings back the book's own value.
+shell-edit-own-value = Book's own: { $value }
+# The same, when the book itself has nothing for this field.
+shell-edit-own-none = Book's own: none
+# Edit details: why Save kept nothing, when the title is empty.
+shell-edit-no-title = A book needs a title.
+# Edit details: why Save kept nothing, when the book number is not a number.
+shell-edit-not-a-number = The book number is a number, such as 2 or 1.5.
+# Edit details: why Save kept nothing, when the year is not a year.
+shell-edit-not-a-year = The year is a number, such as 2019.
+# Edit details: why Save kept nothing, when the language is not one from the list.
+shell-edit-not-a-language = Choose the language from the list.
+# Edit details: why a chosen cover picture was not kept.
+shell-edit-not-a-picture = This picture cannot be used. Choose a PNG, JPEG, GIF or WebP picture of up to 8 MB.
+# The Language field when the book has no language.
+shell-edit-no-language = No language
+# Title of the page for choosing a cover.
+shell-edit-cover-title = Choose a Picture
+# Choose a Picture, when there is nothing to choose.
+shell-edit-cover-none = There are no pictures in the Pictures folder or the book folders.
+# Choose a Picture: name under the book's own cover.
+shell-edit-cover-own = The book's own cover
+# Choose a Picture: name under the picture now chosen.
+shell-edit-cover-chosen = { $name }, chosen
+# Title of the page for choosing books.
+shell-choose-title = Choose Books
+# Title of the page for adding books to a series. { $series } is its name.
+shell-choose-add-to-series = Add to { $series }
+# How many books are chosen.
+shell-choose-count = { $count ->
+    [0] No books chosen
+    [one] 1 book chosen
+   *[other] { $count } books chosen
+}
+# Choose Books: main button, goes on to what to do with them.
+shell-choose-next = Continue
+# Add to a series: main button.
+shell-choose-add = Add to Series
+# Chosen books: row that gives them one series; also the title of its page.
+shell-chosen-set-series = Set Series
+# Chosen books: row that gives them one author; also the title of its page.
+shell-chosen-set-author = Set Author
+# Chosen books: row that puts them in a collection; also the title of its page.
+shell-chosen-add-collection = Add to Collection
+# Chosen books: row that opens the status panel for all of them.
+shell-chosen-status = Change Status
+# Set Series: the words at the top.
+shell-name-series-words = { $count ->
+    [one] The series for 1 book. Leave it empty for no series.
+   *[other] The series for { $count } books. Leave it empty for no series.
+} Choose a name below to keep one series from becoming two.
+# Set Author: the words at the top.
+shell-name-author-words = { $count ->
+    [one] The author of 1 book.
+   *[other] The author of { $count } books.
+} Put a comma between two names.
+# Rename Series: the words at the top. { $series } is the old name.
+shell-name-rename-words = Every book in { $series } moves to the new name, only on this device.
+# A series page: button at the bottom that chooses books to add to it.
+shell-series-add-books = Add Books
+# A series page: button at the bottom that gives the series a new name; also that page's title.
+shell-series-rename = Rename Series

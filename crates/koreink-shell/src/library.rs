@@ -3,7 +3,8 @@
 //! `AddToCollection.png`): every book, in five views (Title, Author, Series, Collections and
 //! Opened), each in pages that fit the screen. A tap opens a book; pressing and holding one opens
 //! its details, with its series, collections and status. Search covers title, author, series and
-//! collection names. Sort and filter, removing books and editing details come later.
+//! collection names. Details can be edited for one book, and several chosen books given a series,
+//! an author, a collection or a status at once (`library/edit.rs`, docs/19, D104).
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -14,8 +15,8 @@ use gtk4::gio;
 use gtk4::glib;
 use gtk4::prelude::*;
 use koreink_library::{
-    Book, Collection, Group, Library, ReadingLog, Removed, Status, by_author, by_opened, by_series,
-    by_title, now, removed_store,
+    Book, Collection, Edits, Field, Group, Library, ReadingLog, Removed, Status, by_author,
+    by_opened, by_series, by_title, now, removed_store,
 };
 use koreink_text::{Text, tr};
 
@@ -24,6 +25,9 @@ use crate::library_prefs::{Only, Prefs, SORTS, Sort, present};
 use crate::sources;
 use crate::stats::{self, Period};
 use crate::ui::{Choice, Footer, Ui};
+
+mod edit;
+use edit::{Draft, NameFor};
 
 /// The five views.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,12 +65,12 @@ enum Screen {
     Book { fp: String },
     /// The collections a book is in.
     BookCollections { fp: String },
-    /// A book's status.
-    Status { fp: String },
+    /// The status of one book or several chosen ones.
+    Status { fps: Vec<String> },
     /// Readers that can open a book.
     OpenWith { fp: String },
     /// Making a collection, over the page below; the book, if any, goes into it.
-    NewCollection { fp: Option<String> },
+    NewCollection { fps: Vec<String> },
     /// Search.
     Search { query: String, page: u32 },
     /// Sort and filter.
@@ -77,6 +81,20 @@ enum Screen {
     Ask { what: Ask, fp: String },
     /// Reading stats (docs/10), for a period, with the bar tapped last, if any.
     Stats { period: Period, bar: Option<usize> },
+    /// Edit details of one book (`EditBook.png`).
+    Edit { fp: String },
+    /// The language of the book being edited, from a list.
+    EditLanguage,
+    /// A picture on the device for the cover of the book being edited.
+    PickCover { page: u32 },
+    /// Choosing books, to change several at once; with a series, to add them to it.
+    Choose { page: u32, series: Option<String> },
+    /// What to do with the chosen books.
+    Chosen,
+    /// Typing a series or an author for the chosen books, or a new name for a series.
+    Name { what: NameFor },
+    /// The collection to add the chosen books to.
+    ChosenCollection,
 }
 
 /// The three Show only choices.
@@ -112,6 +130,8 @@ struct Data {
     stats: Vec<stats::PeriodStats>,
     /// Seconds read on every device, by book (`ReadingLog::time_read`).
     time_read: HashMap<String, i64>,
+    /// The books with edited details: the fields edited, and the book's own details.
+    edited: HashMap<String, (std::collections::BTreeSet<Field>, Book)>,
 }
 
 impl Data {
@@ -133,9 +153,17 @@ impl Data {
 /// A change to the database, made on a worker thread.
 #[derive(Debug, Clone)]
 enum Change {
-    Status(String, Status),
+    Status(Vec<String>, Status),
+    /// Put books in a collection.
+    InCollectionMany(i64, Vec<String>),
+    /// Keep edits for books, and the picture at the path as the cover of the first one.
+    Edit(Vec<String>, Edits, Option<PathBuf>),
+    /// Use the book's own details again, all of them.
+    UseOwn(String),
+    /// Rename a series for all its books.
+    RenameSeries(String, String),
     InCollection(i64, String, bool),
-    NewCollection(String, Option<String>),
+    NewCollection(String, Vec<String>),
     Prefs(Prefs),
     Remove(String),
     BringBack(String),
@@ -246,6 +274,10 @@ pub struct LibraryTab {
     said: RefCell<Option<String>>,
     /// Book lists as a list instead of covers, from Sort and filter.
     list: Cell<bool>,
+    /// What is typed on the Edit details page, kept across redraws.
+    draft: RefCell<Option<Draft>>,
+    /// The books chosen to change at once.
+    chosen: RefCell<Vec<String>>,
     redraw: RefCell<Option<Rc<dyn Fn()>>>,
     /// Where Back from the last page goes when it was opened from another tab, such as Reading
     /// stats from Books or Settings.
@@ -284,8 +316,15 @@ fn read_data(folders: &[PathBuf]) -> Result<Data, String> {
         }
         Err(_) => (Vec::new(), HashMap::new()),
     };
+    let mut edited = HashMap::new();
+    for (fp, fields) in lib.all_edited().map_err(|e| e.to_string())? {
+        if let Some(own) = lib.original(&fp).map_err(|e| e.to_string())? {
+            edited.insert(fp, (fields, own));
+        }
+    }
     Ok(Data {
         books,
+        edited,
         collections: lib.collections().map_err(|e| e.to_string())?,
         members: lib.memberships().map_err(|e| e.to_string())?,
         prefs: Prefs::load(&lib),
@@ -330,17 +369,48 @@ fn sync_can_forget() -> bool {
 fn apply(change: Change) -> Result<(), String> {
     let mut lib = Library::open_default().map_err(|e| e.to_string())?;
     match change {
-        Change::Status(fp, s) => lib.set_status(&fp, s).map(|()| {
-            if let Ok(mut log) = koreink_library::ReadingLog::open_default() {
-                let _ = log.status(&fp, s, now());
+        Change::Status(fps, s) => {
+            let mut log = koreink_library::ReadingLog::open_default().ok();
+            fps.iter().try_for_each(|fp| {
+                lib.set_status(fp, s).map(|()| {
+                    if let Some(log) = log.as_mut() {
+                        let _ = log.status(fp, s, now());
+                    }
+                })
+            })
+        }
+        Change::InCollectionMany(id, fps) => fps
+            .iter()
+            .try_for_each(|fp| lib.set_in_collection(id, fp, true)),
+        Change::Edit(fps, edits, cover) => {
+            match lib.edit(&fps, &edits) {
+                Ok(Err(e)) => return Err(edit::reason(&e).to_owned()),
+                Err(e) => return Err(e.to_string()),
+                Ok(Ok(())) => {}
             }
-        }),
+            match (cover, fps.first()) {
+                (Some(pic), Some(fp)) => {
+                    let bytes = std::fs::read(&pic).map_err(|e| e.to_string())?;
+                    match lib.set_cover(fp, &bytes) {
+                        Ok(Err(e)) => return Err(edit::reason(&e).to_owned()),
+                        Ok(Ok(())) => Ok(()),
+                        Err(e) => Err(e),
+                    }
+                }
+                _ => Ok(()),
+            }
+        }
+        Change::UseOwn(fp) => lib.use_own(&fp, None),
+        Change::RenameSeries(from, to) => match lib.rename_series(&from, &to) {
+            Ok(Err(e)) => return Err(edit::reason(&e).to_owned()),
+            Ok(Ok(_)) => Ok(()),
+            Err(e) => Err(e),
+        },
         Change::InCollection(id, fp, on) => lib.set_in_collection(id, &fp, on),
-        Change::NewCollection(name, fp) => match lib.new_collection(&name) {
-            Ok(Some(id)) => match fp {
-                Some(fp) => lib.set_in_collection(id, &fp, true),
-                None => Ok(()),
-            },
+        Change::NewCollection(name, fps) => match lib.new_collection(&name) {
+            Ok(Some(id)) => fps
+                .iter()
+                .try_for_each(|fp| lib.set_in_collection(id, fp, true)),
             Ok(None) => Ok(()),
             Err(e) => Err(e),
         },
@@ -382,6 +452,8 @@ impl LibraryTab {
             note: RefCell::new(None),
             said: RefCell::new(None),
             list: Cell::new(false),
+            draft: RefCell::new(None),
+            chosen: RefCell::new(Vec::new()),
             redraw: RefCell::new(None),
             return_to: RefCell::new(None),
         })
@@ -503,8 +575,17 @@ impl LibraryTab {
     fn back(self: &Rc<Self>) {
         self.note.replace(None);
         let left = self.stack.borrow_mut().pop();
-        if matches!(left, Some(Screen::NewCollection { .. })) {
-            self.typed.borrow_mut().clear();
+        match left {
+            Some(Screen::NewCollection { .. } | Screen::Name { .. }) => {
+                self.typed.borrow_mut().clear();
+            }
+            Some(Screen::Edit { .. }) => {
+                self.draft.replace(None);
+            }
+            Some(Screen::Choose { .. }) => {
+                self.chosen.borrow_mut().clear();
+            }
+            _ => {}
         }
         if self.stack.borrow().is_empty() {
             let to = self.return_to.borrow_mut().take();
@@ -805,6 +886,19 @@ impl LibraryTab {
         let me = Rc::clone(self);
         sort.connect_clicked(move |_| me.push(Screen::Sort));
         row.append(&sort);
+        // Choosing books to change at once; Reading mode changes no details (docs/19).
+        if !crate::people::locked() {
+            let choose = ui.action("check-circle", &tr!(self.text, "shell-library-choose"));
+            let me = Rc::clone(self);
+            choose.connect_clicked(move |_| {
+                me.chosen.borrow_mut().clear();
+                me.push(Screen::Choose {
+                    page: 1,
+                    series: None,
+                });
+            });
+            row.append(&choose);
+        }
         row
     }
 
@@ -938,9 +1032,9 @@ impl LibraryTab {
                 let overlay = gtk4::Overlay::new();
                 overlay.set_child(Some(&below));
                 let message = match top {
-                    Some(Screen::NewCollection { fp }) => self.new_collection(ui, fp),
+                    Some(Screen::NewCollection { fps }) => self.new_collection(ui, fps),
                     Some(Screen::Ask { what, fp }) => self.ask(ui, &data, what, &fp),
-                    Some(Screen::Status { fp }) => self.status_sheet(ui, &data, &fp),
+                    Some(Screen::Status { fps }) => self.status_sheet(ui, &data, &fps),
                     _ => gtk4::Box::new(gtk4::Orientation::Vertical, 0),
                 };
                 overlay.add_overlay(&message);
@@ -1080,21 +1174,21 @@ impl LibraryTab {
                         (row, Screen::Collection { id: c.id, page: 1 })
                     })
                     .collect();
-                let add = self.new_collection_button(ui, None);
+                let add = self.new_collection_button(ui, Vec::new());
                 self.row_list(ui, page, rows, Some(add.upcast_ref()), width, height, n);
             }
         }
     }
 
-    fn new_collection_button(self: &Rc<Self>, ui: &Ui, fp: Option<String>) -> gtk4::Button {
+    fn new_collection_button(self: &Rc<Self>, ui: &Ui, fps: Vec<String>) -> gtk4::Button {
         let add = ui.action("plus", &tr!(self.text, "shell-library-new-collection"));
         add.set_css_classes(&["ki-button"]);
         let me = Rc::clone(self);
-        add.connect_clicked(move |_| me.push(Screen::NewCollection { fp: fp.clone() }));
+        add.connect_clicked(move |_| me.push(Screen::NewCollection { fps: fps.clone() }));
         add
     }
 
-    fn new_collection(self: &Rc<Self>, ui: &Ui, fp: Option<String>) -> gtk4::Box {
+    fn new_collection(self: &Rc<Self>, ui: &Ui, fps: Vec<String>) -> gtk4::Box {
         let t = &self.text;
         let field = ui.text_field(
             &tr!(t, "shell-library-collection-name"),
@@ -1122,8 +1216,13 @@ impl LibraryTab {
             if name.is_empty() {
                 return;
             }
-            me.change(Change::NewCollection(name, fp.clone()));
+            let many = fps.len() > 1;
+            me.change(Change::NewCollection(name, fps.clone()));
             me.back();
+            // Several chosen books are done with once they are in it.
+            if many {
+                me.done_choosing();
+            }
         });
         let m = ui.message(
             &tr!(t, "shell-library-new-collection"),
@@ -1251,8 +1350,13 @@ impl LibraryTab {
                         )
                     })
                     .collect();
-                let note = ui.paragraph(&tr!(t, "shell-library-series-note"));
-                self.row_list(ui, page, rows, Some(note.upcast_ref()), width, height, n);
+                let after = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32 * 2);
+                after.append(&ui.paragraph(&tr!(t, "shell-library-series-note")));
+                // Grouping books with wrong details (docs/19); not in Reading mode.
+                if !crate::people::locked() {
+                    after.append(&self.series_buttons(ui, &name));
+                }
+                self.row_list(ui, page, rows, Some(after.upcast_ref()), width, height, n);
             }
             Screen::Search { query, page: n } => {
                 page.append(&self.title_row(ui, &tr!(t, "shell-library-search")));
@@ -1337,7 +1441,7 @@ impl LibraryTab {
                     }
                     page.append(&panel);
                 }
-                page.append(&self.new_collection_button(ui, Some(fp)));
+                page.append(&self.new_collection_button(ui, vec![fp]));
                 page.append(&ui.paragraph(&tr!(t, "shell-library-collections-note")));
             }
             Screen::OpenWith { fp } => {
@@ -1377,6 +1481,15 @@ impl LibraryTab {
                 page.append(&inner);
             }
             Screen::Only { what } => self.only_page(ui, page, data, what),
+            Screen::Edit { fp } => self.edit_page(ui, page, data, &fp, width),
+            Screen::EditLanguage => self.language_page(ui, page, data),
+            Screen::PickCover { page: n } => self.cover_page(ui, page, data, width, height, n),
+            Screen::Choose { page: n, series } => {
+                self.choose_page(ui, page, data, series, width, height, n);
+            }
+            Screen::Chosen => self.chosen_page(ui, page, data),
+            Screen::Name { what } => self.name_page(ui, page, data, &what),
+            Screen::ChosenCollection => self.chosen_collection_page(ui, page, data),
         }
     }
 
@@ -1450,9 +1563,17 @@ impl LibraryTab {
     }
 
     /// A book's status, as a panel rising over its details (`BookStatus.png`). A tap sets it.
-    fn status_sheet(self: &Rc<Self>, ui: &Ui, data: &Data, fp: &str) -> gtk4::Box {
+    fn status_sheet(self: &Rc<Self>, ui: &Ui, data: &Data, fps: &[String]) -> gtk4::Box {
         let t = &self.text;
-        let current = data.book(fp).map(|b| b.status);
+        // Several books show no status as chosen, unless they all have the same one.
+        let statuses: Vec<Status> = fps
+            .iter()
+            .filter_map(|fp| data.book(fp).map(|b| b.status))
+            .collect();
+        let current = statuses
+            .first()
+            .copied()
+            .filter(|s| statuses.iter().all(|x| x == s));
         let sheet = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32 * 2);
         sheet.add_css_class("ki-bottom-sheet");
         let top = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
@@ -1490,10 +1611,14 @@ impl LibraryTab {
             b.set_child(Some(&inner));
             ui.named(&b, &status_name(t, *s));
             let me = Rc::clone(self);
-            let (fp, status) = (fp.to_owned(), *s);
+            let (fps, status) = (fps.to_vec(), *s);
             b.connect_clicked(move |_| {
-                me.change(Change::Status(fp.clone(), status));
+                me.change(Change::Status(fps.clone(), status));
                 me.back();
+                // The chosen books are done with once their status is set.
+                if fps.len() > 1 {
+                    me.done_choosing();
+                }
             });
             panel.append(&b);
         }
@@ -2047,8 +2172,20 @@ impl LibraryTab {
         );
         let me = Rc::clone(self);
         let fp = book.fingerprint.clone();
-        row.connect_clicked(move |_| me.push(Screen::Status { fp: fp.clone() }));
+        row.connect_clicked(move |_| {
+            me.push(Screen::Status {
+                fps: vec![fp.clone()],
+            })
+        });
         rows.push(row.upcast());
+        // Edit details (`BookDetails.png`); Reading mode changes no details (docs/19).
+        if !crate::people::locked() {
+            let row = ui.row(&tr!(t, "shell-library-edit-details"), "", true);
+            let me = Rc::clone(self);
+            let fp = book.fingerprint.clone();
+            row.connect_clicked(move |_| me.push(Screen::Edit { fp: fp.clone() }));
+            rows.push(row.upcast());
+        }
         // A book on the device can be removed; a removed one is brought back from its list.
         let removable = (data.books.iter().any(|b| b.fingerprint == book.fingerprint)
             && !crate::people::locked())
