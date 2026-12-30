@@ -39,6 +39,12 @@ install -D -m 755 "$build/koreink-pin" "$dest$prefix/libexec/koreink/koreink-pin
 install -D -m 755 "$build/koreink-auth" "$dest$prefix/libexec/koreink/koreink-auth"
 install -D -m 644 "$root/data/polkit/org.koreink.pin.policy" \
     "$share/polkit-1/actions/org.koreink.pin.policy"
+# What opens at start and the one tap at the greeter, and greetd's file for ready-made images,
+# which copy it to /etc/greetd (a package never replaces the login manager).
+install -D -m 755 "$build/koreink-start" "$dest$prefix/libexec/koreink/koreink-start"
+install -D -m 644 "$root/data/polkit/org.koreink.start.policy" \
+    "$share/polkit-1/actions/org.koreink.start.policy"
+install -D -m 644 "$root/data/greetd/config.toml" "$share/koreink/greetd/config.toml"
 flavor=${PAM_FLAVOR:-debian}
 for f in koreink-unlock koreink-greeter; do
     install -D -m 644 "$root/data/pam/$f.$flavor" "$dest/etc/pam.d/$f"

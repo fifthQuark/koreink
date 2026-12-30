@@ -2683,3 +2683,81 @@ shell-permission-wrong = That password did not work. Try again.
 
 # The tour's Settings slide, when Reading mode is on: the same words and one more sentence about the lock.
 shell-tour-settings-words-locked = The gear at the end of the tabs opens Settings. In Reading mode it is a lock, opened with your PIN.
+
+# Window title of the greeter, which asks who is using the device.
+shell-greeter-window = Sign In
+
+# Big title of the greeter, above the list of people.
+shell-greeter-title = Who is reading?
+
+# Under a person's name on the greeter: one tap opens Reading Mode, with no PIN.
+shell-greeter-reading = Opens in Reading Mode
+
+# Under a person's name on the greeter: they type a PIN or their password.
+shell-greeter-pin = PIN or password
+
+# Under a person's name on the greeter when PINs are not installed: they type their password.
+shell-greeter-password = Password
+
+# Button at the bottom of the greeter: the device sleeps now.
+shell-greeter-sleep = Sleep
+
+# On the greeter when the device has no people yet.
+shell-greeter-nobody = No one can sign in on this device yet. Add a person from another computer, or set the device up again.
+
+# On the greeter when signing in did not work for a reason other than a wrong PIN or password.
+shell-greeter-failed = Could not sign in. Try again, or turn the device off and on.
+
+# In the log when signing in failed. { $reason } is the login service's own words.
+shell-greeter-failed-log = Signing in failed: { $reason }
+
+# On the greeter's PIN pad when it was not started by the login service, as for pictures.
+shell-greeter-no-service = Signing in only works when the device starts.
+
+# Group heading on the Users page: settings for the whole device.
+shell-users-this-device = This Device
+
+# Row on the Users page and its page title: what opens when the device is turned on.
+shell-start-title = When the Device Starts
+
+# Option on When the Device Starts: the person's own books open, locked in Reading Mode.
+shell-start-reading = Open My Books in Reading Mode
+
+# Under Open My Books in Reading Mode.
+shell-start-reading-note = Suggested. Your books open at once; everything else needs your PIN.
+
+# Option on When the Device Starts, and its value on the Users page: the device asks who is reading.
+shell-start-ask = Ask Who Is Reading
+
+# Under Ask Who Is Reading.
+shell-start-ask-note = Everyone taps their name first.
+
+# Option on When the Device Starts: the person's session opens with everything, no PIN.
+shell-start-everything = Open Everything
+
+# Under Open Everything: a warning.
+shell-start-everything-note = Anyone holding the device can use all of it, with no PIN or password.
+
+# Value of When the Device Starts on the Users page. { $name } is a person's name.
+shell-start-value-reading = { $name }, Reading Mode
+
+# Value of When the Device Starts on the Users page. { $name } is a person's name.
+shell-start-value-everything = { $name }, Everything
+
+# Under the options when another person's books open at start. { $now } is that setting, such as Noa, Reading Mode.
+shell-start-someone-else = Now: { $now }. Choosing here makes it yours.
+
+# Row on the Users page and its page title: sign out, so someone else can sign in.
+shell-switch-user = Switch User
+
+# Title of the message before signing out.
+shell-switch-user-title = Sign out?
+
+# Words of the message before signing out.
+shell-switch-user-words = Your apps close, and the device asks who is reading. Books keep their place.
+
+# Button that signs out, in the message before signing out.
+shell-switch-user-sign-out = Sign Out
+
+# When signing out did not work.
+shell-switch-user-failed = Could not sign out. Turn the device off and on instead.

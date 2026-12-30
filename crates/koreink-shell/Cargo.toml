@@ -20,6 +20,7 @@ toml_edit = { workspace = true, features = ["display"] }
 koreink-opds = { path = "../koreink-opds" }
 koreink-sync = { path = "../koreink-sync" }
 koreink-update = { path = "../koreink-update" }
+koreink-start = { path = "../koreink-start" }
 sha2.workspace = true
 tar.workspace = true
 lzma-rs.workspace = true

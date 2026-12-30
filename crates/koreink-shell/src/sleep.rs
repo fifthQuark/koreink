@@ -766,6 +766,8 @@ pub enum Power {
     Off,
     /// Turn it off and on again.
     Restart,
+    /// Sleep now, as from the greeter, which has no sleep picture of its own.
+    Sleep,
 }
 
 impl Power {
@@ -773,6 +775,7 @@ impl Power {
         match self {
             Power::Off => ("CanPowerOff", "PowerOff"),
             Power::Restart => ("CanReboot", "Reboot"),
+            Power::Sleep => ("CanSuspend", "Suspend"),
         }
     }
 }

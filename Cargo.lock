@@ -1484,6 +1484,7 @@ dependencies = [
  "koreink-library",
  "koreink-opds",
  "koreink-plugin",
+ "koreink-start",
  "koreink-sync",
  "koreink-text",
  "koreink-update",
@@ -1492,6 +1493,14 @@ dependencies = [
  "serde_json",
  "sha2",
  "tar",
+ "toml_edit",
+]
+
+[[package]]
+name = "koreink-start"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.7",
  "toml_edit",
 ]
 

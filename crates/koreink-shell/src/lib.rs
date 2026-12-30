@@ -10,6 +10,8 @@ pub mod control;
 pub mod dict_download;
 pub mod dictionaries;
 pub mod fonts;
+pub mod greetd;
+pub mod greeter;
 pub mod home;
 pub mod keyboards;
 pub mod launch;

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<!-- Starting and signing in (docs/18). The shell runs
+     pkexec /usr/libexec/koreink/koreink-start when-started reading|ask|everything to choose what
+     opens when the device starts, which needs an administrator, and
+     one-tap on|off for the person's own one tap at the greeter, which needs their own password.
+     The helper only ever acts for the person who ran pkexec. -->
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<policyconfig>
+  <vendor>Kore Ink</vendor>
+  <vendor_url>https://github.com/fifthQuark/koreink</vendor_url>
+  <action id="org.koreink.start.when">
+    <description>Choose what opens when the device starts</description>
+    <description xml:lang="he">בחירה מה נפתח כשהמכשיר עולה</description>
+    <message>Changing what opens when the device starts needs an administrator's password.</message>
+    <message xml:lang="he">שינוי מה נפתח כשהמכשיר עולה דורש סיסמה של מנהל.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-start</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">when-started</annotate>
+  </action>
+  <action id="org.koreink.start.one-tap">
+    <description>Open in Reading mode with one tap</description>
+    <description xml:lang="he">פתיחה במצב קריאה בלחיצה אחת</description>
+    <message>Opening in Reading mode without a PIN needs your password once.</message>
+    <message xml:lang="he">פתיחה במצב קריאה בלי PIN דורשת את הסיסמה שלך פעם אחת.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-start</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">one-tap</annotate>
+  </action>
+</policyconfig>
