@@ -10,8 +10,8 @@
 //!   so it replaces `epdd-appwatch`. `sat=1.0` is always sent: inkmap already fits the colors,
 //!   and a second boost would overdo them.
 //! - An app set for pen drawing in Kore Ink (`"pen": true` on the mode message, D102) gets the
-//!   fields of epdd's `draw` mode instead, so epdd is ready for the pen as soon as the app is in
-//!   front, rather than switching at each pen-down. `--draw FIELDS` replaces those fields.
+//!   fields of epdd's `draw` mode instead: its pen path stays on and its scroll mode off, so no
+//!   clean-up after a stroke holds back the next one. `--draw FIELDS` replaces those fields.
 //! - With `--clean`, a `full` hint for a natural break becomes `clean`. epdd does not take that
 //!   line yet; the port has to add it (docs/plans/m3.md).
 //!
@@ -101,10 +101,11 @@ fn fields(mode: &str) -> &'static str {
     }
 }
 
-/// The fields sent for an app set for pen drawing (D102): epdd's fast updates while anything
-/// changes, so a stroke is drawn fast from its first point. Until epdd's own `draw` fields are
-/// known these are its `speed` fields; `--draw` replaces them without a new build.
-const DRAW: &str = "motion=always";
+/// The fields sent for an app set for pen drawing (D102), the same as epdd's own `draw` mode.
+/// epdd's pen path starts at each pen-down by itself. `motion=always` works against it: after
+/// each stroke it redraws the page in two levels and then cleans the whole of it, and new ink
+/// can wait behind that clean for up to 0.3 s. `--draw` gives other fields.
+const DRAW: &str = "motion=off pen=on";
 
 /// Fields as epdd takes them: words of letters, digits and `=._-`, on one line.
 fn fields_ok(f: &str) -> bool {
@@ -291,12 +292,12 @@ mod tests {
         let msg = json!({"mode": "quality", "app": "com.github.flxzt.rnote", "pen": true});
         assert_eq!(
             lines(msg.clone(), false),
-            vec!["profile app=com.github.flxzt.rnote reset motion=always sat=1.0"]
+            vec!["profile app=com.github.flxzt.rnote reset motion=off pen=on sat=1.0"]
         );
-        let Reply::Answer(_, l) = translate(&msg, false, "pen=on motion=off");
+        let Reply::Answer(_, l) = translate(&msg, false, "motion=auto gray=gc16");
         assert_eq!(
             l,
-            vec!["profile app=com.github.flxzt.rnote reset pen=on motion=off sat=1.0"]
+            vec!["profile app=com.github.flxzt.rnote reset motion=auto gray=gc16 sat=1.0"]
         );
         // Without pen drawing, or from an older compositor, the mode's own fields.
         assert_eq!(
