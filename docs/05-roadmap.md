@@ -203,7 +203,7 @@ Not scheduled, and nothing in M0 to M10 waits for these. Write a design document
 
 | Later step | What it must answer |
 |---|---|
-| **Recovery** | A safe start without plugins and themes, going back to the last working version, a forgotten password, factory reset. All of it without a keyboard. Do this first, since it makes updates safer |
+| **Recovery** | A safe start without plugins and themes, going back to the last working version, a forgotten password, factory reset. All of it without a keyboard. Do this first, since it makes updates safer. Design: `docs/23`; first part built (D101) |
 | **Backup and moving to another device** | Books, notes, details, collections, settings and sources in one file or folder. What is left out, such as passwords |
 | **Notifications** | Which ones deserve a redraw on e-ink, where they wait, and quiet while reading. Until then, only Kore Ink's own messages are shown |
 | **Books by cable** | Depends on each device: whether its USB port can act as a drive or as MTP. Never let a computer and Kore Ink write to the same storage at once |

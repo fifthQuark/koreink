@@ -38,8 +38,8 @@ started without your plugins and themes." Its buttons:
 - **Start Normally**: the shell starts again with everything.
 - **Go Back to Version X**, only when an update was installed since the last version that worked.
 - **Plugins**: Settings > Plugins, to remove one.
-- **Keep Using Safe Start**: to Home. A line on Home's top bar says "Safe start" until the next start. Plugins and
-  Theme in Settings say why they are off.
+- **Keep Using Safe Start**: to Home. Settings > About > Recovery says "Safe Start" until the next start, and
+  Plugins and Theme in Settings say why they are off.
 
 ## Going back to the last working version
 
@@ -48,7 +48,8 @@ safe start.
 
 - **The update helper keeps what it installed.** After a successful update, `koreink-update` moves the checked update
   (its signed list and packages) to `/var/lib/koreink/versions/VERSION/`, owned by root. It keeps two: the new one
-  and the last working one. Older ones are removed. An update of Kore Ink Reader alone is kept the same way, apart.
+  and the last working one. Older ones are removed. An update of Kore Ink Reader alone is not kept: the reader can
+  be installed again on its own.
 - **Marking a version working.** After two minutes on Home, the shell runs `pkexec koreink-recovery working`. polkit
   allows this to the person at the device without a password (`org.koreink.recovery.working`), because the helper
   only notes which version is installed now. Nothing else can be changed through it.
@@ -83,7 +84,7 @@ password field of the unlock page, the PIN pad after 5 wrong tries, and, when it
    twice. The code is used up, and a new one can be made. Making one needs the person's own password
    (`org.koreink.recovery.code`). It is kept as an Argon2id hash in `/var/lib/koreink/recovery`, readable only by
    root, with the same wrong-try rules as the PIN: waits after each wrong try, and after 5 wrong tries the code
-   is refused until an hour has passed. Setup step 3 offers to make one for the first administrator.
+   is refused until an hour has passed. Setup step 3 will offer to make one for the first administrator.
 3. **Reset this device**, below, when no one else can help. It erases everything, books included, because the person
    cannot prove the books are theirs.
 
@@ -109,7 +110,8 @@ the page says so.
   done by `koreink-recovery boot` before the login service starts, so no one is signed in and no file is open. If the power
   goes halfway, it starts over at the next start.
 - **Afterwards** the login service finds no users and setup starts (`docs/18` "First start"). On a computer or tablet that
-  had users before Kore Ink, reset is not offered: removing users there is for the system's own tools.
+  had users before Kore Ink, reset should not be offered, since removing users there is for the system's own tools; how
+  to tell such a system apart is still open.
 
 ## Programs and files
 

@@ -202,7 +202,7 @@ history and totals are kept for Reading stats (D91).
 - During installing: a full page with plain words and a percentage, no sleep, and "Keep it plugged in". It is drawn before anything is replaced.
 - Reader app updates do not need this, except when they come with the system.
 - **Now (D82, D90):** updates from koreink.org, read when the page opens, or from a file the person picks, both signed with a trusted key and installed through `koreink-update`. The site's update is downloaded and checked against the site's signed list first.
-- **Until recovery exists (`docs/05`), a failed update may need a computer to repair.** Say so in the release notes, and test an update by cutting the power at each stage before offering updates on a real device.
+- **Recovery (`docs/23`):** each update of Kore Ink is kept, and a version that does not start three times is replaced by the last working one at the next start. Still test an update by cutting the power at each stage before offering updates on a real device: a power cut while packages are replaced is for the System updates step.
 
 ## Helping ordinary apps
 
