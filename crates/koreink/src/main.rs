@@ -312,6 +312,13 @@ fn run(text: &Text) -> Result<(), String> {
         }
         compositor.state.set_gestures(table);
     }
+    // Apps may draw with the GPU where there is one (D105). KOREINK_GPU_WINDOWS=0 turns it off.
+    if std::env::var_os("KOREINK_GPU_WINDOWS").is_none_or(|v| v != "0")
+        && let Some(device) = koreink::draw::gpu_device()
+    {
+        // Without it apps draw with the CPU, as on a device that has no GPU.
+        let _ = compositor.accept_gpu_windows(device);
+    }
     let socket = compositor
         .listen_wayland(o.socket.as_deref())
         .map_err(|e| tr!(text, "compositor-cannot-start", reason = format!("{e:?}")))?; // text-check: not for people

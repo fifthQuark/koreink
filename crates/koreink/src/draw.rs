@@ -4,8 +4,11 @@
 //! Pixman draws into an image it owns; the damaged areas are then copied into the shadow buffer,
 //! which `Screen` owns. Copying only damage is cheap and needs no `unsafe`.
 
+use smithay::backend::allocator::dmabuf::Dmabuf;
+use smithay::backend::allocator::format::FormatSet;
 use smithay::backend::renderer::Bind;
 use smithay::backend::renderer::Color32F;
+use smithay::backend::renderer::ImportDma;
 use smithay::backend::renderer::damage::OutputDamageTracker;
 use smithay::backend::renderer::element::Kind;
 use smithay::backend::renderer::element::memory::{
@@ -41,6 +44,16 @@ pub enum Cursor<'a> {
     Surface(&'a WlSurface, Point<i32, Physical>),
 }
 
+/// The device number of the first GPU that apps can draw with, if there is one.
+pub fn gpu_device() -> Option<u64> {
+    use std::os::unix::fs::MetadataExt;
+    (128..192).find_map(|n| {
+        std::fs::metadata(format!("/dev/dri/renderD{n}"))
+            .ok()
+            .map(|m| m.rdev())
+    })
+}
+
 /// Why drawing could not start.
 #[derive(Debug)]
 pub enum DrawError {
@@ -73,6 +86,16 @@ impl Draw {
             h,
             age: 0,
         })
+    }
+
+    /// The pixel formats a window drawn by the GPU may have: plain rows, which pixman can read.
+    pub fn gpu_formats(&self) -> FormatSet {
+        self.renderer.dmabuf_formats()
+    }
+
+    /// Whether this GPU buffer can be drawn. Keeps it mapped until the app frees it.
+    pub fn accept_gpu_buffer(&mut self, buffer: &Dmabuf) -> bool {
+        ImportDma::import_dmabuf(&mut self.renderer, buffer, None).is_ok()
     }
 
     /// Draw everything again next time, as after a full refresh.

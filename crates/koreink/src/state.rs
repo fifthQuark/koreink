@@ -60,6 +60,12 @@ use smithay::wayland::fractional_scale::{
 use smithay::wayland::text_input::TextInputManagerState;
 use smithay::wayland::viewporter::ViewporterState;
 use smithay::wayland::cursor_shape::CursorShapeManagerState;
+use smithay::backend::allocator::dmabuf::Dmabuf;
+use smithay::reexports::calloop::{Interest, LoopHandle};
+use smithay::wayland::compositor::{BufferAssignment, SurfaceAttributes, add_blocker};
+use smithay::wayland::dmabuf::{
+    DmabufFeedbackBuilder, DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier, get_dmabuf,
+};
 use smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState;
 
 use inkmap::{ColorMode, Lut, Quality, Rect, Tone};
@@ -220,6 +226,9 @@ pub struct Koreink {
     _viewporter: ViewporterState,
     _cursor_shape: CursorShapeManagerState,
     layer_shell: WlrLayerShellState,
+    gpu_windows: DmabufState,
+    /// The event loop, to wait there for the GPU. Set when windows drawn by the GPU are accepted.
+    gpu_loop: Option<LoopHandle<'static, Koreink>>,
     /// On-screen keyboard keys and the input method's keyboard grab (docs/15).
     pub(crate) typing: crate::typing::Typing,
     /// The area windows get: the panel minus what layer surfaces such as the on-screen keyboard
@@ -440,6 +449,8 @@ impl Koreink {
             _viewporter: viewporter,
             _cursor_shape: CursorShapeManagerState::new::<Koreink>(dh),
             layer_shell,
+            gpu_windows: DmabufState::new(),
+            gpu_loop: None,
             typing: Default::default(),
             window_zone: Rectangle::from_size((size.0, size.1).into()),
             pen_grab: None,
@@ -2109,7 +2120,14 @@ impl CompositorHandler for Koreink {
     /// keeps checking that state on each commit, so the commit a client makes to unmap the
     /// surface (as GTK does when hiding a layer window) ends the client with an error. This hook
     /// runs before Smithay's and anchors such a surface on all sides, which the check accepts.
+    ///
+    /// The second hook holds a commit back until the GPU has finished drawing it, so the
+    /// compositor never stands still waiting for an app.
     fn new_surface(&mut self, surface: &WlSurface) {
+        smithay::wayland::compositor::add_pre_commit_hook::<Self, _>(
+            surface,
+            |state, _, surface| state.wait_for_gpu(surface),
+        );
         smithay::wayland::compositor::add_pre_commit_hook::<Self, _>(
             surface,
             |state, _, surface| {
@@ -2187,6 +2205,67 @@ impl CompositorHandler for Koreink {
 
 impl BufferHandler for Koreink {
     fn buffer_destroyed(&mut self, _: &WlBuffer) {}
+}
+
+impl DmabufHandler for Koreink {
+    fn dmabuf_state(&mut self) -> &mut DmabufState {
+        &mut self.gpu_windows
+    }
+
+    fn dmabuf_imported(&mut self, _: &DmabufGlobal, buffer: Dmabuf, notifier: ImportNotifier) {
+        if self.draw.accept_gpu_buffer(&buffer) {
+            // An error means the app has gone.
+            let _ = notifier.successful::<Koreink>();
+        } else {
+            notifier.failed();
+        }
+    }
+}
+
+impl Koreink {
+    /// Let apps hand over windows drawn by the GPU `device` (linux-dmabuf). Pixman still combines
+    /// them, so the GPU's buffers have to be readable by the CPU, in plain rows.
+    pub(crate) fn accept_gpu_windows(
+        &mut self,
+        device: u64,
+        handle: LoopHandle<'static, Koreink>,
+    ) -> std::io::Result<()> {
+        let feedback = DmabufFeedbackBuilder::new(device, self.draw.gpu_formats()).build()?;
+        let _global = self
+            .gpu_windows
+            .create_global_with_default_feedback::<Koreink>(&self.dh, &feedback);
+        self.gpu_loop = Some(handle);
+        Ok(())
+    }
+
+    fn wait_for_gpu(&mut self, surface: &WlSurface) {
+        let Some(handle) = &self.gpu_loop else { return };
+        let buffer = with_states(surface, |states| {
+            let mut attributes = states.cached_state.get::<SurfaceAttributes>();
+            match attributes.pending().buffer.as_ref() {
+                Some(BufferAssignment::NewBuffer(b)) => get_dmabuf(b).ok().cloned(),
+                _ => None,
+            }
+        });
+        // `generate_blocker` answers with an error when the GPU has already finished.
+        let (Some(buffer), Some(client)) = (buffer, surface.client()) else {
+            return;
+        };
+        let Ok((blocker, source)) = buffer.generate_blocker(Interest::READ) else {
+            return;
+        };
+        let waiting = handle.insert_source(source, move |_, _, state| {
+            let dh = state.dh.clone();
+            if let Some(data) = client.get_data::<ClientState>() {
+                data.compositor.blocker_cleared(state, &dh);
+            }
+            Ok(())
+        });
+        // Without a source nothing would clear the blocker. Drawing then waits by itself.
+        if waiting.is_ok() {
+            add_blocker(surface, blocker);
+        }
+    }
 }
 
 impl ShmHandler for Koreink {
@@ -2352,6 +2431,7 @@ impl OutputHandler for Koreink {}
 
 delegate_compositor!(Koreink);
 delegate_shm!(Koreink);
+smithay::delegate_dmabuf!(Koreink);
 delegate_xdg_shell!(Koreink);
 delegate_xdg_decoration!(Koreink);
 delegate_seat!(Koreink);
