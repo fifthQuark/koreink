@@ -131,6 +131,8 @@ compositor-help =
                        given more than once
       --locked         Start locked in Reading mode, as a session opened
                        without a PIN must
+      --safe           Start the shell safely, without the person's plugins and
+                       theme, because earlier starts did not finish
       --auth PROGRAM   What checks a PIN or password to leave Reading mode.
                        Without it, /usr/libexec/koreink/koreink-auth
       --help           Show this text
@@ -2773,3 +2775,215 @@ shell-setup-pin-done = Your PIN is set. You can change it in Settings, Users.
 
 # Under the Reading Mode title in first start, for someone updating from the earlier version.
 shell-setup-reading-words = Lend the device, or leave it out: only your books open without a PIN. You can change this in Settings, Users.
+## Recovery (docs/23): safe start, going back, a forgotten password and reset.
+
+# Settings > About row and page title.
+shell-recovery-title = Recovery
+
+# Recovery row and Safe Start page button: start the shell again with everything.
+shell-recovery-start-normally = Start Normally
+
+# Recovery row: start the shell again without the person's plugins and theme.
+shell-recovery-start-safely = Start Safely
+
+# Recovery row and button. { $version } is the last version that worked, such as 0.1.0-r15.
+shell-recovery-go-back = Go Back to Version { $version }
+
+# Recovery row, page title and button: erase the device and start setup again.
+shell-recovery-reset = Reset This Device
+
+# Under the Recovery list, in an ordinary start.
+shell-recovery-about = Start Safely starts Kore Ink without your plugins and theme, to find out whether one of them is the trouble. Nothing is removed.
+
+# Under the Recovery list, while in safe start.
+shell-recovery-safe-now = Kore Ink is in safe start: your plugins and theme are off. Start Normally turns them on again.
+
+# Safe Start page title, and the Recovery row's value while in safe start.
+shell-safe-title = Safe Start
+
+# Safe Start page, after two starts that did not finish.
+shell-safe-starts = Kore Ink stopped while starting, so it started without your plugins and theme.
+
+# Safe Start page, after the shell stopped three times soon after starting.
+shell-safe-crashed = Kore Ink kept stopping, so it started again without your plugins and theme.
+
+# Safe Start page, when the person chose Start Safely.
+shell-safe-chosen = You started Kore Ink without your plugins and theme.
+
+# Safe Start page, under why.
+shell-safe-kept = Your books, notes, settings and apps are all kept. If a plugin you added lately is the trouble, remove it in Plugins.
+
+# Safe Start page button: go to Books and stay in safe start until the next start.
+shell-safe-keep = Keep Using Safe Start
+
+# On the Plugins page in safe start.
+shell-safe-plugins = Safe start: your own plugins are off until Kore Ink starts normally. You can still remove one here.
+
+# On the Theme page in safe start.
+shell-safe-theme = Safe start: the Plain theme is used until Kore Ink starts normally.
+
+# Page title after the device went back to an earlier version by itself.
+shell-went-back-title = Kore Ink Went Back
+
+# After the device went back by itself. { $from } is the version that did not start, { $to } the one installed again.
+shell-went-back = Version { $from } did not start, so Kore Ink went back to version { $to }. Your books and settings are kept.
+
+# Button that closes a message.
+shell-recovery-ok = OK
+
+# Going back page title.
+shell-recovery-go-back-title = Go Back
+
+# Going back page. { $version } is the last version that worked.
+shell-recovery-back-words = Kore Ink goes back to version { $version }, the last one that worked on this device. Your books and settings are kept. It needs the password of someone who can change the device.
+
+# Going back page button.
+shell-recovery-go-back-button = Go Back
+
+# While going back.
+shell-recovery-going-back = Going back. Keep the device on.
+
+# After going back. { $version } is the version installed again.
+shell-recovery-back-done = Version { $version } is installed. Start the device again to use it.
+
+# When there is no earlier version to go back to.
+shell-recovery-back-nothing = There is no earlier version on this device to go back to.
+
+# When the kept version did not pass its checks.
+shell-recovery-back-damaged = The earlier version kept on this device did not pass its checks, so it was not installed.
+
+# When going back stopped.
+shell-recovery-back-failed = Going back did not work. Try again, or install the update again.
+
+# Hold button, before it is pressed.
+shell-recovery-hold = Hold to Reset
+
+# Hold button while held. { $seconds } counts down to 0.
+shell-recovery-holding = Keep Holding: { $seconds }
+
+# Reset page: what goes.
+shell-reset-goes = Everyone on this device is removed, with their notes, reading places, settings, PINs and recovery codes. Saved Wi-Fi networks are forgotten. Then the device starts again with setup.
+
+# Reset pages: what stays.
+shell-reset-stays = Apps installed for everyone and the Kore Ink version stay.
+
+# Reset page switch.
+shell-reset-keep-books = Keep the Books
+
+# Reset page button, to the step where Reset is held.
+shell-reset-button = Reset
+
+# Before holding, when books are kept.
+shell-reset-hold-keeping = Hold the button for 5 seconds to reset. The books are kept and go to the first person set up afterwards.
+
+# Before holding, when everything goes.
+shell-reset-hold-all = Hold the button for 5 seconds to reset. Everything is erased, books too.
+
+# While asking for the reset.
+shell-reset-asking = Asking for the reset…
+
+# After the reset was asked for.
+shell-reset-restarting = The device starts again now and resets.
+
+# When the reset could not be asked for.
+shell-reset-failed = The reset could not be started. Nothing was erased.
+
+# Settings > Users > own name row, and page title.
+shell-code-title = Recovery Code
+
+# Recovery code page.
+shell-code-about = A recovery code sets a new password if you forget yours. It is 16 digits, to write down and keep away from the device. It works once.
+
+# Recovery code page, when there is one.
+shell-code-have = You have a recovery code.
+
+# Recovery code page, when there is none.
+shell-code-none = You have no recovery code.
+
+# Recovery code page button.
+shell-code-make = Make a Recovery Code
+
+# Recovery code page button, when there is one already.
+shell-code-make-new = Make a New Code
+
+# Recovery code page button.
+shell-code-remove = Remove the Code
+
+# Above a new code.
+shell-code-write-down = Write this code down now:
+
+# The new code, for screen readers. { $digits } is the digits with spaces between them.
+shell-code-digits = Recovery code: { $digits }
+
+# Under a new code.
+shell-code-once = It is shown only once. Any earlier code no longer works.
+
+# Button under a new code.
+shell-code-written = I Wrote It Down
+
+# Users > another person, for an administrator: set a new password for them.
+shell-users-set-password = Set a New Password
+
+# Set a New Password page. { $name } is the person's name.
+shell-password-for = A new password for { $name }. Tell it to them; they can change it afterwards.
+
+# Button on the unlock page.
+shell-forgot-button = Forgot Your Password?
+
+# Forgot page title.
+shell-forgot-title = Forgot Your Password?
+
+# Forgot page heading.
+shell-forgot-ask-heading = Ask Someone
+
+# Forgot page. { $names } is the names of those who can change the device.
+shell-forgot-ask = { $names } can set a new password for you in Settings > Users.
+
+# Forgot page, when no one else can change the device.
+shell-forgot-no-admin = No one else on this device can set a new password for you.
+
+# Forgot page, when the person has a recovery code.
+shell-forgot-code = If you wrote down your recovery code, you can set a new password with it.
+
+# Forgot page button.
+shell-forgot-use-code = Use the Recovery Code
+
+# Forgot page, when the person has no recovery code.
+shell-forgot-no-code = You have no recovery code.
+
+# Forgot page, about resetting without a password.
+shell-forgot-reset = If nothing else helps, the device can be reset. Everything is erased, books too.
+
+# Reset without a password: what goes.
+shell-reset-forgotten-goes = Everything on this device is erased: everyone on it, their books, notes, settings, PINs and recovery codes, and saved Wi-Fi networks. Then the device starts again with setup.
+
+# Above the number pad for the recovery code.
+shell-forgot-type-code = Type the 16 digits of your recovery code.
+
+# Button that goes on from the recovery code.
+shell-forgot-next = Next
+
+# When fewer or more than 16 digits were typed.
+shell-forgot-code-length = A recovery code has 16 digits.
+
+# Page title for the new password.
+shell-forgot-new-password = New Password
+
+# After a wrong code. { $left } is the tries left.
+shell-forgot-code-wrong =
+    That code did not work. { $left ->
+        [one] One more try, then it waits an hour.
+       *[other] { $left } more tries, then it waits an hour.
+    }
+
+# Too soon after a wrong code.
+shell-forgot-code-wait = Try again in { $seconds } seconds.
+
+# After too many wrong codes. { $minutes } is how long.
+shell-forgot-code-refused = Too many wrong codes. Try again in { $minutes } minutes.
+
+# When the code was right but the password was not set.
+shell-forgot-code-failed = The password could not be set. Try again.
+
+# On the unlock page after a new password was set.
+shell-forgot-password-set = Your password is changed. Type it to unlock.

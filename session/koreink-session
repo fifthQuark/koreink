@@ -48,6 +48,24 @@ case " $(id -nG 2>/dev/null) " in
     *) [ "${KOREINK_START_LOCKED:-}" = 1 ] && set -- "$@" --locked ;;
 esac
 
+# Safe start (docs/23): each start is counted here, and the shell clears the count once Home has
+# shown for a minute. After two starts that did not finish, the shell starts without the person's
+# plugins and theme. A number that cannot be read counts as none.
+state=${XDG_STATE_HOME:-${HOME:-/nonexistent}/.local/state}/koreink
+starting=0
+if [ -r "$state/starting" ]; then
+    read -r starting < "$state/starting" || starting=0
+    case "$starting" in
+        '' | *[!0-9]*) starting=0 ;;
+    esac
+fi
+if [ "$starting" -ge 2 ]; then
+    set -- "$@" --safe
+fi
+if mkdir -p "$state" 2>/dev/null; then
+    echo $((starting + 1)) > "$state/starting"
+fi
+
 # Programs started in the session find the Kore Ink desktop by this name.
 XDG_CURRENT_DESKTOP=KoreInk
 XDG_SESSION_TYPE=wayland

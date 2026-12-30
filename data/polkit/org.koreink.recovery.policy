@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<!-- Recovery (docs/23, D101). The shell runs pkexec /usr/libexec/koreink/koreink-recovery with
+     one of these first arguments. Noting that the installed version works, using a recovery code
+     and resetting when the password is forgotten are allowed to the person at the device without
+     a password: the first changes nothing else, the code is itself the proof, and a reset without
+     a password erases everything, books too, as on a phone. -->
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<policyconfig>
+  <vendor>Kore Ink</vendor>
+  <vendor_url>https://github.com/fifthQuark/koreink</vendor_url>
+  <action id="org.koreink.recovery.working">
+    <description>Note that this version of Kore Ink works</description>
+    <description xml:lang="he">רישום שהגרסה הזו של Kore Ink עובדת</description>
+    <message>Noting that Kore Ink works needs the person at the device.</message>
+    <message xml:lang="he">רישום ש-Kore Ink עובד דורש את מי שליד המכשיר.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-recovery</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">working</annotate>
+  </action>
+  <action id="org.koreink.recovery.go-back">
+    <description>Go back to the last working version of Kore Ink</description>
+    <description xml:lang="he">חזרה לגרסה האחרונה של Kore Ink שעבדה</description>
+    <message>Going back to an earlier version needs an administrator.</message>
+    <message xml:lang="he">חזרה לגרסה קודמת דורשת מנהל מערכת.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-recovery</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">go-back</annotate>
+  </action>
+  <action id="org.koreink.recovery.code">
+    <description>Make your own recovery code</description>
+    <description xml:lang="he">יצירת קוד שחזור משלך</description>
+    <message>Making a recovery code needs your password.</message>
+    <message xml:lang="he">יצירת קוד שחזור דורשת את הסיסמה שלך.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-recovery</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">code-make</annotate>
+  </action>
+  <action id="org.koreink.recovery.code-clear">
+    <description>Remove your own recovery code</description>
+    <description xml:lang="he">הסרת קוד השחזור שלך</description>
+    <message>Removing your recovery code needs your password.</message>
+    <message xml:lang="he">הסרת קוד השחזור דורשת את הסיסמה שלך.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-recovery</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">code-clear</annotate>
+  </action>
+  <action id="org.koreink.recovery.code-use">
+    <description>Set a new password with a recovery code</description>
+    <description xml:lang="he">קביעת סיסמה חדשה עם קוד שחזור</description>
+    <message>A recovery code can be used only at the device.</message>
+    <message xml:lang="he">אפשר להשתמש בקוד שחזור רק ליד המכשיר.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-recovery</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">code-use</annotate>
+  </action>
+  <action id="org.koreink.recovery.reset">
+    <description>Reset this device</description>
+    <description xml:lang="he">איפוס המכשיר</description>
+    <message>Resetting the device needs an administrator.</message>
+    <message xml:lang="he">איפוס המכשיר דורש מנהל מערכת.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-recovery</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">reset</annotate>
+  </action>
+  <action id="org.koreink.recovery.reset-forgotten">
+    <description>Erase everything on this device</description>
+    <description xml:lang="he">מחיקת כל מה שבמכשיר</description>
+    <message>Erasing everything can be done only at the device.</message>
+    <message xml:lang="he">אפשר למחוק הכול רק ליד המכשיר.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-recovery</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">reset-forgotten</annotate>
+  </action>
+</policyconfig>

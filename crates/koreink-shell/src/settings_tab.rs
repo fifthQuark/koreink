@@ -21,6 +21,7 @@ mod home_page;
 mod keyboard_page;
 mod pen_page;
 mod plugins_page;
+mod recovery_page;
 mod size_page;
 mod sleep_page;
 mod theme_page;
@@ -251,6 +252,20 @@ enum Screen {
     WhenStarts,
     /// Signing out so another person can sign in.
     SwitchUser,
+    /// An administrator sets a new password for someone else (docs/23).
+    PasswordFor { user: String },
+    /// Recovery: safe start, going back and reset (docs/23).
+    Recovery,
+    /// Why the shell started safe, and what to do (docs/23).
+    SafeStart,
+    /// The device went back to an earlier version by itself.
+    WentBack { from: String, to: String },
+    /// Going back to the last working version.
+    GoBack,
+    /// Resetting the device: 0 what goes, 1 holding Reset.
+    Reset { step: u8 },
+    /// The person's own recovery code.
+    RecoveryCode,
 }
 
 /// What the picker chooses.
@@ -359,6 +374,14 @@ pub struct SettingsTab {
     theme_edit: RefCell<Option<theme_page::Edit>>,
     /// The PIN pad on the PIN page.
     pin_pad: Rc<crate::unlock::Pad>,
+    /// Going back to the last working version (docs/23).
+    back: RefCell<recovery_page::Back>,
+    /// Reset keeps books.
+    keep_books: Cell<bool>,
+    /// A recovery code just made, shown once.
+    made_code: RefCell<Option<String>>,
+    /// Shows Books, from the Safe Start page.
+    leave: RefCell<Option<Rc<dyn Fn()>>>,
 }
 
 impl std::fmt::Debug for SettingsTab {
@@ -407,6 +430,10 @@ impl SettingsTab {
             updating: RefCell::new(None),
             theme_edit: RefCell::new(None),
             pin_pad: crate::unlock::Pad::new(),
+            back: RefCell::new(recovery_page::Back::default()),
+            keep_books: Cell::new(true),
+            made_code: RefCell::new(None),
+            leave: RefCell::new(None),
         })
     }
 
@@ -629,9 +656,16 @@ impl SettingsTab {
             Some(Screen::UserRemove { user }) => self.user_remove_page(ui, &page, &user),
             Some(Screen::ReadingMode) => self.reading_mode_page(ui, &page, height),
             Some(Screen::Pin { step, first }) => self.pin_page(ui, &page, step, &first),
-            Some(Screen::Password) => self.password_page(ui, &page),
             Some(Screen::WhenStarts) => self.when_starts_page(ui, &page),
             Some(Screen::SwitchUser) => self.switch_user_page(ui, &page),
+            Some(Screen::Password) => self.password_page(ui, &page, None),
+            Some(Screen::PasswordFor { user }) => self.password_page(ui, &page, Some(&user)),
+            Some(Screen::Recovery) => self.recovery_page(ui, &page),
+            Some(Screen::SafeStart) => self.safe_start_page(ui, &page),
+            Some(Screen::WentBack { from, to }) => self.went_back_page(ui, &page, &from, &to),
+            Some(Screen::GoBack) => self.go_back_page(ui, &page),
+            Some(Screen::Reset { step }) => self.reset_page(ui, &page, step),
+            Some(Screen::RecoveryCode) => self.recovery_code_page(ui, &page),
             Some(Screen::License { index, page: n }) => {
                 self.license_page(ui, &page, index, n, width, height);
             }
@@ -1477,9 +1511,20 @@ impl SettingsTab {
         }
         let update = ui.row(&tr!(t, "shell-update-title"), "", true);
         self.opens(&update, Screen::Update);
+        let recovery = ui.row(
+            &tr!(t, "shell-recovery-title"),
+            &if crate::recovery::safe().is_some() {
+                tr!(t, "shell-safe-title")
+            } else {
+                String::new()
+            },
+            true,
+        );
+        self.opens(&recovery, Screen::Recovery);
         let credits = ui.row(&tr!(t, "shell-credits-title"), "", true);
         self.opens(&credits, Screen::Licenses { page: 1 });
         rows.push(update.upcast());
+        rows.push(recovery.upcast());
         rows.push(credits.upcast());
         page.append(&ui.list(vec![Group {
             heading: None,

@@ -65,6 +65,9 @@ impl SettingsTab {
     pub(super) fn theme_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, height: i32) {
         let t = &self.text;
         page.append(&self.title_row(ui, &tr!(t, "shell-theme-title")));
+        if crate::recovery::safe().is_some() {
+            page.append(&self.para(ui, &tr!(t, "shell-safe-theme")));
+        }
         let all = themes::list();
         let chosen = themes::chosen();
         let in_use = all.iter().find(|e| e.stem == chosen).cloned();

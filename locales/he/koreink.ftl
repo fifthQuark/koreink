@@ -79,6 +79,8 @@ compositor-help =
                        שנשמר פועל באותה דרך. אפשר לתת יותר מאחד
       --locked         התחלה נעולה במצב קריאה, כפי שחייבת הפעלה
                        שנפתחה בלי PIN
+      --safe           הפעלת המעטפת בבטחה, בלי התוספים וערכת העיצוב של
+                       האדם, כי הפעלות קודמות לא הסתיימו
       --auth PROGRAM   התוכנית שבודקת PIN או סיסמה ליציאה ממצב קריאה.
                        בלעדיה, ‎/usr/libexec/koreink/koreink-auth
       --help           הצגת הטקסט הזה
@@ -1305,3 +1307,78 @@ shell-setup-pin-title = חדש: PIN
 shell-setup-pin-words = Kore Ink עודכן. הספרים וההגדרות שלך כאן. יש שני דברים חדשים, ואפשר לדלג על שניהם.
 shell-setup-pin-done = ה-PIN שלך נקבע. אפשר לשנות אותו בהגדרות, משתמשים.
 shell-setup-reading-words = אפשר להשאיל את המכשיר או להשאיר אותו בחוץ: רק הספרים שלך נפתחים בלי PIN. אפשר לשנות את זה בהגדרות, משתמשים.
+
+## שחזור (docs/23)
+shell-recovery-title = שחזור
+shell-recovery-start-normally = הפעלה רגילה
+shell-recovery-start-safely = הפעלה בטוחה
+shell-recovery-go-back = חזרה לגרסה { $version }
+shell-recovery-reset = איפוס המכשיר
+shell-recovery-about = הפעלה בטוחה מפעילה את Kore Ink בלי התוספים וערכת העיצוב שלך, כדי לבדוק אם אחד מהם גורם לבעיה. שום דבר לא נמחק.
+shell-recovery-safe-now = Kore Ink פועל בהפעלה בטוחה: התוספים וערכת העיצוב שלך כבויים. הפעלה רגילה מחזירה אותם.
+shell-safe-title = הפעלה בטוחה
+shell-safe-starts = Kore Ink נעצר בזמן ההפעלה, ולכן הופעל בלי התוספים וערכת העיצוב שלך.
+shell-safe-crashed = Kore Ink נעצר שוב ושוב, ולכן הופעל מחדש בלי התוספים וערכת העיצוב שלך.
+shell-safe-chosen = הפעלת את Kore Ink בלי התוספים וערכת העיצוב שלך.
+shell-safe-kept = הספרים, ההערות, ההגדרות והאפליקציות שלך נשמרו. אם תוסף שהוספת לאחרונה גורם לבעיה, אפשר להסיר אותו בתוספים.
+shell-safe-keep = המשך בהפעלה בטוחה
+shell-safe-plugins = הפעלה בטוחה: התוספים שלך כבויים עד הפעלה רגילה של Kore Ink. עדיין אפשר להסיר תוסף כאן.
+shell-safe-theme = הפעלה בטוחה: ערכת העיצוב הפשוטה בשימוש עד הפעלה רגילה של Kore Ink.
+shell-went-back-title = Kore Ink חזר לגרסה קודמת
+shell-went-back = גרסה { $from } לא הופעלה, ולכן Kore Ink חזר לגרסה { $to }. הספרים וההגדרות שלך נשמרו.
+shell-recovery-ok = אישור
+shell-recovery-go-back-title = חזרה לגרסה קודמת
+shell-recovery-back-words = Kore Ink יחזור לגרסה { $version }, הגרסה האחרונה שעבדה במכשיר הזה. הספרים וההגדרות נשמרים. נדרשת הסיסמה של מי שיכול לשנות את המכשיר.
+shell-recovery-go-back-button = חזרה
+shell-recovery-going-back = חוזרים לגרסה הקודמת. יש להשאיר את המכשיר דלוק.
+shell-recovery-back-done = גרסה { $version } הותקנה. יש להפעיל את המכשיר מחדש כדי להשתמש בה.
+shell-recovery-back-nothing = אין במכשיר גרסה קודמת לחזור אליה.
+shell-recovery-back-damaged = הגרסה הקודמת שנשמרה במכשיר לא עברה את הבדיקות, ולכן לא הותקנה.
+shell-recovery-back-failed = החזרה לגרסה הקודמת לא הצליחה. אפשר לנסות שוב, או להתקין את העדכון שוב.
+shell-recovery-hold = להחזיק כדי לאפס
+shell-recovery-holding = להמשיך להחזיק: { $seconds }
+shell-reset-goes = כל מי שבמכשיר יוסר, עם ההערות, מקומות הקריאה, ההגדרות, קודי ה-PIN וקודי השחזור. רשתות Wi-Fi שמורות יישכחו. אחר כך המכשיר יופעל מחדש עם ההגדרה הראשונית.
+shell-reset-stays = אפליקציות שהותקנו לכולם וגרסת Kore Ink נשארות.
+shell-reset-keep-books = לשמור את הספרים
+shell-reset-button = איפוס
+shell-reset-hold-keeping = יש להחזיק את הכפתור 5 שניות כדי לאפס. הספרים נשמרים ועוברים לאדם הראשון שיוגדר אחר כך.
+shell-reset-hold-all = יש להחזיק את הכפתור 5 שניות כדי לאפס. הכול נמחק, גם הספרים.
+shell-reset-asking = מבקשים את האיפוס…
+shell-reset-restarting = המכשיר מופעל מחדש עכשיו ומתאפס.
+shell-reset-failed = לא ניתן היה להתחיל את האיפוס. שום דבר לא נמחק.
+shell-code-title = קוד שחזור
+shell-code-about = קוד שחזור מאפשר לקבוע סיסמה חדשה אם שכחת את שלך. יש בו 16 ספרות, שכדאי לרשום ולשמור הרחק מהמכשיר. הוא עובד פעם אחת.
+shell-code-have = יש לך קוד שחזור.
+shell-code-none = אין לך קוד שחזור.
+shell-code-make = יצירת קוד שחזור
+shell-code-make-new = יצירת קוד חדש
+shell-code-remove = הסרת הקוד
+shell-code-write-down = כדאי לרשום את הקוד עכשיו:
+shell-code-digits = קוד שחזור: { $digits }
+shell-code-once = הוא מוצג רק פעם אחת. קוד קודם כבר לא עובד.
+shell-code-written = רשמתי אותו
+shell-users-set-password = קביעת סיסמה חדשה
+shell-password-for = סיסמה חדשה עבור { $name }. כדאי למסור אותה, ואפשר לשנות אותה אחר כך.
+shell-forgot-button = שכחת את הסיסמה?
+shell-forgot-title = שכחת את הסיסמה?
+shell-forgot-ask-heading = לבקש עזרה
+shell-forgot-ask = { $names } יכולים לקבוע לך סיסמה חדשה בהגדרות > משתמשים.
+shell-forgot-no-admin = אין במכשיר הזה מישהו אחר שיכול לקבוע לך סיסמה חדשה.
+shell-forgot-code = אם רשמת את קוד השחזור, אפשר לקבוע איתו סיסמה חדשה.
+shell-forgot-use-code = שימוש בקוד השחזור
+shell-forgot-no-code = אין לך קוד שחזור.
+shell-forgot-reset = אם שום דבר אחר לא עוזר, אפשר לאפס את המכשיר. הכול נמחק, גם הספרים.
+shell-reset-forgotten-goes = כל מה שבמכשיר יימחק: כל מי שבו, הספרים, ההערות, ההגדרות, קודי ה-PIN וקודי השחזור, ורשתות Wi-Fi שמורות. אחר כך המכשיר יופעל מחדש עם ההגדרה הראשונית.
+shell-forgot-type-code = יש להקליד את 16 הספרות של קוד השחזור.
+shell-forgot-next = הבא
+shell-forgot-code-length = בקוד שחזור יש 16 ספרות.
+shell-forgot-new-password = סיסמה חדשה
+shell-forgot-code-wrong =
+    הקוד לא עבד. { $left ->
+        [one] נשאר ניסיון אחד, ואחריו צריך לחכות שעה.
+       *[other] נשארו { $left } ניסיונות, ואחריהם צריך לחכות שעה.
+    }
+shell-forgot-code-wait = אפשר לנסות שוב בעוד { $seconds } שניות.
+shell-forgot-code-refused = יותר מדי קודים שגויים. אפשר לנסות שוב בעוד { $minutes } דקות.
+shell-forgot-code-failed = לא ניתן היה לקבוע את הסיסמה. אפשר לנסות שוב.
+shell-forgot-password-set = הסיסמה שלך שונתה. אפשר להקליד אותה כדי לפתוח.

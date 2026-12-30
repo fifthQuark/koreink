@@ -146,6 +146,10 @@ pass is due, never more often than every 15 minutes, and only when the person si
 (D98, `docs/22`) runs while the person has turned on Phones and Computers, so that a phone can reach the device: it has
 no timers, announces itself only when it starts, when the network changes, after waking and while its page is open, and
 otherwise waits for packets. It stops when turned off, in airplane mode and when the person's session ends.
+`koreink-recovery boot` (D101, `docs/23`) runs once at each start of the device, before the login service: it does a
+reset that was asked for, gives kept books to the first person, counts the start of a new version and goes back to the
+last working one when that version failed three times, then ends. The shell waits one and two minutes after Home first
+shows to count the start as finished and the version as working, once per start.
 
 ## Acceptance checks
 

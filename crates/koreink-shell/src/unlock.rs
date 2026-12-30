@@ -45,6 +45,8 @@ pub struct PadPage {
     pub password_too: bool,
     /// Draw the page again.
     pub redraw: Rc<dyn Fn()>,
+    /// Opens "Forgot your password?" (docs/23), where it is offered.
+    pub forgot: Option<Rc<dyn Fn()>>,
 }
 
 impl std::fmt::Debug for PadPage {
@@ -83,6 +85,11 @@ impl Pad {
     /// The password field is shown instead of the pad.
     pub fn password_shown(&self) -> bool {
         self.password.get()
+    }
+
+    /// Show the number pad, as for a recovery code (docs/23).
+    pub fn use_pin(&self) {
+        self.password.set(false);
     }
 
     /// Show the password field: the person has no PIN, or it no longer works.
@@ -163,7 +170,7 @@ impl Pad {
             let dots = gtk4::Box::new(gtk4::Orientation::Horizontal, gap * 2);
             dots.set_halign(gtk4::Align::Center);
             let typed = self.typed.borrow().chars().count();
-            for i in 0..typed.clamp(4, 12) {
+            for i in 0..typed.clamp(4, 16) {
                 let d = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
                 d.add_css_class("ki-pin-dot");
                 if i < typed {
@@ -241,6 +248,15 @@ impl Pad {
             below.append(&b);
         }
         page.append(&below);
+        if let Some(forgot) = p.forgot.clone() {
+            let b = ui.button(&tr!(t, "shell-forgot-button"), false);
+            let me = Rc::clone(self);
+            b.connect_clicked(move |_| {
+                me.clear();
+                forgot();
+            });
+            page.append(&b);
+        }
         page
     }
 

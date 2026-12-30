@@ -49,6 +49,14 @@ flavor=${PAM_FLAVOR:-debian}
 for f in koreink-unlock koreink-greeter; do
     install -D -m 644 "$root/data/pam/$f.$flavor" "$dest/etc/pam.d/$f"
 done
+# Recovery (docs/23, D101): its root helper, its polkit actions, and the one run at each start,
+# for the distribution's own service manager.
+install -D -m 755 "$build/koreink-recovery" "$dest$prefix/libexec/koreink/koreink-recovery"
+install -D -m 644 "$root/data/polkit/org.koreink.recovery.policy" \
+    "$share/polkit-1/actions/org.koreink.recovery.policy"
+if [ "$flavor" = alpine ]; then
+    install -D -m 755 "$root/data/init/koreink-recovery.openrc" "$dest/etc/init.d/koreink-recovery"
+fi
 install -D -m 644 "$root/session/koreink.desktop" "$share/wayland-sessions/koreink.desktop"
 install -D -m 644 "$root/session/koreink-mimeapps.list" "$share/applications/koreink-mimeapps.list"
 

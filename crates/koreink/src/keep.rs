@@ -32,13 +32,20 @@ pub struct Program {
         smithay::reexports::wayland_server::DisplayHandle,
         crate::lock::Trust,
     )>,
+    /// More environment once it has stopped [`SAFE_AFTER`] times in a row soon after starting:
+    /// the shell's safe start (`docs/23`).
+    pub safe_env: Vec<(String, String)>,
 }
+
+/// Quick failures in a row after which a program starts with its `safe_env` (`docs/23`).
+pub const SAFE_AFTER: u32 = 3;
 
 impl PartialEq for Program {
     fn eq(&self, other: &Self) -> bool {
         self.program == other.program
             && self.args == other.args
             && self.env == other.env
+            && self.safe_env == other.safe_env
             && self.trusted.as_ref().map(|t| t.1) == other.trusted.as_ref().map(|t| t.1)
     }
 }
@@ -150,10 +157,14 @@ pub fn keep(
 
 /// Start the program, or schedule another try if it cannot start.
 fn start(handle: &LoopHandle<'static, Koreink>, kept: &Rc<RefCell<Kept>>, log: &Log) {
-    let (program, ended) = {
+    let (mut program, ended) = {
         let k = kept.borrow();
         (k.program.clone(), k.ended.clone())
     };
+    if kept.borrow().fails >= SAFE_AFTER {
+        let extra = program.safe_env.clone();
+        program.env.extend(extra);
+    }
     let started = Instant::now();
     let child = match &program.trusted {
         Some((dh, trust)) => crate::lock::connect_trusted(dh, *trust).and_then(|socket| {

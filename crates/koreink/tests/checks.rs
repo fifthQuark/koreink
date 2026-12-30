@@ -422,9 +422,13 @@ fn a_kept_program_returns_by_itself_and_apps_stay() {
     c.keep(
         Program {
             program: "/bin/sh".into(),
-            args: vec!["-c".into(), "echo run >> \"$RUNS\"".into()],
+            args: vec![
+                "-c".into(),
+                "echo \"run ${KOREINK_SAFE:-normal}\" >> \"$RUNS\"".into(),
+            ],
             env: vec![("RUNS".into(), runs.display().to_string())],
             trusted: None,
+            safe_env: vec![("KOREINK_SAFE".into(), "crashed".into())],
         },
         Backoff {
             first: Duration::from_millis(50),
@@ -436,12 +440,19 @@ fn a_kept_program_returns_by_itself_and_apps_stay() {
     .unwrap();
     let start = std::time::Instant::now();
     while start.elapsed() < Duration::from_secs(10)
-        && std::fs::read_to_string(&runs).map_or(0, |t| t.lines().count()) < 3
+        && std::fs::read_to_string(&runs).map_or(0, |t| t.lines().count()) < 4
     {
         c.dispatch(Some(Duration::from_millis(10))).unwrap();
     }
-    let count = std::fs::read_to_string(&runs).unwrap().lines().count();
-    assert!(count >= 3, "started {count} times");
+    let lines: Vec<String> = std::fs::read_to_string(&runs)
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert!(lines.len() >= 4, "started {} times", lines.len());
+    // Three quick failures in a row, and the next start is safe (docs/23).
+    assert_eq!(lines[..3], ["run normal", "run normal", "run normal"]);
+    assert_eq!(lines[3], "run crashed");
     let waits: Vec<Duration> = events
         .borrow()
         .iter()

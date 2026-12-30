@@ -18,3 +18,5 @@ usr/share/polkit-1/actions/org.koreink.start.policy
 usr/share/koreink/greetd/config.toml
 etc/pam.d/koreink-unlock
 etc/pam.d/koreink-greeter
+usr/libexec/koreink/koreink-recovery
+usr/share/polkit-1/actions/org.koreink.recovery.policy

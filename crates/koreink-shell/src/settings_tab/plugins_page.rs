@@ -66,7 +66,7 @@ pub(super) struct Installed {
 pub(super) fn installed() -> Vec<Installed> {
     let own_dir = crate::sources::own_plugin_dir();
     let mut out: Vec<Installed> = Vec::new();
-    for dir in crate::sources::plugin_dirs() {
+    for dir in crate::sources::all_plugin_dirs() {
         let Ok(entries) = std::fs::read_dir(&dir) else {
             continue;
         };
@@ -126,6 +126,9 @@ impl SettingsTab {
         let t = &self.text;
         page.append(&self.title_row(ui, &tr!(t, "shell-plugins-title")));
         let mut parts: Vec<gtk4::Widget> = Vec::new();
+        if crate::recovery::safe().is_some() {
+            parts.push(self.para(ui, &tr!(t, "shell-safe-plugins")).upcast());
+        }
         let all = installed();
         if all.is_empty() {
             parts.push(self.para(ui, &tr!(t, "shell-plugins-none")).upcast());

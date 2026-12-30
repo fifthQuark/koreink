@@ -58,6 +58,8 @@ pub struct Home {
     lock: Cell<crate::control::Lock>,
     /// The PIN pad of the Unlock tab.
     pad: Rc<crate::unlock::Pad>,
+    /// "Forgot your password?" over the unlock page (docs/23).
+    forgot: Rc<crate::forgot::Forgot>,
 }
 
 /// Installed apps to list: those meant to be shown, by name in the person's language order.
@@ -139,7 +141,27 @@ impl Home {
             setup: RefCell::new(None),
             lock: Cell::new(crate::control::Lock::default()),
             pad: crate::unlock::Pad::new(),
+            forgot: crate::forgot::Forgot::new(),
         });
+        // Recovery (docs/23): the Safe Start page first, or what going back by itself did.
+        let weak = Rc::downgrade(&home);
+        home.settings.on_leave(Rc::new(move || {
+            if let Some(home) = weak.upgrade() {
+                home.tab.set(Tab::Books);
+                glib_idle_draw(&home);
+            }
+        }));
+        if home.setup.borrow().is_none() {
+            if crate::recovery::safe().is_some() {
+                home.settings.open_safe_start();
+                home.tab.set(Tab::Settings);
+            } else if let Some(b) = crate::recovery::went_back_untold()
+                && b.by_itself
+            {
+                home.settings.open_went_back(b.from, b.to);
+                home.tab.set(Tab::Settings);
+            }
+        }
         if crate::settings::path().is_some_and(|p| crate::setup::needed(&p)) {
             let setup = Setup::new(
                 home.text.clone(),
@@ -297,6 +319,9 @@ impl Home {
             return;
         }
         crate::people::set_locked(lock.locked);
+        if was.locked != lock.locked {
+            self.forgot.stop();
+        }
         if was.locked && !lock.locked {
             // Opened: the gear was pressed, so its page opens straight away.
             self.pad.clear();
@@ -324,10 +349,30 @@ impl Home {
     fn unlock_page(self: &Rc<Self>, ui: &Ui, redraw: Rc<dyn Fn()>) -> gtk4::Box {
         let t = &self.text;
         let me = crate::people::me();
+        let user = me.clone();
         let name = crate::people::people()
             .into_iter()
             .find(|p| p.user == me)
             .map_or(me, |p| p.name);
+        if self.forgot.active() {
+            let weak = Rc::downgrade(self);
+            let done: Rc<dyn Fn(bool)> = Rc::new(move |set| {
+                if let Some(home) = weak.upgrade() {
+                    if set {
+                        home.pad.use_password();
+                        home.pad.say(tr!(home.text, "shell-forgot-password-set"));
+                    }
+                    glib_idle_draw(&home);
+                }
+            });
+            return self.forgot.page(ui, &self.text, &user, &name, redraw, done);
+        }
+        let forgot = Rc::clone(&self.forgot);
+        let r = redraw.clone();
+        let forgot_open: Rc<dyn Fn()> = Rc::new(move || {
+            forgot.start();
+            r();
+        });
         let status = crate::people::pin_status();
         let has_pin = status.is_some_and(|s| s.has_pin && s.left > 0);
         let weak = Rc::downgrade(self);
@@ -363,6 +408,7 @@ impl Home {
                 checking: self.lock.get().checking,
                 password_too: has_pin,
                 redraw,
+                forgot: Some(forgot_open),
             },
         )
     }
