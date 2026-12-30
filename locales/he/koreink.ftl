@@ -1314,3 +1314,56 @@ shell-setup-start-words = ומה נפתח אחרי שינה. אפשר לשנות
 shell-setup-finish-failed = לא ניתן לסיים את ההגדרה. אפשר לכבות ולהדליק את המכשיר כדי לנסות שוב.
 shell-setup-pin-new-title = PIN
 shell-setup-pin-new-words = אפשר להקליד כמה ספרות במקום הסיסמה, רק במכשיר הזה. אפשר לדלג על זה.
+
+## עריכת פרטי ספר ושינוי כמה ספרים יחד
+
+shell-library-choose = בחירת ספרים
+shell-library-edit-details = עריכת פרטים
+shell-edit-field-title = שם הספר
+shell-edit-field-author = סופר
+shell-edit-field-sort = מיון הסופר לפי
+shell-edit-field-series = סדרה
+shell-edit-field-number = מספר בסדרה
+shell-edit-field-language = שפה
+shell-edit-field-year = שנה
+shell-edit-cover = כריכה
+shell-edit-only-here = רק במכשיר הזה.
+shell-edit-only-here-words = קובץ הספר, והשרת או הקטלוג שממנו הגיע, עשויים עדיין להציג את הפרטים הישנים.
+shell-edit-use-own = הפרטים של הספר עצמו
+shell-edit-save = שמירה
+shell-edit-own-value = בספר עצמו: { $value }
+shell-edit-own-none = בספר עצמו: אין
+shell-edit-no-title = לספר צריך להיות שם.
+shell-edit-not-a-number = המספר בסדרה הוא מספר, כמו 2 או 1.5.
+shell-edit-not-a-year = השנה היא מספר, כמו 2019.
+shell-edit-not-a-language = יש לבחור את השפה מהרשימה.
+shell-edit-not-a-picture = אי אפשר להשתמש בתמונה הזאת. יש לבחור תמונת PNG,‏ JPEG,‏ GIF או WebP עד 8 MB.
+shell-edit-no-language = בלי שפה
+shell-edit-cover-title = בחירת תמונה
+shell-edit-cover-none = אין תמונות בתיקיית התמונות או בתיקיות הספרים.
+shell-edit-cover-own = הכריכה של הספר עצמו
+shell-edit-cover-chosen = { $name }, נבחרה
+shell-choose-title = בחירת ספרים
+shell-choose-add-to-series = הוספה לסדרה { $series }
+shell-choose-count = { $count ->
+    [0] לא נבחרו ספרים
+    [one] נבחר ספר אחד
+   *[other] נבחרו { $count } ספרים
+}
+shell-choose-next = המשך
+shell-choose-add = הוספה לסדרה
+shell-chosen-set-series = קביעת סדרה
+shell-chosen-set-author = קביעת סופר
+shell-chosen-add-collection = הוספה לאוסף
+shell-chosen-status = שינוי מצב
+shell-name-series-words = { $count ->
+    [one] הסדרה של ספר אחד. אפשר להשאיר ריק כדי שלא יהיה בסדרה.
+   *[other] הסדרה של { $count } ספרים. אפשר להשאיר ריק כדי שלא יהיו בסדרה.
+} כדאי לבחור שם מהרשימה למטה, כדי שסדרה אחת לא תהפוך לשתיים.
+shell-name-author-words = { $count ->
+    [one] הסופר של ספר אחד.
+   *[other] הסופר של { $count } ספרים.
+} בין שני שמות יש לשים פסיק.
+shell-name-rename-words = כל הספרים בסדרה { $series } יעברו לשם החדש, רק במכשיר הזה.
+shell-series-add-books = הוספת ספרים
+shell-series-rename = שינוי שם הסדרה
