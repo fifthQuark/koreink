@@ -9,7 +9,8 @@
 - libadwaita is left out because its look depends on soft grays, rounded shadows and animated page
   changes, all of which are poor on e-ink.
 - Use the Cairo renderer (`GSK_RENDERER=cairo`) so no GPU is needed. Confirm at the start of M4 that
-  the chosen GTK version still supports it well.
+  the chosen GTK version still supports it well. The compositor sets it for the shell and every app
+  started from it (D103).
 
 ### Why not Qt
 

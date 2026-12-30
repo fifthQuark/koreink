@@ -141,7 +141,7 @@ importance:
 5. **Wi-Fi off when unused**, as a setting: turn it off after a period without traffic.
 
 Background activity allowed in v1: compositor, shell, one adapter if needed, and standard system
-services. Anything else needs a line here saying why. Source plugins (`docs/12`)
+services. Anything else needs a line here saying why. Portals count as standard services: when xdg-desktop-portal and its GTK part are installed, the first program that asks starts them (the shell does, through GTK) and they stay for the session (D103). Source plugins (`docs/12`)
 run only while in use. Sync by itself (D84) runs in the shell, and its timer wakes the shell only when a
 pass is due, never more often than every 15 minutes, and only when the person signed in and chose it. Home > Apps follows installs and removals (D101) through GIO's watch on the desktop file folders, which
 wakes the shell only when a desktop file changes: no timer and no polling.

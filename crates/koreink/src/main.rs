@@ -334,6 +334,12 @@ fn run(text: &Text) -> Result<(), String> {
     if let Some(path) = &control {
         env.push(("KOREINK_SOCKET".to_owned(), path.display().to_string()));
     }
+    // GTK 4 draws with the CPU through Cairo (docs/10, D103). Left to choose, it picks Vulkan or
+    // OpenGL, which here run in software through Mesa and start apps several times slower. The
+    // shell passes this on to every app it starts. A value set before Kore Ink starts is kept.
+    if std::env::var_os("GSK_RENDERER").is_none() {
+        env.push(("GSK_RENDERER".to_owned(), "cairo".to_owned()));
+    }
     // Apps that draw their own cursor use the size Kore Ink draws its own at (D96).
     env.push((
         "XCURSOR_SIZE".to_owned(),
