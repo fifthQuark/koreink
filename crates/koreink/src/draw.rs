@@ -48,9 +48,8 @@ pub enum Cursor<'a> {
 pub fn gpu_device() -> Option<u64> {
     use std::os::unix::fs::MetadataExt;
     (128..192).find_map(|n| {
-        std::fs::metadata(format!("/dev/dri/renderD{n}"))
-            .ok()
-            .map(|m| m.rdev())
+        let node = format!("/dev/dri/renderD{n}"); // text-check: not for people
+        std::fs::metadata(node).ok().map(|m| m.rdev())
     })
 }
 
