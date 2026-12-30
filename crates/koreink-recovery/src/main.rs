@@ -358,8 +358,37 @@ impl reset::Users for SystemUsers {
     }
 }
 
+/// Where the update helper notes an update before replacing anything (System updates, D105).
+const UPDATE_JOURNAL: &str = "/var/lib/koreink/update/journal.toml"; // text-check: not for people (a path)
+
+/// Finish an update that the power stopped, offline, before anything else at a start.
+fn resume_update() -> bool {
+    if !Path::new(UPDATE_JOURNAL).exists() {
+        return true;
+    }
+    log("an update was stopped halfway, finishing it");
+    let got = Command::new(koreink_update::HELPER)
+        .args(["system", "resume"]) // text-check: not for people (a command)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .status();
+    match got {
+        Ok(st) if st.success() => true,
+        Ok(st) => {
+            log(&format!("finishing the stopped update ended with {st}")); // text-check: not for people (log)
+            false
+        }
+        Err(e) => {
+            log(&format!("could not finish the stopped update: {e}")); // text-check: not for people (log)
+            false
+        }
+    }
+}
+
 fn boot() -> ExitCode {
-    let mut failed = false;
+    // An update cut off by the power is finished first, so what follows counts the version that
+    // is really installed (docs/23, D105).
+    let mut failed = !resume_update();
     if let Some(t) = reset::Target::system() {
         if let Some(r) = reset::waiting(&t) {
             log("resetting this device, as asked");

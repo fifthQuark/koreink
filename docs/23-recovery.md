@@ -54,7 +54,8 @@ safe start.
   allows this to the person at the device without a password (`org.koreink.recovery.working`), because the helper
   only notes which version is installed now. Nothing else can be changed through it.
 - **Going back by itself.** A small program runs once at each start of the device, before the login service:
-  `koreink-recovery boot`. When the version installed by the last update has started three times without being marked
+  `koreink-recovery boot`. It first finishes an update that the power stopped halfway, through
+  `koreink-update system resume` when the update's journal is there (System updates, D105). When the version installed by the last update has started three times without being marked
   working, it installs the last working version again from its folder, and notes it. The next time Home opens, a
   message says: "Version Y did not start, so Kore Ink went back to version X. Your books and settings are kept."
 - **Going back by choice:** Settings > About > Recovery > Go Back to Version X, and on the Safe Start page. It needs
