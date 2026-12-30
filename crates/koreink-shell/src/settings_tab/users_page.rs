@@ -323,29 +323,9 @@ impl SettingsTab {
                     if want == ReadingMode::saved().on {
                         return;
                     }
-                    // Where greetd asks who is reading, Reading mode is also the one tap there,
-                    // which needs the person's own password once (docs/18).
-                    if people::greeter_installed()
-                        && want != people::opens_without_secret(&people::me())
-                    {
-                        me2.busy.set(true);
-                        let me3 = Rc::clone(&me2);
-                        people::set_one_tap(want, move |r| {
-                            me3.busy.set(false);
-                            match r {
-                                Ok(()) => {
-                                    let mut rm = ReadingMode::saved();
-                                    rm.on = want;
-                                    me3.save_reading_mode(&rm);
-                                }
-                                Err(e) => me3.user_refused(&e),
-                            }
-                        });
-                        return;
-                    }
-                    let mut rm = ReadingMode::saved();
-                    rm.on = want;
-                    me2.save_reading_mode(&rm);
+                    me2.busy.set(true);
+                    let me3 = Rc::clone(&me2);
+                    people::turn_reading_mode(want, move |r| me3.user_changed(r, false));
                 });
             }
             let mut rows: Vec<gtk4::Widget> = vec![on.upcast()];
@@ -640,13 +620,7 @@ impl SettingsTab {
     }
 
     fn pin_refused_words(&self, r: people::PinRefused) -> String {
-        let t = &self.text;
-        match r {
-            people::PinRefused::Length => tr!(t, "shell-pin-rules"),
-            people::PinRefused::Simple => tr!(t, "shell-pin-too-simple"),
-            people::PinRefused::NotAllowed => tr!(t, "shell-users-not-allowed"),
-            people::PinRefused::Failed => tr!(t, "shell-users-failed"),
-        }
+        crate::unlock::refused_words(&self.text, r)
     }
 
     fn pin_done(self: &Rc<Self>, r: Result<(), people::PinRefused>) {

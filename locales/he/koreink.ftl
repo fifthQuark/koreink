@@ -1301,3 +1301,7 @@ shell-switch-user-title = לצאת?
 shell-switch-user-words = האפליקציות שלך ייסגרו, והמכשיר ישאל מי קורא. הספרים שומרים על המקום.
 shell-switch-user-sign-out = יציאה
 shell-switch-user-failed = לא ניתן לצאת. אפשר לכבות ולהדליק את המכשיר.
+shell-setup-pin-title = חדש: PIN
+shell-setup-pin-words = Kore Ink עודכן. הספרים וההגדרות שלך כאן. יש שני דברים חדשים, ואפשר לדלג על שניהם.
+shell-setup-pin-done = ה-PIN שלך נקבע. אפשר לשנות אותו בהגדרות, משתמשים.
+shell-setup-reading-words = אפשר להשאיל את המכשיר או להשאיר אותו בחוץ: רק הספרים שלך נפתחים בלי PIN. אפשר לשנות את זה בהגדרות, משתמשים.

@@ -238,9 +238,11 @@ pub struct ReadingMode {
 }
 
 impl Default for ReadingMode {
+    /// Off until the person turns it on, or setup on a ready-made image does: on a computer
+    /// that already has users, and after updating from v1, nothing locks by itself (docs/18).
     fn default() -> Self {
         ReadingMode {
-            on: true,
+            on: false,
             books: Books::All,
             catalog: true,
             plugins: true,
@@ -501,6 +503,22 @@ fn run_start_helper(args: Vec<&'static str>, then: impl FnOnce(Result<(), Refuse
         Err(std::sync::mpsc::TryRecvError::Empty) => gtk4::glib::ControlFlow::Continue,
         Err(_) => gtk4::glib::ControlFlow::Break,
     });
+}
+
+/// Turn Reading mode on or off for the person. Where greetd asks who is reading, it is also the
+/// one tap there, which needs their own password once; then it is saved.
+pub fn turn_reading_mode(want: bool, then: impl FnOnce(Result<(), Refused>) + 'static) {
+    let save = move || -> Result<(), Refused> {
+        let path = crate::settings::path().ok_or_else(|| Refused::Failed(String::new()))?;
+        let mut rm = ReadingMode::load(&path);
+        rm.on = want;
+        rm.save(&path).map_err(|e| Refused::Failed(e.to_string()))
+    };
+    if greeter_installed() && want != opens_without_secret(&me()) {
+        set_one_tap(want, move |r| then(r.and_then(|()| save())));
+    } else {
+        then(save());
+    }
 }
 
 /// Sign out, so the greeter asks who is reading: Switch User (docs/18). logind ends this

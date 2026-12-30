@@ -2761,3 +2761,15 @@ shell-switch-user-sign-out = Sign Out
 
 # When signing out did not work.
 shell-switch-user-failed = Could not sign out. Turn the device off and on instead.
+
+# Title of a first start step for someone updating from the earlier version: choosing a PIN.
+shell-setup-pin-title = New: a PIN
+
+# Under New: a PIN. Their books, settings and catalogs are kept.
+shell-setup-pin-words = Kore Ink was updated. Your books and settings are all here. Two new things, and you can skip both.
+
+# On New: a PIN, once the person has one.
+shell-setup-pin-done = Your PIN is set. You can change it in Settings, Users.
+
+# Under the Reading Mode title in first start, for someone updating from the earlier version.
+shell-setup-reading-words = Lend the device, or leave it out: only your books open without a PIN. You can change this in Settings, Users.
