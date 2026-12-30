@@ -45,6 +45,7 @@ install -D -m 755 "$build/koreink-start" "$dest$prefix/libexec/koreink/koreink-s
 install -D -m 644 "$root/data/polkit/org.koreink.start.policy" \
     "$share/polkit-1/actions/org.koreink.start.policy"
 install -D -m 644 "$root/data/greetd/config.toml" "$share/koreink/greetd/config.toml"
+install -D -m 644 "$root/data/polkit/50-koreink-setup.rules" "$share/koreink/greetd/50-koreink-setup.rules"
 flavor=${PAM_FLAVOR:-debian}
 for f in koreink-unlock koreink-greeter; do
     install -D -m 644 "$root/data/pam/$f.$flavor" "$dest/etc/pam.d/$f"

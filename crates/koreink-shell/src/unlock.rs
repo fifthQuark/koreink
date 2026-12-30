@@ -276,3 +276,13 @@ pub fn wrong_words(t: &Text, status: Option<crate::people::PinStatus>) -> String
         _ => tr!(t, "shell-pin-wrong-password"),
     }
 }
+
+/// Why a new PIN was not set.
+pub fn refused_words(t: &Text, r: crate::people::PinRefused) -> String {
+    match r {
+        crate::people::PinRefused::Length => tr!(t, "shell-pin-rules"),
+        crate::people::PinRefused::Simple => tr!(t, "shell-pin-too-simple"),
+        crate::people::PinRefused::NotAllowed => tr!(t, "shell-users-not-allowed"),
+        crate::people::PinRefused::Failed => tr!(t, "shell-users-failed"),
+    }
+}

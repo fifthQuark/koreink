@@ -13,6 +13,11 @@ pub const GREETD_CONFIG: &str = "/etc/greetd/config.toml"; // text-check: not fo
 /// The group whose members open at the greeter with one tap, always locked (docs/18).
 pub const ONE_TAP_GROUP: &str = "koreink-nopass"; // text-check: not for people (a group)
 
+/// The temporary account first start runs as on a ready-made image, before anyone has a user.
+pub const SETUP_USER: &str = "koreink-setup"; // text-check: not for people (a user name)
+/// There while first start on a ready-made image is unfinished; its polkit rule needs it.
+pub const SETUP_PENDING: &str = "/var/lib/koreink/setup-pending"; // text-check: not for people (a path)
+
 /// The session, started locked in Reading mode.
 const READING: &str = "env KOREINK_START_LOCKED=1 koreink-session"; // text-check: not for people (a command)
 /// The session with everything open.

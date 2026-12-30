@@ -14,7 +14,7 @@ path = "src/main.rs"
 
 [dependencies]
 toml_edit = { workspace = true, features = ["display"] }
-rustix = { workspace = true, features = ["process"] }
+rustix = { workspace = true, features = ["process", "fs"] }
 
 [lints]
 workspace = true

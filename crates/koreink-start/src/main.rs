@@ -5,7 +5,14 @@
 //! ```text
 //! koreink-start when-started reading|ask|everything   # administrators: what opens at start
 //! koreink-start one-tap on|off                         # the person's own one tap at the greeter
+//! koreink-start setup USER reading|ask|everything      # end of first start on a new device
 //! ```
+//!
+//! `setup` is only for the temporary account first start runs as on a ready-made image
+//! (`koreink-setup`), and only while `/var/lib/koreink/setup-pending` is there. It gives the
+//! person it made what they chose at start, gives them setup's settings file (language and
+//! the like) so their own first start goes on in their language, and removes the marker, which
+//! ends the temporary account's rights (`50-koreink-setup.rules`).
 //!
 //! `when-started` writes greetd's `initial_session` for the caller (`koreink_start::set`).
 //! `one-tap` puts the caller in `koreink-nopass`, or takes them out; members open at the greeter
@@ -18,7 +25,10 @@
 use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
 
-use koreink_start::{GREETD_CONFIG, ONE_TAP_GROUP, Start};
+use koreink_start::{GREETD_CONFIG, ONE_TAP_GROUP, SETUP_PENDING, SETUP_USER, Start};
+
+/// The longest settings file handed over.
+const MAX_SETTINGS: u64 = 256 * 1024;
 
 /// Programs that add a user to a group and take them out: shadow's on Debian, BusyBox's on
 /// Alpine.
@@ -28,6 +38,31 @@ const DELGROUP: [&str; 2] = ["/usr/sbin/delgroup", "/usr/bin/delgroup"]; // text
 
 fn code(n: u8) -> ExitCode {
     ExitCode::from(n)
+}
+
+/// A line of `/etc/passwd`: name, ids and home.
+#[derive(Debug, Clone)]
+struct Account {
+    name: String,
+    uid: u32,
+    gid: u32,
+    home: std::path::PathBuf,
+}
+
+fn account(name: &str) -> Option<Account> {
+    let passwd = std::fs::read_to_string("/etc/passwd").ok()?; // text-check: not for people (a path)
+    passwd.lines().find_map(|line| {
+        let f: Vec<&str> = line.split(':').collect();
+        if f.first() != Some(&name) || f.len() < 7 {
+            return None;
+        }
+        Some(Account {
+            name: name.to_owned(),
+            uid: f.get(2)?.parse().ok()?,
+            gid: f.get(3)?.parse().ok()?,
+            home: std::path::PathBuf::from(f.get(5)?),
+        })
+    })
 }
 
 /// The name of the user with id `uid`, from `/etc/passwd`.
@@ -52,6 +87,84 @@ fn caller() -> Option<String> {
 
 fn first_existing(paths: &[&'static str]) -> Option<&'static str> {
     paths.iter().copied().find(|p| Path::new(p).exists())
+}
+
+/// End of first start on a new device: `person` gets `start`, the one tap if it is Reading
+/// mode, and setup's settings file; then the temporary account's rights end.
+fn setup(caller: &str, person: &str, start: Start) -> ExitCode {
+    if caller != SETUP_USER || !Path::new(SETUP_PENDING).exists() {
+        return code(7);
+    }
+    let Some(who) = account(person).filter(|a| a.uid >= 1000 && a.uid < 60000) else {
+        return code(2);
+    };
+    let done = when_started(&who.name, start);
+    if done != ExitCode::SUCCESS {
+        return done;
+    }
+    if start == Start::Reading {
+        let tapped = one_tap(&who.name, true);
+        if tapped != ExitCode::SUCCESS {
+            return tapped;
+        }
+    }
+    if let Some(from) = account(SETUP_USER) {
+        hand_over_settings(&from, &who);
+    }
+    if std::fs::remove_file(SETUP_PENDING).is_err() {
+        return code(8);
+    }
+    ExitCode::SUCCESS
+}
+
+/// Copy setup's `shell.toml` to `to`'s own, unless they have one. Read without following links
+/// and only when it is setup's own plain file, so the temporary account cannot hand over a
+/// file it could not read itself.
+fn hand_over_settings(from: &Account, to: &Account) {
+    use rustix::fs::{Mode, OFlags};
+    let rel = ".config/koreink/shell.toml"; // text-check: not for people (a path)
+    let target = to.home.join(rel);
+    if target.exists() {
+        return;
+    }
+    let Ok(fd) = rustix::fs::open(
+        from.home.join(rel),
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    ) else {
+        return;
+    };
+    let Ok(st) = rustix::fs::fstat(&fd) else {
+        return;
+    };
+    let regular =
+        rustix::fs::FileType::from_raw_mode(st.st_mode) == rustix::fs::FileType::RegularFile;
+    if !regular || st.st_uid != from.uid {
+        return;
+    }
+    let mut text = String::new();
+    let file = std::fs::File::from(fd);
+    if std::io::Read::read_to_string(&mut std::io::Read::take(file, MAX_SETTINGS), &mut text)
+        .is_err()
+    {
+        return;
+    }
+    // Where setup was is not the person's own first start.
+    let kept: String = text
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("setup_"))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    let config = to.home.join(".config");
+    let dir = config.join("koreink");
+    for d in [&config, &dir] {
+        if !d.exists() && std::fs::create_dir(d).is_ok() {
+            let _ = std::os::unix::fs::chown(d, Some(to.uid), Some(to.gid));
+        }
+    }
+    if std::fs::write(&target, kept).is_ok() {
+        let _ = std::os::unix::fs::chown(&target, Some(to.uid), Some(to.gid));
+    }
 }
 
 fn when_started(user: &str, start: Start) -> ExitCode {
@@ -125,6 +238,12 @@ fn main() -> ExitCode {
         },
         ["one-tap", "on"] => one_tap(&user, true),
         ["one-tap", "off"] => one_tap(&user, false),
+        ["setup", person, what] if koreink_start::valid_user(person) => {
+            match Start::from_word(what) {
+                Some(s) => setup(&user, person, s),
+                None => code(2),
+            }
+        }
         _ => code(2),
     }
 }

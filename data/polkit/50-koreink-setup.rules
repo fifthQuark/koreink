@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+// First start on a ready-made image (docs/18, D99). Before anyone has a user, setup runs as the
+// temporary account koreink-setup. Only while /var/lib/koreink/setup-pending is there, and only
+// for that account at the device itself, it may make the first person, give them a PIN, and end
+// setup with koreink-start. koreink-start removes the file at the end, which ends these rights.
+// Installed only on ready-made images, never by a package.
+polkit.addRule(function(action, subject) {
+    if (subject.user != "koreink-setup" || !subject.local || !subject.active) {
+        return polkit.Result.NOT_HANDLED;
+    }
+    var allowed = [
+        "org.freedesktop.accounts.user-administration",
+        "org.koreink.pin.other",
+        "org.koreink.start.setup"
+    ];
+    if (allowed.indexOf(action.id) < 0) {
+        return polkit.Result.NOT_HANDLED;
+    }
+    try {
+        polkit.spawn(["/usr/bin/test", "-e", "/var/lib/koreink/setup-pending"]);
+    } catch (notThere) {
+        return polkit.Result.NOT_HANDLED;
+    }
+    return polkit.Result.YES;
+});

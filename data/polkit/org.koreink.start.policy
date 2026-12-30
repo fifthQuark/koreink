@@ -3,7 +3,8 @@
 <!-- Starting and signing in (docs/18). The shell runs
      pkexec /usr/libexec/koreink/koreink-start when-started reading|ask|everything to choose what
      opens when the device starts, which needs an administrator, and
-     one-tap on|off for the person's own one tap at the greeter, which needs their own password.
+     one-tap on|off for the person's own one tap at the greeter, which needs their own password,
+     and setup USER START at the end of first start on a new device (50-koreink-setup.rules).
      The helper only ever acts for the person who ran pkexec. -->
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
@@ -35,5 +36,18 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-start</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">one-tap</annotate>
+  </action>
+  <action id="org.koreink.start.setup">
+    <description>Finish setting up a new device</description>
+    <description xml:lang="he">סיום הגדרה של מכשיר חדש</description>
+    <message>Finishing setup needs an administrator's password.</message>
+    <message xml:lang="he">סיום ההגדרה דורש סיסמה של מנהל.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-start</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">setup</annotate>
   </action>
 </policyconfig>

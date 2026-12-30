@@ -4,6 +4,15 @@
 # its own login manager. The greeter is the shell itself: started by greetd, it shows
 # "Who is reading?". Settings > Users > When the Device Starts adds an [initial_session] here
 # through koreink-start; without one, the device asks who is reading.
+#
+# A new image also starts first start once, as the temporary account koreink-setup, with
+# /var/lib/koreink/setup-pending present and 50-koreink-setup.rules in /etc/polkit-1/rules.d:
+#
+#   [initial_session]
+#   command = "koreink-session"
+#   user = "koreink-setup"
+#
+# koreink-start replaces it with the person's own choice at the end of setup.
 
 [terminal]
 vt = 1
