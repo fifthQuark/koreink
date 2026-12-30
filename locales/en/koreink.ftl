@@ -1347,9 +1347,15 @@ shell-update-charge-first = Charge First
 # Update page: while installing.
 shell-update-installing = Installing the update. Keep the device on and plugged in. This page changes when it is done.
 # Update page: after installing. { $version } is the version.
-shell-update-done = Kore Ink is updated to { $version }. Start Kore Ink again to use it. Some parts change only the next time the device starts.
-# Update page: the button that starts Kore Ink's pages again after an update.
+shell-update-done = Kore Ink is updated to { $version }. Start the device again to use it.
+# Update page: the button that restarts the device after an update.
 shell-update-start-again = Start Again
+# Update page: after Start Again was tapped, while the device restarts.
+shell-update-restarting = The device is starting again.
+# Update page: the device could not be restarted. { $reason } is why, as the system said it, often in English.
+shell-update-restart-failed = The device could not start again: { $reason }. Turn it off and on with its power button to use the update.
+# Update page: the device was asked to restart, but is still on half a minute later.
+shell-update-restart-late = The device has not started again. Turn it off and on with its power button to use the update.
 # Update page: after installing stopped before anything was replaced.
 shell-update-nothing-changed = Nothing on the device was changed.
 # Update page: after installing stopped while packages were being replaced.

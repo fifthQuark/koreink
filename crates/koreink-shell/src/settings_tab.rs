@@ -274,6 +274,8 @@ pub struct SettingsTab {
     /// Licenses and credits, read the first time they are shown.
     credits: RefCell<Option<Rc<Vec<Component>>>>,
     busy: Cell<bool>,
+    /// Start Again has asked logind to restart the device (D100).
+    restarting: Cell<bool>,
     /// The page's width, for wrapping text.
     width: Cell<i32>,
     /// The page of the list shown, from 1, when it takes more than one at larger sizes.
@@ -337,6 +339,7 @@ impl SettingsTab {
             languages: RefCell::new(None),
             credits: RefCell::new(None),
             busy: Cell::new(false),
+            restarting: Cell::new(false),
             width: Cell::new(0),
             list_page: Cell::new(1),
             sub_page: Cell::new(1),

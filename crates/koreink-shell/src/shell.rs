@@ -875,11 +875,22 @@ impl Shell {
 pub fn start_again() -> std::io::Error {
     use std::os::unix::process::CommandExt as _;
     match std::env::current_exe() {
-        Ok(exe) => std::process::Command::new(exe)
+        Ok(exe) => std::process::Command::new(installed(exe))
             .args(std::env::args_os().skip(1))
             .exec(),
         Err(e) => e,
     }
+}
+
+/// The program at the path this one was started from. Once an update has replaced it, Linux names
+/// the running one `… (deleted)`; the new one is at the path without that (D100).
+fn installed(exe: PathBuf) -> PathBuf {
+    if exe.exists() {
+        return exe;
+    }
+    exe.to_str()
+        .and_then(|p| p.strip_suffix(" (deleted)")) // text-check: not for people (what Linux adds)
+        .map_or(exe.clone(), PathBuf::from)
 }
 
 /// Send a command; a failure is logged, since the tile shows the state the compositor reports.
@@ -922,4 +933,17 @@ fn layer_window(app: &gtk4::Application, title: &str, namespace: &str) -> gtk4::
         w.set_anchor(edge, true);
     }
     w
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn starting_again_after_an_update_uses_the_new_program() {
+        let here = std::env::temp_dir();
+        assert_eq!(installed(here.clone()), here);
+        let gone = here.join("koreink-shell-not-here (deleted)");
+        assert_eq!(installed(gone), here.join("koreink-shell-not-here"));
+    }
 }
