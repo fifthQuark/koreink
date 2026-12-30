@@ -6,7 +6,8 @@ Plugins extend Kore Ink itself, have no window, and are covered in `docs/12` and
 ## Running other apps
 
 Any normal Linux app that supports Wayland runs full-screen, listed under Home > Apps
-through its `.desktop` file. X11-only apps need XWayland, which comes later and starts only when such
+through its `.desktop` file. An app installed or removed by any route, a terminal included, comes or goes
+there by itself, without starting Kore Ink again (D101). X11-only apps need XWayland, which comes later and starts only when such
 an app does. Nothing has to be made for Kore Ink.
 
 ## Light, dark, color and gray
@@ -142,7 +143,8 @@ importance:
 Background activity allowed in v1: compositor, shell, one adapter if needed, and standard system
 services. Anything else needs a line here saying why. Source plugins (`docs/12`)
 run only while in use. Sync by itself (D84) runs in the shell, and its timer wakes the shell only when a
-pass is due, never more often than every 15 minutes, and only when the person signed in and chose it.
+pass is due, never more often than every 15 minutes, and only when the person signed in and chose it. Home > Apps follows installs and removals (D101) through GIO's watch on the desktop file folders, which
+wakes the shell only when a desktop file changes: no timer and no polling.
 
 ## Acceptance checks
 
