@@ -88,6 +88,7 @@ impl Forgot {
         }
         let gap = ui.tokens.gap as i32;
         let page = gtk4::Box::new(gtk4::Orientation::Vertical, gap * 2);
+        page.add_css_class("ki-page");
         page.set_valign(gtk4::Align::Center);
         page.set_vexpand(true);
         let para = |words: &str| {

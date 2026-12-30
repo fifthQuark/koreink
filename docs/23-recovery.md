@@ -75,7 +75,7 @@ safe start.
 **PIN forgotten:** the password works, as before.
 
 **Password forgotten, three ways, offered in this order** on the page "Forgot your password?", reached from the
-password field of the unlock page, the PIN pad after 5 wrong tries, and, when it is built, the greeter:
+PIN pad and password field of the unlock page and of the greeter ("Who is reading?"):
 
 1. **Another administrator** sets a new one: Settings > Users > the person > Set a New Password. The page lists the
    administrators by name, so the person knows whom to ask.

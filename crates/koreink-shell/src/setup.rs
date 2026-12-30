@@ -610,6 +610,7 @@ impl Setup {
                 checking: self.busy.get(),
                 password_too: false,
                 redraw,
+                forgot: None,
             },
         )
     }

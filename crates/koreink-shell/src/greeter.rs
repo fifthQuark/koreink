@@ -46,6 +46,8 @@ pub struct Greeter {
     sock: Option<PathBuf>,
     page: RefCell<Page>,
     pad: Rc<Pad>,
+    /// "Forgot your password?" over the pad (docs/23).
+    forgot: Rc<crate::forgot::Forgot>,
     /// greetd is checking: taps wait.
     busy: Cell<bool>,
     /// A line on the people page, such as why signing in did not work.
@@ -95,6 +97,7 @@ impl Greeter {
             sock: crate::greetd::socket(),
             page: RefCell::new(Page::People),
             pad: Pad::new(),
+            forgot: crate::forgot::Forgot::new(),
             busy: Cell::new(false),
             note: RefCell::new(None),
             clock: RefCell::new(None),
@@ -276,6 +279,7 @@ impl Greeter {
     }
 
     fn go(self: &Rc<Self>, page: Page) {
+        self.forgot.stop();
         self.page.replace(page);
         self.draw();
     }
@@ -367,6 +371,29 @@ impl Greeter {
 
     fn pad_page(self: &Rc<Self>, ui: &Ui, user: String, name: String) -> gtk4::Widget {
         let t = self.text.borrow().clone();
+        if self.forgot.active() {
+            let weak = Rc::downgrade(self);
+            let done: Rc<dyn Fn(bool)> = Rc::new(move |set| {
+                if let Some(g) = weak.upgrade() {
+                    if set {
+                        g.pad.use_password();
+                        let t = g.text.borrow().clone();
+                        g.pad.say(tr!(t, "shell-forgot-password-set"));
+                    }
+                    g.draw();
+                }
+            });
+            return self
+                .forgot
+                .page(ui, &t, &user, &name, self.redraw_fn(), done)
+                .upcast();
+        }
+        let forgot = Rc::clone(&self.forgot);
+        let redraw = self.redraw_fn();
+        let forgot_open: Rc<dyn Fn()> = Rc::new(move || {
+            forgot.start();
+            redraw();
+        });
         let has_pins = std::path::Path::new(people::PIN_HELPER).exists();
         if !has_pins && !self.pad.password_shown() {
             self.pad.use_password();
@@ -394,6 +421,7 @@ impl Greeter {
                 checking: self.busy.get(),
                 password_too: has_pins,
                 redraw: self.redraw_fn(),
+                forgot: Some(forgot_open),
             },
         );
         page.upcast()
