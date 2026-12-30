@@ -24,7 +24,11 @@ use crate::ui::{Choice, Ui};
 pub enum Step {
     /// The interface language.
     Language,
-    /// A PIN, for someone updating from v1 (new in v2).
+    /// On a new device: the first person, with their name and password (docs/18, step 3).
+    User,
+    /// On a new device: what opens when it starts, and after sleep (step 4).
+    Start,
+    /// A PIN: for someone updating from v1 (new in v2), or after a new device's setup.
     Pin,
     /// Reading mode and what follows sleep, for someone updating from v1 (new in v2).
     Reading,
@@ -46,6 +50,8 @@ impl Step {
     fn key(self) -> &'static str {
         match self {
             Step::Language => "language",
+            Step::User => "user",
+            Step::Start => "start",
             Step::Pin => "pin",
             Step::Reading => "reading-mode",
             Step::Wifi => "wifi",
@@ -129,6 +135,14 @@ pub struct Setup {
     pin_first: RefCell<String>,
     pad: Rc<crate::unlock::Pad>,
     busy: Cell<bool>,
+    /// A new device's first start, as the temporary setup account.
+    image: bool,
+    /// What is typed on the user step: name, user name, password, password again.
+    typed: RefCell<[String; 4]>,
+    /// The person made on the user step: user name, and whether they have a password.
+    made: RefCell<Option<(String, bool)>>,
+    /// What opens when the device starts, chosen on the start step.
+    start: Cell<koreink_start::Start>,
 }
 
 impl std::fmt::Debug for Setup {
@@ -143,6 +157,9 @@ impl std::fmt::Debug for Setup {
 /// The version of first start a person has been through. Someone who finished v1's is asked
 /// v2's new questions once, and keeps everything else (docs/20).
 const SETUP_VERSION: &str = "2";
+/// Set by a new device's setup when the person has a password: their own first start offers a
+/// PIN. Not called setup_…, so it is handed over with their settings.
+const FIRST_PIN: &str = "first_start_pin";
 
 /// True when first start has not been finished or skipped, or was v1's.
 pub fn needed(path: &Path) -> bool {
@@ -165,7 +182,16 @@ impl Setup {
     ) -> Rc<Setup> {
         let mut steps = Vec::new();
         let updating = crate::settings::path().is_some_and(|p| updating(&p));
-        if updating {
+        let image = crate::people::in_image_setup();
+        if image {
+            // A new device: the language, then who it is for. Everything else is the person's
+            // own first start, in their own session (docs/18).
+            if offered_languages(&koreink_text::locale_dirs()).len() > 1 {
+                steps.push(Step::Language);
+            }
+            steps.push(Step::User);
+            steps.push(Step::Start);
+        } else if updating {
             // Updated from v1: their language, Wi-Fi, catalogs and look stay as they are.
             if crate::people::pin_status().is_some_and(|s| !s.has_pin) {
                 steps.push(Step::Pin);
@@ -175,7 +201,15 @@ impl Setup {
             steps.push(Step::Language);
         }
         let wifi = crate::wifi::Wifi::find();
-        if !updating {
+        // After a new device's setup, the person's own first start offers a PIN.
+        let ask_pin = !image
+            && !updating
+            && crate::settings::path().is_some_and(|p| crate::settings::flag(&p, FIRST_PIN))
+            && crate::people::pin_status().is_some_and(|s| !s.has_pin);
+        if ask_pin {
+            steps.push(Step::Pin);
+        }
+        if !updating && !image {
             if wifi.is_some() {
                 steps.push(Step::Wifi);
             }
@@ -191,7 +225,7 @@ impl Setup {
         if own && let Some(i) = steps.iter().position(|s| *s == Step::Catalogs) {
             steps.insert(i + 1, Step::OwnServer);
         }
-        if !updating {
+        if !updating && !image {
             steps.push(Step::Comfort);
             steps.push(Step::Tour);
         }
@@ -218,6 +252,18 @@ impl Setup {
             pin_first: RefCell::new(String::new()),
             pad: crate::unlock::Pad::new(),
             busy: Cell::new(false),
+            image,
+            typed: RefCell::new(Default::default()),
+            // Back after a restart: the person made is the only one there.
+            made: RefCell::new(if image {
+                crate::people::people().into_iter().next().map(|p| {
+                    let has_password = p.user != "reader"; // text-check: not for people (a user name)
+                    (p.user, has_password)
+                })
+            } else {
+                None
+            }),
+            start: Cell::new(koreink_start::Start::Reading),
         })
     }
 
@@ -258,6 +304,10 @@ impl Setup {
 
     /// End first start. Skipping everything adds no catalog.
     fn finish(self: &Rc<Self>, everything_skipped: bool) {
+        if self.image {
+            self.finish_image();
+            return;
+        }
         if let Some(p) = crate::settings::path()
             && let Err(e) = crate::settings::save_flag(&p, "setup_done", true)
                 .and_then(|()| crate::settings::save_text_value(&p, "setup_version", SETUP_VERSION))
@@ -282,6 +332,139 @@ impl Setup {
         if let Some(f) = f {
             f(done);
         }
+    }
+
+    /// The end of a new device's setup: the person gets their choice and setup's settings, and
+    /// the device signs out to "Who is reading?", where they open their own session.
+    fn finish_image(self: &Rc<Self>) {
+        let Some((user, has_password)) = self.made.borrow().clone() else {
+            // Nobody made yet, as after holding Skip: make Reader first.
+            self.make_reader(true);
+            return;
+        };
+        if let Some(p) = crate::settings::path() {
+            let _ = crate::settings::save_flag(&p, FIRST_PIN, has_password);
+            let mut rm = crate::people::ReadingMode::load(&p);
+            rm.on = has_password && self.start.get() == koreink_start::Start::Reading;
+            let _ = rm.save(&p);
+        }
+        let start = if has_password {
+            self.start.get()
+        } else {
+            koreink_start::Start::Everything
+        };
+        self.busy.set(true);
+        self.redraw();
+        let me = Rc::clone(self);
+        crate::people::finish_image_setup(&user, start, move |r| {
+            me.busy.set(false);
+            match r {
+                Ok(()) if crate::people::sign_out() => {}
+                _ => {
+                    me.note
+                        .replace(Some(tr!(me.text, "shell-setup-finish-failed")));
+                    me.redraw();
+                }
+            }
+        });
+    }
+
+    /// Skip on the user step: a user called Reader with no password (docs/18).
+    fn make_reader(self: &Rc<Self>, then_finish: bool) {
+        let t = &self.text;
+        let user = "reader"; // text-check: not for people (a user name)
+        if crate::people::people().iter().any(|p| p.user == user) {
+            self.made.replace(Some((user.to_owned(), false)));
+            self.after_made(then_finish);
+            return;
+        }
+        self.busy.set(true);
+        self.redraw();
+        let me = Rc::clone(self);
+        // An ordinary user: no password, so no administrator rights either (docs/18).
+        crate::people::add_user(
+            &tr!(t, "shell-setup-reader-name"),
+            user,
+            false,
+            None,
+            move |r| {
+                me.busy.set(false);
+                match r {
+                    Ok(()) => {
+                        me.made.replace(Some((user.to_owned(), false)));
+                        me.after_made(then_finish);
+                    }
+                    Err(_) => {
+                        me.note.replace(Some(tr!(me.text, "shell-users-failed")));
+                        me.redraw();
+                    }
+                }
+            },
+        );
+    }
+
+    /// After the person is made: on to the start step, which is left out for Reader.
+    fn after_made(self: &Rc<Self>, then_finish: bool) {
+        let has_password = self.made.borrow().as_ref().is_some_and(|m| m.1);
+        if !has_password {
+            self.steps.borrow_mut().retain(|s| *s != Step::Start);
+        }
+        if then_finish {
+            self.finish_image();
+        } else {
+            self.next();
+        }
+    }
+
+    /// Next on the user step: make the person, an administrator with a password.
+    fn make_user(self: &Rc<Self>) {
+        let t = &self.text;
+        let [n, u, p, again] = self.typed.borrow().clone();
+        if let Some((made, _)) = self.made.borrow().as_ref()
+            && *made == u
+        {
+            self.next();
+            return;
+        }
+        let problem = if n.trim().is_empty() {
+            Some(tr!(t, "shell-users-need-name"))
+        } else if !crate::people::valid_user_name(&u) {
+            Some(tr!(t, "shell-users-bad-user-name"))
+        } else if crate::people::people().iter().any(|q| q.user == u) {
+            Some(tr!(t, "shell-users-taken"))
+        } else if p.is_empty() {
+            Some(tr!(t, "shell-users-need-password"))
+        } else if p != again {
+            Some(tr!(t, "shell-password-not-same"))
+        } else {
+            None
+        };
+        if let Some(w) = problem {
+            self.note.replace(Some(w));
+            self.redraw();
+            return;
+        }
+        self.busy.set(true);
+        self.note.replace(None);
+        self.redraw();
+        let me = Rc::clone(self);
+        let user = u.clone();
+        crate::people::add_user(n.trim(), &u, true, Some(&p), move |r| {
+            me.busy.set(false);
+            match r {
+                Ok(()) => {
+                    // Forget the password once it is set.
+                    me.typed.borrow_mut()[2].clear();
+                    me.typed.borrow_mut()[3].clear();
+                    me.made.replace(Some((user, true)));
+                    me.after_made(false);
+                }
+                Err(_) => {
+                    me.note.replace(Some(tr!(me.text, "shell-users-failed")));
+                    me.redraw();
+                }
+            }
+        });
     }
 
     /// The page, filling the screen below the bar.
@@ -325,7 +508,14 @@ impl Setup {
         let skip = ui.button(&tr!(t, "shell-setup-skip"), false);
         {
             let me = Rc::clone(self);
-            skip.connect_clicked(move |_| me.next());
+            skip.connect_clicked(move |_| {
+                let at_user = me.steps.borrow().get(me.at.get()) == Some(&Step::User);
+                if at_user && me.made.borrow().is_none() {
+                    me.make_reader(false);
+                } else {
+                    me.next();
+                }
+            });
         }
         {
             let me = Rc::clone(self);
@@ -350,9 +540,21 @@ impl Setup {
                 tr!(t, "shell-setup-language-title"),
                 tr!(t, "shell-setup-language-words"),
             ),
-            Step::Pin => (
+            Step::User => (
+                tr!(t, "shell-setup-me-title"),
+                tr!(t, "shell-setup-me-words"),
+            ),
+            Step::Start => (
+                tr!(t, "shell-start-title"),
+                tr!(t, "shell-setup-start-words"),
+            ),
+            Step::Pin if self.updating => (
                 tr!(t, "shell-setup-pin-title"),
                 tr!(t, "shell-setup-pin-words"),
+            ),
+            Step::Pin => (
+                tr!(t, "shell-setup-pin-new-title"),
+                tr!(t, "shell-setup-pin-new-words"),
             ),
             Step::Reading => (
                 tr!(t, "shell-reading-title"),
@@ -401,6 +603,8 @@ impl Setup {
         content.set_vexpand(true);
         match step {
             Step::Language => self.language(ui, &content),
+            Step::User => self.user_step(ui, &content),
+            Step::Start => self.start_step(ui, &content),
             Step::Pin => self.pin_step(ui, &content),
             Step::Reading => self.reading_step(ui, &content),
             Step::Wifi => self.wifi_step(ui, &content),
@@ -449,6 +653,8 @@ impl Setup {
                 if in_tour && me.slide.get() + 1 < SLIDES.len() {
                     me.slide.set(me.slide.get() + 1);
                     me.redraw();
+                } else if me.steps.borrow().get(me.at.get()) == Some(&Step::User) {
+                    me.make_user();
                 } else {
                     me.next();
                 }
@@ -525,6 +731,137 @@ impl Setup {
             panel.append(&b);
         }
         content.append(&panel);
+    }
+
+    // ----- A new device: who it is for, and what opens -----
+
+    fn user_step(self: &Rc<Self>, ui: &Ui, content: &gtk4::Box) {
+        let t = &self.text;
+        let names = [
+            tr!(t, "shell-users-name"),
+            tr!(t, "shell-users-user-name"),
+            tr!(t, "shell-password-title"),
+            tr!(t, "shell-setup-password-again"),
+        ];
+        let mut entries: Vec<gtk4::Entry> = Vec::new();
+        for (i, name) in names.iter().enumerate() {
+            let field = ui.text_field(name, "");
+            if let Some(e) = field.last_child().and_downcast::<gtk4::Entry>() {
+                if i >= 2 {
+                    ui.password(&e);
+                }
+                e.set_text(&self.typed.borrow()[i]);
+                e.set_sensitive(!self.busy.get());
+                let me = Rc::clone(self);
+                e.connect_changed(move |e| {
+                    me.typed.borrow_mut()[i] = e.text().to_string();
+                });
+                entries.push(e);
+            }
+            content.append(&field);
+        }
+        // The user name follows the name until it is typed in itself.
+        if let (Some(n), Some(u)) = (entries.first(), entries.get(1)) {
+            let u = u.clone();
+            n.connect_changed(move |n| {
+                if u.text().is_empty() || !u.has_focus() {
+                    u.set_text(&crate::people::user_name_from(&n.text()));
+                }
+            });
+        }
+        let skip = ui.paragraph(&tr!(t, "shell-setup-me-skip"));
+        skip.add_css_class("ki-note");
+        content.append(&skip);
+    }
+
+    fn start_step(self: &Rc<Self>, ui: &Ui, content: &gtk4::Box) {
+        use koreink_start::Start;
+        let t = &self.text;
+        let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        panel.add_css_class("ki-group");
+        let mut first: Option<gtk4::CheckButton> = None;
+        for (start, name, note) in [
+            (
+                Start::Reading,
+                tr!(t, "shell-start-reading"),
+                tr!(t, "shell-start-reading-note"),
+            ),
+            (
+                Start::Ask,
+                tr!(t, "shell-start-ask"),
+                tr!(t, "shell-start-ask-note"),
+            ),
+            (
+                Start::Everything,
+                tr!(t, "shell-start-everything"),
+                tr!(t, "shell-start-everything-note"),
+            ),
+        ] {
+            let chosen = self.start.get() == start;
+            let b = ui.choice(&Choice { name, note }, chosen, first.as_ref());
+            b.add_css_class("ki-row");
+            first.get_or_insert_with(|| b.clone());
+            let me = Rc::clone(self);
+            b.connect_toggled(move |b| {
+                if b.is_active() && me.start.get() != start {
+                    me.start.set(start);
+                    me.redraw();
+                }
+            });
+            panel.append(&b);
+        }
+        content.append(&panel);
+        self.after_sleep(ui, content);
+    }
+
+    /// After Sleep: as left, Reading mode, or ask. Kept in this account's settings, which go
+    /// to the person at the end of a new device's setup.
+    fn after_sleep(self: &Rc<Self>, ui: &Ui, content: &gtk4::Box) {
+        use crate::people::{AfterSleep, ReadingMode};
+        let t = &self.text;
+        let rm = ReadingMode::saved();
+        let after = ui.heading(&tr!(t, "shell-reading-after-sleep"));
+        after.set_xalign(0.0);
+        content.append(&after);
+        let names: Vec<String> = AfterSleep::ALL
+            .iter()
+            .map(|a| match a {
+                AfterSleep::AsLeft => tr!(t, "shell-reading-as-left"),
+                AfterSleep::Reading => tr!(t, "shell-reading-title"),
+                AfterSleep::Ask => tr!(t, "shell-reading-ask"),
+            })
+            .collect();
+        let at = AfterSleep::ALL
+            .iter()
+            .position(|a| *a == rm.after_sleep)
+            .unwrap_or(1);
+        let row = ui.segments(&names, at);
+        let mut child = row.first_child();
+        let mut i = 0;
+        while let Some(c) = child {
+            if let Some(b) = c.downcast_ref::<gtk4::Button>() {
+                let me = Rc::clone(self);
+                let which = AfterSleep::ALL.get(i).copied();
+                b.connect_clicked(move |_| {
+                    let Some(a) = which else { return };
+                    if let Some(p) = crate::settings::path() {
+                        let mut rm = ReadingMode::load(&p);
+                        rm.after_sleep = a;
+                        if let Err(e) = rm.save(&p) {
+                            me.note.replace(Some(tr!(
+                                me.text,
+                                "shell-not-saved",
+                                reason = e.to_string()
+                            )));
+                        }
+                    }
+                    me.redraw();
+                });
+            }
+            i += 1;
+            child = c.next_sibling();
+        }
+        content.append(&row);
     }
 
     // ----- New in v2, for someone updating: a PIN, and Reading mode -----
@@ -615,7 +952,7 @@ impl Setup {
     }
 
     fn reading_step(self: &Rc<Self>, ui: &Ui, content: &gtk4::Box) {
-        use crate::people::{AfterSleep, ReadingMode};
+        use crate::people::ReadingMode;
         let t = &self.text;
         let rm = ReadingMode::saved();
         let on = ui.switch_row(&tr!(t, "shell-users-reading-open"), rm.on);
@@ -647,48 +984,7 @@ impl Setup {
         if !rm.on {
             return;
         }
-        let after = ui.heading(&tr!(t, "shell-reading-after-sleep"));
-        after.set_xalign(0.0);
-        content.append(&after);
-        let names: Vec<String> = AfterSleep::ALL
-            .iter()
-            .map(|a| match a {
-                AfterSleep::AsLeft => tr!(t, "shell-reading-as-left"),
-                AfterSleep::Reading => tr!(t, "shell-reading-title"),
-                AfterSleep::Ask => tr!(t, "shell-reading-ask"),
-            })
-            .collect();
-        let at = AfterSleep::ALL
-            .iter()
-            .position(|a| *a == rm.after_sleep)
-            .unwrap_or(1);
-        let row = ui.segments(&names, at);
-        let mut child = row.first_child();
-        let mut i = 0;
-        while let Some(c) = child {
-            if let Some(b) = c.downcast_ref::<gtk4::Button>() {
-                let me = Rc::clone(self);
-                let which = AfterSleep::ALL.get(i).copied();
-                b.connect_clicked(move |_| {
-                    let Some(a) = which else { return };
-                    if let Some(p) = crate::settings::path() {
-                        let mut rm = ReadingMode::load(&p);
-                        rm.after_sleep = a;
-                        if let Err(e) = rm.save(&p) {
-                            me.note.replace(Some(tr!(
-                                me.text,
-                                "shell-not-saved",
-                                reason = e.to_string()
-                            )));
-                        }
-                    }
-                    me.redraw();
-                });
-            }
-            i += 1;
-            child = c.next_sibling();
-        }
-        content.append(&row);
+        self.after_sleep(ui, content);
     }
 
     // ----- 2 Catalogs -----

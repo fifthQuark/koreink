@@ -456,16 +456,19 @@ pub fn set_when_started(
     start: koreink_start::Start,
     then: impl FnOnce(Result<(), Refused>) + 'static,
 ) {
-    run_start_helper(vec!["when-started", start.word()], then);
+    run_start_helper(vec!["when-started".into(), start.word().into()], then);
 }
 
 /// Let the person open at the greeter with one tap, in Reading mode, or stop it. Their own
 /// password is asked in the permission dialog.
 pub fn set_one_tap(on: bool, then: impl FnOnce(Result<(), Refused>) + 'static) {
-    run_start_helper(vec!["one-tap", if on { "on" } else { "off" }], then);
+    run_start_helper(
+        vec!["one-tap".into(), if on { "on" } else { "off" }.into()],
+        then,
+    );
 }
 
-fn run_start_helper(args: Vec<&'static str>, then: impl FnOnce(Result<(), Refused>) + 'static) {
+fn run_start_helper(args: Vec<String>, then: impl FnOnce(Result<(), Refused>) + 'static) {
     let (send, receive) = std::sync::mpsc::channel();
     let spawned = std::thread::Builder::new()
         .name("koreink-start".into())
@@ -519,6 +522,25 @@ pub fn turn_reading_mode(want: bool, then: impl FnOnce(Result<(), Refused>) + 's
     } else {
         then(save());
     }
+}
+
+/// True when this is first start on a ready-made image, before anyone has a user: the shell
+/// runs as the temporary setup account and the marker is there (docs/18).
+pub fn in_image_setup() -> bool {
+    me() == koreink_start::SETUP_USER && std::path::Path::new(koreink_start::SETUP_PENDING).exists()
+}
+
+/// End first start on a new device: `user` gets `start` and setup's settings, and the
+/// temporary account's rights end.
+pub fn finish_image_setup(
+    user: &str,
+    start: koreink_start::Start,
+    then: impl FnOnce(Result<(), Refused>) + 'static,
+) {
+    run_start_helper(
+        vec!["setup".into(), user.to_owned(), start.word().into()],
+        then,
+    );
 }
 
 /// Sign out, so the greeter asks who is reading: Switch User (docs/18). logind ends this
@@ -665,13 +687,20 @@ pub fn add_user(
     name: &str,
     user: &str,
     admin: bool,
-    password: &str,
+    password: Option<&str>,
     then: impl FnOnce(Result<(), Refused>) + 'static,
 ) {
     use gtk4::glib::variant::ToVariant;
-    let Some(crypted) = crypt(password) else {
-        then(Err(Refused::Failed(String::new())));
-        return;
+    // No password: anyone holding the device signs in, as for Reader (docs/18).
+    let crypted = match password {
+        Some(p) => match crypt(p) {
+            Some(c) => Some(c),
+            None => {
+                then(Err(Refused::Failed(String::new())));
+                return;
+            }
+        },
+        None => None,
     };
     let kind: i32 = i32::from(admin);
     accounts_call(
@@ -680,13 +709,23 @@ pub fn add_user(
         "CreateUser",
         (user, name, kind).to_variant(),
         move |made| match made.map(|v| v.get::<(gtk4::glib::variant::ObjectPath,)>()) {
-            Ok(Some((path,))) => accounts_call(
-                path.as_str(),
-                USER_IFACE,
-                "SetPassword",
-                (crypted.as_str(), "").to_variant(),
-                move |r| then(r.map(|_| ())),
-            ),
+            Ok(Some((path,))) => match crypted {
+                Some(c) => accounts_call(
+                    path.as_str(),
+                    USER_IFACE,
+                    "SetPassword",
+                    (c.as_str(), "").to_variant(),
+                    move |r| then(r.map(|_| ())),
+                ),
+                // AccountsService's password mode 2: none.
+                None => accounts_call(
+                    path.as_str(),
+                    USER_IFACE,
+                    "SetPasswordMode",
+                    (2i32,).to_variant(),
+                    move |r| then(r.map(|_| ())),
+                ),
+            },
             Ok(None) => then(Err(Refused::Failed(String::new()))),
             Err(e) => then(Err(e)),
         },

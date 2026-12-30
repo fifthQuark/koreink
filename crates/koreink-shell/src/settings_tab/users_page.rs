@@ -756,7 +756,9 @@ impl SettingsTab {
             let a = admin_sw.as_ref().is_some_and(ToggleButtonExt::is_active);
             me.busy.set(true);
             let me2 = Rc::clone(&me);
-            people::add_user(n.trim(), &u, a, &p, move |r| me2.user_changed(r, true));
+            people::add_user(n.trim(), &u, a, Some(&p), move |r| {
+                me2.user_changed(r, true)
+            });
         });
         page.append(&add);
     }

@@ -16,5 +16,6 @@ usr/share/polkit-1/actions/org.koreink.pin.policy
 usr/libexec/koreink/koreink-start
 usr/share/polkit-1/actions/org.koreink.start.policy
 usr/share/koreink/greetd/config.toml
+usr/share/koreink/greetd/50-koreink-setup.rules
 etc/pam.d/koreink-unlock
 etc/pam.d/koreink-greeter

@@ -2773,3 +2773,30 @@ shell-setup-pin-done = Your PIN is set. You can change it in Settings, Users.
 
 # Under the Reading Mode title in first start, for someone updating from the earlier version.
 shell-setup-reading-words = Lend the device, or leave it out: only your books open without a PIN. You can change this in Settings, Users.
+
+# Title of the first start step that makes the device's first person.
+shell-setup-me-title = Who Is This Device For?
+
+# Under Who Is This Device For?
+shell-setup-me-words = Your name and a password keep your books and settings yours. You can add more people later.
+
+# Small print on Who Is This Device For?: what Skip does.
+shell-setup-me-skip = Skip makes a user called Reader with no password. Until someone chooses a password, anyone holding the device can choose one and take it over.
+
+# Name of the user made when the first person is skipped at first start.
+shell-setup-reader-name = Reader
+
+# Field on Who Is This Device For?: the password typed again.
+shell-setup-password-again = Password Again
+
+# Under When the Device Starts, in first start.
+shell-setup-start-words = And what opens after it sleeps. You can change both in Settings, Users.
+
+# When the end of first start on a new device did not work.
+shell-setup-finish-failed = Could not finish setting up. Turn the device off and on to try again.
+
+# Title of the first start step that offers a PIN, on a new device.
+shell-setup-pin-new-title = A PIN
+
+# Under A PIN in first start.
+shell-setup-pin-new-words = Type a few digits instead of your password, on this device only. You can skip this.
