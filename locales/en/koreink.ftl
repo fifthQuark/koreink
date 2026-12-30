@@ -28,6 +28,7 @@ ctl-help =
       key DEVICE CODE                   Pretend a key was pressed on an input device
       touch down|move X Y, touch up     Pretend a finger, in panel pixels, for tests
       reload-buttons                    Read the page buttons' files again
+      reload-gestures                   Read the gestures settings file again
       set-sleep-after MINUTES           Sleep after this long without a touch; 0 never
       rotate [0|90|180|270]             Turn the picture clockwise, or a further quarter turn
       shot FILE [--source|--simulated]  Save the screen as a PNG picture
@@ -2400,3 +2401,120 @@ shell-theme-yellow = Yellow
 shell-theme-gray = Gray
 # Theme editor: the name of a color offered for a control.
 shell-theme-white = White
+
+## Settings > Gestures (docs/04, D105)
+
+# Settings row and title of the Gestures page.
+shell-gestures-title = Gestures
+# Value of the Gestures row: how many gestures do something.
+shell-gestures-in-use = { $count ->
+    [one] 1 in use
+   *[other] { $count } in use
+}
+# Gestures page: a gesture's name, as a row and as the title of its page.
+shell-gesture-edge-top = Swipe Down from the Top
+# Gestures page: a gesture's name.
+shell-gesture-edge-bottom = Swipe Up from the Bottom
+# Gestures page: a gesture's name.
+shell-gesture-edge-bottom-hold = Swipe Up and Hold
+# Gestures page: a gesture's name.
+shell-gesture-corner-right = Swipe Up, Bottom Right Corner
+# Gestures page: a gesture's name.
+shell-gesture-corner-left = Swipe Up, Bottom Left Corner
+# Gestures page: a gesture's name.
+shell-gesture-two-down = Two-Finger Swipe Down
+# Gestures page: a gesture's name.
+shell-gesture-two-up = Two-Finger Swipe Up
+# Gestures page: a gesture's name.
+shell-gesture-two-tap = Two-Finger Tap
+# Gestures page: a gesture's name.
+shell-gesture-slide-left = Slide Along the Left Edge
+# What a gesture does: nothing; the app gets the touches.
+shell-gesture-do-none = Nothing
+# What a gesture does.
+shell-gesture-do-home = Home
+# What a gesture does: the Back key.
+shell-gesture-do-back = Back
+# What a gesture does.
+shell-gesture-do-recents = Recent Apps
+# What a gesture does.
+shell-gesture-do-quick-settings = Quick Settings
+# What a gesture does: opens the screen panel.
+shell-gesture-do-screen-panel = Screen Modes
+# What a gesture does: a full refresh.
+shell-gesture-do-clean = Clean Screen
+# What a gesture does.
+shell-gesture-do-next-refresh = Next Refresh Mode
+# What a gesture does: turns the front light on or off.
+shell-gesture-do-light = Front Light
+# What a gesture does: turns dark mode on or off.
+shell-gesture-do-dark = Dark Mode
+# What a gesture does: turns the picture a quarter turn.
+shell-gesture-do-rotate = Rotate
+# What a gesture does.
+shell-gesture-do-sleep = Sleep
+# What a slide does: sets the front light's level as the finger moves.
+shell-gesture-do-light-level = Front Light Level
+# What a slide does: sets the warmth as the finger moves.
+shell-gesture-do-warmth-level = Warmth
+# What a gesture does, when set by hand in the settings file.
+shell-gesture-do-reading-mode = Reading Mode
+# What a gesture does: opens an app; also the title of the list of apps.
+shell-gesture-do-app = Open an App
+# Note beside Front Light and Dark Mode.
+shell-gesture-on-or-off = On or off
+# Note beside the two slide actions.
+shell-gesture-follows = Follows the finger
+# Note beside Open an App, before an app is chosen.
+shell-gesture-choose = Choose
+# The list of apps, when there are none.
+shell-gesture-no-apps = There are no apps to open yet.
+# Gestures page: switch.
+shell-gestures-in-apps = Use Gestures Inside Apps
+# Gestures page: row, and the title of its page.
+shell-gestures-edge = Edge Size
+# Edge size choice.
+shell-gestures-edge-small = Small
+# Edge size choice.
+shell-gestures-edge-normal = Normal
+# Edge size choice.
+shell-gestures-edge-large = Large
+# Note under each edge size: how wide the edge is.
+shell-gestures-edge-mm = { $mm } mm from the edge
+# Edge size page: the note at the bottom.
+shell-gestures-edge-note = A larger edge is easier to start from, and takes more of the screen from apps.
+# Gestures page: row that puts back the standard gestures.
+shell-gestures-standard = Put Back the Standard Gestures
+# Gestures page: line shown after the standard gestures are back.
+shell-gestures-standard-done = The standard gestures are back.
+# Gestures pages: line shown when the change could not be saved.
+shell-gestures-not-saved = The change could not be saved.
+
+## Settings > Screen > Top Bar (docs/10, D105)
+
+# Settings row under Screen, and the title of its page.
+shell-topbar-title = Top Bar
+# Top Bar page: heading over the small bar that shows the choices.
+shell-topbar-preview = Preview
+# Top Bar page: row for the clock.
+shell-topbar-clock = Clock
+# Top Bar page: row for Wi-Fi.
+shell-topbar-wifi = Wi-Fi
+# Top Bar page: row for the front light.
+shell-topbar-light = Front Light
+# Top Bar page: row for the battery.
+shell-topbar-battery = Battery
+# Top Bar page: choice, the icon always shows, crossed out or dimmed when off.
+shell-topbar-always = Always
+# Top Bar page: choice, the icon shows only while it is on.
+shell-topbar-when-on = When On
+# Top Bar page: choice, never shown.
+shell-topbar-hidden = Hidden
+# Top Bar page: battery choice, as a number.
+shell-topbar-percent = Percent
+# Top Bar page: battery choice, as an icon.
+shell-topbar-icon = Icon
+# Top Bar page: name of one choice for screen readers, such as "Clock: Hidden".
+shell-topbar-choice = { $part }: { $choice }
+# Top Bar page: the note at the bottom.
+shell-topbar-note = The preview shows Wi-Fi and the front light on. Tapping the top bar always opens quick settings, even with everything hidden.

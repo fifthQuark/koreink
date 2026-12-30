@@ -22,6 +22,7 @@ ctl-help =
       key DEVICE CODE                   הדמיה של לחיצה על מקש בהתקן קלט
       touch down|move X Y, touch up     אצבע מדומה, בפיקסלים של המסך, לבדיקות
       reload-buttons                    קריאה מחדש של קובצי לחצני הדפדוף
+      reload-gestures                   קריאה מחדש של קובץ הגדרות המחוות
       set-sleep-after MINUTES           שינה אחרי זמן כזה בלי מגע; 0 אף פעם
       rotate [0|90|180|270]             סיבוב התמונה עם כיוון השעון, או ברבע סיבוב נוסף
       shot FILE [--source|--simulated]  שמירת המסך כתמונת PNG
@@ -1165,3 +1166,66 @@ shell-theme-orange = כתום
 shell-theme-yellow = צהוב
 shell-theme-gray = אפור
 shell-theme-white = לבן
+
+## הגדרות > מחוות
+
+shell-gestures-title = מחוות
+shell-gestures-in-use = { $count ->
+    [one] אחת בשימוש
+   *[other] { $count } בשימוש
+}
+shell-gesture-edge-top = החלקה למטה מהקצה העליון
+shell-gesture-edge-bottom = החלקה למעלה מהקצה התחתון
+shell-gesture-edge-bottom-hold = החלקה למעלה והחזקה
+shell-gesture-corner-right = החלקה למעלה מהפינה הימנית התחתונה
+shell-gesture-corner-left = החלקה למעלה מהפינה השמאלית התחתונה
+shell-gesture-two-down = החלקה למטה בשתי אצבעות
+shell-gesture-two-up = החלקה למעלה בשתי אצבעות
+shell-gesture-two-tap = הקשה בשתי אצבעות
+shell-gesture-slide-left = החלקה לאורך הקצה השמאלי
+shell-gesture-do-none = כלום
+shell-gesture-do-home = דף הבית
+shell-gesture-do-back = חזרה
+shell-gesture-do-recents = אפליקציות אחרונות
+shell-gesture-do-quick-settings = הגדרות מהירות
+shell-gesture-do-screen-panel = מצבי מסך
+shell-gesture-do-clean = ניקוי המסך
+shell-gesture-do-next-refresh = מצב הרענון הבא
+shell-gesture-do-light = תאורה קדמית
+shell-gesture-do-dark = מצב כהה
+shell-gesture-do-rotate = סיבוב
+shell-gesture-do-sleep = שינה
+shell-gesture-do-light-level = עוצמת התאורה
+shell-gesture-do-warmth-level = חמימות
+shell-gesture-do-reading-mode = מצב קריאה
+shell-gesture-do-app = פתיחת אפליקציה
+shell-gesture-on-or-off = הפעלה או כיבוי
+shell-gesture-follows = לפי תנועת האצבע
+shell-gesture-choose = בחירה
+shell-gesture-no-apps = אין עדיין אפליקציות לפתיחה.
+shell-gestures-in-apps = מחוות גם בתוך אפליקציות
+shell-gestures-edge = רוחב הקצה
+shell-gestures-edge-small = צר
+shell-gestures-edge-normal = רגיל
+shell-gestures-edge-large = רחב
+shell-gestures-edge-mm = { $mm } מ״מ מהקצה
+shell-gestures-edge-note = מקצה רחב קל יותר להתחיל, והוא לוקח יותר מהמסך מהאפליקציות.
+shell-gestures-standard = החזרת המחוות הרגילות
+shell-gestures-standard-done = המחוות הרגילות חזרו.
+shell-gestures-not-saved = לא ניתן היה לשמור את השינוי.
+
+## הגדרות > מסך > הסרגל העליון
+
+shell-topbar-title = הסרגל העליון
+shell-topbar-preview = תצוגה מקדימה
+shell-topbar-clock = שעון
+shell-topbar-wifi = Wi-Fi
+shell-topbar-light = תאורה קדמית
+shell-topbar-battery = סוללה
+shell-topbar-always = תמיד
+shell-topbar-when-on = כשפועל
+shell-topbar-hidden = מוסתר
+shell-topbar-percent = אחוזים
+shell-topbar-icon = סמל
+shell-topbar-choice = { $part }: { $choice }
+shell-topbar-note = התצוגה המקדימה מראה את ה־Wi-Fi ואת התאורה הקדמית פועלים. הקשה על הסרגל העליון תמיד פותחת את ההגדרות המהירות, גם כשהכול מוסתר.

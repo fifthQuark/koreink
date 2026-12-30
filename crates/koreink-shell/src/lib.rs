@@ -34,6 +34,7 @@ pub mod stats;
 pub mod sync_run;
 pub mod theme;
 pub mod themes;
+pub mod topbar;
 pub mod ui;
 pub mod update_site;
 pub mod wifi;

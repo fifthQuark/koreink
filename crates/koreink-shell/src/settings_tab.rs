@@ -17,6 +17,7 @@ mod accounts_page;
 mod buttons_page;
 mod dict_page;
 mod fonts_page;
+mod gestures_page;
 mod home_page;
 mod keyboard_page;
 mod pen_page;
@@ -24,6 +25,7 @@ mod plugins_page;
 mod size_page;
 mod sleep_page;
 mod theme_page;
+mod topbar_page;
 mod update_page;
 mod wifi_page;
 
@@ -166,6 +168,16 @@ enum Screen {
     PageButtons,
     /// Pen: test and choices (docs/06).
     Pen,
+    /// Gestures (docs/04, `Gestures.png`).
+    Gestures,
+    /// What the top bar shows (`TopBar.png`).
+    TopBar,
+    /// What one gesture does, by its place in the list (`GestureAction.png`).
+    GestureAction { at: usize },
+    /// The app a gesture opens.
+    GestureApp { at: usize },
+    /// The edge size for gestures.
+    GestureEdge,
     /// Pen > Side Button.
     PenSideButton,
     /// Set up page turn buttons by pressing them.
@@ -274,6 +286,8 @@ pub struct SettingsTab {
     redraw: RefCell<Option<Rc<dyn Fn()>>>,
     /// Dark mode now, and how to change it; set by the shell.
     dark: RefCell<Option<DarkSwitch>>,
+    /// Draws the top bar again, after Settings > Screen > Top Bar changes.
+    bar_changed: RefCell<Option<Rc<dyn Fn()>>>,
     /// Called after the book folders change.
     folders_changed: RefCell<Option<Rc<dyn Fn()>>>,
     /// Opens Reading stats (docs/10), which lives with the Library.
@@ -350,6 +364,7 @@ impl SettingsTab {
             stack: RefCell::new(Vec::new()),
             redraw: RefCell::new(None),
             dark: RefCell::new(None),
+            bar_changed: RefCell::new(None),
             folders_changed: RefCell::new(None),
             open_stats: RefCell::new(None),
             look_changed: RefCell::new(None),
@@ -385,6 +400,11 @@ impl SettingsTab {
     /// The Dark mode row reads `now` and calls `set`.
     pub fn set_dark(&self, now: Rc<dyn Fn() -> bool>, set: Rc<dyn Fn(bool)>) {
         self.dark.replace(Some((now, set)));
+    }
+
+    /// What draws the top bar again, from the shell.
+    pub fn set_bar_changed(&self, f: Rc<dyn Fn()>) {
+        self.bar_changed.replace(Some(f));
     }
 
     /// Dark mode now, when the shell has connected it.
@@ -558,6 +578,11 @@ impl SettingsTab {
             Some(Screen::DictAdd { page: n }) => self.dict_add_page(ui, &page, n, width, height),
             Some(Screen::PageButtons) => self.buttons_page(ui, &page),
             Some(Screen::Pen) => self.pen_page(ui, &page),
+            Some(Screen::Gestures) => self.gestures_page(ui, &page),
+            Some(Screen::TopBar) => self.top_bar_page(ui, &page),
+            Some(Screen::GestureAction { at }) => self.gesture_action_page(ui, &page, at),
+            Some(Screen::GestureApp { at }) => self.gesture_app_page(ui, &page, at),
+            Some(Screen::GestureEdge) => self.gesture_edge_page(ui, &page),
             Some(Screen::PenSideButton) => self.pen_side_button_page(ui, &page),
             Some(Screen::Keyboard) => self.keyboard_page(ui, &page, height),
             Some(Screen::KeyboardApp) => self.keyboard_app_page(ui, &page),
@@ -804,6 +829,9 @@ impl SettingsTab {
         );
         self.opens(&b, Screen::SleepPicture);
         rows.push(b.upcast());
+        let b = ui.row(&tr!(t, "shell-topbar-title"), "", true);
+        self.opens(&b, Screen::TopBar);
+        rows.push(b.upcast());
         if let Some((now, set)) = self.dark.borrow().clone() {
             let row = ui.switch_row(&tr!(t, "shell-settings-dark"), now());
             if let Some(sw) = row.last_child().and_downcast::<gtk4::ToggleButton>() {
@@ -875,6 +903,13 @@ impl SettingsTab {
         if let Some(b) = self.pen_row(ui) {
             rows.push(b.upcast());
         }
+        let b = ui.row(
+            &tr!(t, "shell-gestures-title"),
+            &self.gestures_words(),
+            true,
+        );
+        self.opens(&b, Screen::Gestures);
+        rows.push(b.upcast());
         if self.page_buttons.borrow().any() {
             let b = ui.row(&tr!(t, "shell-buttons-title"), &self.buttons_words(), true);
             self.opens(&b, Screen::PageButtons);
