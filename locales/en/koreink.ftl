@@ -18,6 +18,8 @@ ctl-help =
       set-color auto|off                Use color, or treat the panel as grayscale
       set-mode auto|quality|fast|fastest [--app ID]
       set-tone natural|vivid|gray [--strength N] [--contrast N] [--app ID]
+      set-pen on|off [--app ID]          Ready the screen for pen drawing from the start
+      set-app-size ID PERCENT           Draw one app larger or smaller, 50 to 200
       focus [ID]                        Bring an app to the front
       close [ID]                        Ask an app to close
       home                              Show Home
@@ -51,14 +53,19 @@ ctl-unknown-command = Unknown command: { $command }. Run “koreinkctl --help”
 
 # Shown by "koreink-adapter-epdd --help".
 adapter-epdd-help =
-    Usage: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean]
+    Usage: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean] [--draw FIELDS]
 
     Tells the epdd panel daemon which mode the app in front uses, through its
-    FIFO (/run/epd/app unless --fifo is given). With --clean, page turns, app
-    changes and waking also ask epdd to clean the screen.
+    FIFO (/run/epd/app unless --fifo is given). An app set for pen drawing gets
+    epdd's draw mode; --draw gives other fields for it, such as "motion=off".
+    With --clean, page turns, app changes and waking also ask epdd to clean the
+    screen.
 
 # Shown for an option koreink-adapter-epdd does not know. { $option } is what was typed.
 adapter-epdd-unknown-option = Unknown option: { $option }. Run “koreink-adapter-epdd --help” to see the options.
+
+# Shown when --draw is given fields epdd could not take. { $fields } is what was typed.
+adapter-epdd-bad-fields = These fields can't be sent to epdd: { $fields }. Use words of letters, numbers and = . _ - with one space between them.
 
 # Shown when an option needs a value. { $option } is the option, such as --app.
 ctl-needs-value = { $option } needs a value.
@@ -1686,6 +1693,10 @@ shell-screen-gray-about = No color
 shell-screen-contrast = Contrast
 # Screen panel sliders.
 shell-screen-strength = Color Strength
+# Screen panel switch: the screen is ready for pen drawing as soon as the app is in front, instead of switching at each pen stroke.
+shell-screen-pen = Pen Drawing
+# Screen panel row: how large the app in front is drawn, compared with everything else. Its value is a percentage.
+shell-screen-app-size = App Size
 # Screen panel row: a full clean of the screen every few page turns in readers.
 shell-screen-clean-every = Full Clean Every
 # Its value. { $count } is a number of page turns.

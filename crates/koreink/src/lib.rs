@@ -7,6 +7,7 @@
 #![deny(clippy::indexing_slicing)]
 #![deny(clippy::undocumented_unsafe_blocks)]
 
+pub mod app_window;
 pub mod buttons;
 pub mod control;
 pub mod draw;

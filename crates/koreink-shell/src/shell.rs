@@ -229,6 +229,12 @@ impl Shell {
             .map(crate::fonts::Everything::load)
             .unwrap_or_default();
         send(&shell.text, &size.command());
+        // Pen drawing and sizes per app, kept by the shell for the compositor (D102).
+        if let Some(path) = shell.settings_path.as_deref() {
+            for cmd in crate::settings::app_screen(path).commands() {
+                send(&shell.text, &cmd);
+            }
+        }
         // The device stays awake while Settings installs an update (D82).
         let weak = Rc::downgrade(&shell);
         shell.home.settings().on_updating(Rc::new(move |on| {

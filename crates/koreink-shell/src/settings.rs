@@ -143,6 +143,119 @@ pub fn save_text_value(path: &Path, key: &str, value: &str) -> std::io::Result<(
     change(path, |doc| doc[key] = toml_edit::value(value))
 }
 
+/// The largest number of apps whose own screen settings are kept (D102).
+const MAX_APPS: usize = 200;
+
+/// Pen drawing and sizes kept per app for the Screen panel (D102): `pen_drawing` for all apps,
+/// and the tables `app_pen` (app id = true or false) and `app_size` (app id = percent).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AppScreen {
+    /// Pen drawing for all apps.
+    pub pen: bool,
+    /// Pen drawing per app.
+    pub app_pen: Vec<(String, bool)>,
+    /// Size per app, in percent of everything else.
+    pub app_size: Vec<(String, u32)>,
+}
+
+impl AppScreen {
+    /// The commands that give the compositor these settings, which it does not keep.
+    pub fn commands(&self) -> Vec<serde_json::Value> {
+        let mut out = vec![serde_json::json!({"cmd": "set-pen", "value": self.pen})];
+        for (app, on) in &self.app_pen {
+            out.push(serde_json::json!({"cmd": "set-pen", "value": on, "app_id": app}));
+        }
+        for (app, percent) in &self.app_size {
+            out.push(serde_json::json!({
+                "cmd": "set-app-size", "app_id": app, "scale": f64::from(*percent) / 100.0,
+            }));
+        }
+        out
+    }
+}
+
+/// An app id as kept: one word that the compositor takes.
+fn app_key_ok(app: &str) -> bool {
+    !app.is_empty() && app.len() <= 256 && !app.chars().any(char::is_control)
+}
+
+/// Read the pen drawing and size settings at `path`.
+pub fn app_screen(path: &Path) -> AppScreen {
+    let Some(doc) = read(path) else {
+        return AppScreen::default();
+    };
+    let table = |key: &str| doc.get(key).and_then(toml_edit::Item::as_table);
+    let app_pen = table("app_pen")
+        .map(|t| {
+            t.iter()
+                .filter(|(k, _)| app_key_ok(k))
+                .filter_map(|(k, v)| Some((k.to_owned(), v.as_bool()?)))
+                .take(MAX_APPS)
+                .collect()
+        })
+        .unwrap_or_default();
+    let app_size = table("app_size")
+        .map(|t| {
+            t.iter()
+                .filter(|(k, _)| app_key_ok(k))
+                .filter_map(|(k, v)| {
+                    let p = u32::try_from(v.as_integer()?).ok()?;
+                    (50..=200).contains(&p).then(|| (k.to_owned(), p))
+                })
+                .take(MAX_APPS)
+                .collect()
+        })
+        .unwrap_or_default();
+    AppScreen {
+        pen: doc
+            .get("pen_drawing")
+            .and_then(toml_edit::Item::as_bool)
+            .unwrap_or(false),
+        app_pen,
+        app_size,
+    }
+}
+
+/// Save pen drawing for one app, or for all apps with `None`.
+pub fn save_app_pen(path: &Path, app: Option<&str>, on: bool) -> std::io::Result<()> {
+    change(path, |doc| match app {
+        None => doc["pen_drawing"] = toml_edit::value(on),
+        Some(a) if app_key_ok(a) => {
+            if !doc.contains_table("app_pen") {
+                doc["app_pen"] = toml_edit::table();
+            }
+            if let Some(t) = doc["app_pen"].as_table_mut() {
+                t[a] = toml_edit::value(on);
+            }
+        }
+        Some(_) => {}
+    })
+}
+
+/// Save one app's size in percent; 100 forgets it.
+pub fn save_app_size(path: &Path, app: &str, percent: u32) -> std::io::Result<()> {
+    if !app_key_ok(app) {
+        return Ok(());
+    }
+    change(path, |doc| {
+        if percent == 100 {
+            if let Some(t) = doc
+                .get_mut("app_size")
+                .and_then(toml_edit::Item::as_table_mut)
+            {
+                t.remove(app);
+            }
+            return;
+        }
+        if !doc.contains_table("app_size") {
+            doc["app_size"] = toml_edit::table();
+        }
+        if let Some(t) = doc["app_size"].as_table_mut() {
+            t[app] = toml_edit::value(i64::from(percent));
+        }
+    })
+}
+
 /// Change the file at `path` with `f`, keeping the rest, through a new file and a rename.
 fn change(path: &Path, f: impl FnOnce(&mut toml_edit::DocumentMut)) -> std::io::Result<()> {
     let mut doc = read(path).unwrap_or_default();
@@ -185,6 +298,29 @@ mod tests {
         assert!(text.contains("# mine"));
         assert!(text.contains("later = 3"));
         assert_eq!(load(&p), Settings { dark: true });
+    }
+
+    #[test]
+    fn pen_drawing_and_app_sizes_are_kept_per_app() {
+        let p = temp("apps");
+        assert_eq!(app_screen(&p), AppScreen::default());
+        save_app_pen(&p, Some("com.github.flxzt.rnote"), true).unwrap();
+        save_app_pen(&p, None, false).unwrap();
+        save_app_size(&p, "com.github.flxzt.rnote", 130).unwrap();
+        save_app_size(&p, "org.gnome.Papers", 90).unwrap();
+        save_app_size(&p, "org.gnome.Papers", 100).unwrap();
+        let a = app_screen(&p);
+        assert_eq!(a.app_pen, vec![("com.github.flxzt.rnote".to_owned(), true)]);
+        assert_eq!(a.app_size, vec![("com.github.flxzt.rnote".to_owned(), 130)]);
+        let cmds = a.commands();
+        assert_eq!(cmds.len(), 3);
+        assert_eq!(
+            cmds[2],
+            serde_json::json!({"cmd": "set-app-size", "app_id": "com.github.flxzt.rnote", "scale": 1.3})
+        );
+        // Sizes out of range are left out.
+        std::fs::write(&p, "[app_size]\nx = 900\ny = 150\n").unwrap();
+        assert_eq!(app_screen(&p).app_size, vec![("y".to_owned(), 150)]);
     }
 
     #[test]

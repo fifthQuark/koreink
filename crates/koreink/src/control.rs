@@ -250,6 +250,29 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             state.mode_changed();
             Ok(none)
         }
+        Request::SetPen { on, app_id } => {
+            match app_id {
+                Some(app) => {
+                    state.settings.app_pen.insert(app, on);
+                }
+                None => state.settings.pen = on,
+            }
+            state.mode_changed();
+            Ok(none)
+        }
+        Request::SetAppSize { app_id, scale } => {
+            if (scale.scale() - 1.0).abs() < 1e-9 {
+                state.settings.app_sizes.remove(&app_id);
+            } else if state.settings.app_sizes.len() < 256
+                || state.settings.app_sizes.contains_key(&app_id)
+            {
+                state.settings.app_sizes.insert(app_id.clone(), scale);
+            } else {
+                return Err(ErrorCode::Failed);
+            }
+            state.app_size_changed(&app_id);
+            Ok(none)
+        }
         Request::SetAppMode { app_id, mode } => {
             state.settings.app_modes.insert(app_id, mode);
             state.mode_changed();

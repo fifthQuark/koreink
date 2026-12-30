@@ -12,6 +12,8 @@ ctl-help =
       set-color auto|off                שימוש בצבע, או התייחסות ללוח כאל גווני אפור
       set-mode auto|quality|fast|fastest [--app ID]
       set-tone natural|vivid|gray [--strength N] [--contrast N] [--app ID]
+      set-pen on|off [--app ID]          הכנת המסך לציור בעט מההתחלה
+      set-app-size ID PERCENT           ציור אפליקציה אחת גדולה או קטנה יותר, 50 עד 200
       focus [ID]                        הבאת אפליקציה לקדמת המסך
       close [ID]                        בקשה מאפליקציה להיסגר
       home                              הצגת הבית
@@ -37,12 +39,14 @@ ctl-version = koreinkctl { $version }
 ctl-no-command = לא ניתנה פקודה. מה אפשר לעשות מופיע ב־“koreinkctl --help”.
 ctl-unknown-command = פקודה לא מוכרת: { $command }. מה אפשר לעשות מופיע ב־“koreinkctl --help”.
 adapter-epdd-help =
-    שימוש: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean]
+    שימוש: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean] [--draw FIELDS]
 
     מוסר לשירות הלוח epdd באיזה מצב משתמשת האפליקציה שבחזית, דרך ה־FIFO שלו
-    (‎/run/epd/app אלא אם ניתן --fifo). עם --clean, גם הפיכת דף, מעבר בין אפליקציות
-    ויקיצה מבקשים מ־epdd לנקות את המסך.
+    (‎/run/epd/app אלא אם ניתן --fifo). אפליקציה שהוגדרה לציור בעט מקבלת את מצב
+    הציור של epdd; ‏--draw נותן לו שדות אחרים, כמו "motion=off". עם --clean, גם
+    הפיכת דף, מעבר בין אפליקציות ויקיצה מבקשים מ־epdd לנקות את המסך.
 adapter-epdd-unknown-option = אפשרות לא מוכרת: { $option }. האפשרויות מופיעות ב־“koreink-adapter-epdd --help”.
+adapter-epdd-bad-fields = אי אפשר לשלוח ל־epdd את השדות האלה: { $fields }. יש להשתמש במילים של אותיות, ספרות ו־= . _ - עם רווח אחד ביניהן.
 ctl-needs-value = { $option } צריך ערך.
 ctl-bad-number = { $option } צריך מספר שלם בין 0 ל־100.
 ctl-unknown-option = אפשרות לא מוכרת: { $option }. האפשרויות מופיעות ב־“koreinkctl --help”.
@@ -795,6 +799,8 @@ shell-screen-vivid-about = חזק יותר, פחות מדויק
 shell-screen-gray-about = בלי צבע
 shell-screen-contrast = ניגודיות
 shell-screen-strength = עוצמת הצבע
+shell-screen-pen = ציור בעט
+shell-screen-app-size = גודל האפליקציה
 shell-screen-clean-every = ניקוי מלא כל
 shell-screen-pages = { $count ->
     [one] עמוד אחד

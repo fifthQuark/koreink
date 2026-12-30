@@ -234,6 +234,30 @@ fn build(text: &Text, command: &str, rest: &[String]) -> Result<Option<Value>, E
             "value": one(&["auto", "quality", "fast", "fastest"])?,
             "app_id": app,
         }),
+        "set-pen" => json!({
+            "cmd": command,
+            "value": one(&["on", "off"])? == "on",
+            "app_id": app,
+        }),
+        "set-app-size" => match free.as_slice() {
+            [id, percent] => {
+                let p: u32 = percent
+                    .parse()
+                    .ok()
+                    .filter(|p| (50..=200).contains(p))
+                    .ok_or_else(|| {
+                        Exit::Usage(tr!(text, "ctl-bad-arguments", command = command))
+                    })?;
+                json!({"cmd": command, "app_id": id, "scale": f64::from(p) / 100.0})
+            }
+            _ => {
+                return Err(Exit::Usage(tr!(
+                    text,
+                    "ctl-bad-arguments",
+                    command = command
+                )));
+            }
+        },
         "set-tone" => json!({
             "cmd": command,
             "value": one(&["natural", "vivid", "gray"])?,

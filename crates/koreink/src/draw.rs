@@ -15,7 +15,9 @@ use smithay::backend::renderer::element::surface::{
     WaylandSurfaceRenderElement, render_elements_from_surface_tree,
 };
 use smithay::backend::renderer::pixman::{PixmanError, PixmanRenderer};
-use smithay::desktop::{Space, Window};
+use smithay::desktop::Space;
+
+use crate::app_window::AppWindow;
 use smithay::output::Output;
 use smithay::reexports::pixman::{FormatCode, Image, Operation};
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
@@ -84,7 +86,7 @@ impl Draw {
     pub fn render(
         &mut self,
         output: &Output,
-        space: &Space<Window>,
+        space: &Space<AppWindow>,
         cursor: Option<Cursor<'_>>,
         shadow: &mut [u32],
     ) -> Result<(Vec<Rect>, Option<Rect>), PixmanError> {

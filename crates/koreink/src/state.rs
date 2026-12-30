@@ -8,6 +8,8 @@ use std::time::Duration;
 use serde_json::{Map, Value, json};
 use smithay::backend::renderer::utils::on_commit_buffer_handler;
 use smithay::desktop::{PopupKind, PopupManager, Space, Window};
+
+use crate::app_window::AppWindow;
 use smithay::backend::input::KeyState;
 use smithay::input::keyboard::FilterResult;
 use smithay::input::pointer::CursorImageStatus;
@@ -118,6 +120,12 @@ pub struct Settings {
     pub app_modes: HashMap<String, Mode>,
     /// Tones per app. Used from M3.
     pub app_tones: HashMap<String, Tone>,
+    /// `set-pen` for all apps: the panel is ready for pen drawing from the start (D102).
+    pub pen: bool,
+    /// Pen drawing per app (D102).
+    pub app_pen: HashMap<String, bool>,
+    /// `set-app-size`: how much larger or smaller an app is drawn than everything else (D102).
+    pub app_sizes: HashMap<String, crate::size::Scale>,
 }
 
 impl Settings {
@@ -142,6 +150,19 @@ impl Settings {
         app.and_then(|a| self.app_modes.get(a))
             .copied()
             .unwrap_or(self.mode)
+    }
+
+    /// Pen drawing for the app in front: its own choice if it has one, else the one for all apps.
+    pub fn effective_pen(&self, app: Option<&str>) -> bool {
+        app.and_then(|a| self.app_pen.get(a))
+            .copied()
+            .unwrap_or(self.pen)
+    }
+
+    /// How much larger an app is drawn than everything else: 1 unless it has its own size.
+    pub fn app_size(&self, app: Option<&str>) -> f64 {
+        app.and_then(|a| self.app_sizes.get(a))
+            .map_or(1.0, |s| s.scale())
     }
 }
 
@@ -210,7 +231,7 @@ pub struct Koreink {
     /// The one seat.
     pub seat: Seat<Koreink>,
     /// Windows, bottom first.
-    pub space: Space<Window>,
+    pub space: Space<AppWindow>,
     popups: PopupManager,
     /// The panel as a Wayland output.
     pub output: Output,
@@ -791,7 +812,11 @@ impl Koreink {
                 .map(|l| l.wl_surface().clone()),
         );
         for surface in surfaces {
-            tell_scale(&surface, scale, transform);
+            let own = scale * crate::app_window::factor_of(&surface);
+            tell_scale(&surface, own, transform);
+            for (popup, _) in PopupManager::popups_for_surface(&surface) {
+                tell_scale(popup.wl_surface(), own, transform);
+            }
         }
         self.window_zone = Rectangle::default();
         self.layout_changed();
@@ -1557,7 +1582,7 @@ impl Koreink {
             return;
         }
         self.window_zone = zone;
-        let windows: Vec<Window> = self.space.elements().cloned().collect();
+        let windows: Vec<AppWindow> = self.space.elements().cloned().collect();
         for w in windows {
             let loc = w.toplevel().map_or(zone.loc, |t| self.area_for(t).loc);
             self.space.map_element(w.clone(), loc, false);
@@ -1640,13 +1665,61 @@ impl Koreink {
         self.pending = true;
     }
 
+    /// An app's own size changed (D102): its windows get it now.
+    pub fn app_size_changed(&mut self, app_id: &str) {
+        let toplevels: Vec<ToplevelSurface> = self
+            .space
+            .elements()
+            .filter_map(|w| w.toplevel().cloned())
+            .filter(|t| app_id_of(t.wl_surface()).as_deref() == Some(app_id))
+            .collect();
+        for t in toplevels {
+            self.apply_app_size(&t);
+        }
+        self.state_changed = true;
+    }
+
+    /// Give the app owning `toplevel` its own size (D102): Smithay's client scale for its
+    /// client, its window size in its own units, and a preferred scale that keeps its drawing at
+    /// the panel's own pixels, so nothing is stretched.
+    fn apply_app_size(&mut self, toplevel: &ToplevelSurface) {
+        let surface = toplevel.wl_surface();
+        let k = self.settings.app_size(app_id_of(surface).as_deref());
+        let Some(client) = surface.client() else {
+            return;
+        };
+        let Some(data) = client.get_data::<ClientState>() else {
+            return;
+        };
+        let c = 1.0 / k;
+        if (data.compositor.client_scale() - c).abs() < 1e-9 {
+            return;
+        }
+        data.compositor.set_client_scale(c);
+        // wl_output's scale and xdg-output's size for that client follow its client scale.
+        self.output.change_current_state(None, None, None, None);
+        let transform = self.output.current_transform();
+        let scale = self.size.scale() * k;
+        tell_scale(surface, scale, transform);
+        for (popup, _) in PopupManager::popups_for_surface(surface) {
+            tell_scale(popup.wl_surface(), scale, transform);
+        }
+        self.configure_full(toplevel);
+        if toplevel.is_initial_configure_sent() {
+            toplevel.send_pending_configure();
+        }
+        self.pending = true;
+    }
+
     /// The mode for the app in front: its own, or the one for all apps. Tells the policy and the
     /// adapter.
     pub fn mode_changed(&mut self) {
         let mode = self.settings.effective_mode(self.focused_app.as_deref());
+        let pen = self.settings.effective_pen(self.focused_app.as_deref());
         self.policy.set_mode(mode);
+        self.policy.set_pen_app(pen);
         if let Some(a) = self.adapter.as_mut()
-            && a.mode(mode, self.focused_app.as_deref()).is_err()
+            && a.mode(mode, self.focused_app.as_deref(), pen).is_err()
         {
             self.adapter = None;
         }
@@ -1727,6 +1800,7 @@ impl Koreink {
         m.insert("levels".into(), json!(levels));
         m.insert("color".into(), json!(color));
         m.insert("mode".into(), json!(self.settings.mode.as_str()));
+        m.insert("pen".into(), json!(self.settings.pen));
         m.insert(
             "tone".into(),
             json!({"value": tone_mode, "strength": tone.strength, "contrast": tone.contrast}),
@@ -1738,6 +1812,10 @@ impl Koreink {
             if let Some(mode) = self.settings.app_modes.get(app) {
                 own.insert("mode".into(), json!(mode.as_str()));
             }
+            if let Some(pen) = self.settings.app_pen.get(app) {
+                own.insert("pen".into(), json!(pen));
+            }
+            own.insert("size".into(), json!(self.settings.app_size(Some(app))));
             if let Some(t) = self.settings.app_tones.get(app) {
                 own.insert(
                     "tone".into(),
@@ -1810,7 +1888,7 @@ impl Koreink {
     }
 
     /// The window of `app_id`, or the top one.
-    pub fn find_window(&self, app_id: Option<&str>) -> Option<Window> {
+    pub fn find_window(&self, app_id: Option<&str>) -> Option<AppWindow> {
         let mut windows = self.space.elements().rev();
         match app_id {
             None => windows.next().cloned(),
@@ -1831,7 +1909,7 @@ impl Koreink {
     }
 
     /// Raise `window` and give it keyboard focus.
-    pub fn focus(&mut self, window: Option<Window>) {
+    pub fn focus(&mut self, window: Option<AppWindow>) {
         let serial = SERIAL_COUNTER.next_serial();
         if let Some(w) = &window {
             self.space.raise_element(w, true);
@@ -1879,7 +1957,13 @@ impl Koreink {
     /// Size and states every app window gets: the whole panel, maximized and active.
     fn configure_full(&self, toplevel: &ToplevelSurface) {
         let area = self.area_for(toplevel);
-        let size = (area.size.w, area.size.h);
+        // In the app's own units, which its own size makes fewer or more (D102).
+        let size = area
+            .size
+            .to_f64()
+            .downscale(crate::app_window::factor_of(toplevel.wl_surface()))
+            .to_i32_round::<i32>();
+        let size = (size.w.max(1), size.h.max(1));
         toplevel.with_pending_state(|s| {
             s.size = Some(size.into());
             s.states.set(xdg_toplevel::State::Maximized);
@@ -1926,6 +2010,13 @@ impl Koreink {
 #[derive(Debug, Default)]
 pub struct ClientState {
     compositor: CompositorClientState,
+}
+
+impl ClientState {
+    /// Smithay's client scale for this client: 1 over the app's own size (D102).
+    pub fn client_scale(&self) -> f64 {
+        self.compositor.client_scale()
+    }
 }
 
 impl ClientData for ClientState {
@@ -2035,6 +2126,7 @@ impl ShmHandler for Koreink {
 
 impl XdgShellHandler for Koreink {
     fn app_id_changed(&mut self, surface: ToplevelSurface) {
+        self.apply_app_size(&surface);
         // Apps usually name themselves just after their window got focus.
         let focused = self
             .seat
@@ -2058,7 +2150,7 @@ impl XdgShellHandler for Koreink {
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
         self.configure_full(&surface);
         let loc = self.area_for(&surface).loc;
-        let window = Window::new_wayland_window(surface);
+        let window = AppWindow::new(Window::new_wayland_window(surface));
         self.space.map_element(window.clone(), loc, true);
         self.focus(Some(window));
     }
@@ -2217,14 +2309,18 @@ smithay::delegate_viewporter!(Koreink);
 
 impl FractionalScaleHandler for Koreink {
     fn new_fractional_scale(&mut self, surface: WlSurface) {
-        tell_scale(&surface, self.size.scale(), self.output.current_transform());
+        let scale = self.size.scale() * crate::app_window::factor_of(&surface);
+        tell_scale(&surface, scale, self.output.current_transform());
     }
 }
 
 /// Tell `surface` and its subsurfaces the scale to draw at: the fractional scale where the app
 /// asked for it, and the whole-number buffer scale otherwise.
 fn tell_scale(surface: &WlSurface, scale: f64, transform: Transform) {
-    #[expect(clippy::cast_possible_truncation, reason = "a scale between 1 and 2")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a scale between 0.25 and 4: the size of everything times an app's own size"
+    )]
     let whole = scale.ceil() as i32;
     smithay::wayland::compositor::with_surface_tree_downward(
         surface,

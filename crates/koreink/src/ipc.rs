@@ -36,6 +36,20 @@ pub enum Request {
         /// One app, or all.
         app_id: Option<String>,
     },
+    /// Pen drawing from the start, for one app or all (D102).
+    SetPen {
+        /// On or off.
+        on: bool,
+        /// One app, or all.
+        app_id: Option<String>,
+    },
+    /// How much larger or smaller one app is drawn than everything else (D102). 1 is the same.
+    SetAppSize {
+        /// The app.
+        app_id: String,
+        /// The factor, 0.5 to 2.
+        scale: crate::size::Scale,
+    },
     /// A mode remembered for one app.
     SetAppMode {
         /// The app.
@@ -306,6 +320,21 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                 app_id: app_id()?,
             }
         }
+        "set-pen" => Request::SetPen {
+            on: obj
+                .get("value")
+                .and_then(Value::as_bool)
+                .ok_or(ErrorCode::BadValue)?,
+            app_id: app_id()?,
+        },
+        "set-app-size" => Request::SetAppSize {
+            app_id: app_id()?.ok_or(ErrorCode::BadValue)?,
+            scale: obj
+                .get("scale")
+                .and_then(Value::as_f64)
+                .and_then(crate::size::Scale::new)
+                .ok_or(ErrorCode::BadValue)?,
+        },
         "set-app-mode" => Request::SetAppMode {
             app_id: app_id()?.ok_or(ErrorCode::BadValue)?,
             mode: mode(text("value"))?,

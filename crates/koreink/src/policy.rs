@@ -216,6 +216,8 @@ pub struct Policy {
     full_wanted: bool,
     /// The reason for the next draw, from a natural break.
     next_why: Option<Why>,
+    /// The app in front is for pen drawing (D102): its strokes are `fast` in every mode.
+    pen_app: bool,
 }
 
 impl Policy {
@@ -238,6 +240,7 @@ impl Policy {
             pages: 0,
             full_wanted: false,
             next_why: None,
+            pen_app: false,
         }
     }
 
@@ -266,6 +269,11 @@ impl Policy {
             self.large.clear();
         }
         changed
+    }
+
+    /// Whether the app in front is for pen drawing (D102).
+    pub fn set_pen_app(&mut self, on: bool) {
+        self.pen_app = on;
     }
 
     fn pen_active(&self, now: Duration) -> bool {
@@ -466,7 +474,10 @@ impl Policy {
 
     fn class_for(&mut self, c: Change, pen: bool) -> RefreshClass {
         let crisp = self.mode == Mode::Quality;
-        if self.mode == Mode::Fastest {
+        if self.mode == Mode::Fastest || (pen && self.pen_app) {
+            if pen {
+                self.fast_pending = true;
+            }
             return RefreshClass::Fast;
         }
         if (pen || self.motion) && !crisp {
@@ -791,6 +802,27 @@ mod tests {
         assert!(!p.rejects_touch(ms(1301)));
         // Settles only once the pen has been gone for a while.
         assert!(p.settle_due(ms(1100)).is_some_and(|t| t >= ms(1300)));
+    }
+
+    #[test]
+    fn an_app_for_pen_drawing_draws_strokes_fast_even_in_crisp() {
+        let stroke = Change {
+            area: 0.001,
+            two_level: false,
+            color: false,
+            pointer: false,
+        };
+        let mut p = Policy::new(Config::default());
+        p.set_mode(Mode::Quality);
+        p.input(ms(1000), Input::PenIn);
+        assert_eq!(p.classify(ms(1000), stroke).class, RefreshClass::Text);
+        p.set_pen_app(true);
+        let r = p.classify(ms(1010), stroke);
+        assert_eq!((r.class, r.why), (RefreshClass::Fast, Some(Why::Pen)));
+        assert!(p.fast_pending(), "settled in full quality afterwards");
+        // Without the pen, Crisp is Crisp.
+        p.input(ms(1100), Input::PenOut);
+        assert_eq!(p.classify(ms(2000), stroke).class, RefreshClass::Text);
     }
 
     #[test]
