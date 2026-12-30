@@ -247,6 +247,10 @@ enum Screen {
     Pin { step: u8, first: String },
     /// Changing the person's own password.
     Password,
+    /// What opens when the device starts (docs/18).
+    WhenStarts,
+    /// Signing out so another person can sign in.
+    SwitchUser,
 }
 
 /// What the picker chooses.
@@ -626,6 +630,8 @@ impl SettingsTab {
             Some(Screen::ReadingMode) => self.reading_mode_page(ui, &page, height),
             Some(Screen::Pin { step, first }) => self.pin_page(ui, &page, step, &first),
             Some(Screen::Password) => self.password_page(ui, &page),
+            Some(Screen::WhenStarts) => self.when_starts_page(ui, &page),
+            Some(Screen::SwitchUser) => self.switch_user_page(ui, &page),
             Some(Screen::License { index, page: n }) => {
                 self.license_page(ui, &page, index, n, width, height);
             }

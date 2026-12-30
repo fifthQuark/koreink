@@ -432,6 +432,111 @@ fn run_pin_helper(pin: Option<String>) -> Result<(), PinRefused> {
     }
 }
 
+// ----- Starting and signing in, through greetd -----
+
+/// The root helper for what opens at start and the one tap at the greeter.
+pub const START_HELPER: &str = "/usr/libexec/koreink/koreink-start"; // text-check: not for people (a path)
+
+/// True when greetd shows "Who is reading?" here and the helper to change it is installed.
+pub fn greeter_installed() -> bool {
+    std::path::Path::new(koreink_start::GREETD_CONFIG).exists()
+        && std::path::Path::new(START_HELPER).exists()
+}
+
+/// What opens when the device starts, from greetd's file.
+pub fn when_started() -> koreink_start::Current {
+    koreink_start::read(&std::fs::read_to_string(koreink_start::GREETD_CONFIG).unwrap_or_default())
+}
+
+/// Choose what opens when the device starts, for the person themselves. An administrator's
+/// password is asked in the permission dialog.
+pub fn set_when_started(
+    start: koreink_start::Start,
+    then: impl FnOnce(Result<(), Refused>) + 'static,
+) {
+    run_start_helper(vec!["when-started", start.word()], then);
+}
+
+/// Let the person open at the greeter with one tap, in Reading mode, or stop it. Their own
+/// password is asked in the permission dialog.
+pub fn set_one_tap(on: bool, then: impl FnOnce(Result<(), Refused>) + 'static) {
+    run_start_helper(vec!["one-tap", if on { "on" } else { "off" }], then);
+}
+
+fn run_start_helper(args: Vec<&'static str>, then: impl FnOnce(Result<(), Refused>) + 'static) {
+    let (send, receive) = std::sync::mpsc::channel();
+    let spawned = std::thread::Builder::new()
+        .name("koreink-start".into())
+        .spawn(move || {
+            let status = std::process::Command::new("pkexec")
+                .arg(START_HELPER)
+                .args(&args)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+            let answer = match status.map(|s| s.code()) {
+                Ok(Some(0)) => Ok(()),
+                // pkexec: 126 the password was not given, 127 not allowed; the helper: 7.
+                Ok(Some(126 | 127 | 7)) => Err(Refused::NotAllowed),
+                Ok(c) => Err(Refused::Failed(format!("{c:?}"))), // text-check: not for people (log)
+                Err(e) => Err(Refused::Failed(e.to_string())),
+            };
+            let _ = send.send(answer);
+        });
+    if spawned.is_err() {
+        then(Err(Refused::Failed(String::new())));
+        return;
+    }
+    let mut then = Some(then);
+    gtk4::glib::timeout_add_local(std::time::Duration::from_millis(200), move || match receive
+        .try_recv()
+    {
+        Ok(answer) => {
+            if let Some(t) = then.take() {
+                t(answer);
+            }
+            gtk4::glib::ControlFlow::Break
+        }
+        Err(std::sync::mpsc::TryRecvError::Empty) => gtk4::glib::ControlFlow::Continue,
+        Err(_) => gtk4::glib::ControlFlow::Break,
+    });
+}
+
+/// Sign out, so the greeter asks who is reading: Switch User (docs/18). logind ends this
+/// session; the person's settings are saved as they change.
+pub fn sign_out() -> bool {
+    use gtk4::glib::variant::ToVariant;
+    let Some(id) = std::env::var("XDG_SESSION_ID")
+        .ok()
+        .filter(|s| !s.is_empty())
+    else {
+        return false;
+    };
+    let Ok(c) = gtk4::gio::bus_get_sync(gtk4::gio::BusType::System, gtk4::gio::Cancellable::NONE)
+    else {
+        return false;
+    };
+    c.call_sync(
+        Some("org.freedesktop.login1"),
+        "/org/freedesktop/login1",
+        "org.freedesktop.login1.Manager",
+        "TerminateSession",
+        Some(&(id,).to_variant()),
+        None,
+        gtk4::gio::DBusCallFlags::NONE,
+        5000,
+        gtk4::gio::Cancellable::NONE,
+    )
+    .is_ok()
+}
+
+/// True when Switch User can work: a greeter to come back to, and a session logind knows.
+pub fn can_switch_user() -> bool {
+    std::path::Path::new(koreink_start::GREETD_CONFIG).exists()
+        && std::env::var_os("XDG_SESSION_ID").is_some_and(|s| !s.is_empty())
+}
+
 // ----- Changing users, through AccountsService -----
 
 /// Why a change to a user did not happen.

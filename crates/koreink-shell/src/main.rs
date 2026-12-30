@@ -5,7 +5,10 @@
 //! koreink-shell [--dark] [--mono] [--px-per-mm N] [--font NAME] [--check-labels]
 //!               [--quick-settings] [--press NAME]... [--type NAME=TEXT]...
 //! koreink-shell --sample list|panel|grid|detail|choice|message [the same options]
+//! koreink-shell --greeter [the same options]
 //!
+//! `--greeter` shows "Who is reading?" (docs/18). It is also shown when greetd started the
+//! session, which it says with `GREETD_SOCK`.
 //! `--check-labels` opens quick settings (or the sample page), checks that every control has a
 //! name, and exits. `--quick-settings` starts with quick settings open, for screenshots.
 //! `--press` taps the control with that name, and `--type` fills the field with that name and
@@ -30,6 +33,7 @@ struct Options {
     font: Option<String>,
     check_labels: bool,
     quick_settings: bool,
+    greeter: bool,
     /// Steps for `--press` and `--type`: a control's name, and text for a field.
     steps: Vec<(String, Option<String>)>,
 }
@@ -65,6 +69,7 @@ fn options(text: &Text) -> Result<Options, String> {
             "--font" => o.font = Some(value("--font")?),
             "--check-labels" => o.check_labels = true,
             "--quick-settings" => o.quick_settings = true,
+            "--greeter" => o.greeter = true,
             "--press" => o.steps.push((value("--press")?, None)),
             "--type" => {
                 let v = value("--type")?;
@@ -131,6 +136,7 @@ fn main() -> ExitCode {
     app.connect_activate(move |app| {
         let started = match &o.sample {
             Some(page) => start(app, &text, &o, page, &r),
+            None if koreink_shell::greeter::wanted(o.greeter) => run_greeter(app, &text, &o),
             None => run_shell(app, &text, &o, &r),
         };
         if let Err(e) = started {
@@ -155,6 +161,36 @@ fn prepare(text: &Text, o: &Options) -> Result<(gdk::Display, f64), String> {
     }
     let ppm = o.px_per_mm.unwrap_or_else(|| px_per_mm(&display));
     Ok((display, ppm))
+}
+
+/// "Who is reading?", as greetd's greeter (docs/18).
+fn run_greeter(app: &gtk4::Application, text: &Rc<Text>, o: &Options) -> Result<(), String> {
+    let (display, ppm) = prepare(text, o)?;
+    let screen = theme::Screen {
+        px_per_mm: ppm,
+        text_scale: 1.0,
+        dark: o.dark,
+        mono: o.mono,
+        two_levels: false,
+    };
+    let tokens = Rc::new(theme::tokens(
+        &koreink_shell::themes::current(),
+        &screen,
+        &theme::Monitor,
+    ));
+    ui::apply_theme(&display, &tokens, None);
+    let greeter = koreink_shell::greeter::Greeter::run(app, text.clone(), tokens, ppm);
+    for (i, (name, typed)) in o.steps.iter().cloned().enumerate() {
+        let after = std::time::Duration::from_secs(3 * (u64::try_from(i).unwrap_or(0) + 1));
+        let text = text.clone();
+        let greeter = greeter.clone();
+        glib::timeout_add_local_once(after, move || {
+            if !greeter.ui().press(&name, typed.as_deref()) {
+                eprintln!("{}", tr!(text, "shell-no-control", name = name.as_str()));
+            }
+        });
+    }
+    Ok(())
 }
 
 fn run_shell(

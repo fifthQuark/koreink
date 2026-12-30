@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# greetd for a Kore Ink device (docs/18, "Starting and signing in"). Ready-made images copy this to
+# /etc/greetd/config.toml; a package never does, since a computer that already has users keeps
+# its own login manager. The greeter is the shell itself: started by greetd, it shows
+# "Who is reading?". Settings > Users > When the Device Starts adds an [initial_session] here
+# through koreink-start; without one, the device asks who is reading.
+
+[terminal]
+vt = 1
+
+[general]
+service = "koreink-greeter"
+
+[default_session]
+command = "koreink-session"
+user = "_greetd"   # "greetd" on Alpine

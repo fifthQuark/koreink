@@ -101,6 +101,133 @@ impl SettingsTab {
             heading: None,
             rows,
         }]));
+
+        // Starting and switching (docs/18): only where greetd shows "Who is reading?".
+        let mut device: Vec<gtk4::Widget> = Vec::new();
+        if people::greeter_installed() {
+            let b = ui.row(
+                &tr!(t, "shell-start-title"),
+                &self.start_value(&people::when_started()),
+                true,
+            );
+            self.opens(&b, Screen::WhenStarts);
+            device.push(b.upcast());
+        }
+        if people::can_switch_user() {
+            let b = ui.row(&tr!(t, "shell-switch-user"), "", true);
+            self.opens(&b, Screen::SwitchUser);
+            device.push(b.upcast());
+        }
+        if !device.is_empty() {
+            page.append(&ui.list(vec![Group {
+                heading: Some(tr!(t, "shell-users-this-device")),
+                rows: device,
+            }]));
+        }
+    }
+
+    /// The Users page's words for what opens at start.
+    fn start_value(&self, c: &koreink_start::Current) -> String {
+        let t = &self.text;
+        let name = c
+            .user
+            .as_ref()
+            .and_then(|u| people::people().into_iter().find(|p| &p.user == u))
+            .map_or_else(|| c.user.clone().unwrap_or_default(), |p| p.name);
+        match c.start {
+            koreink_start::Start::Ask => tr!(t, "shell-start-ask"),
+            koreink_start::Start::Reading => {
+                tr!(t, "shell-start-value-reading", name = name.as_str())
+            }
+            koreink_start::Start::Everything => {
+                tr!(t, "shell-start-value-everything", name = name.as_str())
+            }
+        }
+    }
+
+    /// When the Device Starts: Reading mode, Ask, or everything, for the person themselves.
+    pub(super) fn when_starts_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
+        use koreink_start::Start;
+        let t = &self.text;
+        page.append(&self.title_row(ui, &tr!(t, "shell-start-title")));
+        let now = people::when_started();
+        let me = people::me();
+        let mine = now.user.as_deref() == Some(me.as_str());
+        let options = [
+            (
+                Start::Reading,
+                tr!(t, "shell-start-reading"),
+                tr!(t, "shell-start-reading-note"),
+            ),
+            (
+                Start::Ask,
+                tr!(t, "shell-start-ask"),
+                tr!(t, "shell-start-ask-note"),
+            ),
+            (
+                Start::Everything,
+                tr!(t, "shell-start-everything"),
+                tr!(t, "shell-start-everything-note"),
+            ),
+        ];
+        let mut first: Option<gtk4::CheckButton> = None;
+        let mut rows: Vec<gtk4::Widget> = Vec::new();
+        for (start, name, note) in options {
+            // Someone else's start shows as theirs on the Users page; here only Ask is shared.
+            let chosen = now.start == start && (start == Start::Ask || mine);
+            let b = ui.choice(&crate::ui::Choice { name, note }, chosen, first.as_ref());
+            b.set_sensitive(!self.busy.get());
+            if first.is_none() {
+                first = Some(b.clone());
+            }
+            let me2 = Rc::clone(self);
+            b.connect_toggled(move |b| {
+                if !b.is_active() || chosen {
+                    return;
+                }
+                me2.busy.set(true);
+                let me3 = Rc::clone(&me2);
+                people::set_when_started(start, move |r| me3.user_changed(r, false));
+            });
+            rows.push(b.upcast());
+        }
+        page.append(&ui.list(vec![Group {
+            heading: None,
+            rows,
+        }]));
+        if now.start != Start::Ask && !mine {
+            let value = self.start_value(&now);
+            page.append(&self.para(
+                ui,
+                &tr!(t, "shell-start-someone-else", now = value.as_str()),
+            ));
+        }
+    }
+
+    /// Switch User: sign out, so the greeter asks who is reading (docs/18).
+    pub(super) fn switch_user_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
+        let t = &self.text;
+        page.append(&self.title_row(ui, &tr!(t, "shell-switch-user")));
+        let cancel = ui.button(&tr!(t, "shell-library-cancel"), false);
+        let go = ui.button(&tr!(t, "shell-switch-user-sign-out"), true);
+        let me = Rc::clone(self);
+        cancel.connect_clicked(move |_| me.back());
+        let me = Rc::clone(self);
+        go.connect_clicked(move |_| {
+            if !people::sign_out() {
+                me.note
+                    .replace(Some(tr!(me.text, "shell-switch-user-failed")));
+                me.redraw();
+            }
+        });
+        let m = ui.message(
+            &tr!(t, "shell-switch-user-title"),
+            &tr!(t, "shell-switch-user-words"),
+            None,
+            Some(&cancel),
+            &go,
+        );
+        self.overlay(page, &m);
     }
 
     pub(super) fn user_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, user: &str, height: i32) {
@@ -189,10 +316,35 @@ impl SettingsTab {
             let rm = ReadingMode::saved();
             let on = ui.switch_row(&tr!(t, "shell-users-reading-open"), rm.on);
             if let Some(sw) = on.last_child().and_downcast::<gtk4::ToggleButton>() {
+                sw.set_sensitive(!self.busy.get());
                 let me2 = Rc::clone(self);
                 sw.connect_toggled(move |b| {
+                    let want = b.is_active();
+                    if want == ReadingMode::saved().on {
+                        return;
+                    }
+                    // Where greetd asks who is reading, Reading mode is also the one tap there,
+                    // which needs the person's own password once (docs/18).
+                    if people::greeter_installed()
+                        && want != people::opens_without_secret(&people::me())
+                    {
+                        me2.busy.set(true);
+                        let me3 = Rc::clone(&me2);
+                        people::set_one_tap(want, move |r| {
+                            me3.busy.set(false);
+                            match r {
+                                Ok(()) => {
+                                    let mut rm = ReadingMode::saved();
+                                    rm.on = want;
+                                    me3.save_reading_mode(&rm);
+                                }
+                                Err(e) => me3.user_refused(&e),
+                            }
+                        });
+                        return;
+                    }
                     let mut rm = ReadingMode::saved();
-                    rm.on = b.is_active();
+                    rm.on = want;
                     me2.save_reading_mode(&rm);
                 });
             }

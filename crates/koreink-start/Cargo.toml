@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "koreink-start"
+description = "Chooses what opens when a Kore Ink device starts, and who opens with one tap (docs/18)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "koreink-start"
+path = "src/main.rs"
+
+[dependencies]
+toml_edit = { workspace = true, features = ["display"] }
+rustix = { workspace = true, features = ["process"] }
+
+[lints]
+workspace = true
