@@ -1980,6 +1980,8 @@ impl LibraryTab {
         let me = Rc::clone(self);
         let fp = book.fingerprint.clone();
         other.connect_clicked(move |_| me.push(Screen::OpenWith { fp: fp.clone() }));
+        // Reading mode always uses the built-in reader, and never removes a book (docs/18).
+        other.set_visible(!crate::people::locked());
 
         let mut rows: Vec<gtk4::Widget> = Vec::new();
         // Time read on every device; a book not read for a minute yet has no row (docs/20:
@@ -2048,22 +2050,20 @@ impl LibraryTab {
         row.connect_clicked(move |_| me.push(Screen::Status { fp: fp.clone() }));
         rows.push(row.upcast());
         // A book on the device can be removed; a removed one is brought back from its list.
-        let removable = data
-            .books
-            .iter()
-            .any(|b| b.fingerprint == book.fingerprint)
-            .then(|| {
-                let b = ui.button(&tr!(t, "shell-library-remove"), false);
-                let me = Rc::clone(self);
-                let fp = book.fingerprint.clone();
-                b.connect_clicked(move |_| {
-                    me.push(Screen::Ask {
-                        what: Ask::Remove,
-                        fp: fp.clone(),
-                    })
-                });
-                b
+        let removable = (data.books.iter().any(|b| b.fingerprint == book.fingerprint)
+            && !crate::people::locked())
+        .then(|| {
+            let b = ui.button(&tr!(t, "shell-library-remove"), false);
+            let me = Rc::clone(self);
+            let fp = book.fingerprint.clone();
+            b.connect_clicked(move |_| {
+                me.push(Screen::Ask {
+                    what: Ask::Remove,
+                    fp: fp.clone(),
+                })
             });
+            b
+        });
         let body = ui.detail(
             &pic,
             &book.title,

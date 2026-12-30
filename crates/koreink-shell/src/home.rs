@@ -54,6 +54,10 @@ pub struct Home {
     settings: Rc<SettingsTab>,
     /// First start, until it is finished or skipped.
     setup: RefCell<Option<Rc<Setup>>>,
+    /// Reading mode's lock, as the compositor reports it (docs/18).
+    lock: Cell<crate::control::Lock>,
+    /// The PIN pad of the Unlock tab.
+    pad: Rc<crate::unlock::Pad>,
 }
 
 /// Installed apps to list: those meant to be shown, by name in the person's language order.
@@ -133,6 +137,8 @@ impl Home {
             library,
             settings,
             setup: RefCell::new(None),
+            lock: Cell::new(crate::control::Lock::default()),
+            pad: crate::unlock::Pad::new(),
         });
         if crate::settings::path().is_some_and(|p| crate::setup::needed(&p)) {
             let setup = Setup::new(
@@ -282,8 +288,102 @@ impl Home {
         self.window.present();
     }
 
+    /// The compositor's lock changed: in Reading mode Home shows only Books, Library, Catalog
+    /// when allowed, and Unlock in the gear's place (docs/18). The compositor holds the lock;
+    /// this only draws fewer pages.
+    pub fn set_lock(self: &Rc<Self>, lock: crate::control::Lock) {
+        let was = self.lock.replace(lock);
+        if was == lock {
+            return;
+        }
+        crate::people::set_locked(lock.locked);
+        if was.locked && !lock.locked {
+            // Opened: the gear was pressed, so its page opens straight away.
+            self.pad.clear();
+            if self.tab.get() == Tab::Unlock {
+                self.tab.set(Tab::Settings);
+            }
+        } else if lock.locked && !was.locked {
+            self.pad.clear();
+            self.catalog.go_home();
+            self.library.go_home();
+            self.settings.go_home();
+            self.tab.set(Tab::Books);
+        } else if lock.locked && !lock.checking && (lock.wrong || lock.failed) && was.checking {
+            let words = if lock.failed {
+                tr!(self.text, "shell-pin-cannot-check")
+            } else {
+                crate::unlock::wrong_words(&self.text, crate::people::pin_status())
+            };
+            self.pad.say(words);
+        }
+        self.draw();
+    }
+
+    /// Unlock: the PIN pad, or the password when the person has no PIN.
+    fn unlock_page(self: &Rc<Self>, ui: &Ui, redraw: Rc<dyn Fn()>) -> gtk4::Box {
+        let t = &self.text;
+        let me = crate::people::me();
+        let name = crate::people::people()
+            .into_iter()
+            .find(|p| p.user == me)
+            .map_or(me, |p| p.name);
+        let status = crate::people::pin_status();
+        let has_pin = status.is_some_and(|s| s.has_pin && s.left > 0);
+        let weak = Rc::downgrade(self);
+        let back: Rc<dyn Fn()> = Rc::new(move || {
+            if let Some(home) = weak.upgrade() {
+                home.tab.set(Tab::Books);
+                home.draw();
+            }
+        });
+        let text = self.text.clone();
+        let pad = Rc::clone(&self.pad);
+        let r = redraw.clone();
+        let open: Rc<dyn Fn(String)> = Rc::new(move |secret| {
+            let sent =
+                crate::control::send(&serde_json::json!({"cmd": "unlock", "secret": secret}));
+            if sent.is_err() {
+                pad.say(tr!(text, "shell-pin-cannot-check"));
+                r();
+            }
+        });
+        if !has_pin && !self.pad.password_shown() {
+            self.pad.use_password();
+        }
+        self.pad.page(
+            ui,
+            crate::unlock::PadPage {
+                name,
+                why: (!has_pin && status.is_some_and(|s| s.has_pin))
+                    .then(|| tr!(t, "shell-pin-password-only")),
+                open_name: tr!(t, "shell-pin-open"),
+                open,
+                back,
+                checking: self.lock.get().checking,
+                password_too: has_pin,
+                redraw,
+            },
+        )
+    }
+
+    /// Show the PIN pad, as After Sleep's Ask does (docs/18).
+    pub fn show_unlock(self: &Rc<Self>) {
+        self.tab.set(Tab::Unlock);
+        self.draw();
+        self.window.present();
+    }
+
     /// The tabs to show: only those whose pages work (docs/20).
     fn shown_tabs(&self) -> Vec<Tab> {
+        if self.lock.get().locked {
+            let mut tabs = vec![Tab::Books, Tab::Library];
+            if self.catalog.available() && crate::people::ReadingMode::saved().catalog {
+                tabs.push(Tab::Catalog);
+            }
+            tabs.push(Tab::Unlock);
+            return tabs;
+        }
         if self.catalog.available() {
             vec![
                 Tab::Books,
@@ -472,6 +572,14 @@ impl Home {
         let setup = self.setup.borrow().clone();
         if let Some(setup) = setup {
             let body = setup.body(&ui, inner_width, redraw);
+            self.set_body(&body);
+            return;
+        }
+        if !self.shown_tabs().contains(&self.tab.get()) {
+            self.tab.set(Tab::Books);
+        }
+        if self.tab.get() == Tab::Unlock {
+            let body = self.unlock_page(&ui, redraw);
             self.set_body(&body);
             return;
         }

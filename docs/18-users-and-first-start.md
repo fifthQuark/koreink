@@ -25,6 +25,7 @@ The first user is an administrator. Others are standard unless chosen otherwise.
 - polkit asks through a dialog drawn by the shell. It says what will happen in plain words, who may allow it, and takes the password. It is drawn by the compositor's own shell on top of everything, with the app behind
   it blocked, so an app cannot imitate or press it.
 - **Installing, updating, users and PIN always need the password**, even for an administrator. Saved for 5 minutes, for the same kind of action only.
+- **Pairing a phone or computer over KDE Connect asks for the PIN** when the person has one, since a paired device can send files and type (`docs/22`).
 - Use the distribution's own polkit rules unchanged.
 - **Going to Reading mode forgets every saved password answer**, so nothing can be installed from there without asking again.
 - `sudo` in a terminal works as usual.
@@ -56,6 +57,7 @@ Whether an installed app is for one user or everyone is chosen when installing. 
   so on the Reading mode page.
 - Plugins inside a book run as usual, in their own sandbox (`docs/12`). Those that open an app are hidden.
 - File transfer by cable, if a device offers it, is off while locked. SSH is not affected, since it asks for its own sign-in.
+- KDE Connect (`docs/22`) keeps only what the table there allows while locked: no files, clipboard, typing, pairing or notification text.
 
 **Going in:** when the device starts, after sleep, "Lock to Reading mode now", or the action `reading-mode` on a gesture or button.
 

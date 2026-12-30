@@ -120,6 +120,8 @@ pub enum Cmd {
     FullScreen(bool),
     /// Send back the latest size the compositor gave the window.
     Size(Sender<(i32, i32)>),
+    /// Change the window's app id, as an app pretending to be another might.
+    AppId(String),
     /// Disconnect.
     Quit,
 }
@@ -136,6 +138,17 @@ pub struct Client {
 pub fn connect(c: &mut Compositor) -> Client {
     let (server, client) = UnixStream::pair().unwrap();
     c.insert_client(server).unwrap();
+    start_client(c, client)
+}
+
+/// Like [`connect`], for a client the compositor connected itself, as it does the shell
+/// (docs/18).
+pub fn connect_trusted(c: &mut Compositor, trust: koreink::lock::Trust) -> Client {
+    let client = koreink::lock::connect_trusted(&c.display_handle(), trust).unwrap();
+    start_client(c, client)
+}
+
+fn start_client(c: &mut Compositor, client: UnixStream) -> Client {
     let (tx, rx) = channel();
     let (ready_tx, ready) = channel();
     let (done_tx, done) = channel();
@@ -311,6 +324,10 @@ fn run_client(stream: UnixStream, rx: Receiver<Cmd>, ready: Sender<()>, done: Se
                 queue.roundtrip(&mut app).unwrap();
                 let b = std::mem::take(&mut app.buttons);
                 s.send((b, std::mem::take(&mut app.cancelled))).unwrap();
+            }
+            Cmd::AppId(id) => {
+                toplevel.set_app_id(id);
+                surface.commit();
             }
             Cmd::FullScreen(on) => {
                 if on {

@@ -16,8 +16,10 @@ pub mod ipc;
 pub mod keep;
 #[cfg(feature = "kms")]
 pub mod kms;
+pub mod lock;
 #[cfg(feature = "nested")]
 pub mod nested;
+pub mod pen;
 pub mod policy;
 pub mod present;
 pub mod refresh;

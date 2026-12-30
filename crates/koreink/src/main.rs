@@ -3,7 +3,8 @@
 //!
 //! ```text
 //! koreink [--backend headless|nested|kms|bridge] [--panel NAME] [--size WxH] [--simulate] [--socket NAME]
-//!         [--shell PROGRAM] [--adapter PROGRAM]... [--] [COMMAND ARGS...]
+//!         [--shell PROGRAM] [--adapter PROGRAM]... [--locked] [--auth PROGRAM]
+//!         [--] [COMMAND ARGS...]
 //! ```
 //! The shell, usually `koreink-shell`, and each refresh adapter are started and started again
 //! whenever they end (docs/01 "Failure behavior"). COMMAND is
@@ -31,6 +32,8 @@ struct Options {
     shell: Option<String>,
     adapters: Vec<String>,
     command: Vec<String>,
+    locked: bool,
+    auth: Option<String>,
 }
 
 fn main() -> ExitCode {
@@ -54,6 +57,8 @@ fn parse_args(text: &Text) -> Result<Option<Options>, String> {
         shell: None,
         adapters: Vec::new(),
         command: Vec::new(),
+        locked: false,
+        auth: None,
     };
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -79,6 +84,8 @@ fn parse_args(text: &Text) -> Result<Option<Options>, String> {
             "--socket" => o.socket = Some(value("--socket")?),
             "--shell" => o.shell = Some(value("--shell")?),
             "--adapter" => o.adapters.push(value("--adapter")?),
+            "--locked" => o.locked = true,
+            "--auth" => o.auth = Some(value("--auth")?),
             "--size" => {
                 let v = value("--size")?;
                 o.size =
@@ -281,6 +288,7 @@ fn run(text: &Text) -> Result<(), String> {
         );
     }
     compositor.state.buttons = buttons;
+    compositor.state.pens.settings = tables::pen_settings();
     if let Some(path) = koreink::gesture::settings_path() {
         let (table, problems) = koreink::gesture::load(&path);
         for p in problems {
@@ -318,11 +326,22 @@ fn run(text: &Text) -> Result<(), String> {
     if let Some(path) = &control {
         env.push(("KOREINK_SOCKET".to_owned(), path.display().to_string()));
     }
-    for kept in o.shell.iter().chain(o.adapters.iter()) {
+    compositor.set_program_env(env.clone());
+    if let Some(auth) = &o.auth {
+        compositor.set_checker(auth.into());
+    }
+    if o.locked {
+        compositor.lock();
+    }
+    let shells = o.shell.iter().map(|s| (s, true));
+    for (kept, is_shell) in shells.chain(o.adapters.iter().map(|a| (a, false))) {
         let program = koreink::keep::Program {
             program: kept.into(),
             args: Vec::new(),
             env: env.clone(),
+            // The shell connects through a socket the compositor gives it, so Reading mode
+            // shows it (docs/18).
+            trusted: is_shell.then(|| (compositor.display_handle(), koreink::lock::Trust::Shell)),
         };
         // The log has its own copy of the messages; the closure outlives this function.
         let log_text = Text::from_env();

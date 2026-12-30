@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "koreink-pin"
+description = "Checks a Kore Ink PIN for PAM, and keeps PINs as slow salted hashes (docs/18)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "koreink-pin"
+path = "src/main.rs"
+
+[dependencies]
+argon2 = { version = "=0.5.3", default-features = false, features = ["alloc", "password-hash"] }
+rustix = { workspace = true, features = ["process", "fs", "rand"] }
+
+[lints]
+workspace = true

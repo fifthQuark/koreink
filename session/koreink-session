@@ -40,6 +40,14 @@ for dir in $PATH; do
 done
 IFS=$old_ifs
 
+# A session that may have opened without a PIN starts locked in Reading mode (docs/18): for a
+# member of koreink-nopass, who opens at the greeter with one tap, and when whatever started the
+# session says so. Only a right PIN or password opens it.
+case " $(id -nG 2>/dev/null) " in
+    *" koreink-nopass "*) set -- "$@" --locked ;;
+    *) [ "${KOREINK_START_LOCKED:-}" = 1 ] && set -- "$@" --locked ;;
+esac
+
 # Programs started in the session find the Kore Ink desktop by this name.
 XDG_CURRENT_DESKTOP=KoreInk
 XDG_SESSION_TYPE=wayland

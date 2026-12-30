@@ -23,6 +23,7 @@ koreink-update = { path = "../koreink-update" }
 sha2.workspace = true
 tar.workspace = true
 lzma-rs.workspace = true
+rustix = { workspace = true, features = ["process", "event"] }
 
 [lints]
 workspace = true

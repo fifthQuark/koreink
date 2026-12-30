@@ -34,6 +34,8 @@ pub enum Tab {
     Apps,
     /// The settings icon at the end.
     Settings,
+    /// In Reading mode, a lock with the word Unlock in the settings icon's place (docs/18).
+    Unlock,
 }
 
 /// A quick settings tile.
@@ -224,6 +226,7 @@ impl Ui {
                     Tab::Catalog => ("globe", tr!(t, "shell-tab-catalog")),
                     Tab::Apps => ("squares-four", tr!(t, "shell-tab-apps")),
                     Tab::Settings => ("gear-six", tr!(t, "shell-tab-settings")),
+                    Tab::Unlock => ("lock-simple", tr!(t, "shell-tab-unlock")),
                 };
                 (tab, icon, name)
             })
@@ -260,6 +263,13 @@ impl Ui {
             let b = gtk4::Button::new();
             if *tab == Tab::Settings {
                 b.set_child(Some(&self.icon(icon, ICON_MM)));
+            } else if *tab == Tab::Unlock && !icons_only {
+                // The lock and the word, as in the design's ReadingHome.
+                let r = hbox(self.tokens.gap as i32);
+                r.set_halign(gtk4::Align::Center);
+                r.append(&self.icon(icon, ICON_MM));
+                r.append(&centered(name, &[]));
+                b.set_child(Some(&r));
             } else if icons_only {
                 let col = vbox(0);
                 col.set_valign(gtk4::Align::Center);

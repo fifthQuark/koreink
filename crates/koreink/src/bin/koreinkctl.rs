@@ -156,7 +156,7 @@ fn build(text: &Text, command: &str, rest: &[String]) -> Result<Option<Value>, E
             return Ok(None);
         }
         "get-state" | "subscribe" | "refresh" | "home" | "sleep" | "reload-buttons"
-        | "page-turned" => {
+        | "page-turned" | "lock" => {
             none()?;
             json!({"cmd": command})
         }
@@ -268,6 +268,7 @@ fn error_message(text: &Text, code: &str) -> String {
         "not-yet" => tr!(text, "ctl-error-not-yet"),
         "no-window" => tr!(text, "ctl-error-no-window"),
         "no-shell" => tr!(text, "ctl-error-no-shell"),
+        "locked" => tr!(text, "ctl-error-locked"),
         _ => tr!(text, "ctl-error-failed"),
     }
 }

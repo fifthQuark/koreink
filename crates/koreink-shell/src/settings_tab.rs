@@ -19,11 +19,15 @@ mod dict_page;
 mod fonts_page;
 mod home_page;
 mod keyboard_page;
+mod pen_page;
 mod plugins_page;
 mod size_page;
 mod sleep_page;
 mod theme_page;
 mod update_page;
+mod users_page;
+
+pub use users_page::lock_now;
 mod wifi_page;
 
 use crate::licenses::{self, Component};
@@ -163,6 +167,10 @@ enum Screen {
     KeyboardTry,
     /// Page turn buttons.
     PageButtons,
+    /// Pen: test and choices (docs/06).
+    Pen,
+    /// Pen > Side Button.
+    PenSideButton,
     /// Set up page turn buttons by pressing them.
     ButtonSetup,
     /// Choosing the language the download list shows dictionaries for.
@@ -223,6 +231,22 @@ enum Screen {
     Licenses { page: u32 },
     /// One component's license, a page of its text at a time.
     License { index: usize, page: u32 },
+    /// Users (docs/18).
+    Users,
+    /// One person.
+    User { user: String },
+    /// A person's name.
+    UserRename { user: String },
+    /// Adding a person.
+    UserAdd,
+    /// Asking before removing a person.
+    UserRemove { user: String },
+    /// The person's own Reading mode.
+    ReadingMode,
+    /// The person's own PIN: 0 what there is, 1 typing a new one, 2 typing it again.
+    Pin { step: u8, first: String },
+    /// Changing the person's own password.
+    Password,
 }
 
 /// What the picker chooses.
@@ -240,6 +264,8 @@ pub enum PickFor {
     Photo,
     /// A theme file (D94).
     Theme,
+    /// The one folder Reading mode shows (docs/18).
+    ReadingFolder,
 }
 
 /// A language offered on the Language page: its tag and its name in itself.
@@ -294,6 +320,12 @@ pub struct SettingsTab {
     page_buttons: RefCell<crate::control::PageButtons>,
     /// Where Set Up by Pressing is.
     setup: RefCell<buttons_page::Setup>,
+    /// Pens, as the compositor reports them.
+    pen: RefCell<crate::control::PenState>,
+    /// The Pen page's test area.
+    pen_test: Rc<pen_page::PenTest>,
+    /// The calibration page, while it is open.
+    pen_calibration: RefCell<Option<Rc<pen_page::Calibration>>>,
     /// Starts the keyboard app; the shell gives it.
     keyboard_runner: RefCell<Option<Rc<crate::keyboards::Runner>>>,
     /// Page Turn Buttons shows Remote rather than This Device.
@@ -321,6 +353,8 @@ pub struct SettingsTab {
     updating: RefCell<Option<Changed>>,
     /// The theme editor, while it is open.
     theme_edit: RefCell<Option<theme_page::Edit>>,
+    /// The PIN pad on the PIN page.
+    pin_pad: Rc<crate::unlock::Pad>,
 }
 
 impl std::fmt::Debug for SettingsTab {
@@ -352,6 +386,9 @@ impl SettingsTab {
             dict_filter: RefCell::new(None),
             page_buttons: RefCell::new(crate::control::PageButtons::default()),
             setup: RefCell::new(buttons_page::Setup::default()),
+            pen: RefCell::new(crate::control::PenState::default()),
+            pen_test: Rc::new(pen_page::PenTest::default()),
+            pen_calibration: RefCell::new(None),
             buttons_remote: Cell::new(false),
             keyboard_runner: RefCell::new(None),
             buttons_turn: Cell::new(0),
@@ -365,6 +402,7 @@ impl SettingsTab {
             plugin_lists: RefCell::new(std::collections::HashMap::new()),
             updating: RefCell::new(None),
             theme_edit: RefCell::new(None),
+            pin_pad: crate::unlock::Pad::new(),
         })
     }
 
@@ -543,6 +581,8 @@ impl SettingsTab {
             Some(Screen::DictFirst { lang }) => self.dict_first_page(ui, &page, &lang),
             Some(Screen::DictAdd { page: n }) => self.dict_add_page(ui, &page, n, width, height),
             Some(Screen::PageButtons) => self.buttons_page(ui, &page),
+            Some(Screen::Pen) => self.pen_page(ui, &page),
+            Some(Screen::PenSideButton) => self.pen_side_button_page(ui, &page),
             Some(Screen::Keyboard) => self.keyboard_page(ui, &page, height),
             Some(Screen::KeyboardApp) => self.keyboard_app_page(ui, &page),
             Some(Screen::KeyboardLangAdd) => self.keyboard_lang_add_page(ui, &page),
@@ -578,6 +618,14 @@ impl SettingsTab {
             Some(Screen::About) => self.about_page(ui, &page),
             Some(Screen::Update) => self.update_page(ui, &page),
             Some(Screen::Licenses { page: n }) => self.licenses_page(ui, &page, n, width, height),
+            Some(Screen::Users) => self.users_page(ui, &page),
+            Some(Screen::User { user }) => self.user_page(ui, &page, &user, height),
+            Some(Screen::UserRename { user }) => self.user_rename_page(ui, &page, &user),
+            Some(Screen::UserAdd) => self.user_add_page(ui, &page),
+            Some(Screen::UserRemove { user }) => self.user_remove_page(ui, &page, &user),
+            Some(Screen::ReadingMode) => self.reading_mode_page(ui, &page, height),
+            Some(Screen::Pin { step, first }) => self.pin_page(ui, &page, step, &first),
+            Some(Screen::Password) => self.password_page(ui, &page),
             Some(Screen::License { index, page: n }) => {
                 self.license_page(ui, &page, index, n, width, height);
             }
@@ -856,6 +904,9 @@ impl SettingsTab {
         );
         self.opens(&b, Screen::Keyboard);
         rows.push(b.upcast());
+        if let Some(b) = self.pen_row(ui) {
+            rows.push(b.upcast());
+        }
         if self.page_buttons.borrow().any() {
             let b = ui.row(&tr!(t, "shell-buttons-title"), &self.buttons_words(), true);
             self.opens(&b, Screen::PageButtons);
@@ -867,6 +918,9 @@ impl SettingsTab {
             true,
         );
         self.opens(&b, Screen::SleepBattery);
+        rows.push(b.upcast());
+        let b = ui.row(&tr!(t, "shell-users-title"), &self.users_words(), true);
+        self.opens(&b, Screen::Users);
         rows.push(b.upcast());
         let free = home_space()
             .map(|(free, _)| size_words(t, free))
@@ -1065,6 +1119,7 @@ impl SettingsTab {
         let title = match purpose {
             PickFor::Dictionary => tr!(t, "shell-dict-from-file"),
             PickFor::Folder => tr!(t, "shell-settings-folder-add"),
+            PickFor::ReadingFolder => tr!(t, "shell-reading-books-folder"),
             PickFor::Update => tr!(t, "shell-update-choose"),
             PickFor::Plugin => tr!(t, "shell-plugins-choose"),
             PickFor::Photo => tr!(t, "shell-sleep-photo-choose"),
@@ -1101,6 +1156,17 @@ impl SettingsTab {
                         .borrow_mut()
                         .retain(|s| !matches!(s, Screen::Pick { .. }));
                     me.change_folders(move |all| all.push(chosen));
+                });
+                page.append(&use_it);
+            } else if purpose == PickFor::ReadingFolder {
+                let use_it = ui.button(&tr!(t, "shell-settings-folder-use"), true);
+                let me = Rc::clone(self);
+                let chosen = h.clone();
+                use_it.connect_clicked(move |_| {
+                    me.stack
+                        .borrow_mut()
+                        .retain(|s| !matches!(s, Screen::Pick { .. }));
+                    me.reading_folder_chosen(chosen.clone());
                 });
                 page.append(&use_it);
             }

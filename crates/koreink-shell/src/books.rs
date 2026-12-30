@@ -221,9 +221,17 @@ pub fn open_book(
     then: impl FnOnce() + 'static,
 ) {
     let file = gio::File::for_path(&book.path);
-    let started = match app {
-        Some(app) => app.launch(&[file], None::<&gio::AppLaunchContext>),
-        None => gio::AppInfo::launch_default_for_uri(&file.uri(), None::<&gio::AppLaunchContext>),
+    // In Reading mode the compositor starts the built-in reader itself, locked, so it is shown
+    // while every other app stays hidden (docs/18).
+    let started = if crate::people::locked() {
+        crate::people::open_locked(&book.path)
+    } else {
+        match app {
+            Some(app) => app.launch(&[file], None::<&gio::AppLaunchContext>),
+            None => {
+                gio::AppInfo::launch_default_for_uri(&file.uri(), None::<&gio::AppLaunchContext>)
+            }
+        }
     };
     if let Err(e) = started {
         eprintln!(

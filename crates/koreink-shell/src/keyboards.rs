@@ -293,6 +293,28 @@ impl Runner {
     }
 
     fn start(self: &Rc<Self>, app: &App) {
+        // Through the compositor when there is one: it starts the keyboard as a client it trusts,
+        // so the keyboard is still there to type a password in Reading mode (docs/18).
+        if crate::control::socket_path().is_some()
+            && let Ok(v) = crate::control::ask(&serde_json::json!({
+                "cmd": "start", "role": "keyboard", "id": app.id,
+            }))
+            && let Some(pid) = v.get("pid").and_then(serde_json::Value::as_u64)
+            && let Ok(pid) = u32::try_from(pid)
+            && let Some(watch) = PidWatch::new(pid)
+        {
+            self.started_as(app, pid);
+            let weak = Rc::downgrade(self);
+            let app = app.clone();
+            watch.on_end(move || {
+                if let Some(r) = weak.upgrade() {
+                    // Not our child, so how it ended is not known: a short run counts as a crash.
+                    let short = r.started.get().is_none_or(|t| t.elapsed().as_secs() < 60);
+                    r.ended(&app, pid, short);
+                }
+            });
+            return;
+        }
         let Some((program, args)) = app.command.split_first() else {
             return;
         };
@@ -305,11 +327,7 @@ impl Runner {
             return;
         };
         let pid = child.id();
-        self.child.replace(Some((app.id.clone(), pid)));
-        self.started.set(Some(std::time::Instant::now()));
-        if let Some(path) = pid_file() {
-            let _ = std::fs::write(path, pid.to_string());
-        }
+        self.started_as(app, pid);
         // GLib reaps the child and tells us when it ends.
         std::mem::forget(child);
         let weak = Rc::downgrade(self);
@@ -317,32 +335,46 @@ impl Runner {
         glib::child_watch_add_local(
             glib::Pid(i32::try_from(pid).unwrap_or(0)),
             move |_, status| {
-                let Some(r) = weak.upgrade() else { return };
-                let ours = r.child.borrow().as_ref().is_some_and(|(_, p)| *p == pid);
-                if !ours {
-                    return;
+                if let Some(r) = weak.upgrade() {
+                    r.ended(&app, pid, status != 0);
                 }
-                r.child.replace(None);
-                if status != 0 {
-                    r.crashed(&app);
-                }
-                // Started again after 1, 2, 4 up to 60 seconds, and after 1 again once it ran
-                // for a minute, so an app that cannot start never runs in a loop.
-                let ran = r.started.get().map(|t| t.elapsed().as_secs());
-                let wait = if ran.is_some_and(|s| s >= 60) {
-                    1
-                } else {
-                    r.wait.get()
-                };
-                r.wait.set((wait * 2).min(60));
-                let weak = Rc::downgrade(&r);
-                glib::timeout_add_seconds_local_once(wait, move || {
-                    if let Some(r) = weak.upgrade() {
-                        r.apply();
-                    }
-                });
             },
         );
+    }
+
+    fn started_as(&self, app: &App, pid: u32) {
+        self.child.replace(Some((app.id.clone(), pid)));
+        self.started.set(Some(std::time::Instant::now()));
+        if let Some(path) = pid_file() {
+            let _ = std::fs::write(path, pid.to_string());
+        }
+    }
+
+    /// The keyboard app `pid` ended; `crashed` when it failed.
+    fn ended(self: &Rc<Self>, app: &App, pid: u32, crashed: bool) {
+        let ours = self.child.borrow().as_ref().is_some_and(|(_, p)| *p == pid);
+        if !ours {
+            return;
+        }
+        self.child.replace(None);
+        if crashed {
+            self.crashed(app);
+        }
+        // Started again after 1, 2, 4 up to 60 seconds, and after 1 again once it ran
+        // for a minute, so an app that cannot start never runs in a loop.
+        let ran = self.started.get().map(|t| t.elapsed().as_secs());
+        let wait = if ran.is_some_and(|s| s >= 60) {
+            1
+        } else {
+            self.wait.get()
+        };
+        self.wait.set((wait * 2).min(60));
+        let weak = Rc::downgrade(self);
+        glib::timeout_add_seconds_local_once(wait, move || {
+            if let Some(r) = weak.upgrade() {
+                r.apply();
+            }
+        });
     }
 
     fn crashed(&self, app: &App) {
@@ -351,6 +383,35 @@ impl Runner {
         if n >= MAX_CRASHES && app.id != STANDARD {
             self.fell_back.set(true);
         }
+    }
+}
+
+/// Waits for a process that is not the shell's child to end, without polling: a pidfd becomes
+/// readable when it ends.
+struct PidWatch(std::os::fd::OwnedFd);
+
+impl PidWatch {
+    fn new(pid: u32) -> Option<PidWatch> {
+        let pid = rustix::process::Pid::from_raw(i32::try_from(pid).ok()?)?;
+        rustix::process::pidfd_open(pid, rustix::process::PidfdFlags::empty())
+            .ok()
+            .map(PidWatch)
+    }
+
+    fn on_end(self, f: impl FnOnce() + 'static) {
+        let fd = self.0;
+        // A pool thread waits on the pidfd; nothing wakes until the program ends.
+        let ended = gtk4::gio::spawn_blocking(move || {
+            let mut fds = [rustix::event::PollFd::new(
+                &fd,
+                rustix::event::PollFlags::IN,
+            )];
+            while let Err(rustix::io::Errno::INTR) = rustix::event::poll(&mut fds, None) {}
+        });
+        glib::spawn_future_local(async move {
+            let _ = ended.await;
+            f();
+        });
     }
 }
 

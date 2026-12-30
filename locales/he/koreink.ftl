@@ -17,6 +17,8 @@ ctl-help =
       home                              הצגת הבית
       set-size small|normal|large|larger|largest
                                         הגדלה או הקטנה של הכול יחד
+      lock                              נעילה למצב קריאה. רק PIN או סיסמה
+                                        שמוקלדים במכשיר פותחים אותה
       sleep                             שינה או התעוררות, כמו כפתור ההפעלה
       cover open|closed                 הדמיה של פתיחת הכיסוי או סגירתו
       key DEVICE CODE                   הדמיה של לחיצה על מקש בהתקן קלט
@@ -53,6 +55,7 @@ ctl-error-bad-value = Kore Ink דחה ערך בבקשה.
 ctl-error-not-yet = הגרסה הזו של Kore Ink עדיין לא יכולה לעשות את זה.
 ctl-error-no-window = אין חלון אפליקציה מתאים.
 ctl-error-no-shell = המעטפת של Kore Ink לא פועלת.
+ctl-error-locked = לא כשהמכשיר נעול במצב קריאה.
 ctl-error-failed = Kore Ink לא הצליח לעשות את זה.
 compositor-version = Kore Ink { $version }
 compositor-help =
@@ -74,6 +77,10 @@ compositor-help =
                        מחדש בכל פעם שהיא נעצרת
       --adapter PROGRAM  מתאם רענון להפעלה, כמו koreink-adapter-epdd,
                        שנשמר פועל באותה דרך. אפשר לתת יותר מאחד
+      --locked         התחלה נעולה במצב קריאה, כפי שחייבת הפעלה
+                       שנפתחה בלי PIN
+      --auth PROGRAM   התוכנית שבודקת PIN או סיסמה ליציאה ממצב קריאה.
+                       בלעדיה, ‎/usr/libexec/koreink/koreink-auth
       --help           הצגת הטקסט הזה
       --version        הצגת הגרסה
 compositor-needs-value = { $option } צריך ערך.
@@ -875,6 +882,46 @@ shell-buttons-setup-title = הגדרת לחצנים
 shell-buttons-step = שלב { $step } מתוך 2
 shell-buttons-cancel = ביטול
 shell-buttons-finished = סיום
+shell-pen-title = עט
+shell-pen-row-value = בדיקה וכיול
+shell-pen-draw = ציירו כאן לבדיקה
+shell-pen-clear = ניקוי
+shell-pen-pressure = לחץ
+shell-pen-tilt = הטיה
+shell-pen-tool = כלי
+shell-pen-button = לחצן
+shell-pen-degrees = °{ $value }
+shell-pen-tool-pen = עט
+shell-pen-tool-eraser = מחק
+shell-pen-button-none = אין
+shell-pen-button-pressed = לחוץ
+shell-pen-calibrate = כיול המיקום
+shell-pen-not-done = עוד לא בוצע
+shell-pen-done = בוצע
+shell-pen-reset = איפוס המיקום
+shell-pen-soft = רך
+shell-pen-normal = רגיל
+shell-pen-firm = קשה
+shell-pen-ignore-hand = התעלמות מהיד בזמן כתיבה
+shell-pen-side-button = לחצן הצד
+shell-pen-side-erase = מחיקה
+shell-pen-side-right-click = לחיצה ימנית
+shell-pen-side-nothing = כלום
+shell-pen-not-saved = לא ניתן היה לשמור את הגדרות העט.
+shell-pen-calibrate-title = כיול העט
+shell-pen-cross-title = הקישו על מרכז הצלב
+shell-pen-cross-text = צלב { $n } מתוך 5. החזיקו את העט כמו בכתיבה.
+shell-pen-cross-again = ההקשה הזאת הייתה רחוקה ביותר מ־3 מ״מ מהאחרות. הקישו שוב על צלב { $n }.
+shell-pen-measured = העט נמדד
+shell-pen-measured-text = הוא סטה בממוצע ב־{ $before } מ״מ, ועכשיו הוא סוטה ב־{ $after } מ״מ. כדי לשמור, הקישו על שמירה עם העט תוך 15 שניות.
+shell-pen-save = שמירה
+shell-pen-try-again = ניסיון נוסף
+shell-pen-cancel = ביטול
+shell-pen-save-with-pen = הקישו על שמירה עם העט. כך רואים שהמיקום החדש עובד.
+shell-pen-not-kept-title = המיקום הקודם חזר
+shell-pen-not-kept = לא הקשתם על שמירה עם העט תוך 15 שניות, ולכן שום דבר לא השתנה.
+shell-pen-cannot-title = אי אפשר לכייל את העט עכשיו
+shell-pen-cannot = נסו שוב מאוחר יותר, או הפעילו מחדש את המכשיר.
 shell-keyboard-title = מקלדת
 shell-keyboard-on-screen = מקלדת על המסך
 shell-keyboard-app = אפליקציית מקלדת
@@ -1125,3 +1172,106 @@ shell-theme-orange = כתום
 shell-theme-yellow = צהוב
 shell-theme-gray = אפור
 shell-theme-white = לבן
+shell-tab-unlock = ביטול נעילה
+shell-pin-line = יש ללחוץ { $button } בסיום
+shell-pin-password-line = יש להקליד את הסיסמה ואז ללחוץ { $button }
+shell-pin-password-field = סיסמה
+shell-pin-typed =
+    { $count ->
+        [0] לא הוקלד דבר
+        [one] הוקלדה ספרה אחת
+       *[other] הוקלדו { $count } ספרות
+    }
+shell-pin-erase = מחיקה
+shell-pin-digit = { $digit }
+shell-pin-use-pin = שימוש ב-PIN
+shell-pin-use-password = שימוש בסיסמה
+shell-pin-open = פתיחה
+shell-pin-password-only = יותר מדי ניסיונות שגויים. הפעם יש להשתמש בסיסמה, ואחר כך ה-PIN יעבוד שוב.
+shell-pin-wait =
+    PIN שגוי. אפשר לנסות שוב בעוד { $seconds } שניות. { $left ->
+        [one] נשאר ניסיון אחד לפני שרק הסיסמה תעבוד.
+       *[other] נשארו { $left } ניסיונות לפני שרק הסיסמה תעבוד.
+    }
+shell-pin-wrong =
+    PIN שגוי. { $left ->
+        [one] נשאר ניסיון אחד לפני שרק הסיסמה תעבוד.
+       *[other] נשארו { $left } ניסיונות לפני שרק הסיסמה תעבוד.
+    }
+shell-pin-wrong-password = זה לא נכון. אפשר לנסות שוב.
+shell-pin-cannot-check = אי אפשר לבדוק כרגע. אפשר לנסות שוב או להפעיל מחדש את המכשיר.
+shell-users-title = משתמשים
+shell-users-count =
+    { $count ->
+        [one] אדם אחד
+       *[other] { $count } אנשים
+    }
+shell-users-people = אנשים
+shell-users-add = הוספה
+shell-users-you-admin = את/ה. יכול/ה לשנות את המכשיר
+shell-users-you = את/ה. ספרים והגדרות משלך
+shell-users-admin = יכול/ה לשנות את המכשיר
+shell-users-standard = ספרים והגדרות משלו/ה
+shell-users-gone = האדם הזה כבר לא במכשיר.
+shell-users-name = שם
+shell-users-user-name = שם משתמש
+shell-users-can-change = יכול/ה לשנות את המכשיר
+shell-users-last-admin = תמיד צריך להיות אדם אחד שיכול לשנות את המכשיר, ולכן ההגדרה הזו נשארת.
+shell-users-account = חשבון
+shell-users-pin = PIN
+shell-users-change-password = שינוי סיסמה
+shell-users-signing-in = כניסה
+shell-users-reading-open = פתיחה בלי PIN, לקריאה בלבד
+shell-users-what-stays-open = מה נשאר פתוח
+shell-reading-title = מצב קריאה
+shell-reading-lock-now = נעילה למצב קריאה עכשיו
+shell-users-remove = הסרת המשתמש
+shell-users-not-allowed = לא שונה: זה לא הותר, או שלא ניתנה סיסמה.
+shell-users-failed = לא שונה: שירות המשתמשים של המכשיר לא ענה.
+shell-reading-open-heading = פתוח בלי PIN
+shell-reading-open-words = הספרים, ההערות, ההדגשות והמקום שלך. מילונים, עיצוב עמוד, האור ומצב כהה.
+shell-reading-also-open = פתוח גם
+shell-reading-books = ספרים
+shell-reading-books-all = כולם
+shell-reading-books-folder = תיקייה אחת
+shell-reading-catalog = קבלת ספרים מהקטלוג
+shell-reading-plugins = שימוש בתוספים בתוך ספר
+shell-reading-new-wifi = הצטרפות לרשתות Wi-Fi חדשות
+shell-reading-always-locked = תמיד נעול
+shell-reading-locked-words = אפליקציות, קבצים, מחיקת ספרים וכל שאר ההגדרות דורשים את ה-PIN. התקנה ושינוי משתמשים דורשים את הסיסמה.
+shell-reading-limits = מצב קריאה הוא נעילה על ההפעלה שלך, כמו מסך נעילה של טלפון. הכול עדיין רץ בשמך, ולכן תקלה חמורה ב-Kore Ink או בקובץ ספר עלולה להגיע לקבצים שלך, והמכשיר לא מוצפן. כדי להשאיל אותו, כדאי לבחור תיקייה אחת או להוסיף משתמש לאדם הזה.
+shell-reading-built-in-reader = מצב קריאה תמיד פותח ספרים בקורא של Kore Ink, שאפשר לנעול. קוראים אחרים יכולים לפתוח קבצים ואפליקציות.
+shell-reading-after-sleep = אחרי שינה
+shell-reading-as-left = כפי שהשארתי
+shell-reading-ask = לשאול
+shell-pin-about = PIN הוא 4 עד 8 ספרות. הוא מכניס אותך במכשיר הזה ופותח את מצב הקריאה. התקנה, עדכון ושינוי משתמשים תמיד דורשים את הסיסמה.
+shell-pin-change = שינוי PIN
+shell-pin-set = הגדרת PIN
+shell-pin-remove = הסרת PIN
+shell-pin-not-same = שני ה-PIN לא היו זהים. יש להקליד שוב את ה-PIN החדש.
+shell-pin-new = PIN חדש
+shell-pin-again = הקלדה נוספת
+shell-pin-rules = 4 עד 8 ספרות
+shell-pin-next = הבא
+shell-pin-too-simple = קל מדי לנחש את ה-PIN הזה, כמו 1234 או 0000. כדאי לבחור אחר.
+shell-password-about = הסיסמה נדרשת להתקנה, לעדכון ולשינוי משתמשים, והיא עובדת בכל מקום שה-PIN עובד.
+shell-password-new = סיסמה חדשה
+shell-password-again = שוב הסיסמה החדשה
+shell-password-save = שמירה
+shell-password-not-same = שתי הסיסמאות לא היו זהות.
+shell-users-add-title = הוספת משתמש
+shell-setup-user-words = פעולה זו יוצרת משתמש Linux רגיל, כמו בכל מחשב.
+shell-password-title = סיסמה
+shell-users-need-name = יש להקליד שם.
+shell-users-bad-user-name = שם משתמש מורכב מאותיות לטיניות קטנות, ספרות, ‎-‎ ו-_, ומתחיל באות.
+shell-users-taken = שם המשתמש הזה כבר בשימוש במכשיר.
+shell-users-need-password = יש להקליד סיסמה.
+shell-users-remove-title = להסיר את { $name }?
+shell-users-remove-words = האדם לא יוכל עוד להיכנס. הספרים וההערות נשארים בתיקייה שלו במכשיר.
+shell-permission-title = הרשאה
+shell-permission-who = הסיסמה של מי
+shell-permission-words = זה משנה את המכשיר. נדרשת הסיסמה של מי שיכול לעשות זאת.
+shell-permission-allow = אישור
+shell-permission-root = מנהל המערכת
+shell-permission-wrong = הסיסמה הזו לא עבדה. אפשר לנסות שוב.
+shell-tour-settings-words-locked = גלגל השיניים בסוף הלשוניות פותח את ההגדרות. במצב קריאה הוא מנעול, שנפתח עם ה-PIN.

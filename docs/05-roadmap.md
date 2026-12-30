@@ -56,7 +56,7 @@ The riskiest original part, and it needs no compositor.
 - [x] Policy state machine with recorded-event tests: typing, scrolling, page turns, video
 - [x] `adapters/none`, plus timeout and adapter-crash tests
 - [x] Pen events and palm rejection, with the simulator checks in `docs/06`
-- [ ] **v2** Pen calibration and pressure curve
+- [x] **v2** Pen calibration and pressure curve (D95)
 - [x] Check: scrolling switches to two-level, then settles to full quality
 - [x] Check: touch and mapped pixels line up in all four rotations
 
@@ -104,10 +104,10 @@ The riskiest original part, and it needs no compositor.
 After the M4 pages exist. Needs a full image or virtual machine, not only the simulator. Test on Debian and Alpine.
 
 - [ ] greetd, the greeter, and a session for an ordinary user
-- [ ] Permission dialog for polkit, used by Get apps, Users, updates and saved Wi-Fi
-- [ ] Reading mode: the lock in the compositor, the locked pages and reader, and after sleep. **Review with the owner before going on**
+- [x] Permission dialog for polkit, used by Get apps, Users, updates and saved Wi-Fi (D99; Get apps comes with step 5)
+- [ ] Reading mode: the lock in the compositor, the locked pages and reader, and after sleep. **Review with the owner before going on** (built in D99, waiting for that review; the reader's own locked setting is still to do)
 - [ ] `koreink-app-scope`: Just me or Everyone, the default, and uninstalling (`docs/08`)
-- [ ] `koreink-pin`, with fuzz tests and a review by someone who did not write it
+- [ ] `koreink-pin`, with fuzz tests and a review by someone who did not write it (built with its fuzz target in D99; the review is still to do)
 - [ ] Setup steps, skipping, and the tour made from the real pages
 - [ ] All checks in `docs/18` pass
 
@@ -199,7 +199,7 @@ Version 1 has only Plain, light and dark, but already built on theme tokens (M4)
 
 Not scheduled, and nothing in M0 to M10 waits for these. Write a design document and show it to the owner before starting one.
 
-`docs/20` gives the version and order. Audiobooks have their own section below.
+`docs/20` gives the version and order. Audiobooks and KDE Connect have their own sections below.
 
 | Later step | What it must answer |
 |---|---|
@@ -207,6 +207,7 @@ Not scheduled, and nothing in M0 to M10 waits for these. Write a design document
 | **Backup and moving to another device** | Books, notes, details, collections, settings and sources in one file or folder. What is left out, such as passwords |
 | **Notifications** | Which ones deserve a redraw on e-ink, where they wait, and quiet while reading. Until then, only Kore Ink's own messages are shown |
 | **Books by cable** | Depends on each device: whether its USB port can act as a drive or as MTP. Never let a computer and Kore Ink write to the same storage at once |
+| **KDE Connect** | Phones and computers pair with the device and everything KDE Connect does works where the hardware allows (R55, D98). Its design is written: `docs/22`, and the section below. Show it to the owner and draw its pages first |
 | **Screenshots** | How to take one, where it goes, and whether it keeps the panel's look or the original colors |
 | **Screen reader** | Orca or another reader, speech output, and gestures for it. The labels are already there |
 | **Page Turn Buttons page shaped by each device** | The owner's request (2026-12-24), for after v1: a table in the device's buttons data file (`docs/04`) says which parts of Settings > Page Turn Buttons show and in what order, and the device's size for its picture, so each device gets the page that suits its buttons. Parts that a later version adds, such as holding a button, the volume keys or waking with a button, are passed over by older versions. With no table, every part shows |
@@ -235,6 +236,30 @@ Not scheduled, and nothing in M0 to M10 waits for these. Write a design document
 
 **What to keep open until then:** the library's item types must allow new kinds, book status must not assume pages, and the rule that hidden apps may be stopped to save power needs an
 exception for one that is playing sound.
+
+### KDE Connect
+
+**Goal:** a phone or computer with KDE Connect, GSConnect or Valent pairs with the device by touch, and every KDE Connect feature works where the hardware allows
+(`docs/22`, version 2 step 12, D98). In the order of `docs/22`, each item useful alone:
+
+- [ ] Check `kdeconnect-proto` (protocol 8, the pairing code, Bluetooth, memory, `cargo deny`) and record the choice in `docs/00`
+- [ ] `koreink-connect`: discovery by broadcast, mDNS and address, TLS, pairing with the code and PIN, Ping, battery, Phones and Computers page
+- [ ] Files, links and text both ways; books land in the book folder and show in Books
+- [ ] Notifications both ways, calls, Messages and contacts (after step 11's notifications)
+- [ ] Clipboard, run commands with Kore Ink's actions, lock, find this device and find my phone, connectivity
+- [ ] Phone as touchpad and keyboard, this device as touchpad and keyboard, shared keyboard and mouse, presenter (after the pointer cursor, D96, is in version 2)
+- [ ] Drawing tablet both ways (after the pen, D95, is in version 2)
+- [ ] SFTP both ways (phone in Catalog through rclone; book folders to a computer), media, volume, keep awake
+- [ ] Second screen through FreeRDP
+- [ ] All checks in `docs/22` pass, including Reading mode and battery
+
+**To settle first**
+
+1. **Waking for a phone.** Nothing arrives while the device sleeps. Measure on a real device how often people try to send while it is asleep, and whether
+   staying awake while charging is enough.
+2. **The SFTP server** that lets a computer browse the device: an existing small one, its license, and how tightly it can be held to the book folders.
+3. **The clipboard** for a program without a window: Smithay's data-control protocol, offered only to Kore Ink's own programs.
+4. **Pretend input** from `koreink-connect` (pointer, keys, pen) through the compositor, refused while locked, and never offered to apps.
 
 ## Risks
 

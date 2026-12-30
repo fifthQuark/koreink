@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "koreink-auth"
+description = "Checks the person's own PIN or password through PAM, for leaving Reading mode (docs/18)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "koreink-auth"
+path = "src/main.rs"
+
+[dependencies]
+libc = "=0.2.192"
+rustix = { workspace = true, features = ["process"] }
+
+[lints]
+workspace = true

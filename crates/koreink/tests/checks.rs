@@ -424,6 +424,7 @@ fn a_kept_program_returns_by_itself_and_apps_stay() {
             program: "/bin/sh".into(),
             args: vec!["-c".into(), "echo run >> \"$RUNS\"".into()],
             env: vec![("RUNS".into(), runs.display().to_string())],
+            trusted: None,
         },
         Backoff {
             first: Duration::from_millis(50),

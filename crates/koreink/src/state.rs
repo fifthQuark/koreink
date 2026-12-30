@@ -70,7 +70,7 @@ use crate::present::Presenter;
 use crate::rotation::Rotation;
 use crate::run::Clock;
 use crate::screen::Screen;
-use smithay::backend::input::TabletToolDescriptor;
+use smithay::backend::input::{TabletToolDescriptor, TabletToolType};
 use smithay::wayland::tablet_manager::{
     TabletDescriptor, TabletHandle, TabletManagerState, TabletSeatHandler, TabletSeatTrait,
     TabletToolHandle,
@@ -162,6 +162,16 @@ pub struct PenAxes {
     pub tilt: Option<(f64, f64)>,
     /// 0 to 1.
     pub distance: Option<f64>,
+}
+
+/// Linux `BTN_STYLUS`, the lower side button, which toolkits treat as a right click (docs/06).
+const BTN_STYLUS: u32 = 0x14b;
+
+/// The eraser end of `pen`: the same pen to apps, as an eraser (docs/06 "Side button").
+fn eraser_of(pen: &TabletToolDescriptor) -> TabletToolDescriptor {
+    let mut t = pen.clone();
+    t.tool_type = TabletToolType::Eraser;
+    t
 }
 
 /// Pixels per millimetre for gesture distances. Panels do not report their size to Kore Ink yet;
@@ -308,6 +318,16 @@ pub struct Koreink {
     long_press: Option<(i32, Point<f64, Logical>, Duration)>,
     /// The next commit of the window in front is committed over the whole screen.
     whole_on_commit: bool,
+    /// Pen devices, the person's pen choices and calibration (docs/06, D95).
+    pub pens: crate::pen::Pens,
+    /// The side button is held with Side Button set to Erase: the pen is an eraser.
+    erasing: bool,
+    /// Where the pen is, while it is near.
+    pen_at: Option<Point<f64, Logical>>,
+    /// The pen tip is on the panel.
+    pen_down: bool,
+    /// Reading mode's lock (docs/18).
+    pub lock: crate::lock::Lock,
 }
 
 impl Koreink {
@@ -462,6 +482,11 @@ impl Koreink {
             blank_until: None,
             long_press: None,
             whole_on_commit: false,
+            pens: crate::pen::Pens::default(),
+            erasing: false,
+            pen_at: None,
+            pen_down: false,
+            lock: crate::lock::Lock::new(),
         })
     }
 
@@ -476,6 +501,7 @@ impl Koreink {
             self.presses.deadline(),
             self.blank_until,
             self.long_press.map(|(_, _, since)| since + LONG_PRESS),
+            self.pens.deadline(),
             (!self.idle).then(|| self.last_input + IDLE_AFTER),
             self.sleep_after
                 .filter(|_| !self.sleep_asked)
@@ -498,6 +524,10 @@ impl Koreink {
 
     /// Redraw if changes are waiting and the scheduler says it is time.
     pub fn tick(&mut self, now: Duration) {
+        // A calibration not kept with the pen in time undoes itself (docs/06).
+        if self.pens.tick(now) {
+            self.state_changed = true;
+        }
         if !self.idle && now >= self.last_input + IDLE_AFTER {
             self.idle = true;
             self.state_changed = true;
@@ -937,7 +967,7 @@ impl Koreink {
     /// A finger touched the panel at panel point `p`.
     pub fn touch_down(&mut self, slot: i32, p: (f64, f64), time: u32) {
         let now = self.now();
-        if self.policy.rejects_touch(now) {
+        if self.pens.settings.ignore_hand && self.policy.rejects_touch(now) {
             // Palm rejection: ignored while the pen is near (docs/06).
             self.touches.insert(slot, false);
             return;
@@ -1179,7 +1209,8 @@ impl Koreink {
     }
 
     /// The tablet and tool handles for an event, created when first seen. Vendor and product IDs
-    /// and the device path pass to apps unchanged (docs/06).
+    /// and the device path pass to apps unchanged (docs/06). While the side button erases, a pen
+    /// is its eraser.
     fn pen_handles(
         &mut self,
         tablet: &TabletDescriptor,
@@ -1190,12 +1221,52 @@ impl Koreink {
         let t = seat
             .get_tablet(tablet)
             .unwrap_or_else(|| seat.add_tablet::<Koreink>(&dh, tablet));
-        let tool = seat.add_tool::<Koreink>(self, &dh, tool);
+        let tool = if self.erasing {
+            eraser_of(tool)
+        } else {
+            tool.clone()
+        };
+        let tool = seat.add_tool::<Koreink>(self, &dh, &tool);
         (t, tool)
     }
 
+    /// The saved name of a pen device (docs/06 "Save per device").
+    pub fn pen_key(tablet: &TabletDescriptor) -> String {
+        crate::pen::device_key(tablet.usb_id, &tablet.name)
+    }
+
+    /// A pen device appeared; `built_in` when it is part of the screen.
+    pub fn pen_device_added(&mut self, tablet: &TabletDescriptor, built_in: bool) {
+        let key = Self::pen_key(tablet);
+        let device = crate::pen::Device {
+            name: tablet.name.clone(),
+            built_in,
+        };
+        if self.pens.devices.get(&key) != Some(&device) && self.pens.add(key, device) {
+            self.state_changed = true;
+        }
+    }
+
+    /// A pen device went away.
+    pub fn pen_device_removed(&mut self, tablet: &TabletDescriptor) {
+        if self.pens.devices.remove(&Self::pen_key(tablet)).is_some() {
+            self.state_changed = true;
+        }
+    }
+
+    /// Where the pen really is: its calibration applied to panel point `p`, kept on the panel.
+    fn pen_place(&self, tablet: &TabletDescriptor, p: (f64, f64)) -> (f64, f64) {
+        let (x, y) = self.pens.map_for(&Self::pen_key(tablet)).apply(p);
+        let (w, h) = self.screen.size();
+        (
+            x.clamp(0.0, (w as f64 - 1.0).max(0.0)),
+            y.clamp(0.0, (h as f64 - 1.0).max(0.0)),
+        )
+    }
+
     /// The pen came near the panel at panel point `p`, or left. While it is near, and for a
-    /// moment after, touches are a resting hand (docs/06 "Palm rejection").
+    /// moment after, touches are a resting hand (docs/06 "Palm rejection"), unless Ignore Hand
+    /// While Writing is off.
     pub fn pen_proximity(
         &mut self,
         tablet: &TabletDescriptor,
@@ -1205,26 +1276,34 @@ impl Koreink {
         time: u32,
     ) {
         let now = self.now();
+        let p = self.pen_place(tablet, p);
         let (t, handle) = self.pen_handles(tablet, tool);
         if near {
             self.policy.input(now, Input::PenIn);
-            if self.touches.values().any(|to_app| *to_app)
-                && let Some(touch) = self.seat.get_touch()
-            {
-                touch.cancel(self);
+            if self.pens.settings.ignore_hand {
+                if self.touches.values().any(|to_app| *to_app)
+                    && let Some(touch) = self.seat.get_touch()
+                {
+                    touch.cancel(self);
+                }
+                for to_app in self.touches.values_mut() {
+                    *to_app = false;
+                }
+                self.matcher.reset();
             }
-            for to_app in self.touches.values_mut() {
-                *to_app = false;
-            }
-            self.matcher.reset();
             let location = self.panel_to_logical(p);
+            self.pen_at = Some(location);
             if let Some(focus) = self.surface_under(location) {
                 handle.proximity_in(location, focus, &t, SERIAL_COUNTER.next_serial(), time);
             }
         } else {
             self.policy.input(now, Input::PenOut);
             self.pen_grab = None;
+            self.pen_at = None;
+            self.pen_down = false;
             handle.proximity_out(time);
+            // An eraser held by the side button ends with the stroke's tool.
+            self.erasing = false;
         }
     }
 
@@ -1237,9 +1316,10 @@ impl Koreink {
         axes: PenAxes,
         time: u32,
     ) {
+        let p = self.pen_place(tablet, p);
         let (t, handle) = self.pen_handles(tablet, tool);
         if let Some(v) = axes.pressure {
-            handle.pressure(v);
+            handle.pressure(self.pens.settings.pressure.apply(v));
         }
         if let Some(v) = axes.tilt {
             handle.tilt(v);
@@ -1248,6 +1328,7 @@ impl Koreink {
             handle.distance(v);
         }
         let location = self.panel_to_logical(p);
+        self.pen_at = Some(location);
         let focus = match &self.pen_grab {
             Some(grab) => Some(grab.clone()),
             None => self.surface_under(location),
@@ -1264,8 +1345,12 @@ impl Koreink {
         down: bool,
         time: u32,
     ) {
+        let p = self.pen_place(tablet, p);
         let (_, handle) = self.pen_handles(tablet, tool);
         if down {
+            if self.pens.capture {
+                self.pens.last_tip = Some(Self::pen_key(tablet));
+            }
             let location = self.panel_to_logical(p);
             self.pen_grab = self.surface_under(location);
             if let Some(window) = self.space.element_under(location).map(|(w, _)| w.clone()) {
@@ -1276,11 +1361,13 @@ impl Koreink {
             handle.tip_up(time);
             self.pen_grab = None;
         }
+        self.pen_down = down;
         let now = self.now();
         self.policy.input(now, Input::PenIn);
     }
 
-    /// A button on the pen.
+    /// A button on the pen, as Side Button says (docs/06): erase while held, a right click, or
+    /// nothing. An eraser's own buttons pass unchanged.
     pub fn pen_button(
         &mut self,
         tablet: &TabletDescriptor,
@@ -1289,6 +1376,19 @@ impl Koreink {
         pressed: bool,
         time: u32,
     ) {
+        use crate::pen::SideButton;
+        let is_pen = tool.tool_type == TabletToolType::Pen;
+        let button = match self.pens.settings.side_button {
+            _ if !is_pen => button,
+            SideButton::Nothing => return,
+            SideButton::RightClick => BTN_STYLUS,
+            SideButton::Erase => {
+                if pressed != self.erasing {
+                    self.swap_eraser(tablet, tool, pressed, time);
+                }
+                return;
+            }
+        };
         let (_, handle) = self.pen_handles(tablet, tool);
         let state = if pressed {
             smithay::backend::input::ButtonState::Pressed
@@ -1298,12 +1398,121 @@ impl Koreink {
         handle.button(button, state, SERIAL_COUNTER.next_serial(), time);
     }
 
+    /// Turn the pen into its eraser (`on`) or back, where the pen is: apps see one tool leave and
+    /// the other arrive, with the tip still down if it was.
+    fn swap_eraser(
+        &mut self,
+        tablet: &TabletDescriptor,
+        tool: &TabletToolDescriptor,
+        on: bool,
+        time: u32,
+    ) {
+        let (_, old) = self.pen_handles(tablet, tool);
+        let at = self.pen_at;
+        let down = self.pen_down;
+        if at.is_some() {
+            if down {
+                old.tip_up(time);
+            }
+            old.proximity_out(time);
+        }
+        self.erasing = on;
+        let Some(location) = at else {
+            return;
+        };
+        let (t, new) = self.pen_handles(tablet, tool);
+        let focus = match &self.pen_grab {
+            Some(grab) => Some(grab.clone()),
+            None => self.surface_under(location),
+        };
+        if let Some(focus) = focus {
+            new.proximity_in(location, focus, &t, SERIAL_COUNTER.next_serial(), time);
+            if down {
+                new.tip_down(SERIAL_COUNTER.next_serial(), time);
+            }
+        }
+    }
+
+    /// Start or stop collecting calibration taps (docs/06): while collecting, the pen's
+    /// positions pass unmapped, so the shell sees where the pen really reports.
+    pub fn pen_calibrate_start(&mut self) {
+        self.pens.start();
+        self.state_changed = true;
+    }
+
+    /// Stop collecting and drop a calibration being tried.
+    pub fn pen_calibrate_cancel(&mut self) {
+        self.pens.cancel();
+        self.state_changed = true;
+    }
+
+    /// Fit five taps to their crosses, both given as points of the turned picture (the shell's
+    /// full-screen page), and try the map for 15 seconds unless a tap must be made again.
+    pub fn pen_calibrate_fit(
+        &mut self,
+        points: &[[f64; 4]],
+    ) -> Result<(String, crate::pen::Fit), crate::ipc::ErrorCode> {
+        use crate::ipc::ErrorCode;
+        let key = self.pens.last_tip.clone().ok_or(ErrorCode::NotYet)?;
+        if !self.pens.capture || !self.pens.devices.get(&key).is_some_and(|d| d.built_in) {
+            return Err(ErrorCode::NotYet);
+        }
+        let (w, h) = self.screen.size();
+        let size = (w as f64, h as f64);
+        let s = self.size.scale();
+        let to_panel = |x: f64, y: f64| self.rotation.to_panel((x * s, y * s), size);
+        let aim: Vec<_> = points.iter().map(|p| to_panel(p[0], p[1])).collect();
+        let raw: Vec<_> = points.iter().map(|p| to_panel(p[2], p[3])).collect();
+        let fit = crate::pen::fit(&raw, &aim, PX_PER_MM).ok_or(ErrorCode::BadValue)?;
+        if fit.redo.is_none() {
+            let now = self.now();
+            self.pens.try_map(key.clone(), fit.map, now);
+        }
+        self.state_changed = true;
+        Ok((key, fit))
+    }
+
+    /// Read `pen.toml` again (after the shell changes it). Ends collecting and any trial.
+    pub fn reload_pen(&mut self, settings: crate::pen::Settings) {
+        self.pens.reload(settings);
+        self.state_changed = true;
+    }
+
+    /// The pen part of the state: devices, and calibration under way.
+    fn pen_json(&self) -> Value {
+        let devices: Vec<Value> = self
+            .pens
+            .devices
+            .iter()
+            .map(|(key, d)| {
+                json!({
+                    "key": key,
+                    "name": d.name,
+                    "built_in": d.built_in,
+                    "calibrated": self.pens.settings.maps.contains_key(key),
+                })
+            })
+            .collect();
+        json!({
+            "devices": devices,
+            "collecting": self.pens.capture,
+            "trying": self.pens.trial.as_ref().map(|(k, _)| k.clone()),
+        })
+    }
+
     /// The surface under a point of the turned picture, with its origin.
     pub fn surface_under(
         &self,
         location: Point<f64, Logical>,
     ) -> Option<(WlSurface, Point<f64, Logical>)> {
         let layers = layer_map_for_output(&self.output);
+        // The permission dialog takes every touch while it is up (docs/18).
+        if let Some(d) = layers.layers().find(|l| crate::lock::is_dialog(l)) {
+            let loc = layers.layer_geometry(d)?.loc;
+            return d
+                .surface_under(location - loc.to_f64(), WindowSurfaceType::ALL)
+                .map(|(s, p)| (s, (p + loc).to_f64()));
+        }
         let layer_at = |layer: Layer| {
             layers.layer_under(layer, location).and_then(|l| {
                 let loc = layers.layer_geometry(l)?.loc;
@@ -1351,6 +1560,12 @@ impl Koreink {
                 t.send_pending_configure();
             }
         }
+        self.pending = true;
+    }
+
+    /// Lay out again after the lock hid or showed surfaces.
+    pub(crate) fn relayout(&mut self) {
+        self.layout_changed();
         self.pending = true;
     }
 
@@ -1565,6 +1780,7 @@ impl Koreink {
                 "learning": self.learning.is_some(),
             }),
         );
+        m.insert("pen".into(), self.pen_json());
         m.insert("rotation".into(), json!(self.rotation.degrees()));
         m.insert("scale".into(), json!(self.size.scale()));
         if let Some(closed) = self.cover {
@@ -1579,6 +1795,20 @@ impl Koreink {
         m.insert("windows".into(), Value::Array(windows));
         m.insert("idle".into(), json!(self.idle));
         m.insert("cleaning".into(), json!(self.cleaning));
+        // Reading mode (docs/18): how many apps wait hidden, never which.
+        m.insert(
+            "lock".into(),
+            json!({
+                "locked": self.lock.locked,
+                "checking": self.lock.checking,
+                "hidden": self.hidden_count(),
+                "tried": match self.lock.tried {
+                    None => Value::Null,
+                    Some(crate::lock::Tried::Wrong) => json!("wrong"),
+                    Some(crate::lock::Tried::Failed) => json!("failed"),
+                },
+            }),
+        );
         m
     }
 
@@ -1605,6 +1835,12 @@ impl Koreink {
 
     /// Raise `window` and give it keyboard focus.
     pub fn focus(&mut self, window: Option<Window>) {
+        // While locked, an ordinary app's window never takes the keyboard (docs/18).
+        let window = window.filter(|w| w.toplevel().is_some_and(|t| self.may_show(t.wl_surface())));
+        // The permission dialog keeps the keyboard while it is up.
+        if self.dialog_layer().is_some() {
+            return;
+        }
         let serial = SERIAL_COUNTER.next_serial();
         if let Some(w) = &window {
             self.space.raise_element(w, true);
@@ -1699,6 +1935,18 @@ impl Koreink {
 #[derive(Debug, Default)]
 pub struct ClientState {
     compositor: CompositorClientState,
+    /// Who the client is: only programs the compositor started itself are trusted (docs/18).
+    pub trust: crate::lock::Trust,
+}
+
+impl ClientState {
+    /// Data for a client the compositor connected itself.
+    pub fn trusted(trust: crate::lock::Trust) -> ClientState {
+        ClientState {
+            trust,
+            ..ClientState::default()
+        }
+    }
 }
 
 impl ClientData for ClientState {
@@ -1763,6 +2011,7 @@ impl CompositorHandler for Koreink {
             {
                 window.on_commit();
             }
+            self.commit_hidden(&root);
             let in_front = self
                 .seat
                 .get_keyboard()
@@ -1832,6 +2081,9 @@ impl XdgShellHandler for Koreink {
         self.configure_full(&surface);
         let loc = self.area_for(&surface).loc;
         let window = Window::new_wayland_window(surface);
+        if self.hide_new_window(&window, loc) {
+            return;
+        }
         self.space.map_element(window.clone(), loc, true);
         self.focus(Some(window));
     }
@@ -1880,7 +2132,13 @@ impl XdgShellHandler for Koreink {
         if let Some(w) = gone {
             self.space.unmap_elem(&w);
         }
-        let top = self.space.elements().next_back().cloned();
+        self.forget_dead();
+        let top = self
+            .space
+            .elements()
+            .rev()
+            .find(|w| w.toplevel().is_some_and(|t| self.may_show(t.wl_surface())))
+            .cloned();
         self.focus(top);
     }
 }
@@ -2048,10 +2306,16 @@ impl WlrLayerShellHandler for Koreink {
     ) {
         let wl = surface.wl_surface().clone();
         self.dead_layers.retain(|s| s != &wl && s.is_alive());
-        let mapped =
-            layer_map_for_output(&self.output).map_layer(&LayerSurface::new(surface, namespace));
+        let layer = LayerSurface::new(surface, namespace);
+        if self.hide_new_layer(&layer) {
+            return;
+        }
+        let mapped = layer_map_for_output(&self.output).map_layer(&layer);
         if mapped.is_ok() {
             self.layout_changed();
+            if crate::lock::is_dialog(&layer) {
+                self.dialog_shown(&layer);
+            }
         }
     }
 
@@ -2066,8 +2330,13 @@ impl WlrLayerShellHandler for Koreink {
                 .find(|l| l.layer_surface() == &surface)
                 .cloned()
         };
+        let was_dialog = found.as_ref().is_some_and(crate::lock::is_dialog);
         if let Some(layer) = found {
             layer_map_for_output(&self.output).unmap_layer(&layer);
+        }
+        self.forget_dead();
+        if was_dialog && self.dialog_layer().is_none() {
+            self.dialog_gone();
         }
         self.layout_changed();
         self.pending = true;

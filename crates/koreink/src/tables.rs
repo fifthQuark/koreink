@@ -82,6 +82,17 @@ pub fn page_buttons() -> (crate::buttons::Buttons, Vec<PathBuf>) {
     (Buttons::new(&files, &device_compatible(), chosen), bad)
 }
 
+/// The person's pen choices from `~/.config/koreink/pen.toml` (docs/06, D95). A missing or broken
+/// file gives the defaults.
+pub fn pen_settings() -> crate::pen::Settings {
+    crate::gesture::settings_path()
+        .map(|p| p.with_file_name("pen.toml"))
+        .and_then(|p| read_small(&p, crate::pen::MAX_FILE))
+        .map_or_else(crate::pen::Settings::default, |t| {
+            crate::pen::Settings::parse(&t)
+        })
+}
+
 /// The layouts for real keyboards from `~/.config/koreink/keyboard.toml`, such as `us,il`:
 /// `hardware_layout = "us,il"`. Only plain layout names are taken.
 pub fn keyboard_layout() -> Option<String> {

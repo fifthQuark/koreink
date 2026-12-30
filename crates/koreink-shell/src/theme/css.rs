@@ -28,6 +28,7 @@
 //! | `ki-bar` | Top bar |
 //! | `ki-segments`, `ki-segment.selected` | A row of choices, such as file formats |
 //! | `ki-switch`, `ki-switch-part.selected` | Switch showing On and Off |
+//! | `ki-pin-dot`, `ki-pin-dot.filled` | One typed digit of a PIN, a ring, filled when typed |
 //! | `ki-slider` | Front light and warmth sliders |
 //! | `ki-stepper` | Minus, value, plus |
 //! | `ki-choice`, `ki-choice.chosen` | One option on a Choice page |
@@ -42,7 +43,8 @@
 //! | `ki-message` | Message box |
 //! | `ki-button.main` | The page's one main action |
 //! | `ki-progress`, `ki-progress > .done` | How far through first start |
-//! | `ki-stats-numbers`, `ki-stat`, `ki-stat-number` | Reading stats' three numbers in one panel |
+//! | `ki-stats-numbers`, `ki-stat`, `ki-stat-number` | Numbers side by side in one panel: Reading stats, and the Pen page's values |
+//! | `ki-pen-area` | The Pen page's area to draw in |
 //! | `ki-chart`, `ki-chart-bars`, `ki-chart-column.selected`, `ki-chart-bar`, `ki-chart-label.selected` | A bar chart: one color, the chosen bar darkest and its label bold |
 
 use std::fmt::Write as _;
@@ -162,6 +164,8 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
 .ki-segment.selected {{ background-color: {fg}; color: {bg}; font-weight: 700; }}
 .ki-switch {{ padding: 0; background: none; }}
 .ki-switch-part {{ padding: 0 {gap}px; min-height: {touch}px; }}
+.ki-pin-dot {{ min-width: {pin_dot}px; min-height: {pin_dot}px; border: {border}px solid {fg}; border-radius: 50%; background: none; }}
+.ki-pin-dot.filled {{ background-color: {fg}; }}
 .ki-switch-part.selected {{ background-color: {fg}; color: {bg}; font-weight: 700; }}
 .ki-slider trough {{ min-height: {slider_line}px; background-color: {fg}; box-shadow: inset 0 {slider_cover}px {bg}, inset 0 -{slider_cover}px {bg}; border: none; border-radius: 0; }}
 .ki-slider highlight {{ min-height: {slider_line}px; margin: 0; background-color: {fg}; border: none; border-radius: 0; }}
@@ -190,7 +194,7 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
 .ki-progress {{ border: {border}px solid {line}; border-radius: {gap}px; min-height: {gap}px; }}
 .ki-progress > .done {{ background-color: {fg}; }}
 .ki-stat {{ padding: {gap}px; }}
-.ki-group.ki-stats-numbers, .ki-group.ki-chart {{ margin-bottom: 0; }}
+.ki-group.ki-stats-numbers, .ki-group.ki-chart, .ki-group.ki-pen-area {{ margin-bottom: 0; }}
 .ki-stat + .ki-stat {{ border-left: {divider}; }}
 .ki-stat-number {{ font-size: {title}px; font-weight: 700; }}
 .ki-chart {{ padding: {row_padding}px; }}
@@ -216,6 +220,7 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
         row = t.row,
         row_padding = t.row_padding,
         tile = t.touch * 2,
+        pin_dot = (t.touch * 2 / 5).max(8),
         edit_tile = t.touch * 3 / 2,
         switch = t.touch * 2,
         underline = t.border * 2,

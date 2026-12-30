@@ -326,6 +326,48 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             }
             Ok(none)
         }
+        Request::ReloadPen => {
+            state.reload_pen(crate::tables::pen_settings());
+            Ok(none)
+        }
+        Request::PenCalibrate(step) => match step {
+            ipc::PenCalibrate::Start => {
+                state.pen_calibrate_start();
+                Ok(none)
+            }
+            ipc::PenCalibrate::Cancel => {
+                state.pen_calibrate_cancel();
+                Ok(none)
+            }
+            ipc::PenCalibrate::Fit(points) => {
+                let points: Vec<[f64; 4]> = points.iter().map(|p| p.map(f64::from)).collect();
+                let (key, fit) = state.pen_calibrate_fit(&points)?;
+                let mut m = Map::new();
+                m.insert("device".into(), Value::from(key));
+                m.insert("before_mm".into(), Value::from(fit.before_mm));
+                m.insert("after_mm".into(), Value::from(fit.after_mm));
+                match fit.redo {
+                    Some(i) => {
+                        m.insert("redo".into(), Value::from(i));
+                    }
+                    None => {
+                        m.insert("matrix".into(), Value::from(fit.map.0.to_vec()));
+                        m.insert("seconds".into(), Value::from(crate::pen::TRIAL.as_secs()));
+                    }
+                }
+                Ok(m)
+            }
+        },
+        Request::Pen {
+            phase,
+            x,
+            y,
+            pressure,
+            tilt,
+        } => {
+            pretend_pen(state, phase, (f64::from(x), f64::from(y)), pressure, tilt);
+            Ok(none)
+        }
         Request::ReloadButtons => {
             state.buttons = crate::tables::page_buttons().0;
             state.state_changed = true;
@@ -361,6 +403,8 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             state.focus(Some(w));
             Ok(none)
         }
+        // A hidden app cannot be found, and nothing is closed from the locked screen.
+        Request::Close { .. } if state.lock.locked => Err(ErrorCode::Locked),
         Request::Close { app_id } => {
             let w = state
                 .find_window(app_id.as_deref())
@@ -382,6 +426,55 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
         Request::PageTurned => {
             state.app_page_turned();
             Ok(none)
+        }
+        Request::Lock => {
+            state.lock();
+            Ok(none)
+        }
+        Request::Unlock { secret } => {
+            if !state.lock.locked {
+                return Ok(none);
+            }
+            if crate::lock::check(state, secret) {
+                Ok(none)
+            } else {
+                Err(ErrorCode::Failed)
+            }
+        }
+        Request::Start { role } => {
+            let (program, args, trust) = match role {
+                ipc::StartRole::Reader(files) => {
+                    let mut args = Vec::new();
+                    if state.lock.locked {
+                        // The reader's own locked setting: no links to apps, no saving or
+                        // sharing elsewhere (docs/18).
+                        args.push("--locked".to_owned());
+                    }
+                    args.extend(files);
+                    (
+                        std::path::PathBuf::from(crate::lock::READER),
+                        args,
+                        crate::lock::Trust::Reader,
+                    )
+                }
+                ipc::StartRole::Keyboard(id) => {
+                    let command = crate::lock::keyboard_command(&crate::lock::keyboard_dirs(), &id)
+                        .ok_or(ErrorCode::BadValue)?;
+                    let (program, args) = command.split_first().ok_or(ErrorCode::BadValue)?;
+                    (
+                        std::path::PathBuf::from(program),
+                        args.to_vec(),
+                        crate::lock::Trust::Keyboard,
+                    )
+                }
+            };
+            let env = state.lock.env.clone();
+            let dh = state.dh.clone();
+            let pid = crate::lock::spawn_trusted(&dh, &program, &args, &env, trust)
+                .map_err(|_| ErrorCode::Failed)?;
+            let mut m = Map::new();
+            m.insert("pid".into(), Value::from(pid));
+            Ok(m)
         }
         Request::Shot { path, what } => {
             crate::shot::save(&state.screen, what, &path).map_err(|_| ErrorCode::Failed)?;
@@ -493,3 +586,54 @@ pub fn after_dispatch(handle: &LoopHandle<'static, Koreink>, state: &mut Koreink
         handle.remove(token);
     }
 }
+
+/// A pretend pen event (`{"cmd":"pen"}`), for the simulator and tests. The pretend pen is built into
+/// the screen.
+fn pretend_pen(
+    state: &mut Koreink,
+    phase: ipc::PenPhase,
+    p: (f64, f64),
+    pressure: Option<u16>,
+    tilt: Option<(i16, i16)>,
+) {
+    use smithay::backend::input::{TabletToolCapabilities, TabletToolDescriptor, TabletToolType};
+    use smithay::wayland::tablet_manager::TabletDescriptor;
+    let tablet = TabletDescriptor {
+        name: "Pretend Pen".into(), // text-check: not for people (a device name)
+        usb_id: None,
+        syspath: None,
+    };
+    let tool = TabletToolDescriptor {
+        tool_type: TabletToolType::Pen,
+        hardware_serial: 1,
+        hardware_id_wacom: 0,
+        capabilities: TabletToolCapabilities::PRESSURE | TabletToolCapabilities::TILT,
+    };
+    state.pen_device_added(&tablet, true);
+    let time = u32::try_from(state.now().as_millis()).unwrap_or(u32::MAX);
+    let axes = crate::state::PenAxes {
+        pressure: pressure.map(|v| f64::from(v) / 1000.0),
+        tilt: tilt.map(|(a, b)| (f64::from(a), f64::from(b))),
+        distance: None,
+    };
+    match phase {
+        ipc::PenPhase::Near => {
+            state.pen_proximity(&tablet, &tool, p, true, time);
+            state.pen_motion(&tablet, &tool, p, axes, time);
+        }
+        ipc::PenPhase::Down => {
+            state.pen_motion(&tablet, &tool, p, axes, time);
+            state.pen_tip(&tablet, &tool, p, true, time);
+        }
+        ipc::PenPhase::Move => state.pen_motion(&tablet, &tool, p, axes, time),
+        ipc::PenPhase::Up => state.pen_tip(&tablet, &tool, p, false, time),
+        ipc::PenPhase::Away => state.pen_proximity(&tablet, &tool, p, false, time),
+        ipc::PenPhase::Press | ipc::PenPhase::Release => {
+            let pressed = phase == ipc::PenPhase::Press;
+            state.pen_button(&tablet, &tool, BTN_STYLUS, pressed, time);
+        }
+    }
+}
+
+/// Linux `BTN_STYLUS`: the pretend pen's side button.
+const BTN_STYLUS: u32 = 0x14b;

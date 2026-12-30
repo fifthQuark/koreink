@@ -856,7 +856,12 @@ impl Setup {
             Slide::Home => (tr!(t, "shell-tour-home"), tr!(t, "shell-tour-home-words")),
             Slide::Settings => (
                 tr!(t, "shell-tour-settings"),
-                tr!(t, "shell-tour-settings-words"),
+                // Slide 2 also says that in Reading mode the gear is a lock (docs/18).
+                if crate::people::ReadingMode::saved().on && crate::people::pin_status().is_some() {
+                    tr!(t, "shell-tour-settings-words-locked")
+                } else {
+                    tr!(t, "shell-tour-settings-words")
+                },
             ),
             Slide::Quick => (tr!(t, "shell-tour-quick"), tr!(t, "shell-tour-quick-words")),
             Slide::Reading => (

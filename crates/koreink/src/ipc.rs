@@ -86,6 +86,24 @@ pub enum Request {
     },
     /// Read the page buttons' data files and `buttons.toml` again (docs/04).
     ReloadButtons,
+    /// Read `pen.toml` again (docs/06). Ends collecting taps and any calibration being tried.
+    ReloadPen,
+    /// Calibration (docs/06).
+    PenCalibrate(PenCalibrate),
+    /// A pretend pen, for the simulator and tests. It counts as built into the screen and goes
+    /// through calibration, pressure and the side button like a real one.
+    Pen {
+        /// What the pen does.
+        phase: PenPhase,
+        /// Where, in panel pixels.
+        x: u32,
+        /// Where, in panel pixels.
+        y: u32,
+        /// 0 to 1000.
+        pressure: Option<u16>,
+        /// Degrees, x and y.
+        tilt: Option<(i16, i16)>,
+    },
     /// Use these layouts for real keyboards, such as `us,il` (docs/15).
     SetKeyboardLayout(String),
     /// While on, every key press goes to the shell as a `button` event instead of to an app, for
@@ -99,6 +117,21 @@ pub enum Request {
     /// An app turned a page by itself, such as a reader after a tap (docs/03): a natural break,
     /// and its next picture is committed over the whole screen.
     PageTurned,
+    /// Lock to Reading mode (docs/18). Anyone may lock; nothing here opens the lock except a
+    /// right secret.
+    Lock,
+    /// Check `secret`, a PIN or password, with `koreink-auth`; a right one opens the lock. The
+    /// answer comes as a state change: `lock.locked` false, or `lock.tried`.
+    Unlock {
+        /// What was typed.
+        secret: String,
+    },
+    /// Start a trusted program: the built-in reader with these book files, or keyboard app
+    /// `id` from the system's own list. They are shown in Reading mode (docs/18).
+    Start {
+        /// Which kind.
+        role: StartRole,
+    },
     /// Save a PNG of the screen at `path`, which must be absolute.
     Shot {
         /// Where to write.
@@ -106,6 +139,46 @@ pub enum Request {
         /// Which frame.
         what: ShotKind,
     },
+}
+
+/// What `start` starts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum StartRole {
+    /// `koreink-reader` with these absolute book paths.
+    Reader(Vec<String>),
+    /// The keyboard app with this id.
+    Keyboard(String),
+}
+
+/// A step of calibrating the pen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PenCalibrate {
+    /// Collect taps: the pen's positions pass unmapped.
+    Start,
+    /// Fit taps to crosses: `[cross x, cross y, tap x, tap y]` for each of five, in points of the
+    /// turned picture (a full-screen page), and try the map for 15 seconds.
+    Fit(Vec<[i32; 4]>),
+    /// Stop collecting, and drop a calibration being tried.
+    Cancel,
+}
+
+/// What a pretend pen does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PenPhase {
+    /// Came near.
+    Near,
+    /// Tip down.
+    Down,
+    /// Moved.
+    Move,
+    /// Tip up.
+    Up,
+    /// Went away.
+    Away,
+    /// Side button pressed.
+    Press,
+    /// Side button released.
+    Release,
 }
 
 /// What a pretend finger does.
@@ -186,6 +259,8 @@ pub enum ErrorCode {
     NoShell,
     /// The request was valid but could not be done.
     Failed,
+    /// Not while locked in Reading mode.
+    Locked,
 }
 
 impl ErrorCode {
@@ -201,6 +276,7 @@ impl ErrorCode {
             ErrorCode::NoWindow => "no-window",
             ErrorCode::NoShell => "no-shell",
             ErrorCode::Failed => "failed",
+            ErrorCode::Locked => "locked",
         }
     }
 }
@@ -305,6 +381,40 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
             Request::Reading { path }
         }
         "page-turned" => Request::PageTurned,
+        "lock" => Request::Lock,
+        "unlock" => Request::Unlock {
+            secret: text("secret")
+                .filter(|t| !t.is_empty() && t.len() <= 1024 && !t.contains('\0'))
+                .ok_or(ErrorCode::BadValue)?
+                .to_owned(),
+        },
+        "start" => Request::Start {
+            role: match text("role") {
+                Some("reader") => {
+                    let files: Vec<String> = match obj.get("files") {
+                        None => Vec::new(),
+                        Some(Value::Array(a)) if a.len() <= 64 => a
+                            .iter()
+                            .map(|v| {
+                                v.as_str()
+                                    .filter(|p| crate::lock::reader_arg(p))
+                                    .map(str::to_owned)
+                                    .ok_or(ErrorCode::BadValue)
+                            })
+                            .collect::<Result<_, _>>()?,
+                        Some(_) => return Err(ErrorCode::BadValue),
+                    };
+                    StartRole::Reader(files)
+                }
+                Some("keyboard") => StartRole::Keyboard(
+                    text("id")
+                        .filter(|i| !i.is_empty() && i.len() <= 64)
+                        .ok_or(ErrorCode::BadValue)?
+                        .to_owned(),
+                ),
+                _ => return Err(ErrorCode::BadValue),
+            },
+        },
         "focus" => Request::Focus { app_id: app_id()? },
         "close" => Request::Close { app_id: app_id()? },
         "rotate" => match obj.get("value") {
@@ -376,6 +486,90 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                 (coord("x")?, coord("y")?)
             };
             Request::Touch { phase, x, y }
+        }
+        "reload-pen" => Request::ReloadPen,
+        "pen-calibrate" => Request::PenCalibrate(match text("value") {
+            Some("start") => PenCalibrate::Start,
+            Some("cancel") => PenCalibrate::Cancel,
+            Some("fit") => {
+                let points = obj
+                    .get("points")
+                    .and_then(Value::as_array)
+                    .filter(|a| a.len() == 5)
+                    .ok_or(ErrorCode::BadValue)?;
+                let mut out = Vec::with_capacity(5);
+                for p in points {
+                    let nums: Vec<i32> = p
+                        .as_array()
+                        .ok_or(ErrorCode::BadValue)?
+                        .iter()
+                        .map(|v| {
+                            v.as_f64()
+                                .filter(|f| f.is_finite() && f.abs() <= 100_000.0)
+                                .map(|f| f.round() as i32)
+                                .ok_or(ErrorCode::BadValue)
+                        })
+                        .collect::<Result<_, _>>()?;
+                    out.push(
+                        <[i32; 4]>::try_from(nums.as_slice()).map_err(|_| ErrorCode::BadValue)?,
+                    );
+                }
+                PenCalibrate::Fit(out)
+            }
+            _ => return Err(ErrorCode::BadValue),
+        }),
+        "pen" => {
+            let phase = match text("phase") {
+                Some("near") => PenPhase::Near,
+                Some("down") => PenPhase::Down,
+                Some("move") => PenPhase::Move,
+                Some("up") => PenPhase::Up,
+                Some("away") => PenPhase::Away,
+                Some("press") => PenPhase::Press,
+                Some("release") => PenPhase::Release,
+                _ => return Err(ErrorCode::BadValue),
+            };
+            let coord = |k: &str| match obj.get(k) {
+                None => Ok(0),
+                Some(v) => v
+                    .as_u64()
+                    .filter(|v| *v <= 100_000)
+                    .and_then(|v| u32::try_from(v).ok())
+                    .ok_or(ErrorCode::BadValue),
+            };
+            let pressure = match obj.get("pressure") {
+                None => None,
+                Some(v) => Some(
+                    v.as_f64()
+                        .filter(|p| (0.0..=1.0).contains(p))
+                        .map(|p| (p * 1000.0).round() as u16)
+                        .ok_or(ErrorCode::BadValue)?,
+                ),
+            };
+            let tilt = match obj.get("tilt") {
+                None => None,
+                Some(v) => {
+                    let a = v
+                        .as_array()
+                        .filter(|a| a.len() == 2)
+                        .ok_or(ErrorCode::BadValue)?;
+                    let deg = |i: usize| {
+                        a.get(i)
+                            .and_then(Value::as_i64)
+                            .filter(|d| (-90..=90).contains(d))
+                            .and_then(|d| i16::try_from(d).ok())
+                            .ok_or(ErrorCode::BadValue)
+                    };
+                    Some((deg(0)?, deg(1)?))
+                }
+            };
+            Request::Pen {
+                phase,
+                x: coord("x")?,
+                y: coord("y")?,
+                pressure,
+                tilt,
+            }
         }
         "cover" => Request::Cover(match text("value") {
             Some("closed") => true,
