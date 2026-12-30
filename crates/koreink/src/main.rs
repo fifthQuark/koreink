@@ -313,12 +313,10 @@ fn run(text: &Text) -> Result<(), String> {
         compositor.state.set_gestures(table);
     }
     // Apps may draw with the GPU where there is one (D105). KOREINK_GPU_WINDOWS=0 turns it off.
-    if std::env::var_os("KOREINK_GPU_WINDOWS").is_none_or(|v| v != "0")
-        && let Some(device) = koreink::draw::gpu_device()
-    {
-        // Without it apps draw with the CPU, as on a device that has no GPU.
-        let _ = compositor.accept_gpu_windows(device);
-    }
+    // If it fails, apps draw with the CPU, as on a device that has no GPU.
+    let gpu_windows = std::env::var_os("KOREINK_GPU_WINDOWS").is_none_or(|v| v != "0")
+        && koreink::draw::gpu_device()
+            .is_some_and(|device| compositor.accept_gpu_windows(device).is_ok());
     let socket = compositor
         .listen_wayland(o.socket.as_deref())
         .map_err(|e| tr!(text, "compositor-cannot-start", reason = format!("{e:?}")))?; // text-check: not for people
@@ -341,10 +339,11 @@ fn run(text: &Text) -> Result<(), String> {
     if let Some(path) = &control {
         env.push(("KOREINK_SOCKET".to_owned(), path.display().to_string()));
     }
-    // GTK 4 draws with the CPU through Cairo (docs/10, D103). Left to choose, it picks Vulkan or
-    // OpenGL, which here run in software through Mesa and start apps several times slower. The
-    // shell passes this on to every app it starts. A value set before Kore Ink starts is kept.
-    if std::env::var_os("GSK_RENDERER").is_none() {
+    // Without GPU windows, GTK 4 draws with the CPU through Cairo (docs/10, D103). Left to choose,
+    // it picks Vulkan or OpenGL, which then run in software through Mesa and start apps several
+    // times slower. With them it may choose, and draws with the GPU (D105). The shell passes this
+    // on to every app it starts. A value set before Kore Ink starts is kept.
+    if !gpu_windows && std::env::var_os("GSK_RENDERER").is_none() {
         env.push(("GSK_RENDERER".to_owned(), "cairo".to_owned()));
     }
     // Apps that draw their own cursor use the size Kore Ink draws its own at (D96).
