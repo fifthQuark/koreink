@@ -151,17 +151,7 @@ impl Home {
                 glib_idle_draw(&home);
             }
         }));
-        if home.setup.borrow().is_none() {
-            if crate::recovery::safe().is_some() {
-                home.settings.open_safe_start();
-                home.tab.set(Tab::Settings);
-            } else if let Some(b) = crate::recovery::went_back_untold()
-                && b.by_itself
-            {
-                home.settings.open_went_back(b.from, b.to);
-                home.tab.set(Tab::Settings);
-            }
-        }
+
         if crate::settings::path().is_some_and(|p| crate::setup::needed(&p)) {
             let setup = Setup::new(
                 home.text.clone(),
@@ -294,6 +284,25 @@ impl Home {
         self.tab.set(Tab::Settings);
         self.draw();
         self.window.present();
+    }
+
+    /// After Home first shows: the Safe Start page, or what going back by itself did
+    /// (docs/23). Not during first start, and not while locked, when Settings cannot be seen.
+    pub fn show_recovery_first(self: &Rc<Self>) {
+        if self.setup.borrow().is_some() || self.lock.get().locked {
+            return;
+        }
+        if crate::recovery::safe().is_some() {
+            self.settings.open_safe_start();
+        } else if let Some(b) = crate::recovery::went_back_untold()
+            && b.by_itself
+        {
+            self.settings.open_went_back(b.from, b.to);
+        } else {
+            return;
+        }
+        self.tab.set(Tab::Settings);
+        self.draw();
     }
 
     /// Show Home.

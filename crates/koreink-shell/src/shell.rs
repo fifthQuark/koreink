@@ -319,6 +319,7 @@ impl Shell {
         shell.draw_bar();
         shell.bar.present();
         shell.home.show();
+        shell.home.show_recovery_first();
         Shell::tick(&shell);
         shell.check_battery();
         // Callbacks hold the shell weakly; the application keeps it until it quits.
