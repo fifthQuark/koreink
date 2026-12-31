@@ -27,7 +27,8 @@ color-mapping library and a touch shell, written in Rust.
 19. `docs/19-library.md`: Library tab, series, collections, editing book details
 20. `docs/20-versions.md`: **what belongs to versions 1, 2 and 3.** On the `v2` branch, build version 2, in the order the owner chooses (D92). Fixes for version 1 go to `main`
 21. `docs/22-kde-connect.md`: phones and computers over KDE Connect, every feature and how it fits e-ink (version 2)
-22. `docs/05-roadmap.md`: milestones with acceptance checks, in the order given there
+22. `docs/23-everyday-gaps.md`: SD cards, time zone, notifications, screenshots and books by cable (version 2, step 11)
+23. `docs/05-roadmap.md`: milestones with acceptance checks, in the order given there
 
 **Pictures of every screen are in `docs/design/`.** Read `docs/design/README.md` first. Look at the picture before building a screen, and compare your own screenshot with it afterwards.
 
