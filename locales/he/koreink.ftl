@@ -1228,4 +1228,4 @@ shell-topbar-hidden = מוסתר
 shell-topbar-percent = אחוזים
 shell-topbar-icon = סמל
 shell-topbar-choice = { $part }: { $choice }
-shell-topbar-note = התצוגה המקדימה מראה את ה־Wi-Fi ואת התאורה הקדמית פועלים. הקשה על הסרגל העליון תמיד פותחת את ההגדרות המהירות, גם כשהכול מוסתר.
+shell-topbar-note = התצוגה המקדימה מראה הכול פועל. הקשה על הסרגל העליון תמיד פותחת את ההגדרות המהירות, גם כשהכול מוסתר.

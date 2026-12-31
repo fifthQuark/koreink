@@ -2517,4 +2517,4 @@ shell-topbar-icon = Icon
 # Top Bar page: name of one choice for screen readers, such as "Clock: Hidden".
 shell-topbar-choice = { $part }: { $choice }
 # Top Bar page: the note at the bottom.
-shell-topbar-note = The preview shows Wi-Fi and the front light on. Tapping the top bar always opens quick settings, even with everything hidden.
+shell-topbar-note = The preview shows everything on. Tapping the top bar always opens quick settings, even with everything hidden.
