@@ -4,10 +4,9 @@
 traveling, and books by cable where the device allows it.
 
 This is the design document that `docs/05` asks for before notifications, screenshots and books by cable start.
-SD cards and the time zone have no drawn pages and no design yet either, so they are here too. Wi-Fi sign-in
-pages are built (D106, from `docs/18` and `WifiSignIn.png`). Show this to the owner, then draw the pages in
-`docs/design/` before building. **Questions for the owner** are at the end; each section says what it assumes
-until they are answered.
+SD cards and the time zone had no drawn pages or design either, so they are here too. Wi-Fi sign-in pages are
+built (D106, from `docs/18` and `WifiSignIn.png`). The owner answered its questions on 2026-12-31; the answers,
+in their words, are at the end, and the sections below follow them.
 
 The rules from the rest of Kore Ink hold for all of it: standard system services only, nothing waits for a
 network, no timers while asleep (`docs/08`), Reading mode hides what it hides (`docs/18`), every page in English
@@ -72,12 +71,12 @@ flashes.
 - **The shell is the notification server** (`org.freedesktop.Notifications` on the session bus), so no other
   daemon draws over the e-ink screen. It keeps the list in memory, and the last 50 in
   `~/.local/state/koreink/notifications.json` so a restart keeps them.
-- **Which ones show as a banner:** critical ones always (Kore Ink's own battery and update messages are
-  critical); normal ones unless the person is reading; low ones never, only in the list. "Reading" is what the
-  shell already knows from Reading stats: a reader in front and not idle.
-- **Quiet while reading** is on at first. Banners wait in the list, and the bell gets a dot. When the reader
-  closes or goes to the back, one banner says "3 notifications while you read". Settings > Notifications has
-  While Reading: Hold or Show.
+- **Which ones show as a banner:** critical and normal ones, unless the person is reading; low ones never, only
+  in the list.
+- **Nothing but battery warnings while reading** (the owner). "Reading" is what the shell already knows from
+  Reading stats: a reader in front and not idle. Every other notification, critical ones from apps and Kore
+  Ink's own update messages included, waits in the list, and the bell gets a dot. When the reader closes or goes
+  to the back, one banner says "3 notifications while you read". This is not a setting.
 - **Per app:** Settings > Apps > an app > Notifications: Show, List Only or Off. This lands with Apps (step 5);
   until then every app is Show.
 - **Reading mode** keeps banners and the list, with the title only and "Unlock to read" for the text (the
@@ -98,48 +97,69 @@ picture chooser and in any picture app.
 **How.**
 - **The compositor takes it,** as `koreinkctl shot` already does, so it works over any app. The shell asks for it
   (a new `screenshot` request), and gets back the path.
-- **Colors:** the picture keeps the colors apps drew (`--source`), so it looks right on another screen. A choice
-  in Settings > Screen saves it "As the Screen Shows It", after the panel's color mapping and dithering, for
-  someone showing how a page looks on e-ink.
+- **Colors:** Settings > Screen > Screenshots chooses Original Colors or E-ink Look (the owner). Original Colors,
+  the default, keeps the colors apps drew (`--source`), so the picture looks right on another screen. E-ink Look
+  saves what the panel shows, after its color mapping and dithering.
 - **Never in a picture:** the PIN pad, the permission dialog and the password field. The compositor draws those
   in a layer that screenshots leave out.
 - **Reading mode:** no screenshots while locked, since the Pictures folder is not the reader's to write to.
 
-## Books by cable
+## USB: books by cable and more
 
-**What a person sees.** On a device that can do it, plugging into a computer shows "Connected to a computer"
-with Just Charge and Share Books. With Share Books the computer sees a device named after this one, with a Books
-folder (and the card, if one is in). Books added there appear in the Library when the cable comes out or the
-computer is done. On a computer or tablet running Kore Ink, nothing changes.
+**What a person sees.** Settings > USB (the owner) chooses what the port does when a cable to a computer is in.
+Only what the device can do is listed:
+- **MTP:** the computer sees the device's Books folder and cards, and the device stays in use. The default.
+- **USB Mass Storage:** the computer sees the books as a drive, faster and more reliable than MTP, while the
+  device shows "Your books are on the computer" until the cable comes out or Done is tapped.
+- **USB Network:** a small network over the cable, so the computer can reach the device (for SSH, KDE Connect
+  or a plugin's web page) and the device can use the computer's internet if the computer shares it.
+- **Other:** anything a plugin or an installed app adds, listed by its own name.
+- **Charge Only.**
+
+A charger never changes anything. On a computer or tablet running Kore Ink, the USB section is not shown.
 
 **How.**
-- **The device's data file says what its port can do** (`docs/04`): `usb = "mtp"`, `"mass-storage"` or `"none"`.
-  A cable to a computer is told apart from a charger by the USB gadget's state (`configured`), not by the power
-  supply, so a phone charger never asks.
-- **MTP first.** With MTP the computer asks the device for files, and Kore Ink keeps its own storage mounted the
-  whole time, so the two never write the same storage at once (`docs/05`). The responder is **umtprd** (GPL,
-  run as its own program and never copied, `docs/14`), set up through the kernel's USB gadget (configfs) by a
-  small root service, `koreink-usb`, that does only this. It shares `~/Books` and the cards, nothing else.
-- **Mass storage** only where MTP cannot run. It shares a separate books partition, which Kore Ink unmounts
-  first: while shared, Books and Library say "Your books are on the computer", reading stops, and Done (or the
-  cable coming out) brings them back after a check of the file system.
-- **Reading mode:** Share Books needs the PIN, since it opens every book to the computer.
-- **KDE Connect's** file sharing (step 12) does the same without a cable, for devices whose port can do neither.
+- **The device's data file says what its port can do** (`docs/04`): a list from `mtp`, `mass-storage` and
+  `network`, or nothing. A cable to a computer is told apart from a charger by the USB gadget's state
+  (`configured`), not by the power supply.
+- **A small root service, `koreink-usb`,** sets up the kernel's USB gadget (configfs) and starts or stops what the
+  chosen function needs. It takes requests over D-Bus only from the person at the device (polkit), and only
+  names from its list, never a path or a command. It joins the outside review in `docs/05`.
+- **MTP** runs **umtprd** (GPL, run as its own program and never copied, `docs/14`) sharing `~/Books` and the
+  cards, nothing else. Kore Ink keeps its storage mounted the whole time: the computer asks the device for each
+  file, so the two never write the same storage at once (`docs/05`). The Library looks again when the computer
+  is done.
+- **USB Mass Storage** shares a separate books partition, or a books file on devices without one. Kore Ink
+  unmounts it first, so only the computer writes to it while shared: Books and Library say "Your books are on
+  the computer", and reading a book from it stops. When the cable comes out, or Done is tapped (which asks the
+  computer to let go), the file system is checked and mounted again.
+- **USB Network** is the gadget's NCM function (Linux, macOS and Windows 11 know it without drivers). The device
+  takes `10.55.0.1` and hands the computer `10.55.0.2` through NetworkManager's shared mode; Settings > USB shows
+  the device's address while it is on. Nothing listens on it unless something the person turned on does.
+- **Other:** a package installs a small file in `/usr/share/koreink/usb/` with a name in each language, the
+  gadget function and the program to run. Only root-owned files there count, so a plugin installed for one
+  person cannot give the root service something to run. Plugins that come as packages (`docs/13`) can ship one.
+- **Reading mode:** anything but Charge Only needs the PIN when the cable goes in, since it opens the books or
+  the device to the computer.
+- **KDE Connect's** file sharing (step 12) does the same without a cable.
 
-## Pages to draw
+## Pages
 
-Once the answers are in: Storage and Time (with a card), Time Zone (countries, cities, search), the notification
-banner and list, Settings > Notifications, the screenshot banner, and Connected to a Computer. Each in light and
-dark, English and Hebrew.
+The design canvas is the owner's, so these pages are built with the shared components and tokens (`docs/10`,
+`docs/11`) and shown as pictures, in light and dark, English and Hebrew, before each part is merged: Storage and
+Time with a card, Time Zone (countries, cities, search), the notification banner and list, the screenshot choice
+in Settings > Screen and its banner, and Settings > USB with its states. The owner may replace any of them with
+a drawing from the canvas.
 
-## Questions for the owner
+## The owner's answers, 2026-12-31
 
-1. **SD cards:** books on a card join the Library by themselves while it is in, without asking. Is that right, or
-   should a card ask "Show this card's books?" the first time?
-2. **Time zone:** is GeoClue (which sends nearby Wi-Fi names to BeaconDB) acceptable for Set Automatically, off at
-   first? The other choice is no automatic zone at all: only a message when the clock's zone looks wrong.
-3. **Time zone on Alpine:** may `koreink-start` gain `set-zone`, joining its outside review?
-4. **Notifications:** quiet while reading on at first, and banners that stay until the next page turn: both right?
-5. **Screenshots:** original colors by default, and none in Reading mode: both right?
-6. **Books by cable:** umtprd (GPL, run as a separate program) and a new root service, `koreink-usb`, for MTP. Is
-   adding that service acceptable, or should books by cable wait for KDE Connect?
+1. **SD cards:** books on a card join the Library by themselves: "Join by themselves".
+2. **Time zone:** GeoClue for Set Automatically: "GeoClue, off at first".
+3. **Time zone on Alpine:** `koreink-start` gains `set-zone`: "Add it to koreink-start".
+4. **Notifications:** "Dont show notifications during reading. Only battery warnings should be shown."
+5. **Screenshots:** "have an option in settings between original colors and eink look". Original colors stays the
+   default, and no screenshots in Reading mode, unless the owner says otherwise.
+6. **USB:** "Add a usb section in settings. It can choose between various options. One should be MTP (allows
+   browsing and using the device), USB Mass storage (allows browsing the device [faster and more reliable), USB
+   Network (create a local network over usb), Other(allow plugins, apps, and other ways of adding features to
+   show up here)".
