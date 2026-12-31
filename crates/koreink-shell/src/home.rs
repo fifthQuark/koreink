@@ -571,6 +571,9 @@ impl Home {
         });
         let setup = self.setup.borrow().clone();
         if let Some(setup) = setup {
+            // The bar is above Home: the tour's pictures are of the whole screen.
+            let bar = ui.tokens.touch as i32;
+            setup.set_screen(width, self.size.get().1 + bar);
             let body = setup.body(&ui, inner_width, redraw);
             self.set_body(&body);
             return;

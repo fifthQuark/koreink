@@ -38,6 +38,7 @@ pub mod stats;
 pub mod sync_run;
 pub mod theme;
 pub mod themes;
+pub mod tour;
 pub mod ui;
 pub mod unlock;
 pub mod update_site;

@@ -18,9 +18,9 @@ pub const PAGES: [(&str, &str); 6] = [
     ("message", "LowBattery"),
 ];
 
-const TIME: &str = "10:42";
-const BATTERY: u8 = 78;
-const ICONS: [&str; 4] = ["airplane", "bluetooth", "wifi-high", "sun"];
+pub(crate) const TIME: &str = "10:42";
+pub(crate) const BATTERY: u8 = 78;
+pub(crate) const ICONS: [&str; 4] = ["airplane", "bluetooth", "wifi-high", "sun"];
 
 /// Build the sample page `name` for a screen `width` pixels wide, or `None` for an unknown name.
 pub fn page(ui: &Ui, name: &str, width: i32) -> Option<gtk4::Widget> {
@@ -148,7 +148,7 @@ fn list(ui: &Ui) -> gtk4::Box {
     ])
 }
 
-fn quick_settings(ui: &Ui, width: i32) -> gtk4::Box {
+pub(crate) fn quick_settings(ui: &Ui, width: i32) -> gtk4::Box {
     let t = &ui.text;
     let col = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
     let tiles = gtk4::Grid::new();
@@ -197,7 +197,7 @@ fn quick_settings(ui: &Ui, width: i32) -> gtk4::Box {
     col
 }
 
-fn books(ui: &Ui, width: i32) -> gtk4::Grid {
+pub(crate) fn books(ui: &Ui, width: i32) -> gtk4::Grid {
     let t = &ui.text;
     let titles = [
         tr!(t, "sample-book-1"),

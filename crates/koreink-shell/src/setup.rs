@@ -96,16 +96,7 @@ const SIZE_UNIT: &str = "koreink_size_unit = \"koreader\""; // text-check: not f
 /// The fonts for books offered, when installed (docs/15).
 const BOOK_FONTS: [&str; 3] = ["Literata", "Bitter", "Atkinson Hyperlegible"];
 
-/// The tour's slides, in order: icon, then title and words.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Slide {
-    Home,
-    Settings,
-    Quick,
-    Reading,
-}
-
-const SLIDES: [Slide; 4] = [Slide::Home, Slide::Settings, Slide::Quick, Slide::Reading];
+use crate::tour::SLIDES;
 
 /// What runs when first start is over.
 type OnDone = Rc<dyn Fn(Done)>;
@@ -143,6 +134,8 @@ pub struct Setup {
     made: RefCell<Option<(String, bool)>>,
     /// What opens when the device starts, chosen on the start step.
     start: Cell<koreink_start::Start>,
+    /// The screen's size, for the tour's pictures of whole pages.
+    screen: Cell<(i32, i32)>,
 }
 
 impl std::fmt::Debug for Setup {
@@ -264,6 +257,7 @@ impl Setup {
                 None
             }),
             start: Cell::new(koreink_start::Start::Reading),
+            screen: Cell::new((600, 800)),
         })
     }
 
@@ -467,6 +461,13 @@ impl Setup {
         });
     }
 
+    /// The size of the whole screen, for the tour's pictures.
+    pub fn set_screen(&self, width: i32, height: i32) {
+        if width > 0 && height > 0 {
+            self.screen.set((width, height));
+        }
+    }
+
     /// The page, filling the screen below the bar.
     pub fn body(self: &Rc<Self>, ui: &Ui, width: i32, redraw: Rc<dyn Fn()>) -> gtk4::Widget {
         self.redraw.replace(Some(redraw));
@@ -601,6 +602,7 @@ impl Setup {
 
         let content = gtk4::Box::new(gtk4::Orientation::Vertical, gap * 2);
         content.set_vexpand(true);
+        let mut unseen: Option<gtk4::Widget> = None;
         match step {
             Step::Language => self.language(ui, &content),
             Step::User => self.user_step(ui, &content),
@@ -612,7 +614,7 @@ impl Setup {
             Step::Catalogs => self.catalogs(ui, &content),
             Step::OwnServer => self.own_server(ui, &content),
             Step::Comfort => self.comfort(ui, &content, width),
-            Step::Tour => self.tour(ui, &content),
+            Step::Tour => unseen = Some(self.tour(ui, &content)),
         }
         page.append(&content);
         if let Some(n) = self.note.borrow().as_ref() {
@@ -666,7 +668,25 @@ impl Setup {
             bottom.attach(&next, 1, 0, 2, 1);
         }
         page.append(&bottom);
-        page.upcast()
+        match unseen {
+            // The tour's page at full size lies under the slide, unseen, so its picture can be
+            // drawn.
+            Some(u) => {
+                let o = gtk4::Overlay::new();
+                let base = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+                base.set_vexpand(true);
+                base.set_hexpand(true);
+                o.set_child(Some(&base));
+                o.add_overlay(&u);
+                // The slide hides the page under it.
+                let over = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+                over.add_css_class("ki-over");
+                over.append(&page);
+                o.add_overlay(&over);
+                o.upcast()
+            }
+            None => page.upcast(),
+        }
     }
 
     /// How far through: one part filled for each step done.
@@ -1367,37 +1387,29 @@ impl Setup {
     // ----- 4 Tour -----
 
     fn slide_words(&self) -> (String, String) {
-        let t = &self.text;
-        match SLIDES.get(self.slide.get()).copied().unwrap_or(Slide::Home) {
-            Slide::Home => (tr!(t, "shell-tour-home"), tr!(t, "shell-tour-home-words")),
-            Slide::Settings => (
-                tr!(t, "shell-tour-settings"),
-                // Slide 2 also says that in Reading mode the gear is a lock (docs/18).
-                if crate::people::ReadingMode::saved().on && crate::people::pin_status().is_some() {
-                    tr!(t, "shell-tour-settings-words-locked")
-                } else {
-                    tr!(t, "shell-tour-settings-words")
-                },
-            ),
-            Slide::Quick => (tr!(t, "shell-tour-quick"), tr!(t, "shell-tour-quick-words")),
-            Slide::Reading => (
-                tr!(t, "shell-tour-reading"),
-                tr!(t, "shell-tour-reading-words"),
-            ),
-        }
+        let slide = SLIDES
+            .get(self.slide.get())
+            .copied()
+            .unwrap_or(crate::tour::Slide::Home);
+        // Slide 2 also says that in Reading mode the gear is a lock (docs/18).
+        let locked =
+            crate::people::ReadingMode::saved().on && crate::people::pin_status().is_some();
+        crate::tour::words(&self.text, slide, locked)
     }
 
-    fn tour(&self, ui: &Ui, content: &gtk4::Box) {
-        let icon = match SLIDES.get(self.slide.get()).copied().unwrap_or(Slide::Home) {
-            Slide::Home => "books",
-            Slide::Settings => "gear-six",
-            Slide::Quick => "sun",
-            Slide::Reading => "book-open",
-        };
-        let i = ui.icon(icon, 30.0);
-        i.set_vexpand(true);
-        i.set_valign(gtk4::Align::Center);
-        content.append(&i);
+    /// The slide's picture, and the full-size page behind it.
+    fn tour(&self, ui: &Ui, content: &gtk4::Box) -> gtk4::Widget {
+        let slide = SLIDES
+            .get(self.slide.get())
+            .copied()
+            .unwrap_or(crate::tour::Slide::Home);
+        let (width, height) = self.screen.get();
+        let shown = crate::tour::show(ui, slide, width, height);
+        shown.picture.set_vexpand(true);
+        shown.picture.set_valign(gtk4::Align::Center);
+        shown.picture.set_halign(gtk4::Align::Center);
+        content.append(&shown.picture);
+        shown.unseen
     }
 }
 
