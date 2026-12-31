@@ -49,7 +49,7 @@ color-mapping library and a touch shell, written in Rust.
   exactly the bytes a full-frame map gives there. No error diffusion in the live path.
 - **Safe Rust by default.** `#![forbid(unsafe_code)]` in `inkmap` and `koreink-shell`. In `koreink`,
   `#![deny(unsafe_code)]` with one exempt module, `sys`. Each `unsafe` block there has a
-  `// SAFETY:` comment.
+  `// SAFETY:` comment. `koreink-gpu-check`, a program of its own, has it only where it opens the GPU (D109).
 - **Input from outside never panics the compositor:** no `unwrap`, `expect` or unchecked
   indexing on client, socket or profile data.
 - **Color is never the only signal** in the shell. Pure red and mid-gray map to almost the

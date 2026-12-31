@@ -12,6 +12,7 @@ pub mod buttons;
 pub mod control;
 pub mod draw;
 pub mod gesture;
+pub mod gpu;
 pub mod input;
 pub mod ipc;
 pub mod keep;

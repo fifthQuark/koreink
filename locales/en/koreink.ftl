@@ -196,6 +196,13 @@ compositor-buttons-skipped = Kore Ink skipped the page button file { $path }, wh
 # Shown on start, for people running koreink by hand. { $socket } is a name such as wayland-1.
 compositor-running = Kore Ink is running. Apps can connect with WAYLAND_DISPLAY={ $socket }.
 
+# Logged at the start, after measuring whether apps gain from drawing with the GPU, the graphics processor. { $details } is technical, and can be empty.
+compositor-gpu-fast = Drawing with the GPU is worth it here: { $details }
+# Logged at the start instead, when the GPU works but the main processor is quicker. { $details } is technical.
+compositor-gpu-slow = The GPU works but is slow here, so only apps that need it use it: { $details }
+# Logged at the start instead, when the GPU does not work. { $details } is technical, and can be empty.
+compositor-gpu-unusable = Apps draw without the GPU: the check failed. { $details }
+
 # Shown when the command given to koreink cannot be started. { $command } is the program, { $reason } a technical detail.
 compositor-cannot-run = Cannot start { $command }: { $reason }
 
@@ -1701,6 +1708,8 @@ shell-screen-pen = Pen Drawing
 shell-screen-pen-boost = Faster Pen, More Battery Use
 # Screen panel row: how large the app in front is drawn, compared with everything else. Its value is a percentage.
 shell-screen-app-size = App Size
+# Screen panel switch: the app in front draws with the GPU, the graphics processor. It takes effect when the app is closed and opened again.
+shell-screen-gpu = Use the GPU When Next Opened
 # Screen panel row: a full clean of the screen every few page turns in readers.
 shell-screen-clean-every = Full Clean Every
 # Its value. { $count } is a number of page turns.

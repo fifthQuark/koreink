@@ -241,6 +241,35 @@ pub fn save_app_pen(path: &Path, app: Option<&str>, on: bool) -> std::io::Result
     })
 }
 
+/// The apps told to draw with the GPU or without it (D109): the table `app_gpu` (app id = true or
+/// false).
+pub fn app_gpu(path: &Path) -> Vec<(String, bool)> {
+    let doc = read(path).unwrap_or_default();
+    let Some(t) = doc.get("app_gpu").and_then(toml_edit::Item::as_table) else {
+        return Vec::new();
+    };
+    t.iter()
+        .filter(|(k, _)| app_key_ok(k))
+        .filter_map(|(k, v)| Some((k.to_owned(), v.as_bool()?)))
+        .take(MAX_APPS)
+        .collect()
+}
+
+/// Save whether one app draws with the GPU.
+pub fn save_app_gpu(path: &Path, app: &str, on: bool) -> std::io::Result<()> {
+    if !app_key_ok(app) {
+        return Ok(());
+    }
+    change(path, |doc| {
+        if !doc.contains_table("app_gpu") {
+            doc["app_gpu"] = toml_edit::table();
+        }
+        if let Some(t) = doc["app_gpu"].as_table_mut() {
+            t[app] = toml_edit::value(on);
+        }
+    })
+}
+
 /// Save whether the pen gets extra speed (D108).
 pub fn save_pen_boost(path: &Path, on: bool) -> std::io::Result<()> {
     change(path, |doc| doc["pen_boost"] = toml_edit::value(on))
@@ -342,6 +371,18 @@ mod tests {
         // Sizes out of range are left out.
         std::fs::write(&p, "[app_size]\nx = 900\ny = 300\n").unwrap();
         assert_eq!(app_screen(&p).app_size, vec![("y".to_owned(), 300)]);
+    }
+
+    #[test]
+    fn the_gpu_choice_is_kept_per_app() {
+        let p = temp("gpu");
+        assert!(app_gpu(&p).is_empty());
+        save_app_gpu(&p, "a", true).unwrap();
+        save_app_gpu(&p, "b", false).unwrap();
+        save_app_gpu(&p, "a", false).unwrap();
+        save_app_gpu(&p, "", true).unwrap();
+        let both = vec![("a".to_owned(), false), ("b".to_owned(), false)];
+        assert_eq!(app_gpu(&p), both);
     }
 
     #[test]

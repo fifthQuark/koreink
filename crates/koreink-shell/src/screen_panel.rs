@@ -447,6 +447,19 @@ impl ScreenPanel {
                 }
             }
             group.append(&row);
+            // Drawing with the GPU, where there is one that works (D109). An app takes it up when
+            // it is started, as the name says.
+            if let (Some(fast), Some(path)) = (crate::launch::gpu_found(), crate::settings::path())
+            {
+                let on = crate::launch::uses_gpu(&app, fast, &crate::settings::app_gpu(&path));
+                let row = ui.switch_row(&tr!(t, "shell-screen-gpu"), on);
+                if let Some(sw) = row.last_child().and_downcast::<gtk4::ToggleButton>() {
+                    sw.connect_toggled(move |sw| {
+                        let _ = crate::settings::save_app_gpu(&path, &app, sw.is_active());
+                    });
+                }
+                group.append(&row);
+            }
         }
         group
     }

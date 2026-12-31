@@ -6,6 +6,11 @@
 //! app id, such as KOReader, otherwise name their window after the program (`luajit`), and then
 //! per-app settings and the Apps page cannot find them. Other toolkits ignore the variable.
 //!
+//! Where the GPU works, each app draws with it or with the CPU, as chosen for it in the Screen
+//! panel, else as the check at Kore Ink's start found best (D109): see [`uses_gpu`]. This reaches
+//! GTK 4 apps that are started by their `Exec` line. The session bus starts the others, with the
+//! session's own environment.
+//!
 //! The Apps page follows installs and removals by itself (D101): see [`watch_apps`].
 
 use std::cell::Cell;
@@ -25,11 +30,45 @@ pub fn app_id(desktop_id: &str) -> &str {
     desktop_id.strip_suffix(".desktop").unwrap_or(desktop_id)
 }
 
+/// What the check at Kore Ink's start found: `Some(true)` for a GPU worth using, `Some(false)` for
+/// a slow one, `None` where no app can use it.
+pub fn gpu_found() -> Option<bool> {
+    match std::env::var("KOREINK_GPU").ok()?.as_str() {
+        "fast" => Some(true),
+        "slow" => Some(false),
+        _ => None,
+    }
+}
+
+/// Apps that show less without a GPU, so they use even a slow one: GTK's CPU drawing leaves out
+/// every pen stroke of Rnote (D105).
+const NEED_GPU: &[&str] = &["com.github.flxzt.rnote"];
+
+/// Whether `app` draws with the GPU, which is `fast` or not: as `chosen` for the app, else as is
+/// best.
+pub fn uses_gpu(app: &str, fast: bool, chosen: &[(String, bool)]) -> bool {
+    chosen
+        .iter()
+        .find(|(a, _)| a == app)
+        .map_or(fast || NEED_GPU.contains(&app), |(_, on)| *on)
+}
+
 /// The launch context every app is started with.
 pub fn context(app: &gio::AppInfo) -> gio::AppLaunchContext {
     let ctx = gio::AppLaunchContext::new();
     if let Some(id) = app.id() {
-        ctx.setenv("SDL_APP_ID", app_id(id.as_str()));
+        let app = app_id(id.as_str());
+        ctx.setenv("SDL_APP_ID", app);
+        if let Some(fast) = gpu_found() {
+            let chosen = crate::settings::path()
+                .map(|p| crate::settings::app_gpu(&p))
+                .unwrap_or_default();
+            if uses_gpu(app, fast, &chosen) {
+                ctx.unsetenv("GSK_RENDERER");
+            } else {
+                ctx.setenv("GSK_RENDERER", "cairo");
+            }
+        }
     }
     ctx
 }
@@ -103,5 +142,17 @@ mod tests {
         assert_eq!(app_id("koreader.desktop"), "koreader");
         assert_eq!(app_id("org.gnome.Papers.desktop"), "org.gnome.Papers");
         assert_eq!(app_id("plain"), "plain");
+    }
+
+    #[test]
+    fn the_gpu_is_used_where_it_helps_or_was_chosen() {
+        let rnote = "com.github.flxzt.rnote";
+        assert!(uses_gpu("org.gnome.Papers", true, &[]));
+        assert!(!uses_gpu("org.gnome.Papers", false, &[]));
+        assert!(uses_gpu(rnote, false, &[]));
+        let chosen = [(rnote.to_owned(), false), ("a".to_owned(), true)];
+        assert!(!uses_gpu(rnote, true, &chosen));
+        assert!(uses_gpu("a", false, &chosen));
+        assert!(!uses_gpu("b", false, &chosen));
     }
 }

@@ -20,6 +20,8 @@ for p in koreink koreinkctl koreink-shell koreink-opds koreink-adapter-epdd; do
     install -m 755 "$build/$p" "$bin/$p"
 done
 install -m 755 "$root/session/koreink-session" "$bin/koreink-session"
+# Run once at each start, to see whether apps gain from the GPU (D109).
+install -D -m 755 "$build/koreink-gpu-check" "$dest$prefix/libexec/koreink/koreink-gpu-check"
 # Updates from Settings > About (D82): the root helper, started only through polkit.
 install -D -m 755 "$build/koreink-update" "$dest$prefix/libexec/koreink/koreink-update"
 install -D -m 644 "$root/data/polkit/org.koreink.update.policy" \

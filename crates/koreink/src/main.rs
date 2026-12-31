@@ -13,6 +13,7 @@ use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
 use inkmap::{ProfileErrorKind, Tone};
+use koreink::gpu::Gpu;
 use koreink::present::{Headless, Presenter};
 use koreink::run::{Clock, Compositor};
 use koreink::tables::{self, PanelError};
@@ -225,6 +226,12 @@ fn run(text: &Text) -> Result<(), String> {
         },
         other => return Err(tr!(text, "compositor-unknown-backend", backend = other)),
     };
+    // Measured beside the rest of the start (D109). KOREINK_GPU_WINDOWS=0 turns the GPU off, and 1
+    // uses it whatever a check would say.
+    let gpu_device = koreink::draw::gpu_device();
+    let gpu_choice = std::env::var("KOREINK_GPU_WINDOWS").unwrap_or_default();
+    let gpu_check = (gpu_device.is_some() && !matches!(gpu_choice.as_str(), "0" | "1"))
+        .then(|| koreink::gpu::check(size));
     let lut = tables::table(&panel, &Tone::default());
     let mut compositor = Compositor::new(
         panel,
@@ -312,11 +319,27 @@ fn run(text: &Text) -> Result<(), String> {
         }
         compositor.state.set_gestures(table);
     }
-    // Apps may draw with the GPU where there is one (D105). KOREINK_GPU_WINDOWS=0 turns it off.
-    // If it fails, apps draw with the CPU, as on a device that has no GPU.
-    let gpu_windows = std::env::var_os("KOREINK_GPU_WINDOWS").is_none_or(|v| v != "0")
-        && koreink::draw::gpu_device()
-            .is_some_and(|device| compositor.accept_gpu_windows(device).is_ok());
+    // Apps may draw with the GPU where there is one that works (D105, D109). If it does not, apps
+    // draw with the CPU, as on a device that has no GPU.
+    let mut gpu = match (gpu_check, gpu_choice.as_str()) {
+        (Some(check), _) => {
+            let (gpu, answer) = check.result();
+            let message = match gpu {
+                Gpu::Fast => tr!(text, "compositor-gpu-fast", details = answer),
+                Gpu::Slow => tr!(text, "compositor-gpu-slow", details = answer),
+                Gpu::Unusable => tr!(text, "compositor-gpu-unusable", details = answer),
+            };
+            eprintln!("{message}");
+            gpu
+        }
+        (None, "1") => Gpu::Fast,
+        (None, _) => Gpu::Unusable,
+    };
+    if gpu != Gpu::Unusable
+        && gpu_device.is_none_or(|device| compositor.accept_gpu_windows(device).is_err())
+    {
+        gpu = Gpu::Unusable;
+    }
     let socket = compositor
         .listen_wayland(o.socket.as_deref())
         .map_err(|e| tr!(text, "compositor-cannot-start", reason = format!("{e:?}")))?; // text-check: not for people
@@ -339,12 +362,18 @@ fn run(text: &Text) -> Result<(), String> {
     if let Some(path) = &control {
         env.push(("KOREINK_SOCKET".to_owned(), path.display().to_string()));
     }
-    // Without GPU windows, GTK 4 draws with the CPU through Cairo (docs/10, D103). Left to choose,
-    // it picks Vulkan or OpenGL, which then run in software through Mesa and start apps several
-    // times slower. With them it may choose, and draws with the GPU (D105). The shell passes this
-    // on to every app it starts. A value set before Kore Ink starts is kept.
-    if !gpu_windows && std::env::var_os("GSK_RENDERER").is_none() {
-        env.push(("GSK_RENDERER".to_owned(), "cairo".to_owned()));
+    // Without a GPU worth using, GTK 4 draws with the CPU through Cairo (docs/10, D103). Left to
+    // choose without GPU windows, it picks Vulkan or OpenGL, which then run in software through Mesa
+    // and start apps several times slower. With them it may choose, and draws with the GPU (D105).
+    // The shell passes this on to every app it starts, except apps with a choice of their own
+    // (D109). A value set before Kore Ink starts is kept, for every app.
+    if std::env::var_os("GSK_RENDERER").is_none() {
+        if gpu != Gpu::Fast {
+            env.push(("GSK_RENDERER".to_owned(), "cairo".to_owned()));
+        }
+        if let Some(word) = gpu.word() {
+            env.push((koreink::gpu::FOUND.to_owned(), word.to_owned()));
+        }
     }
     // Apps that draw their own cursor use the size Kore Ink draws its own at (D96).
     env.push((

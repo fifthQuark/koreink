@@ -280,6 +280,7 @@ mode, contrast, color strength, full clean every N pages, and whether this appli
 Color rows appear only on color panels. App Size shows only for the app in front, under This App. Terms and effects are
 in `docs/02` and `docs/03`; Pen Drawing and App Size are D102; App Size goes up to 300% (D104);
 Faster Pen is D108 and is for the whole device, under This App and All Apps alike.
+Use the GPU When Next Opened (D109) shows under This App, on devices whose GPU works.
 
 ## Sleep screen settings
 

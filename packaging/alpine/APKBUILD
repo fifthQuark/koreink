@@ -25,6 +25,7 @@ makedepends="
 	libinput-dev
 	eudev-dev
 	libseat-dev
+	mesa-dev
 	gtk4.0-dev
 	gtk4-layer-shell-dev
 	curl-dev
@@ -50,6 +51,8 @@ build() {
 	cargo build --release --locked -p koreink --no-default-features --features kms
 	cargo build --release --locked -p koreink-shell -p koreink-opds -p koreink-adapter-epdd \
 		-p koreink-update
+	# On its own, so that nothing else gets OpenGL built in (D109).
+	cargo build --release --locked -p koreink-gpu-check
 }
 
 check() {

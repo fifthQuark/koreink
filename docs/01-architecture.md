@@ -18,6 +18,7 @@
 |---|---|
 | `inkmap` | Panel profiles, gamut mapping, dithering, simulation. Pure functions, no `unsafe` |
 | `koreink` | The compositor, on Smithay, and the `koreinkctl` program. Modules: `policy` (refresh and gestures, pure), `ipc` (socket messages), `sys` (the only `unsafe`: buffer mapping, passing file descriptors) |
+| `koreink-gpu-check` | A small program run once at each start: draws a page with the GPU and with the CPU and reports the times (D109). The only one with OpenGL |
 | `koreink-shell` | Bar, library, apps, settings (gtk4-rs) |
 | `koreink-plugin` | Starts plugins and speaks their protocol. Used by the shell and by `koreink-reader`, which may use it because it is MIT OR Apache-2.0 |
 | `koreink-text` | Fluent message files, language fallback and the test languages (`docs/15`). Used by every program |

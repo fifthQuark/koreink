@@ -101,6 +101,9 @@ compositor-control-in-use = Kore Ink לא הצליח להשתמש ב־{ $path }.
 compositor-gestures-skipped = Kore Ink דילג על "{ $key }" ב־{ $path }, שאותו לא הבין.
 compositor-buttons-skipped = Kore Ink דילג על קובץ כפתורי הדפים { $path }, שאותו לא הבין.
 compositor-running = Kore Ink פועל. אפליקציות יכולות להתחבר עם WAYLAND_DISPLAY={ $socket }.
+compositor-gpu-fast = כדאי לצייר כאן עם ה-GPU: { $details }
+compositor-gpu-slow = ה-GPU פועל אבל איטי כאן, ולכן רק אפליקציות שזקוקות לו משתמשות בו: { $details }
+compositor-gpu-unusable = אפליקציות מציירות בלי ה-GPU: הבדיקה נכשלה. { $details }
 compositor-cannot-run = אי אפשר להפעיל את { $command }: { $reason }
 compositor-stopped = Kore Ink נעצר: { $reason }
 compositor-kept-ended = { $program } נעצר אחרי { $seconds } שניות. הוא יופעל שוב בעוד { $wait } שניות.
@@ -804,6 +807,7 @@ shell-screen-strength = עוצמת הצבע
 shell-screen-pen = ציור בעט
 shell-screen-pen-boost = עט מהיר יותר, צריכת סוללה גבוהה יותר
 shell-screen-app-size = גודל האפליקציה
+shell-screen-gpu = שימוש ב-GPU בפתיחה הבאה
 shell-screen-clean-every = ניקוי מלא כל
 shell-screen-pages = { $count ->
     [one] עמוד אחד
