@@ -243,8 +243,9 @@ impl SettingsTab {
             }
         }
         page.append(&title);
+        let mut main_used = false;
         if !installing {
-            self.whole_part(ui, page);
+            main_used = self.whole_part(ui, page);
             if self.whole_working() {
                 return;
             }
@@ -252,7 +253,7 @@ impl SettingsTab {
         }
         match state {
             State::Idle => {
-                let main_used = self.online_part(ui, page);
+                let main_used = self.online_part(ui, page, main_used) || main_used;
                 page.append(&ui.heading(&tr!(t, "shell-update-file-heading")));
                 page.append(&self.para(ui, &tr!(t, "shell-update-words")));
                 page.append(&self.choose_button(ui, &tr!(t, "shell-update-choose"), !main_used));
@@ -321,7 +322,7 @@ impl SettingsTab {
     }
 
     /// The part of the page about the web site. True when it shows the page's main button.
-    fn online_part(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) -> bool {
+    fn online_part(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, main_taken: bool) -> bool {
         let t = &self.text;
         if matches!(*self.online.borrow(), Online::NotLooked) {
             self.look_online();
@@ -352,7 +353,7 @@ impl SettingsTab {
             }
             Online::Found(offers, at) => {
                 // Kore Ink and Kore Ink Reader are separate entries, each with its own Download.
-                let mut main_used = false;
+                let mut main_used = main_taken;
                 let short = battery_short();
                 for (name, offer) in offers {
                     page.append(&self.offer_list(ui, &name, &offer));

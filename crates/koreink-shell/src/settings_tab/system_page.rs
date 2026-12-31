@@ -22,7 +22,7 @@ use super::SettingsTab;
 use crate::ui::{Group, Ui};
 
 /// Rows of packages shown before "and N more".
-const SHOWN: usize = 6;
+const SHOWN: usize = 4;
 
 /// Where a whole-system update is.
 #[derive(Debug, Clone, Default)]
@@ -241,15 +241,15 @@ impl SettingsTab {
         page.append(&self.para(ui, &tr!(t, "shell-system-keep-plugged-in")));
     }
 
-    /// The System Updates part of the Update page.
-    pub(super) fn whole_part(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
+    /// The System Updates part of the Update page. True when it shows the page's main button.
+    pub(super) fn whole_part(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) -> bool {
         let t = &self.text;
         page.append(&ui.heading(&tr!(t, "shell-system-heading")));
         let state = self.whole.borrow().clone();
         if matches!(state, Whole::NotLooked | Whole::Found(_)) && stopped() {
             page.append(&self.para(ui, &tr!(t, "shell-system-stopped")));
             self.whole_button(ui, page, tr!(t, "shell-system-finish"), "resume");
-            return;
+            return true;
         }
         match state {
             Whole::NotLooked => {
@@ -258,17 +258,21 @@ impl SettingsTab {
                 let me = Rc::clone(self);
                 b.connect_clicked(move |_| me.look_whole());
                 page.append(&b);
+                false
             }
             Whole::Looking => {
                 page.append(&ui.progress(&tr!(t, "shell-system-looking")));
+                false
             }
             Whole::Found(changes) if changes.is_empty() => {
                 page.append(&self.para(ui, &tr!(t, "shell-system-up-to-date")));
+                false
             }
             Whole::Found(changes) => {
                 page.append(&self.changes_list(ui, &changes));
                 page.append(&self.para(ui, &tr!(t, "shell-system-before")));
                 self.whole_button(ui, page, tr!(t, "shell-system-install"), "install");
+                true
             }
             Whole::Working(run) => {
                 let (stage, percent) = run
@@ -282,6 +286,7 @@ impl SettingsTab {
                     _ => tr!(t, "shell-system-looking"),
                 };
                 page.append(&ui.progress(&words));
+                false
             }
             Whole::Done(n) => {
                 let n: u32 = n.parse().unwrap_or(0);
@@ -298,12 +303,14 @@ impl SettingsTab {
                     me.redraw();
                 });
                 page.append(&again);
+                true
             }
             Whole::Failed(problem, replacing) => {
                 page.append(&self.para(ui, &whole_problem_words(t, &problem)));
                 if replacing {
                     page.append(&self.para(ui, &tr!(t, "shell-system-stopped")));
                     self.whole_button(ui, page, tr!(t, "shell-system-finish"), "resume");
+                    true
                 } else {
                     if !matches!(problem, Problem::LowBattery(_) | Problem::NothingNew) {
                         page.append(&self.para(ui, &tr!(t, "shell-update-nothing-changed")));
@@ -312,6 +319,7 @@ impl SettingsTab {
                     let me = Rc::clone(self);
                     b.connect_clicked(move |_| me.look_whole());
                     page.append(&b);
+                    false
                 }
             }
         }

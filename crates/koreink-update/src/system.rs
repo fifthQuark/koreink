@@ -306,30 +306,20 @@ impl Journal {
         let q = quote;
         let mut s = format!("format = 1\npackages = {}\n", q(self.kind.word())); // text-check: not for people (a file format)
         match &self.what {
-            // text-check: not for people (a file format)
             Journaled::System(dir) => {
-                s.push_str(&format!(
-                    "from = \"system\"\ndir = {}\n",
-                    q(&dir.to_string_lossy())
-                )); // text-check: not for people (a file format)
+                let dir = q(&dir.to_string_lossy());
+                s.push_str(&format!("from = \"system\"\ndir = {dir}\n")); // text-check: not for people (a file format)
             }
             Journaled::File(dir, files) => {
-                // text-check: not for people (a file format)
+                let dir = q(&dir.to_string_lossy());
                 let list: Vec<String> = files.iter().map(|f| q(f)).collect();
-                s.push_str(&format!(
-                    "from = \"file\"\ndir = {}\nfiles = [{}]\n", // text-check: not for people (a file format)
-                    q(&dir.to_string_lossy()),
-                    list.join(", ")
-                ));
+                let list = list.join(", ");
+                s.push_str(&format!("from = \"file\"\ndir = {dir}\nfiles = [{list}]\n")); // text-check: not for people (a file format)
             }
         }
-        // text-check: not for people (a file format)
         for c in &self.changes {
-            s.push_str(&format!(
-                "\n[[change]]\nname = {}\nto = {}\n", // text-check: not for people (a file format)
-                q(&c.name),
-                q(&c.to)
-            ));
+            let (name, to) = (q(&c.name), q(&c.to));
+            s.push_str(&format!("\n[[change]]\nname = {name}\nto = {to}\n")); // text-check: not for people (a file format)
             if let Some(f) = &c.from {
                 s.push_str(&format!("from = {}\n", q(f))); // text-check: not for people (a file format)
             }
@@ -474,12 +464,9 @@ impl Plan {
     }
 
     fn apt(&self, rest: &[&str]) -> Cmd {
-        // text-check: not for people (a file format)
         let mut a = strings(&["-q", "-y", "-o"]);
-        a.push(format!(
-            "Dir::Cache::archives={}",
-            self.cache.to_string_lossy()
-        )); // text-check: not for people (an option)
+        let cache = self.cache.to_string_lossy();
+        a.push(format!("Dir::Cache::archives={cache}")); // text-check: not for people (an option)
         a.extend(strings(&[
             // Keep the device's own settings files; a new one is put beside them.
             "-o",

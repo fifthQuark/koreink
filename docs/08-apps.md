@@ -145,7 +145,9 @@ run only while in use. Sync by itself (D84) runs in the shell, and its timer wak
 pass is due, never more often than every 15 minutes, and only when the person signed in and chose it. `koreink-connect`
 (D98, `docs/22`) runs while the person has turned on Phones and Computers, so that a phone can reach the device: it has
 no timers, announces itself only when it starts, when the network changes, after waking and while its page is open, and
-otherwise waits for packets. It stops when turned off, in airplane mode and when the person's session ends.
+otherwise waits for packets. It stops when turned off, in airplane mode and when the person's session ends. The update
+helper (`koreink-update`, D82, D105) runs only while the person looks for or installs an update, and once at start when
+an update was stopped halfway, to finish it.
 
 ## Acceptance checks
 

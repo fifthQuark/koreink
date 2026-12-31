@@ -194,15 +194,15 @@ history and totals are kept for Reading stats (D91).
 
 ## System updates
 
-**Settings > About and updates.** One update for the whole system, through the same package service as Get apps, at a time the person chooses.
+**Settings > About and updates.** One update for the whole system, at a time the person chooses. For now through Kore Ink's own root helper rather than the Get apps service, which is not built yet (D105).
 
-- **Needs 40% battery, or 20% with a charger connected.** Checked before downloading and again just before installing. Below that, the button says "Charge first" and the page says how much is needed. These two numbers can be raised for a device in its data file.
+- **Needs 40% battery, or 20% with a charger connected.** Checked before downloading and again just before installing. Below that, the button says "Charge first" and the page says how much is needed. These two numbers can be raised for a device in its data file, `/usr/share/koreink/update.toml` (D105).
 - Download everything and check its signature first, so the network cannot break an update halfway. Check free space too.
 - Needs an administrator's password. "Install at night while charging" asks once, when it is switched on.
 - During installing: a full page with plain words and a percentage, no sleep, and "Keep it plugged in". It is drawn before anything is replaced.
 - Reader app updates do not need this, except when they come with the system.
 - **Now (D82, D90):** updates from koreink.org, read when the page opens, or from a file the person picks, both signed with a trusted key and installed through `koreink-update`. The site's update is downloaded and checked against the site's signed list first.
-- **Until recovery exists (`docs/05`), a failed update may need a computer to repair.** Say so in the release notes, and test an update by cutting the power at each stage before offering updates on a real device.
+- **A power cut never leaves it halfway (D105).** Everything is downloaded first, then a journal is written and the packages are installed with the network off. If the power goes, the next start finishes the update from the downloaded packages, before the session starts. `scripts/power-cut.sh` tries this at each stage in containers; it still has to be tried on a real device, where what the kernel had not written is lost too.
 
 ## Helping ordinary apps
 

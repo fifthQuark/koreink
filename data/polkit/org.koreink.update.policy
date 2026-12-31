@@ -1,18 +1,20 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
-<!-- Installing a Kore Ink update from Settings > About (D82). The shell runs
+<!-- Updating from Settings > About (D82, D105). The shell runs
      pkexec /usr/libexec/koreink/koreink-update install, which installs only updates
-     signed by a trusted key, and only newer versions of Kore Ink's own installed packages. -->
+     signed by a trusted key, and only newer versions of Kore Ink's own installed packages,
+     and pkexec /usr/libexec/koreink/koreink-update system look|install|resume, which updates
+     the whole system from the distribution's own signed packages. -->
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
 <policyconfig>
   <vendor>Kore Ink</vendor>
   <vendor_url>https://github.com/fifthQuark/koreink</vendor_url>
   <action id="org.koreink.update.install">
-    <description>Install a Kore Ink update</description>
-    <description xml:lang="he">התקנת עדכון של Kore Ink</description>
-    <message>Installing a Kore Ink update needs an administrator.</message>
-    <message xml:lang="he">התקנת עדכון של Kore Ink דורשת מנהל מערכת.</message>
+    <description>Update Kore Ink or the system</description>
+    <description xml:lang="he">עדכון של Kore Ink או של המערכת</description>
+    <message>Updating Kore Ink or the system needs an administrator.</message>
+    <message xml:lang="he">עדכון של Kore Ink או של המערכת דורש מנהל מערכת.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
