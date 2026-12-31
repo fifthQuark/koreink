@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
-use crate::places::{OPDS, Part, Places, SYNC_FILE, is_sdr, read_small};
-use crate::{MANIFEST, Manifest, Progress, SUMS, SignIn, Sizes};
+use crate::places::{OPDS, Part, Places, SYNC_FILE, read_small};
+use crate::{MANIFEST, Manifest, Progress, SignIn, Sizes};
 
 /// Deepest folder looked into.
 const MAX_DEPTH: usize = 40;
@@ -100,7 +100,10 @@ impl std::fmt::Display for MakeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         // For logs and the command line; the pages say it in the person's language.
         match self {
-            MakeError::NoRoom { needed, free } => write!(f, "no room: {needed} needed, {free} free"), // text-check: not for people
+            MakeError::NoRoom { needed, free } => {
+                // text-check: not for people
+                write!(f, "no room: {needed} needed, {free} free")
+            }
             MakeError::Unwritable(e) => write!(f, "cannot write: {e}"), // text-check: not for people
             MakeError::Unreadable(p) => write!(f, "cannot read {}", p.display()), // text-check: not for people
             MakeError::Stopped => f.write_str("stopped"), // text-check: not for people
@@ -137,6 +140,7 @@ pub fn plan(places: &Places) -> Plan {
             .filter(|f| *f != folder && f.starts_with(folder))
             .cloned()
             .collect();
+        // text-check: not for people
         add_tree(&mut p, folder, &format!("books/{i}"), &skip);
     }
     // The built-in reader's notes and places; its own copies of book files stay.
@@ -155,17 +159,30 @@ pub fn plan(places: &Places) -> Plan {
         if let Ok(m) = std::fs::symlink_metadata(&path)
             && m.is_file()
         {
-            push(&mut p, format!("library/{db}"), m.len(), false, From::Db(path));
+            push(
+                &mut p,
+                // text-check: not for people
+                format!("library/{db}"),
+                m.len(),
+                false,
+                From::Db(path),
+            );
         }
     }
     // Settings: all of Kore Ink's files, the sync account without its key.
-    add_tree(&mut p, &places.config, "settings", &[places.config.join(SYNC_FILE)]);
+    add_tree(
+        &mut p,
+        &places.config,
+        "settings",
+        &[places.config.join(SYNC_FILE)],
+    );
     if let Some(text) = read_small(&places.config.join(SYNC_FILE), 64 * 1024) {
         let (kept, sign_in) = without_sync_key(&text);
         p.sign_in_again.extend(sign_in);
         let bytes = kept.into_bytes();
         push(
             &mut p,
+            // text-check: not for people
             format!("settings/{SYNC_FILE}"),
             bytes.len() as u64,
             false,
@@ -188,8 +205,10 @@ pub fn plan(places: &Places) -> Plan {
     // keep in their own folders may hold sign-ins, so it stays, and they are set up again.
     add_tree(&mut p, &data.join("plugins"), "sources/plugins", &[]);
     let plugin_data = data.join("plugin-data");
-    if let Some(text) = read_small(&plugin_data.join(OPDS).join("catalogs.json"), 4 * 1024 * 1024)
-        && let Some((bytes, sign_in)) = without_passwords(&text)
+    if let Some(text) = read_small(
+        &plugin_data.join(OPDS).join("catalogs.json"),
+        4 * 1024 * 1024,
+    ) && let Some((bytes, sign_in)) = without_passwords(&text)
     {
         p.sign_in_again.extend(sign_in);
         push(
@@ -263,7 +282,13 @@ fn add_tree(p: &mut Plan, dir: &Path, prefix: &str, skip: &[PathBuf]) {
             if m.is_dir() {
                 folders.push((e.path(), name, depth + 1));
             } else if m.is_file() && !skip.contains(&e.path()) {
-                push(p, name, m.len(), m.mode() & 0o111 != 0, From::File(e.path()));
+                push(
+                    p,
+                    name,
+                    m.len(),
+                    m.mode() & 0o111 != 0,
+                    From::File(e.path()),
+                );
             }
         }
         // Depth first, in name order.
@@ -281,7 +306,9 @@ fn without_sync_key(text: &str) -> (String, Option<SignIn>) {
         let key = line.split_once('=').map(|(k, _)| k.trim());
         match key {
             Some("key") => {
-                had_key = line.split_once('=').is_some_and(|(_, v)| !v.trim().is_empty());
+                had_key = line
+                    .split_once('=')
+                    .is_some_and(|(_, v)| !v.trim().is_empty());
                 continue;
             }
             Some("device_id" | "last_sync") => continue,
@@ -402,9 +429,12 @@ pub fn make(
     if free < needed {
         return Err(MakeError::NoRoom { needed, free });
     }
+    // text-check: not for people
     let temp = dir.join(format!(
         ".{}.part",
-        to.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()
+        to.file_name()
+            .map(|n| n.to_string_lossy())
+            .unwrap_or_default()
     ));
     let got = write_all(plan, options, places, person, &temp, progress);
     match got {
@@ -594,7 +624,10 @@ mod tests {
         assert!(kept.contains("on = false"));
         assert!(kept.contains("user = erez"));
         assert!(kept.contains("sync_every = 30"));
-        assert_eq!(sign_in, Some(SignIn::Sync("https://sync.example.org".into())));
+        assert_eq!(
+            sign_in,
+            Some(SignIn::Sync("https://sync.example.org".into()))
+        );
         let (_, none) = without_sync_key("server = https://s\nkey = \n");
         assert_eq!(none, None);
     }

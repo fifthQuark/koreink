@@ -82,7 +82,7 @@ impl From<&ReadError> for Problem {
 #[derive(Debug, Default)]
 pub(super) struct Backup {
     pub(super) state: State,
-    plan: Option<Rc<Plan>>,
+    plan: Option<std::sync::Arc<Plan>>,
     looking: bool,
     without_books: bool,
 }
@@ -127,7 +127,7 @@ impl SettingsTab {
             {
                 let mut b = me.backup.borrow_mut();
                 b.looking = false;
-                b.plan = plan.map(Rc::new);
+                b.plan = plan.map(std::sync::Arc::new);
             }
             if me.showing(Screen::Backup) {
                 me.redraw();
@@ -254,9 +254,10 @@ impl SettingsTab {
         self.watch_backup(progress.clone());
         let me = Rc::clone(self);
         gtk4::glib::MainContext::default().spawn_local(async move {
-            let got = gio::spawn_blocking(move || koreink_backup::restore(&file, &places, &progress))
-                .await
-                .unwrap_or(Err(ReadError::Stopped));
+            let got =
+                gio::spawn_blocking(move || koreink_backup::restore(&file, &places, &progress))
+                    .await
+                    .unwrap_or(Err(ReadError::Stopped));
             me.tell_updating(false);
             me.backup.borrow_mut().state = match got {
                 Ok(r) => State::Restored(Box::new(r)),
@@ -377,7 +378,12 @@ impl SettingsTab {
                 if r.kept.is_some() {
                     page.append(&self.para(ui, &tr!(t, "shell-backup-kept-aside")));
                 }
-                self.sign_in_part(ui, page, &r.sign_in_again, tr!(t, "shell-backup-sign-in-now"));
+                self.sign_in_part(
+                    ui,
+                    page,
+                    &r.sign_in_again,
+                    tr!(t, "shell-backup-sign-in-now"),
+                );
                 page.append(&self.para(ui, &tr!(t, "shell-backup-start-again-words")));
                 let again = ui.button(&tr!(t, "shell-update-start-again"), true);
                 let me = Rc::clone(self);
@@ -460,7 +466,10 @@ impl SettingsTab {
             }])
             .upcast(),
         );
-        parts.push(ui.heading(&tr!(t, "shell-backup-left-out-heading")).upcast());
+        parts.push(
+            ui.heading(&tr!(t, "shell-backup-left-out-heading"))
+                .upcast(),
+        );
         parts.push(self.para(ui, &tr!(t, "shell-backup-left-out")).upcast());
         if !plan.folders_left_out.is_empty() {
             let folders: Vec<String> = plan
@@ -471,7 +480,11 @@ impl SettingsTab {
             parts.push(
                 self.para(
                     ui,
-                    &tr!(t, "shell-backup-folders-left-out", folders = folders.join(", ")),
+                    &tr!(
+                        t,
+                        "shell-backup-folders-left-out",
+                        folders = folders.join(", ")
+                    ),
                 )
                 .upcast(),
             );
@@ -523,8 +536,12 @@ impl SettingsTab {
             );
         }
         rows.push(
-            ui.row(&tr!(t, "shell-backup-needs"), &size_words(t, c.needs), false)
-                .upcast(),
+            ui.row(
+                &tr!(t, "shell-backup-needs"),
+                &size_words(t, c.needs),
+                false,
+            )
+            .upcast(),
         );
         page.append(&ui.list(vec![Group {
             heading: None,
@@ -558,7 +575,8 @@ impl SettingsTab {
                     SignIn::Catalog(n) => (n.clone(), tr!(t, "shell-backup-sign-in-catalog")),
                     SignIn::Sync(server) => (server.clone(), tr!(t, "shell-backup-sign-in-sync")),
                     SignIn::Plugin(id) => (
-                        crate::sources::find(id).map_or_else(|| id.clone(), |(m, _)| self.plugin_name(&m)),
+                        crate::sources::find(id)
+                            .map_or_else(|| id.clone(), |(m, _)| self.plugin_name(&m)),
                         tr!(t, "shell-backup-sign-in-plugin"),
                     ),
                 };
@@ -651,7 +669,10 @@ fn local_date(secs: i64) -> Option<String> {
 /// and the folders just inside it. Newest first, at most 50. For first start, which has no
 /// picker (docs/24).
 pub(crate) fn found_backups() -> Vec<PathBuf> {
-    let mut places: Vec<PathBuf> = std::env::var_os("HOME").map(PathBuf::from).into_iter().collect();
+    let mut places: Vec<PathBuf> = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .into_iter()
+        .collect();
     for root in ["/media", "/mnt"] {
         places.extend(subfolders(Path::new(root)));
     }
@@ -671,7 +692,7 @@ pub(crate) fn found_backups() -> Vec<PathBuf> {
             }
         }
     }
-    found.sort_by(|a, b| b.0.cmp(&a.0));
+    found.sort_by_key(|(when, _)| std::cmp::Reverse(*when));
     found.into_iter().take(50).map(|(_, p)| p).collect()
 }
 

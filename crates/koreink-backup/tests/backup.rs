@@ -45,13 +45,20 @@ fn old_home(root: &Path) -> Places {
     write(&h.join("Books/Dune.epub"), b"dune book");
     write(&h.join("Books/Shared.epub"), b"same everywhere");
     write(&h.join("Books/Mine.epub"), b"alice's copy");
-    write(&h.join("Books/Dune.sdr/metadata.epub.lua"), b"-- highlights");
+    write(
+        &h.join("Books/Dune.sdr/metadata.epub.lua"),
+        b"-- highlights",
+    );
     write(&h.join("Books/.hidden-download.part"), b"half");
     write(&h.join("More/Comics/Tide.cbz"), b"comic");
     let _ = std::os::unix::fs::symlink("/etc/passwd", h.join("Books/link.epub"));
     let reader = p.reader_data();
     write(
-        &reader.join("notes").join(h.join("Books/Dune.sdr/metadata.epub.lua").strip_prefix("/").unwrap_or(Path::new("x"))),
+        &reader.join("notes").join(
+            h.join("Books/Dune.sdr/metadata.epub.lua")
+                .strip_prefix("/")
+                .unwrap_or(Path::new("x")),
+        ),
         b"reader notes",
     );
     write(&reader.join("places.db"), b"places");
@@ -82,7 +89,10 @@ fn old_home(root: &Path) -> Places {
     );
     write(&data.join("themes/sea.toml"), b"name = \"Sea\"\n");
     write(&data.join("sleep-picture"), b"png");
-    write(&data.join("plugins/feeds/plugin.toml"), b"id = \"org.example.feeds\"\n");
+    write(
+        &data.join("plugins/feeds/plugin.toml"),
+        b"id = \"org.example.feeds\"\n",
+    );
     write(&data.join("plugins/feeds/run"), b"#!/bin/sh\n");
     let _ = std::fs::set_permissions(
         data.join("plugins/feeds/run"),
@@ -93,7 +103,10 @@ fn old_home(root: &Path) -> Places {
         br#"{"catalogs":[{"id":"c1","title":"Home Server","url":"https://home.example/opds","user":"alice","password":"correct horse","plain_ok":false},{"id":"c2","title":"Gutenberg","url":"https://gutenberg.example/opds"}]}"#,
     );
     write(&data.join("plugin-data/org.koreink.opds/items.json"), b"{}");
-    write(&data.join("plugin-data/org.example.feeds/token"), b"secret-token-123");
+    write(
+        &data.join("plugin-data/org.example.feeds/token"),
+        b"secret-token-123",
+    );
     write(&data.join("removed/f9/Old.epub"), b"removed");
     write(&p.dictionaries().join("en/en.ifo"), b"dict");
     p
@@ -105,26 +118,58 @@ fn backup_and_bring_back_into_another_home() {
     let old = old_home(&root);
     let plan = koreink_backup::plan(&old);
     assert_eq!(plan.folders.len(), 2);
-    assert_eq!(plan.folders_left_out, vec![PathBuf::from("/media/card-that-is-not-here")]);
-    assert!(plan.sign_in_again.contains(&SignIn::Catalog("Home Server".into())));
-    assert!(plan.sign_in_again.contains(&SignIn::Sync("https://sync.example.org".into())));
-    assert!(plan.sign_in_again.contains(&SignIn::Plugin("org.example.feeds".into())));
+    assert_eq!(
+        plan.folders_left_out,
+        vec![PathBuf::from("/media/card-that-is-not-here")]
+    );
+    assert!(
+        plan.sign_in_again
+            .contains(&SignIn::Catalog("Home Server".into()))
+    );
+    assert!(
+        plan.sign_in_again
+            .contains(&SignIn::Sync("https://sync.example.org".into()))
+    );
+    assert!(
+        plan.sign_in_again
+            .contains(&SignIn::Plugin("org.example.feeds".into()))
+    );
     assert_eq!(plan.sizes.of(Part::Books).0, 4);
 
     let out = root.join("card");
     let _ = std::fs::create_dir_all(&out);
     let file = koreink_backup::file_name(&out, "Alice 2026-12-30");
-    let made = koreink_backup::make(&plan, &Options::default(), &old, "Alice", &file, &Progress::default());
+    let made = koreink_backup::make(
+        &plan,
+        &Options::default(),
+        &old,
+        "Alice",
+        &file,
+        &Progress::default(),
+    );
     assert!(made.is_ok(), "{made:?}");
     // Nothing secret is in the file, and no half-written file is left.
     let raw = std::fs::read(&file).unwrap_or_default();
     let has = |s: &str| raw.windows(s.len()).any(|w| w == s.as_bytes());
-    for secret in ["correct horse", "5f4dcc3b5aa765d61d8327deb882cf99", "olddevice", "secret-token-123", "removed/f9", "old copy", "half", "root:"] {
+    for secret in [
+        "correct horse",
+        "5f4dcc3b5aa765d61d8327deb882cf99",
+        "olddevice",
+        "secret-token-123",
+        "removed/f9",
+        "old copy",
+        "half",
+        "root:",
+    ] {
         assert!(!has(secret), "{secret} is in the backup");
     }
     assert!(has("dune book"));
     let names: Vec<String> = std::fs::read_dir(&out)
-        .map(|r| r.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+        .map(|r| {
+            r.flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
         .unwrap_or_default();
     assert_eq!(names, vec!["Alice 2026-12-30.koreink-backup".to_owned()]);
 
@@ -153,43 +198,66 @@ fn backup_and_bring_back_into_another_home() {
     assert_eq!(read(&bh.join("Books/Dune.epub")), "dune book");
     assert_eq!(read(&bh.join("Books/Mine.epub")), "alice's copy");
     assert_eq!(read(&bh.join("More/Comics/Tide.cbz")), "comic");
-    assert_eq!(read(&bh.join("Books/Dune.sdr/metadata.epub.lua")), "-- highlights");
+    assert_eq!(
+        read(&bh.join("Books/Dune.sdr/metadata.epub.lua")),
+        "-- highlights"
+    );
     // What was replaced is kept.
     let kept = r.kept.clone().unwrap_or_default();
     assert_eq!(read(&kept.join("books/0/Mine.epub")), "a different book");
     assert!(r.same >= 1);
     // The reader's notes follow the new home folder.
     let notes = new.reader_data().join("notes").join(
-        bh.join("Books/Dune.sdr/metadata.epub.lua").strip_prefix("/").unwrap_or(Path::new("x")),
+        bh.join("Books/Dune.sdr/metadata.epub.lua")
+            .strip_prefix("/")
+            .unwrap_or(Path::new("x")),
     );
     assert_eq!(read(&notes), "reader notes");
     assert!(!new.reader_data().join("backup").exists());
     // Settings, with book folders in the new home folder.
     let shell = read(&new.config.join("shell.toml"));
-    assert!(shell.contains(&bh.join("More/Comics").display().to_string()), "{shell}");
+    assert!(
+        shell.contains(&bh.join("More/Comics").display().to_string()),
+        "{shell}"
+    );
     assert!(shell.contains("/media/card-that-is-not-here"));
     let sync = read(&new.config.join("reader-sync.conf"));
-    assert!(sync.contains("user = alice") && sync.contains("on = false") && !sync.contains("key ="));
+    assert!(
+        sync.contains("user = alice") && sync.contains("on = false") && !sync.contains("key =")
+    );
     // Catalogs are added, the one set up here keeps its sign-in.
-    let cats: serde_json::Value =
-        serde_json::from_str(&read(&new.koreink_data().join("plugin-data/org.koreink.opds/catalogs.json")))
-            .unwrap_or_default();
+    let cats: serde_json::Value = serde_json::from_str(&read(
+        &new.koreink_data()
+            .join("plugin-data/org.koreink.opds/catalogs.json"),
+    ))
+    .unwrap_or_default();
     let list = cats["catalogs"].as_array().cloned().unwrap_or_default();
     assert_eq!(list.len(), 3);
     assert_eq!(list[0]["password"], "kept");
-    let home_server = list.iter().find(|c| c["title"] == "Home Server").cloned().unwrap_or_default();
+    let home_server = list
+        .iter()
+        .find(|c| c["title"] == "Home Server")
+        .cloned()
+        .unwrap_or_default();
     assert_eq!(home_server["id"], "c3");
     assert!(home_server.get("password").is_none());
-    let mode = std::fs::metadata(new.koreink_data().join("plugin-data/org.koreink.opds/catalogs.json"))
-        .map(|m| m.permissions().mode() & 0o777)
-        .unwrap_or(0);
+    let mode = std::fs::metadata(
+        new.koreink_data()
+            .join("plugin-data/org.koreink.opds/catalogs.json"),
+    )
+    .map(|m| m.permissions().mode() & 0o777)
+    .unwrap_or(0);
     assert_eq!(mode, 0o600);
     // Plugins stay programs; other plugins' own folders stay behind.
     let run = std::fs::metadata(new.koreink_data().join("plugins/feeds/run"))
         .map(|m| m.permissions().mode())
         .unwrap_or(0);
     assert_ne!(run & 0o100, 0);
-    assert!(!new.koreink_data().join("plugin-data/org.example.feeds").exists());
+    assert!(
+        !new.koreink_data()
+            .join("plugin-data/org.example.feeds")
+            .exists()
+    );
     // The library comes back without books waiting to be deleted.
     let db = rusqlite::Connection::open(new.koreink_data().join("library.db"));
     let (books, removed): (i64, i64) = db
@@ -202,10 +270,17 @@ fn backup_and_bring_back_into_another_home() {
         .unwrap_or((0, -1));
     assert_eq!((books, removed), (1, 0));
     assert_eq!(read(&new.dictionaries().join("en/en.ifo")), "dict");
-    assert_eq!(read(&new.koreink_data().join("themes/sea.toml")), "name = \"Sea\"\n");
+    assert_eq!(
+        read(&new.koreink_data().join("themes/sea.toml")),
+        "name = \"Sea\"\n"
+    );
     // Nothing is left half unpacked.
     let work: Vec<String> = std::fs::read_dir(new.work())
-        .map(|r| r.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+        .map(|r| {
+            r.flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
         .unwrap_or_default();
     assert!(work.iter().all(|n| n.starts_with("before-")), "{work:?}");
 
@@ -238,7 +313,17 @@ fn damaged_or_cut_short_files_change_nothing() {
     let old = old_home(&root);
     let plan = koreink_backup::plan(&old);
     let file = root.join("a.koreink-backup");
-    assert!(koreink_backup::make(&plan, &Options::default(), &old, "A", &file, &Progress::default()).is_ok());
+    assert!(
+        koreink_backup::make(
+            &plan,
+            &Options::default(),
+            &old,
+            "A",
+            &file,
+            &Progress::default()
+        )
+        .is_ok()
+    );
     let raw = std::fs::read(&file).unwrap_or_default();
     // One changed byte inside a book.
     let at = raw.windows(9).position(|w| w == b"dune book").unwrap_or(0);
@@ -249,8 +334,14 @@ fn damaged_or_cut_short_files_change_nothing() {
     let changed = root.join("changed.koreink-backup");
     write(&changed, &bad);
     let new = places(&root.join("new"), false);
-    assert!(matches!(koreink_backup::check(&changed, &new, &Progress::default()), Err(ReadError::Damaged)));
-    assert!(matches!(koreink_backup::restore(&changed, &new, &Progress::default()), Err(ReadError::Damaged)));
+    assert!(matches!(
+        koreink_backup::check(&changed, &new, &Progress::default()),
+        Err(ReadError::Damaged)
+    ));
+    assert!(matches!(
+        koreink_backup::restore(&changed, &new, &Progress::default()),
+        Err(ReadError::Damaged)
+    ));
     assert!(!new.main_books().join("Dune.epub").exists());
     assert!(!new.config.exists());
     // Cut short.
@@ -261,7 +352,10 @@ fn damaged_or_cut_short_files_change_nothing() {
     // Not a backup at all.
     let other = root.join("other.koreink-backup");
     write(&other, b"hello");
-    assert!(matches!(koreink_backup::open(&other), Err(ReadError::NotABackup)));
+    assert!(matches!(
+        koreink_backup::open(&other),
+        Err(ReadError::NotABackup)
+    ));
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -292,27 +386,41 @@ fn crafted(path: &Path, entries: &[(&str, tar::EntryType, &[u8])]) {
     };
     let mut t = tar::Builder::new(f);
     let manifest = br#"{"format":1,"kind":"koreink-backup","home":"/home/a","folders":["/home/a/Books"],"books":true}"#;
-    let add = |t: &mut tar::Builder<std::fs::File>, name: &[u8], kind: tar::EntryType, data: &[u8]| {
-        let mut h = tar::Header::new_gnu();
-        h.set_size(data.len() as u64);
-        h.set_mode(0o644);
-        h.set_entry_type(kind);
-        // Written raw, so a bad name reaches the reader as it is.
-        if let Some(gnu) = h.as_gnu_mut() {
-            let n = name.len().min(gnu.name.len());
-            gnu.name[..n].copy_from_slice(&name[..n]);
-        }
-        h.set_cksum();
-        let _ = t.append(&h, data);
-    };
-    add(&mut t, b"koreink-backup.json", tar::EntryType::Regular, manifest);
+    let add =
+        |t: &mut tar::Builder<std::fs::File>, name: &[u8], kind: tar::EntryType, data: &[u8]| {
+            let mut h = tar::Header::new_gnu();
+            h.set_size(data.len() as u64);
+            h.set_mode(0o644);
+            h.set_entry_type(kind);
+            // Written raw, so a bad name reaches the reader as it is.
+            if let Some(gnu) = h.as_gnu_mut() {
+                let n = name.len().min(gnu.name.len());
+                gnu.name[..n].copy_from_slice(&name[..n]);
+            }
+            h.set_cksum();
+            let _ = t.append(&h, data);
+        };
+    add(
+        &mut t,
+        b"koreink-backup.json",
+        tar::EntryType::Regular,
+        manifest,
+    );
     let mut sums = String::new();
     for (name, kind, data) in entries {
         add(&mut t, name.as_bytes(), *kind, data);
-        let hex: String = sha2::Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect();
+        let hex: String = sha2::Sha256::digest(data)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
         sums.push_str(&format!("{hex}  {name}\n"));
     }
-    add(&mut t, b"SHA256SUMS", tar::EntryType::Regular, sums.as_bytes());
+    add(
+        &mut t,
+        b"SHA256SUMS",
+        tar::EntryType::Regular,
+        sums.as_bytes(),
+    );
     let _ = t.finish();
 }
 
@@ -334,12 +442,19 @@ fn files_out_of_place_are_refused() {
         let f = root.join(format!("{n}.koreink-backup"));
         crafted(&f, &[(entry.0, entry.1, b"x")]);
         let got = koreink_backup::restore(&f, &new, &Progress::default());
-        assert!(matches!(got, Err(ReadError::Damaged)), "{}: {got:?}", entry.0);
+        assert!(
+            matches!(got, Err(ReadError::Damaged)),
+            "{}: {got:?}",
+            entry.0
+        );
     }
     assert!(!root.join("escape").exists());
     // A plain good one goes through.
     let good = root.join("good.koreink-backup");
-    crafted(&good, &[("books/0/Fine.epub", tar::EntryType::Regular, b"fine")]);
+    crafted(
+        &good,
+        &[("books/0/Fine.epub", tar::EntryType::Regular, b"fine")],
+    );
     let got = koreink_backup::restore(&good, &new, &Progress::default());
     assert!(got.is_ok(), "{got:?}");
     assert_eq!(read(&new.main_books().join("Fine.epub")), "fine");

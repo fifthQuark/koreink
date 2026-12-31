@@ -50,9 +50,15 @@ impl std::fmt::Display for ReadError {
             ReadError::NotABackup => f.write_str("not a Kore Ink backup"), // text-check: not for people
             ReadError::Newer => f.write_str("made by a newer Kore Ink"), // text-check: not for people
             ReadError::Damaged => f.write_str("damaged"), // text-check: not for people
-            ReadError::NoRoom { needed, free } => write!(f, "no room: {needed} needed, {free} free"), // text-check: not for people
+            ReadError::NoRoom { needed, free } => {
+                // text-check: not for people
+                write!(f, "no room: {needed} needed, {free} free")
+            }
             ReadError::Unwritable(e) => write!(f, "cannot write: {e}"), // text-check: not for people
-            ReadError::Partly(p, e) => write!(f, "partly done ({e}); replaced files in {}", p.display()), // text-check: not for people
+            ReadError::Partly(p, e) => {
+                // text-check: not for people
+                write!(f, "partly done ({e}); replaced files in {}", p.display())
+            }
             ReadError::Stopped => f.write_str("stopped"), // text-check: not for people
         }
     }
@@ -150,7 +156,8 @@ fn pass(
         if kind != tar::EntryType::Regular {
             return Err(ReadError::Damaged);
         }
-        let name = String::from_utf8(e.path_bytes().into_owned()).map_err(|_| ReadError::Damaged)?;
+        let name =
+            String::from_utf8(e.path_bytes().into_owned()).map_err(|_| ReadError::Damaged)?;
         let size = e.size();
         if name == SUMS {
             if size > MAX_SUMS {
@@ -217,7 +224,10 @@ fn parse_sums(text: &str) -> Option<BTreeMap<String, String>> {
         if sum.len() != 64 || !sum.bytes().all(|b| b.is_ascii_hexdigit()) {
             return None;
         }
-        if out.insert(name.to_owned(), sum.to_ascii_lowercase()).is_some() {
+        if out
+            .insert(name.to_owned(), sum.to_ascii_lowercase())
+            .is_some()
+        {
             return None;
         }
     }
@@ -380,7 +390,8 @@ pub fn restore(file: &Path, places: &Places, progress: &Progress) -> Result<Rest
         let placed = if name == "sources/catalogs.json" {
             place_catalogs(&from, &to, &before).map(|()| true)
         } else {
-            if name == format!("settings/{SHELL_FILE}") {
+            // text-check: not for people
+            if *name == format!("settings/{SHELL_FILE}") {
                 rewrite_shell(&from, places, &manifest);
             }
             if part == Part::Library {
@@ -446,7 +457,14 @@ fn same_file(a: &Path, b: &Path) -> bool {
 fn sum_of(p: &Path) -> Option<Vec<u8>> {
     let mut f = File::open(p).ok()?;
     let mut h = Sha256::new();
-    io::copy(&mut f, &mut h).ok()?;
+    let mut buf = vec![0u8; 64 * 1024];
+    loop {
+        let n = f.read(&mut buf).ok()?;
+        if n == 0 {
+            break;
+        }
+        h.update(buf.get(..n)?);
+    }
     Some(h.finalize().to_vec())
 }
 
@@ -486,7 +504,11 @@ fn rewrite_shell(file: &Path, places: &Places, m: &Manifest) {
     let mut new = toml_edit::Array::new();
     for v in list.iter() {
         if let Some(s) = v.as_str() {
-            new.push(remap(places, m, Path::new(s)).to_string_lossy().into_owned());
+            new.push(
+                remap(places, m, Path::new(s))
+                    .to_string_lossy()
+                    .into_owned(),
+            );
         }
     }
     *list = new;
@@ -503,12 +525,17 @@ fn place_catalogs(from: &Path, to: &Path, before: &Path) -> io::Result<()> {
     let here: Option<serde_json::Value> =
         read_small(to, 4 * 1024 * 1024).and_then(|t| serde_json::from_str(&t).ok());
     let merged = match here {
-        Some(mut here) if here.get("catalogs").is_some_and(serde_json::Value::is_array) => {
+        Some(mut here)
+            if here
+                .get("catalogs")
+                .is_some_and(serde_json::Value::is_array) =>
+        {
             let list = here
                 .get_mut("catalogs")
                 .and_then(serde_json::Value::as_array_mut)
                 .ok_or_else(bad)?;
-            let url = |c: &serde_json::Value| c.get("url").and_then(|u| u.as_str()).map(str::to_owned);
+            let url =
+                |c: &serde_json::Value| c.get("url").and_then(|u| u.as_str()).map(str::to_owned);
             let urls: BTreeSet<String> = list.iter().filter_map(url).collect();
             let mut ids: BTreeSet<String> = list
                 .iter()
@@ -600,7 +627,10 @@ mod tests {
         let p = places("/home/b");
         let m = manifest();
         let d = |n: &str| destination(&p, &m, n).map(|d| d.to_string_lossy().into_owned());
-        assert_eq!(d("books/0/Dune.epub").as_deref(), Some("/home/b/Books/Dune.epub"));
+        assert_eq!(
+            d("books/0/Dune.epub").as_deref(),
+            Some("/home/b/Books/Dune.epub")
+        );
         assert_eq!(
             d("books/1/x.cbz").as_deref(),
             Some("/home/b/More/Comics/x.cbz")
@@ -608,7 +638,9 @@ mod tests {
         assert_eq!(d("books/7/x.cbz"), None);
         assert_eq!(
             d("notes/home/a/Books/Dune.sdr/metadata.epub.lua").as_deref(),
-            Some("/home/b/.local/share/koreink-reader/notes/home/b/Books/Dune.sdr/metadata.epub.lua")
+            Some(
+                "/home/b/.local/share/koreink-reader/notes/home/b/Books/Dune.sdr/metadata.epub.lua"
+            )
         );
         assert_eq!(
             d("sources/catalogs.json").as_deref(),

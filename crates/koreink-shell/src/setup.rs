@@ -1570,7 +1570,7 @@ enum Restore {
     /// Checking one.
     Checking(PathBuf, koreink_backup::Progress),
     /// Checked: whose it is.
-    Ready(PathBuf, koreink_backup::Manifest),
+    Ready(PathBuf, Box<koreink_backup::Manifest>),
     /// It cannot be brought back: why.
     Refused(String),
     /// Being brought back.
@@ -1614,14 +1614,15 @@ impl Setup {
         let me = Rc::clone(self);
         gtk4::glib::MainContext::default().spawn_local(async move {
             let f = file.clone();
-            let got = gtk4::gio::spawn_blocking(move || koreink_backup::check(&f, &places, &progress))
-                .await
-                .unwrap_or(Err(koreink_backup::ReadError::Stopped));
+            let got =
+                gtk4::gio::spawn_blocking(move || koreink_backup::check(&f, &places, &progress))
+                    .await
+                    .unwrap_or(Err(koreink_backup::ReadError::Stopped));
             if !matches!(&*me.restore.borrow(), Restore::Checking(p, _) if *p == file) {
                 return;
             }
             me.restore.replace(match got {
-                Ok(c) => Restore::Ready(file, c.manifest),
+                Ok(c) => Restore::Ready(file, Box::new(c.manifest)),
                 Err(e) => Restore::Refused(crate::settings_tab::read_error_words(&me.text, &e)),
             });
             me.redraw();
@@ -1645,14 +1646,18 @@ impl Setup {
             .map_or(Step::Tour.key(), |s| s.key());
         let me = Rc::clone(self);
         gtk4::glib::MainContext::default().spawn_local(async move {
-            let got = gtk4::gio::spawn_blocking(move || koreink_backup::restore(&file, &places, &progress))
-                .await
-                .unwrap_or(Err(koreink_backup::ReadError::Stopped));
+            let got = gtk4::gio::spawn_blocking(move || {
+                koreink_backup::restore(&file, &places, &progress)
+            })
+            .await
+            .unwrap_or(Err(koreink_backup::ReadError::Stopped));
             match got {
                 Ok(_) => {
                     if let Some(p) = crate::settings::path() {
-                        let _ = crate::settings::save_flag(&p, "setup_done", false)
-                            .and_then(|()| crate::settings::save_text_value(&p, "setup_step", next));
+                        let _ =
+                            crate::settings::save_flag(&p, "setup_done", false).and_then(|()| {
+                                crate::settings::save_text_value(&p, "setup_step", next)
+                            });
                     }
                     let e = crate::shell::start_again();
                     me.restore.replace(Restore::List);

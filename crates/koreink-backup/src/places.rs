@@ -168,7 +168,9 @@ impl Places {
 
     /// The main book folder.
     pub fn main_books(&self) -> &Path {
-        self.books.first().map_or(self.home.as_path(), PathBuf::as_path)
+        self.books
+            .first()
+            .map_or(self.home.as_path(), PathBuf::as_path)
     }
 }
 
@@ -247,7 +249,10 @@ mod tests {
         assert_eq!(Part::of("settings/shell.toml"), Some(Part::Settings));
         assert_eq!(Part::of("look/themes/sea.toml"), Some(Part::Settings));
         assert_eq!(Part::of("sources/catalogs.json"), Some(Part::Sources));
-        assert_eq!(Part::of("sources/plugins/p/plugin.toml"), Some(Part::Sources));
+        assert_eq!(
+            Part::of("sources/plugins/p/plugin.toml"),
+            Some(Part::Sources)
+        );
         assert_eq!(Part::of("sources/other.json"), None);
         assert_eq!(Part::of("books/x/a.epub"), None);
         assert_eq!(Part::of("books/0/"), None);
@@ -275,15 +280,27 @@ mod tests {
     #[test]
     fn moving_paths() {
         assert_eq!(
-            moved(Path::new("/home/a/Books/x"), Path::new("/home/a"), Path::new("/home/b")),
+            moved(
+                Path::new("/home/a/Books/x"),
+                Path::new("/home/a"),
+                Path::new("/home/b")
+            ),
             Some(PathBuf::from("/home/b/Books/x"))
         );
         assert_eq!(
-            moved(Path::new("/home/a"), Path::new("/home/a"), Path::new("/home/b")),
+            moved(
+                Path::new("/home/a"),
+                Path::new("/home/a"),
+                Path::new("/home/b")
+            ),
             Some(PathBuf::from("/home/b"))
         );
         assert_eq!(
-            moved(Path::new("/home/ab/x"), Path::new("/home/a"), Path::new("/home/b")),
+            moved(
+                Path::new("/home/ab/x"),
+                Path::new("/home/a"),
+                Path::new("/home/b")
+            ),
             None
         );
     }

@@ -29,7 +29,10 @@ fn main() -> ExitCode {
         (Some("check"), Some(f)) => check(&places, f),
         (Some("restore"), Some(f)) => restore(&places, f),
         _ => {
-            eprintln!("usage = koreink-backup make FOLDER [--no-books] [--name NAME] | check FILE | restore FILE"); // text-check: not for people
+            // text-check: not for people
+            eprintln!(
+                "usage = koreink-backup make FOLDER [--no-books] [--name NAME] | check FILE | restore FILE"
+            ); // text-check: not for people
             ExitCode::from(2)
         }
     }
