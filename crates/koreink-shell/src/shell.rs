@@ -522,6 +522,7 @@ impl Shell {
                 "light" => self.toggle_light(),
                 "dark" => self.flip(Control::Dark, self.settings.get().dark),
                 "home" => self.go_home(),
+                "screenshot" => self.screenshot(),
                 "sleep" => self.sleep.power(),
                 "idle-sleep" => self.sleep.idle(),
                 _ => {}
@@ -667,6 +668,13 @@ impl Shell {
         });
     }
 
+    /// Save the screen (docs/23), as Settings > Screen > Screenshots says.
+    fn screenshot(self: &Rc<Self>) {
+        let eink = crate::screenshot::eink();
+        let blocked = self.permission.showing() || self.home.unlock_showing();
+        crate::screenshot::take(&self.text, eink, blocked);
+    }
+
     /// Show Home over the apps, and close quick settings.
     fn go_home(self: &Rc<Self>) {
         self.set_open(false);
@@ -764,6 +772,18 @@ impl Shell {
             if let Some(s) = weak.upgrade() {
                 s.set_open(false);
                 s.screen.toggle();
+            }
+        });
+        actions.append(&b);
+        // Screenshot closes quick settings first, so the picture is of the page under it.
+        let b = ui.action("camera", &tr!(t, "shell-action-screenshot"));
+        let weak = Rc::downgrade(self);
+        b.connect_clicked(move |_| {
+            if let Some(s) = weak.upgrade() {
+                s.set_open(false);
+                glib::timeout_add_local_once(std::time::Duration::from_secs(1), move || {
+                    s.screenshot();
+                });
             }
         });
         actions.append(&b);

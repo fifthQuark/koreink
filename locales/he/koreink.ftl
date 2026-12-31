@@ -1535,3 +1535,34 @@ shell-zone-ask = נראה שהמכשיר נמצא ב{ $city }
 shell-zone-ask-text = לעבור לשעון של { $city }? השעון מראה עכשיו את השעה של { $now }.
 shell-zone-change = שינוי
 shell-zone-not-now = לא עכשיו
+
+## Screenshots (docs/23, D112)
+
+# Quick settings button that saves a picture of the screen.
+shell-action-screenshot = צילום מסך
+# Gesture action: saves a picture of the screen.
+shell-gesture-do-screenshot = צילום מסך
+# Settings > Screen: the row and page title for how screenshots are saved.
+shell-shot-title = צילומי מסך
+# Screenshots page: save the colors apps drew.
+shell-shot-original = הצבעים המקוריים
+# Screenshots page, under Original Colors.
+shell-shot-original-note = כפי שהאפליקציה ציירה, לשיתוף
+# Screenshots page: save what the e-ink panel shows.
+shell-shot-eink = מראה דיו אלקטרוני
+# Screenshots page, under E-ink Look.
+shell-shot-eink-note = כפי שהמסך הזה מציג
+# Screenshots page: where they are kept.
+shell-shot-where = צילומי המסך נשמרים בתיקיית „צילומי מסך” שבתוך „תמונות”.
+# A screenshot's file name, without .png. Keep the date and time as they are.
+shell-shot-file = צילום מסך { $date } { $time }
+# Notification after a screenshot is saved; the file name is under it.
+shell-shot-saved = צילום המסך נשמר
+# Button on that notification: opens the picture.
+shell-shot-open = פתיחה
+# Notification when a screenshot was not taken because of what is on the screen.
+shell-shot-off = לא צולם המסך
+# Under it.
+shell-shot-off-text = לא מצלמים את המסך במצב קריאה או כשמתבקש קוד PIN.
+# Notification when saving a screenshot did not work.
+shell-shot-failed = לא ניתן היה לשמור את צילום המסך

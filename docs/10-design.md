@@ -114,6 +114,7 @@ design). Do not draw, trace, edit or generate icons. If an idea has no icon in t
 | Gestures (D105) | `arrow-down`, `arrow-up`, `arrow-circle-up`, `arrow-elbow-right-up`, `arrow-elbow-left-up`, `caret-double-down`, `caret-double-up`, `hand-tap`, `arrows-vertical` | Clock, battery, front light off (D105) | `clock`, `battery-full`, `battery-high`, `battery-medium`, `battery-low`, `battery-empty`, `sun-dim` |
 | Keyboard layout editor (D105) | `caret-left`, `caret-right`, `plus`, `trash`, `globe` (the language key) | | |
 | Notifications (D107) | `bell` (the top bar, and a banner without its app's icon) | | |
+| Screenshot (D112) | `camera` (quick settings) | | |
 
 Shipped: Phosphor 2.1.1, bold weight for all of the above, fill weight for `airplane` and `circle-half`, regular weight for `plus-circle`. The files are in
 `crates/koreink-shell/icons/`; adding an icon means copying it from the same release.

@@ -23,6 +23,7 @@ mod keyboard_edit_page;
 mod keyboard_page;
 mod pen_page;
 mod plugins_page;
+mod screenshot_page;
 mod size_page;
 mod sleep_page;
 mod theme_page;
@@ -203,6 +204,8 @@ enum Screen {
     SleepBattery,
     /// How long without a touch before sleeping.
     SleepAfter,
+    /// How screenshots are saved (docs/23).
+    Screenshots,
     /// The sleep picture.
     SleepPicture,
     /// The themes, each drawn small (docs/11).
@@ -657,6 +660,7 @@ impl SettingsTab {
             Some(Screen::Size) => self.size_page(ui, &page, height),
             Some(Screen::SleepBattery) => self.sleep_battery_page(ui, &page, height),
             Some(Screen::SleepAfter) => self.sleep_after_page(ui, &page),
+            Some(Screen::Screenshots) => self.screenshot_page(ui, &page),
             Some(Screen::SleepPicture) => self.sleep_screen_page(ui, &page, height),
             Some(Screen::Theme) => self.theme_page(ui, &page, height),
             Some(Screen::ThemeEdit) => self.theme_edit_page(ui, &page, height),
@@ -910,6 +914,9 @@ impl SettingsTab {
             }
             rows.push(row.upcast());
         }
+        let shots = ui.row(&tr!(t, "shell-shot-title"), &self.screenshot_words(), true);
+        self.opens(&shots, Screen::Screenshots);
+        rows.push(shots.upcast());
         groups.push(Group {
             heading: Some(tr!(t, "shell-settings-screen")),
             rows,

@@ -90,18 +90,20 @@ newest three with how many there are, and Clear All. Nothing makes a sound or fl
 ## Screenshots
 
 **What a person sees.** "Screenshot" in quick settings: the panel closes, and a second later the screen is
-saved. A banner says "Screenshot saved" with Open. Settings > Gestures can also give a gesture the action
-"Take a Screenshot". Screenshots are in `~/Pictures/Screenshots`, named by date and time, and show in the sleep
-picture chooser and in any picture app.
+saved. A notification says "Screenshot Saved" with the file's name, and Open where a picture app is set. Settings >
+Gestures can also give a gesture the action "Screenshot". Screenshots are in `~/Pictures/Screenshots`, named by
+date and time ("Screenshot 2027-01-01 10-42-05.png", in the person's language), and show in the sleep picture
+chooser and in any picture app.
 
-**How.**
-- **The compositor takes it,** as `koreinkctl shot` already does, so it works over any app. The shell asks for it
-  (a new `screenshot` request), and gets back the path.
+**How** (built, D112).
+- **The compositor takes it,** with the `shot` request that `koreinkctl shot` already uses, so it works over any
+  app. The shell chooses the path and asks for it.
 - **Colors:** Settings > Screen > Screenshots chooses Original Colors or E-ink Look (the owner). Original Colors,
-  the default, keeps the colors apps drew (`--source`), so the picture looks right on another screen. E-ink Look
-  saves what the panel shows, after its color mapping and dithering.
-- **Never in a picture:** the PIN pad, the permission dialog and the password field. The compositor draws those
-  in a layer that screenshots leave out.
+  the default, keeps the colors apps drew (`source`), so the picture looks right on another screen. E-ink Look
+  saves what the panel shows, after its color mapping and dithering (`mapped`).
+- **Never in a picture:** while the PIN pad or the permission dialog shows, no screenshot is taken, and a
+  notification says why. The compositor has no layer that screenshots leave out, so refusing is simpler and as
+  safe. An app's own password field shows dots, as it does on screen.
 - **Reading mode:** no screenshots while locked, since the Pictures folder is not the reader's to write to.
 
 ## USB: books by cable and more

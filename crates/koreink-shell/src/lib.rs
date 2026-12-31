@@ -33,6 +33,7 @@ pub mod reading;
 pub mod recents;
 pub mod sample;
 pub mod screen_panel;
+pub mod screenshot;
 pub mod settings;
 pub mod settings_tab;
 pub mod setup;

@@ -3197,3 +3197,34 @@ shell-zone-ask-text = Use { $city } time? The clock shows { $now } time now.
 shell-zone-change = Change
 # Its button: leaves the time zone as it is.
 shell-zone-not-now = Not Now
+
+## Screenshots (docs/23, D112)
+
+# Quick settings button that saves a picture of the screen.
+shell-action-screenshot = Screenshot
+# Gesture action: saves a picture of the screen.
+shell-gesture-do-screenshot = Screenshot
+# Settings > Screen: the row and page title for how screenshots are saved.
+shell-shot-title = Screenshots
+# Screenshots page: save the colors apps drew.
+shell-shot-original = Original Colors
+# Screenshots page, under Original Colors.
+shell-shot-original-note = As the app drew it, for sharing
+# Screenshots page: save what the e-ink panel shows.
+shell-shot-eink = E-ink Look
+# Screenshots page, under E-ink Look.
+shell-shot-eink-note = As this screen shows it
+# Screenshots page: where they are kept.
+shell-shot-where = Screenshots are kept in Pictures, in the Screenshots folder.
+# A screenshot's file name, without .png. Keep the date and time as they are.
+shell-shot-file = Screenshot { $date } { $time }
+# Notification after a screenshot is saved; the file name is under it.
+shell-shot-saved = Screenshot Saved
+# Button on that notification: opens the picture.
+shell-shot-open = Open
+# Notification when a screenshot was not taken because of what is on the screen.
+shell-shot-off = No Screenshot
+# Under it.
+shell-shot-off-text = Screenshots are not taken in Reading mode or while a PIN is asked for.
+# Notification when saving a screenshot did not work.
+shell-shot-failed = The Screenshot Could Not Be Saved
