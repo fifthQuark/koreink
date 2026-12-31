@@ -222,7 +222,7 @@ impl SettingsTab {
         });
     }
 
-    pub(super) fn update_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
+    pub(super) fn update_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, height: i32) {
         let t = &self.text;
         let title = self.title_row(ui, &tr!(t, "shell-update-title"));
         if self.whole_replacing() {
@@ -235,14 +235,33 @@ impl SettingsTab {
             return;
         }
         let state = self.update.borrow().clone();
-        let installing = matches!(state, State::Installing(_));
-        if installing || self.whole_working() {
+        if matches!(state, State::Installing(_)) || self.whole_working() {
             // Nothing leaves this page while an update works.
             if let Some(back) = title.first_child() {
                 back.set_sensitive(false);
             }
         }
         page.append(&title);
+        // Everything under the title turns pages, as on the other Settings pages (docs/10).
+        let body = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        self.update_body(ui, &body, state);
+        let mut parts = Vec::new();
+        while let Some(c) = body.first_child() {
+            body.remove(&c);
+            parts.push(c);
+        }
+        let me = Rc::clone(self);
+        let go: Rc<dyn Fn(u32)> = Rc::new(move |n| {
+            me.sub_page.set(n);
+            me.redraw();
+        });
+        self.paged(ui, page, parts, height, &self.sub_page, go);
+    }
+
+    /// What the Update page shows under its title, before it is split into pages.
+    fn update_body(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, state: State) {
+        let t = &self.text;
+        let installing = matches!(state, State::Installing(_));
         let mut main_used = false;
         if !installing {
             main_used = self.whole_part(ui, page);

@@ -597,7 +597,7 @@ impl SettingsTab {
             Some(Screen::Language) => self.language_page(ui, &page),
             Some(Screen::Storage) => self.storage_page(ui, &page),
             Some(Screen::About) => self.about_page(ui, &page),
-            Some(Screen::Update) => self.update_page(ui, &page),
+            Some(Screen::Update) => self.update_page(ui, &page, height),
             Some(Screen::Licenses { page: n }) => self.licenses_page(ui, &page, n, width, height),
             Some(Screen::License { index, page: n }) => {
                 self.license_page(ui, &page, index, n, width, height);
