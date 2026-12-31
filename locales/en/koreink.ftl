@@ -3228,3 +3228,62 @@ shell-shot-off = No Screenshot
 shell-shot-off-text = Screenshots are not taken in Reading mode or while a PIN is asked for.
 # Notification when saving a screenshot did not work.
 shell-shot-failed = The Screenshot Could Not Be Saved
+
+## Settings > USB (docs/23, D113)
+
+# Settings > This Device: the row, and the page's title. Also the name of the window that shows while a computer has the books.
+shell-usb-title = USB
+# Settings > USB, at the top.
+shell-usb-intro = What this device does when a cable to a computer is in. A charger never changes anything.
+# Settings > USB: a choice. MTP is the name computers show; keep it.
+shell-usb-mtp = MTP
+# Under MTP.
+shell-usb-mtp-note = The computer sees your books and cards, and you can keep reading
+# Settings > USB: a choice.
+shell-usb-mass-storage = USB Mass Storage
+# Under USB Mass Storage.
+shell-usb-mass-storage-note = Faster and more reliable; your books are away while the cable is in
+# Settings > USB: a choice.
+shell-usb-network = USB Network
+# Under USB Network.
+shell-usb-network-note = A small network over the cable, and the computer's internet if it shares it
+# Settings > USB: a choice, only on a device with a pen.
+shell-usb-tablet = Drawing Tablet
+# Under Drawing Tablet.
+shell-usb-tablet-note = The pen draws in the computer's apps
+# Under a choice an installed app or plugin added.
+shell-usb-other-note = Added by an installed app
+# Settings > USB: a choice.
+shell-usb-charge = Charge Only
+# Under Charge Only.
+shell-usb-charge-note = The computer only charges this device
+# Settings > USB, while USB Network is on. $address is like 10.55.0.1.
+shell-usb-network-address = This device is { $address } on the cable's network.
+# Settings > USB, while a computer is connected.
+shell-usb-computer = A computer is connected.
+# Settings > USB, while nothing is connected.
+shell-usb-no-computer = No computer is connected.
+# Settings > USB, at the bottom.
+shell-usb-reading = In Reading mode the device only charges, until it is unlocked.
+# Settings > USB, when this device cannot do the choice.
+shell-usb-cannot-here = This device cannot do that.
+# Settings > USB, when the choice was refused.
+shell-usb-not-allowed = That needs an administrator.
+# Settings > USB, when setting the port up did not work.
+shell-usb-failed = That did not work. Try again, or choose another.
+# The page while a computer has the books (USB Mass Storage).
+shell-usb-books-title = Your Books Are on the Computer
+# Under it.
+shell-usb-books-text = When you are done, eject the device on the computer, or tap Done. Your books come back here.
+# Button that ends USB Mass Storage or the drawing tablet.
+shell-usb-done = Done
+# Notification when the books could not be given to the computer.
+shell-usb-books-busy = The Books Are in Use
+# Under it.
+shell-usb-books-busy-text = Close the book you are reading, then plug the cable in again.
+# The drawing tablet's page, at the top.
+shell-usb-tablet-drawing = The pen draws on the computer. The marked area is its screen.
+# The drawing tablet's page: before the screen shapes.
+shell-usb-tablet-shape = Screen
+# A screen shape, such as 16:9.
+shell-usb-tablet-ratio = { $width }:{ $height }

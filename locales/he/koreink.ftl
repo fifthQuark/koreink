@@ -1566,3 +1566,62 @@ shell-shot-off = לא צולם המסך
 shell-shot-off-text = לא מצלמים את המסך במצב קריאה או כשמתבקש קוד PIN.
 # Notification when saving a screenshot did not work.
 shell-shot-failed = לא ניתן היה לשמור את צילום המסך
+
+## Settings > USB (docs/23, D113)
+
+# Settings > This Device: the row, and the page's title. Also the name of the window that shows while a computer has the books.
+shell-usb-title = USB
+# Settings > USB, at the top.
+shell-usb-intro = מה המכשיר עושה כשכבל למחשב מחובר. מטען אף פעם לא משנה דבר.
+# Settings > USB: a choice. MTP is the name computers show; keep it.
+shell-usb-mtp = MTP
+# Under MTP.
+shell-usb-mtp-note = המחשב רואה את הספרים והכרטיסים, ואפשר להמשיך לקרוא
+# Settings > USB: a choice.
+shell-usb-mass-storage = אחסון USB
+# Under USB Mass Storage.
+shell-usb-mass-storage-note = מהיר ואמין יותר; הספרים לא זמינים כאן כל עוד הכבל מחובר
+# Settings > USB: a choice.
+shell-usb-network = רשת USB
+# Under USB Network.
+shell-usb-network-note = רשת קטנה דרך הכבל, והאינטרנט של המחשב אם הוא משתף אותו
+# Settings > USB: a choice, only on a device with a pen.
+shell-usb-tablet = לוח ציור
+# Under Drawing Tablet.
+shell-usb-tablet-note = העט מצייר באפליקציות של המחשב
+# Under a choice an installed app or plugin added.
+shell-usb-other-note = נוסף על ידי אפליקציה מותקנת
+# Settings > USB: a choice.
+shell-usb-charge = טעינה בלבד
+# Under Charge Only.
+shell-usb-charge-note = המחשב רק מטעין את המכשיר
+# Settings > USB, while USB Network is on. $address is like 10.55.0.1.
+shell-usb-network-address = ברשת של הכבל, הכתובת של המכשיר היא { $address }.
+# Settings > USB, while a computer is connected.
+shell-usb-computer = מחשב מחובר.
+# Settings > USB, while nothing is connected.
+shell-usb-no-computer = אין מחשב מחובר.
+# Settings > USB, at the bottom.
+shell-usb-reading = במצב קריאה המכשיר רק נטען, עד שפותחים אותו.
+# Settings > USB, when this device cannot do the choice.
+shell-usb-cannot-here = המכשיר הזה לא יכול לעשות את זה.
+# Settings > USB, when the choice was refused.
+shell-usb-not-allowed = לשם כך צריך מנהל.
+# Settings > USB, when setting the port up did not work.
+shell-usb-failed = זה לא עבד. אפשר לנסות שוב, או לבחור משהו אחר.
+# The page while a computer has the books (USB Mass Storage).
+shell-usb-books-title = הספרים שלך נמצאים במחשב
+# Under it.
+shell-usb-books-text = בסיום, אפשר לנתק את המכשיר במחשב או ללחוץ על „סיום”. הספרים יחזרו לכאן.
+# Button that ends USB Mass Storage or the drawing tablet.
+shell-usb-done = סיום
+# Notification when the books could not be given to the computer.
+shell-usb-books-busy = הספרים בשימוש
+# Under it.
+shell-usb-books-busy-text = אפשר לסגור את הספר שקוראים ולחבר את הכבל שוב.
+# The drawing tablet's page, at the top.
+shell-usb-tablet-drawing = העט מצייר במחשב. האזור המסומן הוא המסך שלו.
+# The drawing tablet's page: before the screen shapes.
+shell-usb-tablet-shape = מסך
+# A screen shape, such as 16:9.
+shell-usb-tablet-ratio = { $width }:{ $height }

@@ -115,6 +115,7 @@ design). Do not draw, trace, edit or generate icons. If an idea has no icon in t
 | Keyboard layout editor (D105) | `caret-left`, `caret-right`, `plus`, `trash`, `globe` (the language key) | | |
 | Notifications (D107) | `bell` (the top bar, and a banner without its app's icon) | | |
 | Screenshot (D112) | `camera` (quick settings) | | |
+| USB (D113) | `usb` (the page while a computer has the books) | | |
 
 Shipped: Phosphor 2.1.1, bold weight for all of the above, fill weight for `airplane` and `circle-half`, regular weight for `plus-circle`. The files are in
 `crates/koreink-shell/icons/`; adding an icon means copying it from the same release.

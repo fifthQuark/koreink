@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
+<!-- Settings > USB (docs/23, D113). The shell runs
+     pkexec /usr/libexec/koreink/koreink-usb use mtp|mass-storage|network|tablet|other:NAME, or
+     charge, to choose what the USB port does with a computer, and share-books and unshare-books
+     when a computer comes and goes with USB Mass Storage. Like plugging in a phone, the
+     person at the device may do it without a password; nobody else may. The helper takes only
+     names from its list, and for MTP only folders of the person who ran pkexec. -->
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<policyconfig>
+  <vendor>Kore Ink</vendor>
+  <vendor_url>https://github.com/fifthQuark/koreink</vendor_url>
+  <action id="org.koreink.usb.use">
+    <description>Choose what the USB port does with a computer</description>
+    <description xml:lang="he">בחירה מה חיבור ה־USB עושה עם מחשב</description>
+    <message>Changing what the USB port does needs an administrator's password.</message>
+    <message xml:lang="he">שינוי מה חיבור ה־USB עושה דורש סיסמה של מנהל.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-usb</annotate>
+  </action>
+</policyconfig>

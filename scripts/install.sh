@@ -46,6 +46,11 @@ install -D -m 644 "$root/data/polkit/org.koreink.start.policy" \
     "$share/polkit-1/actions/org.koreink.start.policy"
 install -D -m 644 "$root/data/greetd/config.toml" "$share/koreink/greetd/config.toml"
 install -D -m 644 "$root/data/polkit/50-koreink-setup.rules" "$share/koreink/greetd/50-koreink-setup.rules"
+# What the USB port does with a computer (docs/23, D113).
+install -D -m 755 "$build/koreink-usb" "$dest$prefix/libexec/koreink/koreink-usb"
+install -D -m 644 "$root/data/polkit/org.koreink.usb.policy" \
+    "$share/polkit-1/actions/org.koreink.usb.policy"
+install -d "$share/koreink/devices" "$share/koreink/usb"
 # The time zone's Set Automatically asks GeoClue for the city (docs/23, D109).
 install -D -m 644 "$root/data/geoclue/koreink.conf" "$dest/etc/geoclue/conf.d/koreink.conf"
 flavor=${PAM_FLAVOR:-debian}

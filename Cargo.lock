@@ -1398,6 +1398,7 @@ version = "0.1.0"
 dependencies = [
  "inkmap",
  "koreink-text",
+ "koreink-usb",
  "png",
  "rustix 1.1.7",
  "serde_json",
@@ -1488,6 +1489,7 @@ dependencies = [
  "koreink-sync",
  "koreink-text",
  "koreink-update",
+ "koreink-usb",
  "lzma-rs",
  "rustix 1.1.7",
  "serde_json",
@@ -1531,6 +1533,14 @@ dependencies = [
  "rustix 1.1.7",
  "sha2",
  "tar",
+ "toml_edit",
+]
+
+[[package]]
+name = "koreink-usb"
+version = "0.1.0"
+dependencies = [
+ "rustix 1.1.7",
  "toml_edit",
 ]
 

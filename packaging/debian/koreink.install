@@ -20,3 +20,7 @@ usr/share/koreink/greetd/50-koreink-setup.rules
 etc/pam.d/koreink-unlock
 etc/pam.d/koreink-greeter
 etc/geoclue/conf.d/koreink.conf
+usr/libexec/koreink/koreink-usb
+usr/share/polkit-1/actions/org.koreink.usb.policy
+usr/share/koreink/devices
+usr/share/koreink/usb

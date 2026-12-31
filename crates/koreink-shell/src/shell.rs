@@ -63,6 +63,8 @@ pub struct Shell {
     low: Rc<crate::battery::LowBattery>,
     /// Wi-Fi with a sign-in page (docs/18).
     portal: Rc<crate::portal::SignIn>,
+    /// Settings > USB: the port and its pages (docs/23).
+    usb: Rc<crate::usb::Usb>,
     /// Notifications (docs/23).
     notify: Rc<crate::notify::Notifications>,
     /// SD cards (docs/23).
@@ -151,6 +153,7 @@ impl Shell {
         let sleep = crate::sleep::Sleep::new(app, text.clone(), ui.clone());
         let low = crate::battery::LowBattery::new(app, text.clone(), ui.clone());
         let portal = crate::portal::SignIn::new(app, text.clone(), ui.clone());
+        let usb = crate::usb::Usb::new(app, text.clone(), ui.clone());
         let notify = crate::notify::Notifications::new(app, text.clone(), ui.clone());
         let cards = crate::cards::Cards::new();
         // The permission dialog, and the shell as polkit's agent for the session (docs/18).
@@ -171,6 +174,7 @@ impl Shell {
             sleep,
             low,
             portal,
+            usb,
             notify,
             cards,
             zone_watch: RefCell::new(None),
@@ -238,6 +242,19 @@ impl Shell {
             });
             shell.zone_watch.replace(Some(sub));
         }
+        let weak = Rc::downgrade(&shell);
+        shell.usb.on_changed(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                s.home.settings().usb_changed();
+            }
+        }));
+        let weak = Rc::downgrade(&shell);
+        shell.usb.on_books_back(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                s.home.folders_changed();
+            }
+        }));
+        shell.usb.start();
         let weak = Rc::downgrade(&shell);
         shell.cards.on_changed(Rc::new(move |ch| {
             let Some(s) = weak.upgrade() else { return };
@@ -485,6 +502,7 @@ impl Shell {
                 self.home.settings().set_page_buttons(&s.buttons);
                 self.home.settings().set_pen(&s.pen);
                 self.home.set_lock(s.lock);
+                self.usb.set_locked(s.lock.locked);
                 self.keyboard
                     .set_devices(&s.buttons.devices, &s.buttons.built_in);
                 let changed = *self.state.borrow() != s;
@@ -552,6 +570,7 @@ impl Shell {
         self.sleep.set_ui(ui.clone());
         self.low.set_ui(ui.clone());
         self.portal.set_ui(ui.clone());
+        self.usb.set_ui(ui.clone());
         self.notify.set_ui(ui.clone());
         self.permission.set_ui(ui.clone());
         self.screen.set_ui(ui.clone());

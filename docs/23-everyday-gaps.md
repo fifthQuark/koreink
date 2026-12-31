@@ -123,35 +123,45 @@ Only what the device can do is listed:
 
 A charger never changes anything. On a computer or tablet running Kore Ink, the USB section is not shown.
 
-**How.**
-- **The device's data file says what its port can do** (`docs/04`): a list from `mtp`, `mass-storage` and
-  `network`, or nothing. A cable to a computer is told apart from a charger by the USB gadget's state
-  (`configured`), not by the power supply.
-- **A small root service, `koreink-usb`,** sets up the kernel's USB gadget (configfs) and starts or stops what the
-  chosen function needs. It takes requests over D-Bus only from the person at the device (polkit), and only
-  names from its list, never a path or a command. It joins the outside review in `docs/05`.
-- **MTP** runs **umtprd** (GPL, run as its own program and never copied, `docs/14`) sharing `~/Books` and the
-  cards, nothing else. Kore Ink keeps its storage mounted the whole time: the computer asks the device for each
-  file, so the two never write the same storage at once (`docs/05`). The Library looks again when the computer
-  is done.
-- **USB Mass Storage** shares a separate books partition, or a books file on devices without one. Kore Ink
-  unmounts it first, so only the computer writes to it while shared: Books and Library say "Your books are on
-  the computer", and reading a book from it stops. When the cable comes out, or Done is tapped (which asks the
-  computer to let go), the file system is checked and mounted again.
+**How** (built, D113).
+- **The device's data file says what its port can do** (`docs/04`): `/usr/share/koreink/devices/NAME.toml`,
+  matched on the device tree's `compatible` like the page buttons' files, with
+  `[usb] can = ["mtp", "mass-storage", "network"]` and, for USB Mass Storage, `books = "/dev/disk/by-partlabel/books"`.
+  Without a USB device controller (`/sys/class/udc`), as on PCs, there is no USB section. A computer is told
+  apart from a charger by the controller's state (`configured`), not by the power supply; the shell looks every
+  two seconds.
+- **A small root helper, `koreink-usb`,** run through pkexec like `koreink-start`, sets up the kernel's USB gadget
+  (configfs) and starts or stops what the chosen function needs. Its polkit action lets the person at the device
+  do it without a password, as plugging in a phone does, and nobody else. It takes only names from its list,
+  never a path or a command, except the folders MTP shares, which must be the caller's own, in their home or
+  where their cards are mounted. Each choice first undoes the last. It joins the outside review in `docs/05`.
+- **MTP** runs **umtprd** (GPL, run as its own program and never copied, `docs/14`, the Debian package
+  `umtp-responder`) over FunctionFS, sharing the book folders and cards, nothing else, with files written as the
+  person. Kore Ink keeps its storage mounted the whole time: the computer asks the device for each file, so the
+  two never write the same storage at once (`docs/05`). The Library looks again when the computer leaves.
+- **USB Mass Storage** makes a drive with nothing in it, so nothing changes until a computer is there. Then the
+  helper unmounts the books partition and puts it in the drive, and the device shows "Your Books Are on the
+  Computer" with Done. When the cable comes out, or Done is tapped (which takes the drive back even if the
+  computer still holds it), the file system is checked and mounted again, and the Library looks again. If a
+  book is open and the partition cannot be unmounted, a notification says to close it and plug in again.
 - **USB Network** is the gadget's NCM function (Linux, macOS and Windows 11 know it without drivers). The device
-  takes `10.55.0.1` and hands the computer `10.55.0.2` through NetworkManager's shared mode; Settings > USB shows
-  the device's address while it is on. Nothing listens on it unless something the person turned on does.
-- **Drawing Tablet** is the gadget's HID function with a standard pen-digitizer report (position, pressure,
-  tip, barrel button, in range), which Linux, macOS and Windows read without drivers. The compositor sends the
-  pen's events, after the calibration and pressure curve from Settings > Pen (`docs/06`), to `koreink-usb`
-  instead of to apps while it is on, and the page maps the device's screen to the computer's shape, upright or
-  turned. Touch and the page buttons stay with the device, so Done always works. KDE Connect's drawing tablet
-  (step 12) does the same over Wi-Fi.
-- **Other:** a package installs a small file in `/usr/share/koreink/usb/` with a name in each language, the
-  gadget function and the program to run. Only root-owned files there count, so a plugin installed for one
-  person cannot give the root service something to run. Plugins that come as packages (`docs/13`) can ship one.
-- **Reading mode:** anything but Charge Only needs the PIN when the cable goes in, since it opens the books or
-  the device to the computer.
+  takes `10.55.0.1` and hands the computer an address through NetworkManager's shared mode (or sets its own
+  address with `ip` where NetworkManager is not); Settings > USB shows the device's address while it is on.
+  Nothing listens on it unless something the person turned on does.
+- **Drawing Tablet** is the gadget's HID function with Kore Ink's own pen-digitizer report (tip, barrel button,
+  in range, position, pressure), which Linux, macOS and Windows read without drivers. The helper gives the
+  person the `/dev/hidgN` device; while a computer is there, the compositor sends the pen's events to it, after
+  the calibration and pressure curve from Settings > Pen (`docs/06`), instead of to apps (`pen-out`, which takes
+  only a `/dev/hidgN` character device). The page marks the computer's screen shape (16:9, 16:10, 3:2 or 4:3)
+  as large as fits; the pen outside it is out of range on the computer. Touch and the page buttons stay with the
+  device, so Done always works. KDE Connect's drawing tablet (step 12) does the same over Wi-Fi.
+- **Other:** a package installs a small file in `/usr/share/koreink/usb/NAME.toml` with `function` (one of
+  `acm`, `ecm`, `ncm`, `rndis`, `ffs`, `hid`), `program` and `[name]` with `en` and other languages. Only files
+  and programs owned by root and writable by nobody else count, so a plugin installed for one person cannot
+  give the helper something to run. Plugins that come as packages (`docs/13`) can ship one.
+- **Reading mode:** while locked, the port only charges, and the choice comes back when it is unlocked, since
+  anything else opens the books or the device to a computer. Asking for the PIN when the cable goes in waits
+  for a later version.
 - **KDE Connect's** file sharing (step 12) does the same without a cable.
 
 ## Pages

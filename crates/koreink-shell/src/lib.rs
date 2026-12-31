@@ -49,4 +49,5 @@ pub mod topbar;
 pub mod ui;
 pub mod unlock;
 pub mod update_site;
+pub mod usb;
 pub mod wifi;

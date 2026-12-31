@@ -30,6 +30,7 @@ mod theme_page;
 mod timezone_page;
 mod topbar_page;
 mod update_page;
+mod usb_page;
 mod users_page;
 
 pub use users_page::lock_now;
@@ -206,6 +207,8 @@ enum Screen {
     SleepAfter,
     /// How screenshots are saved (docs/23).
     Screenshots,
+    /// What the USB port does with a computer (docs/23).
+    Usb,
     /// The sleep picture.
     SleepPicture,
     /// The themes, each drawn small (docs/11).
@@ -661,6 +664,7 @@ impl SettingsTab {
             Some(Screen::SleepBattery) => self.sleep_battery_page(ui, &page, height),
             Some(Screen::SleepAfter) => self.sleep_after_page(ui, &page),
             Some(Screen::Screenshots) => self.screenshot_page(ui, &page),
+            Some(Screen::Usb) => self.usb_page(ui, &page),
             Some(Screen::SleepPicture) => self.sleep_screen_page(ui, &page, height),
             Some(Screen::Theme) => self.theme_page(ui, &page, height),
             Some(Screen::ThemeEdit) => self.theme_edit_page(ui, &page, height),
@@ -1009,6 +1013,15 @@ impl SettingsTab {
         let b = ui.row(&tr!(t, "shell-settings-storage"), &free, true);
         self.opens(&b, Screen::Storage);
         rows.push(b.upcast());
+        if crate::usb::shown() {
+            let b = ui.row(
+                &tr!(t, "shell-usb-title"),
+                &crate::usb::name(t, &crate::usb::chosen()),
+                true,
+            );
+            self.opens(&b, Screen::Usb);
+            rows.push(b.upcast());
+        }
         let b = ui.row(
             &tr!(t, "shell-settings-about"),
             &tr!(

@@ -20,6 +20,7 @@ pub mod lock;
 #[cfg(feature = "nested")]
 pub mod nested;
 pub mod pen;
+pub mod pen_out;
 pub mod policy;
 pub mod present;
 pub mod refresh;
