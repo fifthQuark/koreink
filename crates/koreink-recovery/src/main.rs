@@ -33,8 +33,23 @@ use koreink_recovery::{code, reset};
 use koreink_update::kept::{self, Boot};
 use koreink_update::{Problem, Real, Said, Stage, System as _};
 
-/// Held while an update or a going back installs, the same as the update helper's.
-const LOCK: &str = "/run/koreink-update.lock"; // text-check: not for people (a path)
+/// Locked while an update or a going back installs, the same file as the update helper's
+/// (D105). The lock goes away with the process, so a cut-off run never leaves it behind.
+const LOCK: &str = "/run/koreink-update.flock"; // text-check: not for people (a path)
+
+/// Take the update lock, or `None` when another update holds it.
+fn take_lock() -> Option<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt as _;
+    let f = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .mode(0o600)
+        .open(LOCK)
+        .ok()?;
+    rustix::fs::flock(&f, rustix::fs::FlockOperation::NonBlockingLockExclusive).ok()?;
+    Some(f)
+}
 /// Where kept versions are checked.
 const CACHE: &str = "/var/cache/koreink"; // text-check: not for people (a path)
 /// The longest standard input read: a code and a password.
@@ -133,13 +148,13 @@ fn go_back(by_itself: bool) -> bool {
         say(&Said::Failed(Problem::NothingNew).line());
         return false;
     };
-    if std::fs::create_dir(LOCK).is_err() {
+    let Some(lock) = take_lock() else {
         say(&Said::Failed(Problem::Busy).line());
         return false;
-    }
+    };
     say(&Said::Stage(Stage::Checking).line());
     let got = install_back(dir, &to);
-    let _ = std::fs::remove_dir(LOCK);
+    drop(lock);
     match got {
         Ok(()) => {
             let from = from.unwrap_or_default();
