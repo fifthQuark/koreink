@@ -204,7 +204,7 @@ Not scheduled, and nothing in M0 to M10 waits for these. Write a design document
 | Later step | What it must answer |
 |---|---|
 | **Recovery** | A safe start without plugins and themes, going back to the last working version, a forgotten password, factory reset. All of it without a keyboard. Do this first, since it makes updates safer |
-| **Backup and moving to another device** | Books, notes, details, collections, settings and sources in one file or folder. What is left out, such as passwords |
+| **Backup and moving to another device** | Books, notes, details, collections, settings and sources in one file or folder. What is left out, such as passwords. Designed in `docs/24` (D110) |
 | **Notifications** | Which ones deserve a redraw on e-ink, where they wait, and quiet while reading. Until then, only Kore Ink's own messages are shown |
 | **Books by cable** | Depends on each device: whether its USB port can act as a drive or as MTP. Never let a computer and Kore Ink write to the same storage at once |
 | **KDE Connect** | Phones and computers pair with the device and everything KDE Connect does works where the hardware allows (R55, D98). Its design is written: `docs/22`, and the section below. Show it to the owner and draw its pages first |

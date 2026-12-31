@@ -1,5 +1,6 @@
 usr/bin/koreink-shell
 usr/bin/koreink-opds
+usr/bin/koreink-backup
 usr/share/koreink/themes
 usr/share/koreink/keyboards
 usr/share/koreink/locales

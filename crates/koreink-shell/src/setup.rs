@@ -32,6 +32,8 @@ pub enum Step {
     Pin,
     /// Reading mode and what follows sleep, for someone updating from v1 (new in v2).
     Reading,
+    /// Bringing back a backup from another device (docs/24, D110).
+    Restore,
     /// Joining a Wi-Fi network, on a device that has Wi-Fi.
     Wifi,
     /// Signing in to the owner's own sync server (D85).
@@ -54,6 +56,7 @@ impl Step {
             Step::Start => "start",
             Step::Pin => "pin",
             Step::Reading => "reading-mode",
+            Step::Restore => "restore",
             Step::Wifi => "wifi",
             Step::Sync => "sync",
             Step::Catalogs => "catalogs",
@@ -143,6 +146,8 @@ pub struct Setup {
     made: RefCell<Option<(String, bool)>>,
     /// What opens when the device starts, chosen on the start step.
     start: Cell<koreink_start::Start>,
+    /// Bringing back a backup (D110).
+    restore: RefCell<Restore>,
 }
 
 impl std::fmt::Debug for Setup {
@@ -210,6 +215,8 @@ impl Setup {
             steps.push(Step::Pin);
         }
         if !updating && !image {
+            // Someone moving from another device brings everything over first (docs/24).
+            steps.push(Step::Restore);
             if wifi.is_some() {
                 steps.push(Step::Wifi);
             }
@@ -264,6 +271,7 @@ impl Setup {
                 None
             }),
             start: Cell::new(koreink_start::Start::Reading),
+            restore: RefCell::new(Restore::List),
         })
     }
 
@@ -561,6 +569,10 @@ impl Setup {
                 tr!(t, "shell-setup-reading-words"),
             ),
             // The Wi-Fi step needs no words under its title (the owner, 2026-12-24).
+            Step::Restore => (
+                tr!(t, "shell-setup-restore-title"),
+                tr!(t, "shell-setup-restore-words"),
+            ),
             Step::Wifi => (tr!(t, "shell-setup-wifi-title"), String::new()),
             Step::Sync => (
                 tr!(t, "shell-setup-sync-title"),
@@ -607,6 +619,7 @@ impl Setup {
             Step::Start => self.start_step(ui, &content),
             Step::Pin => self.pin_step(ui, &content),
             Step::Reading => self.reading_step(ui, &content),
+            Step::Restore => self.restore_step(ui, &content),
             Step::Wifi => self.wifi_step(ui, &content),
             Step::Sync => self.sync_step(ui, &content, width),
             Step::Catalogs => self.catalogs(ui, &content),
@@ -1546,5 +1559,190 @@ mod tests {
         let text = std::fs::read_to_string(&f).unwrap();
         assert_eq!(text.matches(SIZE_UNIT).count(), 1, "written once");
         let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+/// Where the first start's Bring Back a Backup? step stands (docs/24, D110).
+#[derive(Debug, Clone)]
+enum Restore {
+    /// The backups found on cards and drives.
+    List,
+    /// Checking one.
+    Checking(PathBuf, koreink_backup::Progress),
+    /// Checked: whose it is.
+    Ready(PathBuf, koreink_backup::Manifest),
+    /// It cannot be brought back: why.
+    Refused(String),
+    /// Being brought back.
+    Restoring(koreink_backup::Progress),
+}
+
+impl Setup {
+    fn restore_busy(&self) -> bool {
+        matches!(
+            *self.restore.borrow(),
+            Restore::Checking(..) | Restore::Restoring(_)
+        )
+    }
+
+    /// Redraw while a backup is checked or brought back, at most every 2 seconds (docs/08).
+    fn watch_restore(self: &Rc<Self>, progress: koreink_backup::Progress) {
+        let me = Rc::clone(self);
+        let mut shown = 0u8;
+        gtk4::glib::timeout_add_seconds_local(2, move || {
+            if !me.restore_busy() {
+                return gtk4::glib::ControlFlow::Break;
+            }
+            let now = progress.percent();
+            if now != shown {
+                shown = now;
+                me.redraw();
+            }
+            gtk4::glib::ControlFlow::Continue
+        });
+    }
+
+    fn check_backup(self: &Rc<Self>, file: PathBuf) {
+        let Some(places) = koreink_backup::Places::from_env() else {
+            return;
+        };
+        let progress = koreink_backup::Progress::default();
+        self.restore
+            .replace(Restore::Checking(file.clone(), progress.clone()));
+        self.redraw();
+        self.watch_restore(progress.clone());
+        let me = Rc::clone(self);
+        gtk4::glib::MainContext::default().spawn_local(async move {
+            let f = file.clone();
+            let got = gtk4::gio::spawn_blocking(move || koreink_backup::check(&f, &places, &progress))
+                .await
+                .unwrap_or(Err(koreink_backup::ReadError::Stopped));
+            if !matches!(&*me.restore.borrow(), Restore::Checking(p, _) if *p == file) {
+                return;
+            }
+            me.restore.replace(match got {
+                Ok(c) => Restore::Ready(file, c.manifest),
+                Err(e) => Restore::Refused(crate::settings_tab::read_error_words(&me.text, &e)),
+            });
+            me.redraw();
+        });
+    }
+
+    /// Bring the backup back, then carry on at the next step after Kore Ink starts again: the
+    /// backup's settings say first start was done on the old device.
+    fn bring_back(self: &Rc<Self>, file: PathBuf) {
+        let Some(places) = koreink_backup::Places::from_env() else {
+            return;
+        };
+        let progress = koreink_backup::Progress::default();
+        self.restore.replace(Restore::Restoring(progress.clone()));
+        self.redraw();
+        self.watch_restore(progress.clone());
+        let next = self
+            .steps
+            .borrow()
+            .get(self.at.get() + 1)
+            .map_or(Step::Tour.key(), |s| s.key());
+        let me = Rc::clone(self);
+        gtk4::glib::MainContext::default().spawn_local(async move {
+            let got = gtk4::gio::spawn_blocking(move || koreink_backup::restore(&file, &places, &progress))
+                .await
+                .unwrap_or(Err(koreink_backup::ReadError::Stopped));
+            match got {
+                Ok(_) => {
+                    if let Some(p) = crate::settings::path() {
+                        let _ = crate::settings::save_flag(&p, "setup_done", false)
+                            .and_then(|()| crate::settings::save_text_value(&p, "setup_step", next));
+                    }
+                    let e = crate::shell::start_again();
+                    me.restore.replace(Restore::List);
+                    me.note.replace(Some(tr!(
+                        me.text,
+                        "shell-not-saved",
+                        reason = e.to_string()
+                    )));
+                }
+                Err(e) => {
+                    let words = crate::settings_tab::read_error_words(&me.text, &e);
+                    me.restore.replace(Restore::Refused(words));
+                }
+            }
+            me.redraw();
+        });
+    }
+
+    fn restore_step(self: &Rc<Self>, ui: &Ui, content: &gtk4::Box) {
+        let t = &self.text;
+        let state = self.restore.borrow().clone();
+        match state {
+            Restore::List => {
+                let found = crate::settings_tab::found_backups();
+                if found.is_empty() {
+                    content.append(&ui.paragraph(&tr!(t, "shell-setup-restore-none")));
+                    let again = ui.button(&tr!(t, "shell-setup-restore-look-again"), false);
+                    let me = Rc::clone(self);
+                    again.connect_clicked(move |_| me.redraw());
+                    content.append(&again);
+                    return;
+                }
+                let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+                panel.add_css_class("ki-group");
+                for f in found.into_iter().take(5) {
+                    let name = f
+                        .file_name()
+                        .map(|n| n.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    let folder = f
+                        .parent()
+                        .map(|p| p.to_string_lossy().into_owned())
+                        .unwrap_or_default();
+                    let b = ui.row(&name, &folder, true);
+                    let me = Rc::clone(self);
+                    b.connect_clicked(move |_| me.check_backup(f.clone()));
+                    panel.append(&b);
+                }
+                content.append(&panel);
+            }
+            Restore::Checking(_, progress) => {
+                content.append(&ui.progress(&tr!(
+                    t,
+                    "shell-backup-checking",
+                    percent = u32::from(progress.percent())
+                )));
+            }
+            Restore::Ready(file, manifest) => {
+                content.append(&ui.paragraph(&crate::settings_tab::whose_words(t, &manifest)));
+                content.append(&ui.paragraph(&tr!(t, "shell-backup-what-happens")));
+                let go = ui.button(&tr!(t, "shell-backup-bring-back-now"), true);
+                let me = Rc::clone(self);
+                go.connect_clicked(move |_| me.bring_back(file.clone()));
+                content.append(&go);
+                let other = ui.button(&tr!(t, "shell-backup-choose-other"), false);
+                let me = Rc::clone(self);
+                other.connect_clicked(move |_| {
+                    me.restore.replace(Restore::List);
+                    me.redraw();
+                });
+                content.append(&other);
+            }
+            Restore::Refused(words) => {
+                content.append(&ui.paragraph(&words));
+                content.append(&ui.paragraph(&tr!(t, "shell-backup-nothing-changed")));
+                let other = ui.button(&tr!(t, "shell-backup-choose-other"), false);
+                let me = Rc::clone(self);
+                other.connect_clicked(move |_| {
+                    me.restore.replace(Restore::List);
+                    me.redraw();
+                });
+                content.append(&other);
+            }
+            Restore::Restoring(progress) => {
+                content.append(&ui.progress(&tr!(
+                    t,
+                    "shell-backup-restoring",
+                    percent = u32::from(progress.percent())
+                )));
+            }
+        }
     }
 }

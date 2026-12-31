@@ -143,7 +143,7 @@ impl SettingsTab {
         self.updating.replace(Some(f));
     }
 
-    fn tell_updating(&self, on: bool) {
+    pub(super) fn tell_updating(&self, on: bool) {
         let f = self.updating.borrow().clone();
         if let Some(f) = f {
             f(on);
