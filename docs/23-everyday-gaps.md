@@ -113,6 +113,9 @@ Only what the device can do is listed:
   device shows "Your books are on the computer" until the cable comes out or Done is tapped.
 - **USB Network:** a small network over the cable, so the computer can reach the device (for SSH, KDE Connect
   or a plugin's web page) and the device can use the computer's internet if the computer shares it.
+- **Drawing Tablet,** only on a device with a pen (the owner): the computer sees a pen tablet, and the pen draws
+  in the computer's apps, with pressure and the side button. The screen shows a plain page with the computer's
+  screen shape marked, and Done.
 - **Other:** anything a plugin or an installed app adds, listed by its own name.
 - **Charge Only.**
 
@@ -136,6 +139,12 @@ A charger never changes anything. On a computer or tablet running Kore Ink, the 
 - **USB Network** is the gadget's NCM function (Linux, macOS and Windows 11 know it without drivers). The device
   takes `10.55.0.1` and hands the computer `10.55.0.2` through NetworkManager's shared mode; Settings > USB shows
   the device's address while it is on. Nothing listens on it unless something the person turned on does.
+- **Drawing Tablet** is the gadget's HID function with a standard pen-digitizer report (position, pressure,
+  tip, barrel button, in range), which Linux, macOS and Windows read without drivers. The compositor sends the
+  pen's events, after the calibration and pressure curve from Settings > Pen (`docs/06`), to `koreink-usb`
+  instead of to apps while it is on, and the page maps the device's screen to the computer's shape, upright or
+  turned. Touch and the page buttons stay with the device, so Done always works. KDE Connect's drawing tablet
+  (step 12) does the same over Wi-Fi.
 - **Other:** a package installs a small file in `/usr/share/koreink/usb/` with a name in each language, the
   gadget function and the program to run. Only root-owned files there count, so a plugin installed for one
   person cannot give the root service something to run. Plugins that come as packages (`docs/13`) can ship one.
@@ -148,7 +157,7 @@ A charger never changes anything. On a computer or tablet running Kore Ink, the 
 The design canvas is the owner's, so these pages are built with the shared components and tokens (`docs/10`,
 `docs/11`) and shown as pictures, in light and dark, English and Hebrew, before each part is merged: Storage and
 Time with a card, Time Zone (countries, cities, search), the notification banner and list, the screenshot choice
-in Settings > Screen and its banner, and Settings > USB with its states. The owner may replace any of them with
+in Settings > Screen and its banner, Settings > USB with its states, and the Drawing Tablet page. The owner may replace any of them with
 a drawing from the canvas.
 
 ## The owner's answers, 2026-12-31
@@ -162,4 +171,4 @@ a drawing from the canvas.
 6. **USB:** "Add a usb section in settings. It can choose between various options. One should be MTP (allows
    browsing and using the device), USB Mass storage (allows browsing the device [faster and more reliable), USB
    Network (create a local network over usb), Other(allow plugins, apps, and other ways of adding features to
-   show up here)".
+   show up here)". Then: "add (if the device has a stylus) using the device as a drawing tablet."
