@@ -34,6 +34,15 @@ struct Typing {
 }
 
 /// The Home window.
+/// Something to do later, such as once unlocked.
+struct Then(Box<dyn FnOnce()>);
+
+impl std::fmt::Debug for Then {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Then")
+    }
+}
+
 #[derive(Debug)]
 pub struct Home {
     window: gtk4::ApplicationWindow,
@@ -58,6 +67,8 @@ pub struct Home {
     lock: Cell<crate::control::Lock>,
     /// The PIN pad of the Unlock tab.
     pad: Rc<crate::unlock::Pad>,
+    /// What to do once Reading mode is unlocked, such as opening a Wi-Fi sign-in page.
+    after_unlock: RefCell<Option<Then>>,
 }
 
 /// Installed apps to list: those meant to be shown, by name in the person's language order.
@@ -139,6 +150,7 @@ impl Home {
             setup: RefCell::new(None),
             lock: Cell::new(crate::control::Lock::default()),
             pad: crate::unlock::Pad::new(),
+            after_unlock: RefCell::new(None),
         });
         if crate::settings::path().is_some_and(|p| crate::setup::needed(&p)) {
             let setup = Setup::new(
@@ -300,11 +312,20 @@ impl Home {
         if was.locked && !lock.locked {
             // Opened: the gear was pressed, so its page opens straight away.
             self.pad.clear();
+            let then = self.after_unlock.take().map(|t| t.0);
             if self.tab.get() == Tab::Unlock {
-                self.tab.set(Tab::Settings);
+                self.tab.set(if then.is_some() {
+                    Tab::Books
+                } else {
+                    Tab::Settings
+                });
+            }
+            if let Some(f) = then {
+                f();
             }
         } else if lock.locked && !was.locked {
             self.pad.clear();
+            self.after_unlock.take();
             self.catalog.go_home();
             self.library.go_home();
             self.settings.go_home();
@@ -368,6 +389,12 @@ impl Home {
     }
 
     /// Show the PIN pad, as After Sleep's Ask does (docs/18).
+    /// Show the Unlock page, and do `then` once unlocked.
+    pub fn unlock_then(self: &Rc<Self>, then: Box<dyn FnOnce()>) {
+        self.after_unlock.replace(Some(Then(then)));
+        self.show_unlock();
+    }
+
     pub fn show_unlock(self: &Rc<Self>) {
         self.tab.set(Tab::Unlock);
         self.draw();

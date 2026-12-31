@@ -29,6 +29,34 @@ const STATE_ACTIVATED: u32 = 100;
 /// How long a call may take, in milliseconds. NetworkManager answers at once.
 const TIMEOUT_MS: i32 = 3000;
 
+/// What NetworkManager last found out about reaching the internet (its `Connectivity`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Connectivity {
+    /// Not checked, or checks are turned off.
+    Unknown,
+    /// No network.
+    None,
+    /// The network shows its own sign-in page before it lets anything through.
+    Portal,
+    /// A network, but not the internet.
+    Limited,
+    /// The internet.
+    Full,
+}
+
+impl Connectivity {
+    /// From NetworkManager's number.
+    pub fn from_nm(n: u32) -> Connectivity {
+        match n {
+            1 => Connectivity::None,
+            2 => Connectivity::Portal,
+            3 => Connectivity::Limited,
+            4 => Connectivity::Full,
+            _ => Connectivity::Unknown,
+        }
+    }
+}
+
 /// One network in range.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Network {
@@ -106,6 +134,34 @@ impl Wifi {
             "ActiveAccessPoint",
         )?)?;
         ssid(&self.conn, &ap)
+    }
+
+    /// Whether the network in use reaches the internet, or shows a sign-in page first.
+    pub fn connectivity(&self) -> Connectivity {
+        get(&self.conn, NM_PATH, NM, "Connectivity")
+            .and_then(|v| v.get::<u32>())
+            .map_or(Connectivity::Unknown, Connectivity::from_nm)
+    }
+
+    /// The address NetworkManager checks the internet with, when it is a plain `http` one: a
+    /// network with a sign-in page answers it with that page.
+    pub fn check_address(&self) -> Option<String> {
+        let uri = get(&self.conn, NM_PATH, NM, "ConnectivityCheckUri")?.get::<String>()?;
+        uri.starts_with("http://").then_some(uri) // text-check: not for people (a URI scheme)
+    }
+
+    /// Call `f` whenever NetworkManager's own properties change, such as its connectivity.
+    /// Dropping the result stops it.
+    pub fn watch(&self, f: impl Fn() + 'static) -> gio::SignalSubscription {
+        self.conn.subscribe_to_signal(
+            None,
+            Some(PROPERTIES),
+            Some("PropertiesChanged"), // text-check: not for people (a D-Bus signal)
+            Some(NM_PATH),
+            Some(NM),
+            gio::DBusSignalFlags::NONE,
+            move |_| f(),
+        )
     }
 
     /// Ask the device to look for networks again. The list changes a few seconds later.

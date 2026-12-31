@@ -61,6 +61,8 @@ pub struct Shell {
     home: Rc<Home>,
     sleep: Rc<crate::sleep::Sleep>,
     low: Rc<crate::battery::LowBattery>,
+    /// Wi-Fi with a sign-in page (docs/18).
+    portal: Rc<crate::portal::SignIn>,
     /// The permission dialog (docs/18).
     permission: Rc<crate::permission::Permission>,
     /// The light's level before the light gesture turned it off.
@@ -140,6 +142,7 @@ impl Shell {
         let home = Home::new(app, ui.clone());
         let sleep = crate::sleep::Sleep::new(app, text.clone(), ui.clone());
         let low = crate::battery::LowBattery::new(app, text.clone(), ui.clone());
+        let portal = crate::portal::SignIn::new(app, text.clone(), ui.clone());
         // The permission dialog, and the shell as polkit's agent for the session (docs/18).
         let permission = crate::permission::Permission::new(app, text.clone(), ui.clone());
         permission.start_agent();
@@ -157,6 +160,7 @@ impl Shell {
             home,
             sleep,
             low,
+            portal,
             permission,
             light_before: Cell::new(40),
             keyboard: crate::keyboards::Runner::new(),
@@ -179,6 +183,19 @@ impl Shell {
             if let Some(s) = weak.upgrade() {
                 s.set_open(false);
                 s.home.show_sleep_battery();
+                send(&s.text, &json!({"cmd": "focus", "app_id": SHELL_APP_ID}));
+            }
+        }));
+        let weak = Rc::downgrade(&shell);
+        shell.portal.on_unlock(Rc::new(move |then| {
+            if let Some(s) = weak.upgrade() {
+                s.set_open(false);
+                s.home.unlock_then(then);
+            }
+        }));
+        let weak = Rc::downgrade(&shell);
+        shell.portal.on_back(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
                 send(&s.text, &json!({"cmd": "focus", "app_id": SHELL_APP_ID}));
             }
         }));
@@ -464,6 +481,7 @@ impl Shell {
         *self.ui.borrow_mut() = ui.clone();
         self.sleep.set_ui(ui.clone());
         self.low.set_ui(ui.clone());
+        self.portal.set_ui(ui.clone());
         self.permission.set_ui(ui.clone());
         self.screen.set_ui(ui.clone());
         self.recents.set_ui(ui.clone());
