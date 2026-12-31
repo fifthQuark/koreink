@@ -3495,3 +3495,33 @@ shell-setup-restore-none = No backup was found on a memory card, a USB drive or 
 
 # Button in first start: look for backups again.
 shell-setup-restore-look-again = Look Again
+## Wi-Fi with a sign-in page (docs/18)
+
+# Window title of the Wi-Fi sign-in card, for screen readers.
+shell-portal-window = Wi-Fi Sign-in
+# Wi-Fi sign-in card: its title, such as "Sign in to Harbor Cafe".
+shell-portal-title = Sign in to { $network }
+# Wi-Fi sign-in card: under the title.
+shell-portal-text = This network has its own sign-in page. It opens in your browser. Come back here when it says you are online.
+# Wi-Fi sign-in card: closes it without signing in.
+shell-portal-not-now = Not Now
+# Wi-Fi sign-in card: opens the network's page in the browser.
+shell-portal-open = Open Browser
+# Wi-Fi sign-in card after signing in, such as "Connected to Harbor Cafe".
+shell-portal-online-title = Connected to { $network }
+# Wi-Fi sign-in card after signing in: under the title.
+shell-portal-online-text = You are online. You can close the sign-in page.
+# Wi-Fi sign-in card after signing in: stays in the browser.
+shell-portal-stay = Stay Here
+# Wi-Fi sign-in card after signing in: brings Kore Ink back in front.
+shell-portal-back = Back to Kore Ink
+# Wi-Fi sign-in card, when no web browser is installed.
+shell-portal-no-browser = This network has its own sign-in page, but no web browser is installed to open it. Install one from Apps, or choose another network.
+# Wi-Fi sign-in card: closes the message about the missing browser.
+shell-portal-ok = OK
+# Settings > Wi-Fi, while the network in use waits for its sign-in page.
+shell-portal-needed = { $network } needs you to sign in on its own page before it works.
+# Settings > Wi-Fi: opens the sign-in card again.
+shell-portal-sign-in = Sign In
+# Settings > Wi-Fi: the network in use, waiting for its sign-in page.
+shell-portal-row = Needs Sign-in

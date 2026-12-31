@@ -40,6 +40,11 @@ pub fn launch(app: &gio::AppInfo, files: &[gio::File]) -> Result<(), gtk4::glib:
     app.launch(files, Some(&context(app)))
 }
 
+/// Start `app` with a web address, such as a browser with a network's sign-in page.
+pub fn launch_address(app: &gio::AppInfo, address: &str) -> Result<(), gtk4::glib::Error> {
+    app.launch_uris(&[address], Some(&context(app)))
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used)]
