@@ -865,7 +865,7 @@ pub enum Stage {
     Checking,
     /// Installing it: from here, files are being replaced.
     Installing,
-    /// Reading the distribution's package lists again (whole-system updates, D105).
+    /// Reading the distribution's package lists again (whole-system updates, D111).
     Looking,
     /// Downloading the packages of a whole-system update.
     Downloading,
@@ -1021,7 +1021,7 @@ pub fn run_with(
 }
 
 /// Run one of the helper's whole-system commands (`system look`, `system install` or
-/// `system resume`, D105) through `pkexec`, telling `told` each line it prints. When the helper
+/// `system resume`, D111) through `pkexec`, telling `told` each line it prints. When the helper
 /// is [`Stage::Ready`], `told` answers whether to go on: true writes `go`, false stops it with the
 /// download kept. Returns what `done` said.
 pub fn run_system(what: &str, told: impl FnMut(&Said) -> bool) -> Result<String, Problem> {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Whole-system updates (docs/04 "System updates", D105).
+//! Whole-system updates (docs/04 "System updates", D111).
 //!
 //! The root helper updates every package the distribution has a newer version of, in three
 //! stages, so that a power cut at any moment leaves a device that starts:

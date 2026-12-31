@@ -325,7 +325,7 @@ pub struct SettingsTab {
     update: RefCell<update_page::State>,
     /// What Kore Ink's web site offers (D90).
     online: RefCell<update_page::Online>,
-    /// Where a whole-system update is (D105).
+    /// Where a whole-system update is (D111).
     whole: RefCell<system_page::Whole>,
     /// Installing a plugin from a file.
     plugins: RefCell<plugins_page::State>,

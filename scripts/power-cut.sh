@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # Cut the power during a whole-system update, at each stage, and check that the device still
-# works afterwards (D105, docs/04 "System updates").
+# works afterwards (D111, docs/04 "System updates").
 #
 #   scripts/power-cut.sh alpine|debian HELPER [STAGE...]
 #

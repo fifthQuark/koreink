@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The root helper that installs Kore Ink updates (D82) and whole-system updates (D105).
+//! The root helper that installs Kore Ink updates (D82) and whole-system updates (D111).
 //! Started by the shell as
 //!
 //! ```sh

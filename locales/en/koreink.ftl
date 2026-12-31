@@ -2401,7 +2401,7 @@ shell-theme-gray = Gray
 # Theme editor: the name of a color offered for a control.
 shell-theme-white = White
 
-## Whole-system updates (D105, docs/04 "System updates")
+## Whole-system updates (D111, docs/04 "System updates")
 
 # Update page: the heading of the part about Kore Ink's own updates, under System Updates.
 shell-update-koreink-heading = Kore Ink

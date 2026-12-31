@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! System updates on Settings > About > Update Kore Ink (docs/04 "System updates", D105): look for
+//! System updates on Settings > About > Update Kore Ink (docs/04 "System updates", D111): look for
 //! newer packages of the whole system, then download and install them through polkit and the root
 //! helper (`koreink-update system`). While files are replaced, the page fills the screen with plain
 //! words, the percentage and "Keep it plugged in", drawn before anything is replaced.

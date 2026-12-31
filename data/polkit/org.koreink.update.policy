@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
-<!-- Updating from Settings > About (D82, D105). The shell runs
+<!-- Updating from Settings > About (D82, D111). The shell runs
      pkexec /usr/libexec/koreink/koreink-update install, which installs only updates
      signed by a trusted key, and only newer versions of Kore Ink's own installed packages,
      and pkexec /usr/libexec/koreink/koreink-update system look|install|resume, which updates
