@@ -52,12 +52,12 @@ build() {
 	# The compositor without the nested window, which needs GL (D42).
 	cargo build --release --locked -p koreink --no-default-features --features kms
 	cargo build --release --locked -p koreink-shell -p koreink-opds -p koreink-adapter-epdd \
-		-p koreink-update -p koreink-pin -p koreink-auth -p koreink-start
+		-p koreink-update -p koreink-pin -p koreink-auth -p koreink-start -p koreink-backup
 }
 
 check() {
 	cd "$builddir"
-	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library -p koreink-sync -p koreink-update -p koreink-pin -p koreink-start
+	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library -p koreink-sync -p koreink-update -p koreink-pin -p koreink-start -p koreink-backup
 }
 
 package() {
@@ -84,6 +84,7 @@ shell() {
 	# Alpine has no Recommends, so the shell offers what is missing (docs/09).
 	amove usr/bin/koreink-shell
 	amove usr/bin/koreink-opds
+	amove usr/bin/koreink-backup
 	amove usr/share/koreink/themes
 	amove usr/share/koreink/keyboards
 	amove usr/share/koreink/locales

@@ -79,7 +79,7 @@ Rows for hardware that is missing are hidden, as always. A setting outside this 
 
 1. **Recovery:** safe start, going back to the last working version, forgotten password, factory reset.
 2. **System updates** with the minimum charge.
-3. **Backup** and moving to another device.
+3. **Backup** and moving to another device (`docs/24`, D110).
 4. **People:** users, PIN, permission dialog, Reading mode as part of each user, the whole first start and tour, ready-made images.
 5. **Apps:** Get apps, Just me or Everyone, app details and looks, battery use by app.
 6. **Library:** edit details, several books at once, the Reading stats page.

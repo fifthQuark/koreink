@@ -3085,3 +3085,198 @@ shell-key-symbols = 123
 shell-key-letters = ABC
 # Name of the key that changes language.
 shell-key-language = Language
+
+# Settings row and page title: making a backup and bringing one back (docs/24).
+shell-backup-title = Backup
+
+# Value of the Backup row: the day the last backup was made, as 2026-12-31.
+shell-backup-last = Last made { $date }
+
+# Value of the Backup row when no backup was made yet.
+shell-backup-never = Not made yet
+
+# At the top of the Backup page.
+shell-backup-words = Keep your books, notes, book details, collections, reading times, settings, catalogs and plugins in one file. Save it on a memory card, a USB drive or a computer, and bring it back here or on another device.
+
+# While the Backup page looks at what a backup would hold.
+shell-backup-looking = Looking at your books and settings…
+
+# Heading over the list of what a backup would hold.
+shell-backup-holds = A Backup Holds
+
+# Row in A Backup Holds: book files.
+shell-backup-part-books = Books
+
+# Row in A Backup Holds: highlights, notes, bookmarks and places in books.
+shell-backup-part-notes = Notes and Places
+
+# Row in A Backup Holds: each book's details, collections, status and reading times.
+shell-backup-part-library = Library
+
+# Row in A Backup Holds: settings, themes and the sleep picture.
+shell-backup-part-settings = Settings and Look
+
+# Row in A Backup Holds: catalogs and plugins.
+shell-backup-part-sources = Catalogs and Plugins
+
+# Row in A Backup Holds: dictionaries.
+shell-backup-part-dictionaries = Dictionaries
+
+# Value of a row in A Backup Holds: how many files and how big, as "120 files, 2.5 GB". { $size } is already a size with its unit.
+shell-backup-part-size = { $files ->
+    [one] 1 file, { $size }
+   *[other] { $files } files, { $size }
+}
+
+# Switch on the Backup page: put the book files in, or only their notes and details.
+shell-backup-include-books = Include Book Files
+
+# Row in A Backup Holds: the size of the whole backup. Its value is a size.
+shell-backup-size = Size of the Backup
+
+# Heading on the Backup page.
+shell-backup-left-out-heading = Not in a Backup
+
+# Under Not in a Backup.
+shell-backup-left-out = Passwords and sign-ins, your PIN, Wi-Fi networks, other people's files, installed apps, and books on memory cards. The file is not locked with a password: anyone who has it can read your notes, so keep it somewhere safe.
+
+# Under Not in a Backup, when book folders outside the home folder are left out. { $folders } is a list of folders.
+shell-backup-folders-left-out = These book folders stay where they are: { $folders }
+
+# Main button on the Backup page.
+shell-backup-make = Make a Backup
+
+# Button on the Backup page and its title in the picker.
+shell-backup-bring-back = Bring Back a Backup
+
+# Heading on the Backup page.
+shell-backup-moving-heading = Moving to Another Device
+
+# Under Moving to Another Device.
+shell-backup-moving = Make a backup on a memory card or USB drive, or copy it to a computer. On the other device, bring it back in Settings, Backup, or when it starts for the first time. Then sign in again where Kore Ink asks.
+
+# Title of the picker when choosing where a backup goes.
+shell-backup-where = Where to Save the Backup
+
+# Button in the picker: save the backup in the folder shown.
+shell-backup-save-here = Save Here
+
+# Title of the picker when choosing a backup to bring back.
+shell-backup-choose = Choose a Backup
+
+# In the picker, when the folder shown has no backup files.
+shell-backup-none-here = No backups in this folder.
+
+# While a backup is made. { $percent } is a number.
+shell-backup-making = Making the backup… { $percent }%
+
+# Button while a backup is made or checked.
+shell-backup-stop = Stop
+
+# When a backup was made. { $file } is its file name, { $folder } the folder it is in.
+shell-backup-made = The backup is ready: { $file } in { $folder }.
+
+# Heading over the sign-ins left out of a backup that was just made.
+shell-backup-sign-in-later = After Bringing It Back, Sign In Again To
+
+# After a backup was made.
+shell-backup-keep-safe = Keep the file somewhere safe. It is not locked with a password.
+
+# Button that goes back to the start of the Backup page.
+shell-backup-done = Done
+
+# When there is not enough room. { $needed } and { $free } are sizes with their unit.
+shell-backup-no-room = Not enough room: { $needed } is needed and { $free } is free.
+
+# When a backup could not be written where it was to be saved.
+shell-backup-unwritable = The backup could not be saved there. Check that the memory card or drive is in and not full, or choose another folder.
+
+# When a file could not be read while making a backup. { $file } is the file.
+shell-backup-unreadable = This file could not be read, so no backup was made: { $file }
+
+# When making or bringing back a backup was stopped.
+shell-backup-stopped = Stopped. Nothing was saved.
+
+# While a chosen backup is checked, file by file. { $percent } is a number.
+shell-backup-checking = Checking every file in the backup… { $percent }%
+
+# When a backup is ready to be brought back. { $person } is the name it was made by, { $date } the day, as 2026-12-31.
+shell-backup-whose = { $person }'s backup, made { $date }.
+
+# Row before bringing a backup back: how many of its books are already on this device. Its value is a number.
+shell-backup-books-here = Books Already Here
+
+# Row before bringing a backup back: the room it needs. Its value is a size.
+shell-backup-needs = Room Needed
+
+# Before bringing back a backup made without book files.
+shell-backup-no-book-files = This backup has no book files. Notes and details come back, and find each book once it is here again.
+
+# Before bringing a backup back.
+shell-backup-what-happens = Your files that differ are kept aside, not deleted, and no book is removed. Kore Ink starts again afterwards.
+
+# Main button before bringing a backup back.
+shell-backup-bring-back-now = Bring Back
+
+# Button to choose another backup file.
+shell-backup-choose-other = Choose Another
+
+# While a backup is brought back. { $percent } is a number.
+shell-backup-restoring = Bringing the backup back… { $percent }%
+
+# When a backup was brought back. { $person } is who made it, { $books } how many book files were put in place.
+shell-backup-restored = { $person }'s backup is back. { $books ->
+    [one] 1 book came back.
+   *[other] { $books } books came back.
+}
+
+# After bringing a backup back, when some files that differed were moved aside.
+shell-backup-kept-aside = Files that were here and differed are kept in Kore Ink's backup folder.
+
+# Heading over the sign-ins to give again after bringing a backup back.
+shell-backup-sign-in-now = Sign In Again To
+
+# Value of a row under Sign In Again To: a catalog.
+shell-backup-sign-in-catalog = Catalog
+
+# Value of a row under Sign In Again To: the sync account.
+shell-backup-sign-in-sync = Sync account
+
+# Value of a row under Sign In Again To: a plugin to set up again.
+shell-backup-sign-in-plugin = Plugin, set up again
+
+# After bringing a backup back, over Start Again.
+shell-backup-start-again-words = Start Kore Ink again so that every page reads what came back.
+
+# When bringing back stopped after some files were put in place.
+shell-backup-partly = Some files came back before it stopped. Files they replaced are kept in Kore Ink's backup folder. Bring the backup back again to finish.
+
+# When a backup failed and nothing changed.
+shell-backup-nothing-changed = Nothing on the device was changed.
+
+# When a chosen backup cannot be read.
+shell-backup-cannot-read = This file could not be read.
+
+# When a chosen file is not a Kore Ink backup.
+shell-backup-not-a-backup = This is not a Kore Ink backup.
+
+# When a backup was made by a newer Kore Ink.
+shell-backup-newer = This backup was made by a newer Kore Ink. Update Kore Ink first.
+
+# When a backup is damaged or cut short.
+shell-backup-damaged = This backup is damaged or incomplete. Copy it again and try once more.
+
+# When files could not be written on the device while bringing a backup back.
+shell-backup-cannot-write = Files could not be written on the device.
+
+# Title of the first start step that brings over a backup from another device.
+shell-setup-restore-title = Bring Back a Backup?
+
+# Under Bring Back a Backup? in first start.
+shell-setup-restore-words = If you used Kore Ink on another device, bring your books, notes and settings over from its backup. Otherwise, skip this step.
+
+# In first start, when no backup is found.
+shell-setup-restore-none = No backup was found on a memory card, a USB drive or in your home folder. Put one in and look again, or skip this step.
+
+# Button in first start: look for backups again.
+shell-setup-restore-look-again = Look Again
