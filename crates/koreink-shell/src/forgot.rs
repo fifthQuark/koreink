@@ -89,15 +89,24 @@ impl Forgot {
         let gap = ui.tokens.gap as i32;
         let page = gtk4::Box::new(gtk4::Orientation::Vertical, gap * 2);
         page.add_css_class("ki-page");
-        page.set_valign(gtk4::Align::Center);
+        page.set_valign(gtk4::Align::Start);
         page.set_vexpand(true);
+        page.set_hexpand(true);
+        // Wraps at the page's width, rather than asking for the width of the whole sentence.
         let para = |words: &str| {
             let l = ui.paragraph(words);
             l.set_halign(gtk4::Align::Fill);
+            l.set_hexpand(true);
+            l.set_max_width_chars(1);
+            l.set_xalign(0.0);
             l
         };
-        let back_to = |s: Step| {
-            let b = ui.button(&tr!(t, "shell-back"), false);
+        // The page's title, with a back arrow to `s`, as on Settings pages.
+        let title_to = |title: &str, s: Step| {
+            let row = ui.title_row(title);
+            let Some(b) = row.first_child().and_downcast::<gtk4::Button>() else {
+                return row;
+            };
             let me = Rc::clone(self);
             let r = redraw.clone();
             let d = done.clone();
@@ -110,12 +119,12 @@ impl Forgot {
                     r();
                 }
             });
-            b
+            row
         };
         match step {
             Step::Off | Step::Code => {}
             Step::Choose => {
-                page.append(&ui.heading(&tr!(t, "shell-forgot-title")));
+                page.append(&title_to(&tr!(t, "shell-forgot-title"), Step::Off));
                 // 1. Another administrator.
                 page.append(&ui.heading(&tr!(t, "shell-forgot-ask-heading")));
                 let admins: Vec<String> = crate::people::people()
@@ -156,10 +165,12 @@ impl Forgot {
                     r();
                 });
                 page.append(&b);
-                page.append(&back_to(Step::Off));
             }
             Step::Password(code) => {
-                page.append(&ui.heading(&tr!(t, "shell-forgot-new-password")));
+                page.append(&title_to(
+                    &tr!(t, "shell-forgot-new-password"),
+                    Step::Choose,
+                ));
                 page.append(&para(&tr!(t, "shell-password-about")));
                 let new = ui.text_field(&tr!(t, "shell-password-new"), "");
                 let again = ui.text_field(&tr!(t, "shell-password-again"), "");
@@ -207,10 +218,9 @@ impl Forgot {
                     });
                 });
                 page.append(&save);
-                page.append(&back_to(Step::Choose));
             }
             Step::Reset => {
-                page.append(&ui.heading(&tr!(t, "shell-recovery-reset")));
+                page.append(&title_to(&tr!(t, "shell-recovery-reset"), Step::Choose));
                 page.append(&para(&tr!(t, "shell-reset-forgotten-goes")));
                 page.append(&para(&tr!(t, "shell-reset-stays")));
                 let b = ui.button(&tr!(t, "shell-reset-button"), false);
@@ -221,10 +231,9 @@ impl Forgot {
                     r();
                 });
                 page.append(&b);
-                page.append(&back_to(Step::Choose));
             }
             Step::Hold => {
-                page.append(&ui.heading(&tr!(t, "shell-recovery-reset")));
+                page.append(&title_to(&tr!(t, "shell-recovery-reset"), Step::Reset));
                 page.append(&para(&tr!(t, "shell-reset-hold-all")));
                 let me = Rc::clone(self);
                 let (r, t2) = (redraw.clone(), t.clone());
@@ -243,7 +252,6 @@ impl Forgot {
                     });
                 });
                 page.append(&recovery::hold_button(ui, t, held));
-                page.append(&back_to(Step::Choose));
             }
         }
         if let Some(n) = self.note.borrow().as_ref() {
