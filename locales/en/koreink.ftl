@@ -3525,3 +3525,89 @@ shell-portal-needed = { $network } needs you to sign in on its own page before i
 shell-portal-sign-in = Sign In
 # Settings > Wi-Fi: the network in use, waiting for its sign-in page.
 shell-portal-row = Needs Sign-in
+# A gesture, at the start of a tour sentence.
+shell-tour-g-edge-top = Swipe down from the top
+
+# A gesture, at the start of a tour sentence.
+shell-tour-g-edge-bottom = Swipe up from the bottom
+
+# A gesture, at the start of a tour sentence.
+shell-tour-g-edge-bottom-hold = Swipe up from the bottom and hold
+
+# A gesture, at the start of a tour sentence.
+shell-tour-g-corner-right = Swipe up from the bottom right corner
+
+# A gesture, at the start of a tour sentence.
+shell-tour-g-corner-left = Swipe up from the bottom left corner
+
+# A gesture, at the start of a tour sentence.
+shell-tour-g-two-down = Swipe down with two fingers
+
+# A gesture, at the start of a tour sentence.
+shell-tour-g-two-up = Swipe up with two fingers
+
+# A gesture, at the start of a tour sentence.
+shell-tour-g-two-tap = Tap with two fingers
+
+# A gesture, at the start of a tour sentence.
+shell-tour-g-slide-left = Slide along the left edge
+
+# Tour slide 3. { $gesture } is a gesture, such as Swipe down from the top.
+shell-tour-quick-gesture = { $gesture }, or tap the top bar. The light, Wi-Fi and dark mode are there.
+
+# Title of tour slide 4: getting back to Home from anywhere.
+shell-tour-back-home = Back to Home
+
+# Tour slide 4. { $gesture } is a gesture, such as Swipe up from the bottom.
+shell-tour-back-home-gesture = { $gesture } to come back to Home from any app.
+
+# Tour slide 4 when no gesture is set for Home.
+shell-tour-back-home-twice = Swipe up from the bottom twice to come back to Home from any app.
+
+# Title of tour slide 5: the screen panel.
+shell-tour-screen = Screen Modes
+
+# Tour slide 5. { $gesture } is a gesture, such as Swipe up from the bottom right corner.
+shell-tour-screen-gesture = { $gesture } to choose how the screen refreshes, or to clean it.
+
+# Tour slide 5 when no gesture is set for the screen panel.
+shell-tour-screen-words = Screen in quick settings chooses how the screen refreshes, or cleans it.
+
+# Title of tour slide 7: holding a word in a book.
+shell-tour-words = Words and Highlights
+
+# Tour slide 7.
+shell-tour-words-words = Hold a word to look it up or highlight it. Hold and drag to choose more.
+
+# A few lines of a made-up book, shown in the tour's pictures.
+shell-tour-sample-text = The clock over the harbor office had been wrong for eleven years, and nobody in the town would hear of mending it. Boats left by it. Children were called home by it.
+
+# In the tour's picture of the reading menu: the book's contents.
+shell-tour-contents = Contents
+
+# In the tour's picture of the reading menu: searching the book.
+shell-tour-search = Search
+
+# In the tour's picture of the reading menu: the book's bookmarks.
+shell-tour-bookmarks = Bookmarks
+
+# In the tour's picture of the reading menu: where in the book.
+shell-tour-place = Page 87 of 240
+
+# In the tour's picture of the reading menu: the text's look.
+shell-tour-text = Text
+
+# In the tour's picture of the reading menu: the spacing.
+shell-tour-spacing = Spacing
+
+# In the tour's picture of the reading menu: the page's margins.
+shell-tour-page = Page
+
+# In the tour's picture of holding a word: highlight it.
+shell-tour-highlight = Highlight
+
+# In the tour's picture of holding a word: add a note.
+shell-tour-note = Note
+
+# In the tour's picture of holding a word: look it up.
+shell-tour-dictionary = Dictionary
