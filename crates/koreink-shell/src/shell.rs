@@ -63,6 +63,8 @@ pub struct Shell {
     low: Rc<crate::battery::LowBattery>,
     /// Wi-Fi with a sign-in page (docs/18).
     portal: Rc<crate::portal::SignIn>,
+    /// Notifications (docs/23).
+    notify: Rc<crate::notify::Notifications>,
     /// The permission dialog (docs/18).
     permission: Rc<crate::permission::Permission>,
     /// The light's level before the light gesture turned it off.
@@ -143,6 +145,7 @@ impl Shell {
         let sleep = crate::sleep::Sleep::new(app, text.clone(), ui.clone());
         let low = crate::battery::LowBattery::new(app, text.clone(), ui.clone());
         let portal = crate::portal::SignIn::new(app, text.clone(), ui.clone());
+        let notify = crate::notify::Notifications::new(app, text.clone(), ui.clone());
         // The permission dialog, and the shell as polkit's agent for the session (docs/18).
         let permission = crate::permission::Permission::new(app, text.clone(), ui.clone());
         permission.start_agent();
@@ -161,6 +164,7 @@ impl Shell {
             sleep,
             low,
             portal,
+            notify,
             permission,
             light_before: Cell::new(40),
             keyboard: crate::keyboards::Runner::new(),
@@ -191,6 +195,28 @@ impl Shell {
             if let Some(s) = weak.upgrade() {
                 s.set_open(false);
                 s.home.unlock_then(then);
+            }
+        }));
+        let weak = Rc::downgrade(&shell);
+        shell.notify.on_unlock(Rc::new(move |then| {
+            if let Some(s) = weak.upgrade() {
+                s.set_open(false);
+                s.home.unlock_then(then);
+            }
+        }));
+        let weak = Rc::downgrade(&shell);
+        shell.notify.on_open_list(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                s.set_open(true);
+            }
+        }));
+        let weak = Rc::downgrade(&shell);
+        shell.notify.on_changed(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                s.draw_bar();
+                if s.open.get() {
+                    s.draw_quick();
+                }
             }
         }));
         let weak = Rc::downgrade(&shell);
@@ -395,6 +421,10 @@ impl Shell {
             Event::State(s) => {
                 let s = *s;
                 crate::reading::state(s.focused_app.as_deref(), s.idle);
+                if self.state.borrow().focused_app != s.focused_app {
+                    self.notify.front_changed();
+                }
+                self.notify.set_reading(crate::reading::reading_now());
                 self.sleep.note_state(s.cover, s.cleaning);
                 let cover_was = self.state.borrow().cover;
                 if let Some(closed) = s.cover
@@ -482,6 +512,7 @@ impl Shell {
         self.sleep.set_ui(ui.clone());
         self.low.set_ui(ui.clone());
         self.portal.set_ui(ui.clone());
+        self.notify.set_ui(ui.clone());
         self.permission.set_ui(ui.clone());
         self.screen.set_ui(ui.clone());
         self.recents.set_ui(ui.clone());
@@ -511,7 +542,11 @@ impl Shell {
         // while connected.
         let wifi = crate::wifi::Wifi::find().map(|w| w.connected().is_some());
         let light = self.light.as_ref().map(|_| self.level.get().light > 0);
-        let icons = bar.icons(wifi, light, battery);
+        let mut icons = bar.icons(wifi, light, battery);
+        // Notifications waiting in quick settings (docs/23).
+        if self.notify.waiting() > 0 {
+            icons.insert(0, "bell");
+        }
         let button = ui.bar(
             time.as_deref(),
             &icons,
@@ -539,6 +574,8 @@ impl Shell {
         if self.open.replace(open) == open {
             return;
         }
+        // While the list is open, the banner's notification and new ones are in it.
+        self.notify.set_list_open(open);
         if open {
             self.draw_quick();
             self.quick.present();
@@ -695,6 +732,10 @@ impl Shell {
                 row.append(&b);
             }
             col.append(&row);
+        }
+        // Notifications, newest first (docs/23).
+        if let Some(list) = self.notify.list(&ui, 3) {
+            col.append(&list);
         }
         if let Some(lights) = &self.light {
             // At the bottom, near the thumb (docs/10, "Quick settings panel").

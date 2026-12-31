@@ -20,6 +20,7 @@ pub mod library;
 pub mod library_prefs;
 pub mod licenses;
 pub mod light;
+pub mod notify;
 pub mod osk;
 pub mod people;
 pub mod permission;

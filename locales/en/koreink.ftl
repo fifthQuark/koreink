@@ -3116,3 +3116,28 @@ shell-portal-needed = { $network } needs you to sign in on its own page before i
 shell-portal-sign-in = Sign In
 # Settings > Wi-Fi: the network in use, waiting for its sign-in page.
 shell-portal-row = Needs Sign-in
+
+## Notifications (docs/23)
+
+# Window title of a notification banner, for screen readers.
+shell-notify-window = Notification
+# Notification banner and list in Reading mode, in place of its text.
+shell-notify-locked = Unlock to read
+# Banner after reading, such as "3 notifications while you read".
+shell-notify-held = { $count ->
+    [one] 1 notification while you read
+   *[other] { $count } notifications while you read
+}
+# Banner after reading: under the title.
+shell-notify-held-open = Tap to see them.
+# Name of a notification for screen readers, such as "Notification: New mail".
+shell-notify-named = Notification: { $title }
+# Quick settings: heading of the notification list, with how many.
+shell-notify-heading = { $count ->
+    [one] 1 Notification
+   *[other] { $count } Notifications
+}
+# Quick settings: removes every notification.
+shell-notify-clear = Clear All
+# Quick settings, under the notification list, such as "and 4 more".
+shell-notify-more = and { $count } more

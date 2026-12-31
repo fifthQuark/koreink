@@ -1487,3 +1487,20 @@ shell-portal-ok = אישור
 shell-portal-needed = כדי להשתמש ברשת { $network } צריך להיכנס בדף הכניסה שלה.
 shell-portal-sign-in = כניסה
 shell-portal-row = צריך כניסה
+
+## Notifications
+
+shell-notify-window = התראה
+shell-notify-locked = צריך לבטל את הנעילה כדי לקרוא
+shell-notify-held = { $count ->
+    [one] התראה אחת בזמן הקריאה
+   *[other] { $count } התראות בזמן הקריאה
+}
+shell-notify-held-open = אפשר להקיש כדי לראות אותן.
+shell-notify-named = התראה: { $title }
+shell-notify-heading = { $count ->
+    [one] התראה אחת
+   *[other] { $count } התראות
+}
+shell-notify-clear = ניקוי הכול
+shell-notify-more = ועוד { $count }
