@@ -24,6 +24,7 @@ pub mod osk;
 pub mod people;
 pub mod permission;
 pub mod plugin_repo;
+pub mod portal;
 pub mod power;
 pub mod reading;
 pub mod recents;

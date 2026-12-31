@@ -29,6 +29,8 @@ const XML: &str = r#"
       <arg type="o" direction="out"/><arg type="o" direction="out"/>
     </method>
     <property name="WirelessEnabled" type="b" access="readwrite"/>
+    <property name="Connectivity" type="u" access="read"/>
+    <property name="ConnectivityCheckUri" type="s" access="read"/>
   </interface>
   <interface name="org.freedesktop.NetworkManager.Device">
     <property name="DeviceType" type="u" access="read"/>
@@ -125,6 +127,8 @@ struct Fake {
     saved: HashMap<u32, usize>,
     next: u32,
     active: Option<usize>,
+    /// NetworkManager's connectivity: 4 is the internet, 2 a sign-in page.
+    connectivity: u32,
 }
 
 fn ap_path(i: usize) -> String {
@@ -152,12 +156,25 @@ fn main() {
     let state = Rc::new(RefCell::new(Fake {
         enabled: true,
         next: 2,
+        connectivity: 4,
         ..Fake::default()
     }));
+    // FAKE_NM_PORTAL=2: in use is the third network, which shows a sign-in page first;
+    // FAKE_NM_ONLINE_AFTER=20: and lets us through after 20 seconds.
+    let portal = std::env::var("FAKE_NM_PORTAL")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|i| *i < APS.len());
     if std::env::var("FAKE_NM_CONNECTED").as_deref() != Ok("0") {
         let mut s = state.borrow_mut();
         s.saved.insert(1, 0);
         s.active = Some(0);
+    }
+    if let Some(i) = portal {
+        let mut s = state.borrow_mut();
+        s.saved.insert(1, i);
+        s.active = Some(i);
+        s.connectivity = 2;
     }
     let node = gio::DBusNodeInfo::for_xml(XML).expect("introspection");
     let conn =
@@ -225,6 +242,32 @@ fn main() {
         |_, _| {},
         |_, _| {},
     );
+    if let Some(secs) = std::env::var("FAKE_NM_ONLINE_AFTER")
+        .ok()
+        .and_then(|v| v.parse::<u32>().ok())
+    {
+        let s = state.clone();
+        let c = conn.clone();
+        glib::timeout_add_seconds_local_once(secs, move || {
+            s.borrow_mut().connectivity = 4;
+            let changed: HashMap<String, Variant> =
+                HashMap::from([("Connectivity".to_owned(), 4_u32.to_variant())]);
+            let _ = c.emit_signal(
+                None,
+                ROOT,
+                "org.freedesktop.DBus.Properties",
+                "PropertiesChanged",
+                Some(
+                    &(
+                        "org.freedesktop.NetworkManager",
+                        changed,
+                        Vec::<String>::new(),
+                    )
+                        .to_variant(),
+                ),
+            );
+        });
+    }
     glib::MainLoop::new(None, false).run();
 }
 
@@ -307,6 +350,8 @@ fn handle(
 fn property(f: &Fake, path: &str, _iface: &str, prop: &str) -> Variant {
     match prop {
         "WirelessEnabled" => f.enabled.to_variant(),
+        "Connectivity" => f.connectivity.to_variant(),
+        "ConnectivityCheckUri" => "http://check.example/".to_variant(),
         "DeviceType" => 2_u32.to_variant(),
         "State" => {
             let s: u32 = match (f.enabled, f.active) {

@@ -52,6 +52,20 @@ impl SettingsTab {
             }])
             .upcast(),
         ];
+        if on
+            && w.connectivity() == crate::wifi::Connectivity::Portal
+            && let Some(net) = w.connected()
+        {
+            // The network still wants its sign-in page, even after Not now (docs/18).
+            parts.push(
+                self.para(ui, &tr!(t, "shell-portal-needed", network = net.as_str()))
+                    .upcast(),
+            );
+            let sign_in = ui.button(&tr!(t, "shell-portal-sign-in"), true);
+            sign_in.connect_clicked(|_| crate::portal::ask_again());
+            sign_in.set_halign(gtk4::Align::Start);
+            parts.push(sign_in.upcast());
+        }
         if on {
             let networks = w.networks();
             if networks.is_empty() {
@@ -91,7 +105,13 @@ impl SettingsTab {
 
     fn network_row(self: &Rc<Self>, ui: &Ui, n: &Network) -> gtk4::Button {
         let t = &self.text;
-        let state = if n.active {
+        let state = if n.active
+            && self
+                .wifi()
+                .is_some_and(|w| w.connectivity() == crate::wifi::Connectivity::Portal)
+        {
+            tr!(t, "shell-portal-row")
+        } else if n.active {
             tr!(t, "shell-wifi-connected")
         } else if n.saved.is_some() {
             tr!(t, "shell-wifi-saved")

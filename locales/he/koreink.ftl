@@ -1470,3 +1470,20 @@ shell-key-space = רווח
 shell-key-symbols = 123
 shell-key-letters = אבג
 shell-key-language = שפה
+
+## Wi-Fi with a sign-in page
+
+shell-portal-window = כניסה לרשת Wi-Fi
+shell-portal-title = כניסה לרשת { $network }
+shell-portal-text = לרשת הזו יש דף כניסה משלה. הוא ייפתח בדפדפן. אפשר לחזור לכאן כשיופיע שיש חיבור לאינטרנט.
+shell-portal-not-now = לא עכשיו
+shell-portal-open = פתיחת הדפדפן
+shell-portal-online-title = מחובר לרשת { $network }
+shell-portal-online-text = יש חיבור לאינטרנט. אפשר לסגור את דף הכניסה.
+shell-portal-stay = להישאר כאן
+shell-portal-back = חזרה ל-Kore Ink
+shell-portal-no-browser = לרשת הזו יש דף כניסה משלה, אבל לא מותקן דפדפן שיכול לפתוח אותו. אפשר להתקין דפדפן מהאפליקציות, או לבחור רשת אחרת.
+shell-portal-ok = אישור
+shell-portal-needed = כדי להשתמש ברשת { $network } צריך להיכנס בדף הכניסה שלה.
+shell-portal-sign-in = כניסה
+shell-portal-row = צריך כניסה
