@@ -19,3 +19,4 @@ usr/share/koreink/greetd/config.toml
 usr/share/koreink/greetd/50-koreink-setup.rules
 etc/pam.d/koreink-unlock
 etc/pam.d/koreink-greeter
+etc/geoclue/conf.d/koreink.conf

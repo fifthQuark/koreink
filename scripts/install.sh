@@ -46,6 +46,8 @@ install -D -m 644 "$root/data/polkit/org.koreink.start.policy" \
     "$share/polkit-1/actions/org.koreink.start.policy"
 install -D -m 644 "$root/data/greetd/config.toml" "$share/koreink/greetd/config.toml"
 install -D -m 644 "$root/data/polkit/50-koreink-setup.rules" "$share/koreink/greetd/50-koreink-setup.rules"
+# The time zone's Set Automatically asks GeoClue for the city (docs/23, D109).
+install -D -m 644 "$root/data/geoclue/koreink.conf" "$dest/etc/geoclue/conf.d/koreink.conf"
 flavor=${PAM_FLAVOR:-debian}
 for f in koreink-unlock koreink-greeter; do
     install -D -m 644 "$root/data/pam/$f.$flavor" "$dest/etc/pam.d/$f"

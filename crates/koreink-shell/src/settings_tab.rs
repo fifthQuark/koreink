@@ -26,6 +26,7 @@ mod plugins_page;
 mod size_page;
 mod sleep_page;
 mod theme_page;
+mod timezone_page;
 mod topbar_page;
 mod update_page;
 mod users_page;
@@ -133,6 +134,8 @@ impl Format {
 /// A page under the list.
 #[derive(Debug, Clone, PartialEq)]
 enum Screen {
+    /// Settings > Storage and Time > Time Zone, and a country or a part of the world in it.
+    TimeZone(timezone_page::ZoneList),
     /// Home Page: which page the Books tab shows, and its sections.
     HomePage,
     /// How large covers are in the Library.
@@ -378,6 +381,8 @@ pub struct SettingsTab {
     pin_pad: Rc<crate::unlock::Pad>,
     /// The keyboard layout being edited.
     kb_edit: RefCell<Option<keyboard_edit_page::Editing>>,
+    /// The time zone search, while the Time Zone page is open.
+    zone_filter: RefCell<Option<String>>,
 }
 
 impl std::fmt::Debug for SettingsTab {
@@ -428,6 +433,7 @@ impl SettingsTab {
             theme_edit: RefCell::new(None),
             pin_pad: crate::unlock::Pad::new(),
             kb_edit: RefCell::new(None),
+            zone_filter: RefCell::new(None),
         })
     }
 
@@ -564,6 +570,9 @@ impl SettingsTab {
         if left == Some(Screen::ButtonSetup) {
             self.stop_setup();
         }
+        if left == Some(Screen::TimeZone(timezone_page::ZoneList::Top)) {
+            self.zone_filter.replace(None);
+        }
         if matches!(left, Some(Screen::KeyboardEdit { .. })) {
             // Back leaves the layout editor without saving.
             self.kb_edit.replace(None);
@@ -667,6 +676,7 @@ impl SettingsTab {
             Some(Screen::PluginSource { at }) => self.plugin_source_page(ui, &page, at, height),
             Some(Screen::Language) => self.language_page(ui, &page),
             Some(Screen::Storage) => self.storage_page(ui, &page),
+            Some(Screen::TimeZone(list)) => self.timezone_page(ui, &page, &list, height),
             Some(Screen::About) => self.about_page(ui, &page),
             Some(Screen::Update) => self.update_page(ui, &page),
             Some(Screen::Licenses { page: n }) => self.licenses_page(ui, &page, n, width, height),
@@ -1548,7 +1558,8 @@ impl SettingsTab {
             cards.push(row.upcast());
         }
         let mut time: Vec<gtk4::Widget> = Vec::new();
-        if let Ok(now) = gtk4::glib::DateTime::now_local() {
+        let mut zone_row: Option<gtk4::Widget> = None;
+        if let Ok(now) = crate::timezone::now() {
             let when = now
                 .format("%x %X")
                 .map(|s| s.to_string())
@@ -1557,16 +1568,18 @@ impl SettingsTab {
                 ui.row(&tr!(t, "shell-settings-time"), &when, false)
                     .upcast(),
             );
-            let zone = now.timezone().identifier().to_string();
-            time.push(
-                ui.row(&tr!(t, "shell-settings-zone"), &zone, false)
-                    .upcast(),
-            );
+            let zone = crate::timezone::current();
+            let city = zone.rsplit('/').next().unwrap_or(&zone).replace('_', " ");
+            // A row that opens the list of zones (docs/23).
+            let b = ui.row(&tr!(t, "shell-settings-zone"), &city, true);
+            self.opens(&b, Screen::TimeZone(timezone_page::ZoneList::Top));
+            zone_row = Some(b.upcast::<gtk4::Widget>());
         }
         for r in space.iter().chain(&time) {
             // Facts, not buttons.
             r.set_can_target(false);
         }
+        time.extend(zone_row);
         let mut groups = Vec::new();
         if !space.is_empty() {
             groups.push(Group {

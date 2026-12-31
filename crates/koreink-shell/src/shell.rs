@@ -67,6 +67,10 @@ pub struct Shell {
     notify: Rc<crate::notify::Notifications>,
     /// SD cards (docs/23).
     cards: Rc<crate::cards::Cards>,
+    /// Wi-Fi changes, for Set Automatically's time zone (docs/23).
+    zone_watch: RefCell<Option<gio::SignalSubscription>>,
+    /// The network the zone was last looked up for, and when.
+    zone_checked: RefCell<Option<(String, i64)>>,
     /// The permission dialog (docs/18).
     permission: Rc<crate::permission::Permission>,
     /// The light's level before the light gesture turned it off.
@@ -169,6 +173,8 @@ impl Shell {
             portal,
             notify,
             cards,
+            zone_watch: RefCell::new(None),
+            zone_checked: RefCell::new(None),
             permission,
             light_before: Cell::new(40),
             keyboard: crate::keyboards::Runner::new(),
@@ -223,6 +229,15 @@ impl Shell {
                 }
             }
         }));
+        if let Some(w) = crate::wifi::Wifi::find() {
+            let weak = Rc::downgrade(&shell);
+            let sub = w.watch(move || {
+                if let Some(s) = weak.upgrade() {
+                    s.check_zone();
+                }
+            });
+            shell.zone_watch.replace(Some(sub));
+        }
         let weak = Rc::downgrade(&shell);
         shell.cards.on_changed(Rc::new(move |ch| {
             let Some(s) = weak.upgrade() else { return };
@@ -428,7 +443,7 @@ impl Shell {
 
     /// Redraw the clock on the next minute, then every minute after.
     fn tick(shell: &Rc<Shell>) {
-        let now = glib::DateTime::now_local().ok();
+        let now = crate::timezone::now().ok();
         let wait = now.map_or(60, |n| 60 - n.second().clamp(0, 59));
         let weak = Rc::downgrade(shell);
         glib::timeout_add_seconds_local_once(u32::try_from(wait).unwrap_or(60), move || {
@@ -550,17 +565,14 @@ impl Shell {
             .as_deref()
             .map(crate::topbar::Choices::load)
             .unwrap_or_default();
-        let time = glib::DateTime::now_local()
-            .ok()
-            .filter(|_| bar.clock)
-            .map(|n| {
-                tr!(
-                    self.text,
-                    "shell-clock",
-                    hours = format!("{:02}", n.hour()),
-                    minutes = format!("{:02}", n.minute())
-                )
-            });
+        let time = crate::timezone::now().ok().filter(|_| bar.clock).map(|n| {
+            tr!(
+                self.text,
+                "shell-clock",
+                hours = format!("{:02}", n.hour()),
+                minutes = format!("{:02}", n.minute())
+            )
+        });
         let battery = power::battery(&power::supply_dir()).map(|b| b.percent);
         // What shows follows Settings > Screen > Top Bar (docs/10, D105). Wi-Fi counts as on
         // while connected.
@@ -584,6 +596,75 @@ impl Shell {
             }
         });
         self.bar.set_child(Some(&button));
+    }
+
+    /// Set Automatically (docs/23): when Wi-Fi joins a network not looked up in the last day,
+    /// ask GeoClue where the device is, and offer the nearest zone if it is not the zone now.
+    fn check_zone(self: &Rc<Self>) {
+        const DAY: i64 = 24 * 60 * 60;
+        let on = self
+            .settings_path
+            .as_deref()
+            .is_some_and(|p| crate::settings::flag(p, "zone_auto"));
+        let Some(net) = crate::wifi::Wifi::find().and_then(|w| w.connected()) else {
+            return;
+        };
+        if !on {
+            return;
+        }
+        let now = glib::real_time() / 1_000_000;
+        let fresh = self
+            .zone_checked
+            .borrow()
+            .as_ref()
+            .is_some_and(|(n, at)| *n == net && now - at < DAY);
+        if fresh {
+            return;
+        }
+        self.zone_checked.replace(Some((net, now)));
+        let text = self.text.clone();
+        crate::geo::locate(move |at| {
+            let Some((lat, lon)) = at else { return };
+            let zones = crate::timezone::zones();
+            let Some(z) = crate::timezone::nearest(&zones, lat, lon) else {
+                return;
+            };
+            let now = crate::timezone::current();
+            if z.id == now {
+                return;
+            }
+            let city = z.city();
+            let id = z.id.clone();
+            let now_city = now.rsplit('/').next().unwrap_or(&now).replace('_', " ");
+            crate::notify::own_ask(
+                &tr!(text, "shell-zone-ask", city = city.as_str()),
+                &tr!(
+                    text,
+                    "shell-zone-ask-text",
+                    city = city.as_str(),
+                    now = now_city
+                ),
+                vec![
+                    ("not-now".to_owned(), tr!(text, "shell-zone-not-now")), // text-check: not for people (a key)
+                    ("change".to_owned(), tr!(text, "shell-zone-change")), // text-check: not for people (a key)
+                ],
+                Rc::new(move |key| {
+                    if key == "change" {
+                        // text-check: not for people (a key)
+                        let city = id.rsplit('/').next().unwrap_or(&id).replace('_', " ");
+                        let text = text.clone();
+                        crate::timezone::set(&id, move |ok| {
+                            if ok {
+                                crate::notify::own(
+                                    &tr!(text, "shell-zone-set", city = city.as_str()),
+                                    "",
+                                );
+                            }
+                        });
+                    }
+                }),
+            );
+        });
     }
 
     /// Show Home over the apps, and close quick settings.

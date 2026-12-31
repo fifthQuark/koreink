@@ -3172,3 +3172,28 @@ shell-card-eject-failed = The card could not be ejected. Wait a moment and try a
 shell-settings-folder-card = On a card, while it is in
 # Settings > Book Folders: downloaded books go to the card.
 shell-settings-downloads-card = Save Downloads to the Card
+
+## Time zone (docs/23)
+
+# Time Zone page: a city with its country, such as "Lisbon, Portugal".
+shell-zone-city-country = { $city }, { $country }
+# After the time zone changed, such as "The time zone is now Lisbon."
+shell-zone-set = The time zone is now { $city }.
+# When the time zone could not be changed.
+shell-zone-not-set = The time zone could not be changed.
+# Time Zone page: change the zone when traveling.
+shell-zone-auto = Set Automatically
+# Time Zone page, under Set Automatically.
+shell-zone-auto-note = When Wi-Fi joins a new network, the names of nearby networks are sent to a location service, BeaconDB, to find the city. You are asked before the zone changes.
+# Time Zone page: the search field.
+shell-zone-search = Search Cities and Countries
+# Time Zone page, when nothing matches the search.
+shell-zone-none = No city or country has that name.
+# Notification when the device seems to be in another zone, such as "You seem to be in Lisbon".
+shell-zone-ask = You seem to be in { $city }
+# Under it.
+shell-zone-ask-text = Use { $city } time? The clock shows { $now } time now.
+# Its button: changes the time zone.
+shell-zone-change = Change
+# Its button: leaves the time zone as it is.
+shell-zone-not-now = Not Now

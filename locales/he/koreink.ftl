@@ -1521,3 +1521,17 @@ shell-card-busy = ספר מהכרטיס עדיין פתוח. צריך לסגור
 shell-card-eject-failed = לא היה אפשר להוציא את הכרטיס. אפשר לחכות רגע ולנסות שוב.
 shell-settings-folder-card = בכרטיס, כל עוד הוא בפנים
 shell-settings-downloads-card = שמירת הורדות בכרטיס
+
+## Time zone
+
+shell-zone-city-country = { $city }, { $country }
+shell-zone-set = אזור הזמן הוא עכשיו { $city }.
+shell-zone-not-set = לא היה אפשר לשנות את אזור הזמן.
+shell-zone-auto = הגדרה אוטומטית
+shell-zone-auto-note = כשה-Wi-Fi מתחבר לרשת חדשה, השמות של הרשתות הקרובות נשלחים לשירות מיקום, BeaconDB, כדי למצוא את העיר. השינוי של אזור הזמן ייעשה רק אחרי שאלה.
+shell-zone-search = חיפוש ערים וארצות
+shell-zone-none = אין עיר או ארץ בשם הזה.
+shell-zone-ask = נראה שהמכשיר נמצא ב{ $city }
+shell-zone-ask-text = לעבור לשעון של { $city }? השעון מראה עכשיו את השעה של { $now }.
+shell-zone-change = שינוי
+shell-zone-not-now = לא עכשיו

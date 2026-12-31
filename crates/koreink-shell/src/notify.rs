@@ -269,7 +269,12 @@ pub struct Notifications {
     unlock: RefCell<Option<crate::portal::Unlock>>,
     /// Opens quick settings, where the list is.
     open_list: RefCell<Option<Rc<dyn Fn()>>>,
+    /// Kore Ink's own notifications with buttons: what each does, by id.
+    own_actions: RefCell<std::collections::HashMap<u32, OwnAction>>,
 }
+
+/// What one of Kore Ink's own notification buttons does, given the button's key.
+pub type OwnAction = Rc<dyn Fn(&str)>;
 
 impl std::fmt::Debug for Notifications {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -299,6 +304,26 @@ pub fn own(title: &str, body: &str) {
             },
             0,
         );
+    }
+}
+
+/// Kore Ink's own notification with buttons, `(key, name)`; `then` gets the key pressed.
+pub fn own_ask(title: &str, body: &str, buttons: Vec<(String, String)>, then: OwnAction) {
+    if let Some(n) = SERVER.with(|s| s.borrow().upgrade()) {
+        let id = n.add(
+            Note {
+                id: 0,
+                app: OWN_APP.to_owned(),
+                icon: String::new(),
+                title: title.to_owned(),
+                body: body.to_owned(),
+                actions: buttons,
+                urgency: Urgency::Normal,
+                at: glib::real_time() / 1_000_000,
+            },
+            0,
+        );
+        n.own_actions.borrow_mut().insert(id, then);
     }
 }
 
@@ -336,6 +361,7 @@ impl Notifications {
             changed: RefCell::new(None),
             unlock: RefCell::new(None),
             open_list: RefCell::new(None),
+            own_actions: RefCell::new(std::collections::HashMap::new()),
         });
         SERVER.with(|s| *s.borrow_mut() = Rc::downgrade(&n));
         n.serve();
@@ -476,6 +502,7 @@ impl Notifications {
 
     /// Take a notification away; `reason` as the spec counts: 2 by the person, 3 by the app.
     pub fn close(self: &Rc<Self>, id: u32, reason: u32) {
+        self.own_actions.borrow_mut().remove(&id);
         if self.store.borrow_mut().close(id) {
             self.signal("NotificationClosed", &(id, reason).to_variant());
         }
@@ -552,8 +579,11 @@ impl Notifications {
         let locked = crate::people::locked();
         let me = Rc::clone(self);
         let go = move || {
-            if let Some(k) = key {
-                me.signal("ActionInvoked", &(id, k).to_variant());
+            let own = me.own_actions.borrow_mut().remove(&id);
+            match (own, key) {
+                (Some(f), Some(k)) => f(&k),
+                (None, Some(k)) => me.signal("ActionInvoked", &(id, k).to_variant()),
+                _ => {}
             }
             me.close(id, 2);
         };

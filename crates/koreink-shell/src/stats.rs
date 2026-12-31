@@ -133,7 +133,7 @@ pub fn plan(period: Period, now: &glib::DateTime) -> Option<Plan> {
 
 /// The three periods as of now, from `log`.
 pub fn read(log: &ReadingLog) -> Vec<PeriodStats> {
-    let now = glib::DateTime::now_local().ok();
+    let now = crate::timezone::now().ok();
     Period::ALL
         .iter()
         .map(|period| {
@@ -150,7 +150,7 @@ pub fn read(log: &ReadingLog) -> Vec<PeriodStats> {
 /// Time read in the last 7 days, for the row in Settings.
 pub fn last_week_seconds() -> Option<i64> {
     let log = ReadingLog::open_default().ok()?;
-    let now = glib::DateTime::now_local().ok()?;
+    let now = crate::timezone::now().ok()?;
     let p = plan(Period::Week, &now)?;
     log.summary(&p.bars, &p.days).ok().map(|s| s.seconds)
 }

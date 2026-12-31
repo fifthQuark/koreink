@@ -729,7 +729,7 @@ pub fn picture(
         }
         if extra
             && s.when
-            && let Some(now) = glib::DateTime::now_local().ok()
+            && let Some(now) = crate::timezone::now().ok()
         {
             let time = tr!(
                 text,
