@@ -38,8 +38,10 @@ const WARM_UP: usize = 4;
 const PAGES: usize = 15;
 /// Measuring stops after this long, on a device where one page takes very long.
 const LONGEST: Duration = Duration::from_millis(800);
-/// A letter's size in pixels, and the letters on a line and lines on the page follow from it.
+/// A letter's size in pixels.
 const LETTER: i32 = 32;
+/// From one letter to the next, and from one line to the next.
+const STEP: (i32, i32) = (24, 48);
 /// The picture's own size; it is drawn at another one.
 const PICTURE: i32 = 512;
 
@@ -71,7 +73,7 @@ fn check(size: Size<i32, Physical>) -> Res<String> {
     let mut cpu = PixmanRenderer::new()?;
 
     // Each side ends with the page in the CPU's own memory.
-    let scene = Scene::new(&mut gpu)?;
+    let scene = Scene::new(&mut gpu, size.w)?;
     let (gpu_time, gpu_page) = {
         let mut reader = PixmanRenderer::new()?;
         let page = reader.import_dmabuf(&buffer, None)?;
@@ -85,7 +87,7 @@ fn check(size: Size<i32, Physical>) -> Res<String> {
         })?;
         (time, bytes(&out, size)?)
     };
-    let scene = Scene::new(&mut cpu)?;
+    let scene = Scene::new(&mut cpu, size.w)?;
     let (cpu_time, cpu_page) = {
         let mut drawn = new_image(&mut cpu, size)?;
         let mut out = Vec::new();
@@ -154,33 +156,36 @@ fn open_gpu(size: Size<i32, Physical>) -> Res<(GlesRenderer, String, Dmabuf)> {
 }
 
 /// One page of an app: paper, a scaled picture, lines of letters.
+///
+/// A line is one picture. Apps hand the GPU many letters at once, but this renderer takes them one
+/// by one, and its work for a thousand letters took 40 ms on a device whose GPU needs 3 (D109).
 struct Scene<T> {
-    letter: T,
+    line: T,
     picture: T,
 }
 
 impl<T> Scene<T> {
-    fn new<R>(renderer: &mut R) -> Res<Scene<T>>
+    fn new<R>(renderer: &mut R, width: i32) -> Res<Scene<T>>
     where
         R: ImportMem + RendererSuper<TextureId = T>,
         R::Error: 'static,
     {
-        let mut import = |side: i32, pixel: &dyn Fn(i32, i32) -> [u8; 4]| {
-            let data: Vec<u8> = (0..side)
-                .flat_map(|y| (0..side).map(move |x| (x, y)))
+        let mut import = |(w, h): (i32, i32), pixel: &dyn Fn(i32, i32) -> [u8; 4]| {
+            let data: Vec<u8> = (0..h)
+                .flat_map(|y| (0..w).map(move |x| (x, y)))
                 .flat_map(|(x, y)| pixel(x, y))
                 .collect();
-            renderer.import_memory(&data, Fourcc::Argb8888, (side, side).into(), false)
+            renderer.import_memory(&data, Fourcc::Argb8888, (w, h).into(), false)
         };
         Ok(Scene {
-            // A ring with soft edges, black with premultiplied alpha.
-            letter: import(LETTER, &|x, y| {
-                let (dx, dy) = (x * 2 - LETTER, y * 2 - LETTER);
+            // Rings with soft edges, black with premultiplied alpha.
+            line: import((width, LETTER), &|x, y| {
+                let (dx, dy) = (x % STEP.0 * 2 - STEP.0, y * 2 - LETTER);
                 let off = ((dx * dx + dy * dy) - 400).abs();
                 [0, 0, 0, u8::try_from((255 - off).max(0)).unwrap_or(0)]
             })?,
             // A soft slope, so that both ways of scaling agree.
-            picture: import(PICTURE, &|x, y| {
+            picture: import((PICTURE, PICTURE), &|x, y| {
                 let v = |n: i32| u8::try_from(n * 255 / PICTURE).unwrap_or(255);
                 [v(x), v(y), v((x + y) / 2), 255]
             })?,
@@ -200,18 +205,16 @@ impl<T> Scene<T> {
         let mut frame = renderer.render(target, size, Transform::Normal)?;
         let page = Area::from_size(size);
         frame.clear(Color32F::from([1.0, 1.0, 1.0, 1.0]), &[page])?;
-        let mut put = |texture: &T, side: i32, to: Area| {
-            let whole = Rectangle::from_size((f64::from(side), f64::from(side)).into());
+        let mut put = |texture: &T, (w, h): (i32, i32), to: Area| {
+            let whole = Rectangle::from_size((f64::from(w), f64::from(h)).into());
             let damage = [Area::from_size(to.size)];
             frame.render_texture_from_to(texture, whole, to, &damage, &[], Transform::Normal, 1.0)
         };
         let picture = Area::new((0, 0).into(), (size.w, size.h / 3).into());
-        put(&self.picture, PICTURE, picture)?;
-        for y in (size.h / 3..size.h - LETTER).step_by(48) {
-            for x in (0..size.w - LETTER).step_by(24) {
-                let to = Area::new((x, y).into(), (LETTER, LETTER).into());
-                put(&self.letter, LETTER, to)?;
-            }
+        put(&self.picture, (PICTURE, PICTURE), picture)?;
+        for y in (size.h / 3..size.h - LETTER).step_by(STEP.1 as usize) {
+            let line = (size.w, LETTER);
+            put(&self.line, line, Area::new((0, y).into(), line.into()))?;
         }
         frame.finish()?.wait()?;
         Ok(())
@@ -332,7 +335,7 @@ mod tests {
     fn the_cpu_draws_the_page() {
         let size = Size::from((200, 300));
         let mut cpu = PixmanRenderer::new().unwrap();
-        let scene = Scene::new(&mut cpu).unwrap();
+        let scene = Scene::new(&mut cpu, size.w).unwrap();
         let mut page = new_image(&mut cpu, size).unwrap();
         let mut target = cpu.bind(&mut page).unwrap();
         scene.draw(&mut cpu, &mut target, size).unwrap();
