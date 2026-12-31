@@ -30,6 +30,7 @@ ctl-help =
       key DEVICE CODE                   Pretend a key was pressed on an input device
       touch down|move X Y, touch up     Pretend a finger, in panel pixels, for tests
       reload-buttons                    Read the page buttons' files again
+      reload-gestures                   Read the gestures settings file again
       set-sleep-after MINUTES           Sleep after this long without a touch; 0 never
       rotate [0|90|180|270]             Turn the picture clockwise, or a further quarter turn
       shot FILE [--source|--simulated]  Save the screen as a PNG picture
@@ -1970,14 +1971,14 @@ shell-keyboard-add = Add
 shell-keyboard-languages-none = The keyboard uses the system's language. Add one to choose.
 # Keyboard language row value: the layout as it comes.
 shell-keyboard-standard = Standard
+# Keyboard language row value: a layout the person edited.
+shell-keyboard-own = Edited
 # Title of the page that adds a keyboard language.
 shell-keyboard-add-title = Add a Language
 # Keyboard language page: move it up the list.
 shell-keyboard-move-up = Move Up
 # Keyboard language page: remove it.
 shell-keyboard-remove = Remove
-# Keyboard language page, under its rows.
-shell-keyboard-edit-later = Editing the keys of a layout comes in a later version.
 # Keyboard page heading.
 shell-keyboard-other = Other Keyboards
 # Keyboard row, and the title of its page.
@@ -2893,3 +2894,194 @@ shell-name-rename-words = Every book in { $series } moves to the new name, only 
 shell-series-add-books = Add Books
 # A series page: button at the bottom that gives the series a new name; also that page's title.
 shell-series-rename = Rename Series
+## Settings > Gestures (docs/04, D105)
+
+# Settings row and title of the Gestures page.
+shell-gestures-title = Gestures
+# Value of the Gestures row: how many gestures do something.
+shell-gestures-in-use = { $count ->
+    [one] 1 in use
+   *[other] { $count } in use
+}
+# Gestures page: a gesture's name, as a row and as the title of its page.
+shell-gesture-edge-top = Swipe Down from the Top
+# Gestures page: a gesture's name.
+shell-gesture-edge-bottom = Swipe Up from the Bottom
+# Gestures page: a gesture's name.
+shell-gesture-edge-bottom-hold = Swipe Up and Hold
+# Gestures page: a gesture's name.
+shell-gesture-corner-right = Swipe Up, Bottom Right Corner
+# Gestures page: a gesture's name.
+shell-gesture-corner-left = Swipe Up, Bottom Left Corner
+# Gestures page: a gesture's name.
+shell-gesture-two-down = Two-Finger Swipe Down
+# Gestures page: a gesture's name.
+shell-gesture-two-up = Two-Finger Swipe Up
+# Gestures page: a gesture's name.
+shell-gesture-two-tap = Two-Finger Tap
+# Gestures page: a gesture's name.
+shell-gesture-slide-left = Slide Along the Left Edge
+# What a gesture does: nothing; the app gets the touches.
+shell-gesture-do-none = Nothing
+# What a gesture does.
+shell-gesture-do-home = Home
+# What a gesture does: the Back key.
+shell-gesture-do-back = Back
+# What a gesture does.
+shell-gesture-do-recents = Recent Apps
+# What a gesture does.
+shell-gesture-do-quick-settings = Quick Settings
+# What a gesture does: opens the screen panel.
+shell-gesture-do-screen-panel = Screen Modes
+# What a gesture does: a full refresh.
+shell-gesture-do-clean = Clean Screen
+# What a gesture does.
+shell-gesture-do-next-refresh = Next Refresh Mode
+# What a gesture does: turns the front light on or off.
+shell-gesture-do-light = Front Light
+# What a gesture does: turns dark mode on or off.
+shell-gesture-do-dark = Dark Mode
+# What a gesture does: turns the picture a quarter turn.
+shell-gesture-do-rotate = Rotate
+# What a gesture does.
+shell-gesture-do-sleep = Sleep
+# What a slide does: sets the front light's level as the finger moves.
+shell-gesture-do-light-level = Front Light Level
+# What a slide does: sets the warmth as the finger moves.
+shell-gesture-do-warmth-level = Warmth
+# What a gesture does, when set by hand in the settings file.
+shell-gesture-do-reading-mode = Reading Mode
+# What a gesture does: opens an app; also the title of the list of apps.
+shell-gesture-do-app = Open an App
+# Note beside Front Light and Dark Mode.
+shell-gesture-on-or-off = On or off
+# Note beside the two slide actions.
+shell-gesture-follows = Follows the finger
+# Note beside Open an App, before an app is chosen.
+shell-gesture-choose = Choose
+# The list of apps, when there are none.
+shell-gesture-no-apps = There are no apps to open yet.
+# Gestures page: switch.
+shell-gestures-in-apps = Use Gestures Inside Apps
+# Gestures page: row, and the title of its page.
+shell-gestures-edge = Edge Size
+# Edge size choice.
+shell-gestures-edge-small = Small
+# Edge size choice.
+shell-gestures-edge-normal = Normal
+# Edge size choice.
+shell-gestures-edge-large = Large
+# Note under each edge size: how wide the edge is.
+shell-gestures-edge-mm = { $mm } mm from the edge
+# Edge size page: the note at the bottom.
+shell-gestures-edge-note = A larger edge is easier to start from, and takes more of the screen from apps.
+# Gestures page: row that puts back the standard gestures.
+shell-gestures-standard = Put Back the Standard Gestures
+# Gestures page: line shown after the standard gestures are back.
+shell-gestures-standard-done = The standard gestures are back.
+# Gestures pages: line shown when the change could not be saved.
+shell-gestures-not-saved = The change could not be saved.
+
+## Settings > Screen > Top Bar (docs/10, D105)
+
+# Settings row under Screen, and the title of its page.
+shell-topbar-title = Top Bar
+# Top Bar page: heading over the small bar that shows the choices.
+shell-topbar-preview = Preview
+# Top Bar page: row for the clock.
+shell-topbar-clock = Clock
+# Top Bar page: row for Wi-Fi.
+shell-topbar-wifi = Wi-Fi
+# Top Bar page: row for the front light.
+shell-topbar-light = Front Light
+# Top Bar page: row for the battery.
+shell-topbar-battery = Battery
+# Top Bar page: choice, the icon always shows, crossed out or dimmed when off.
+shell-topbar-always = Always
+# Top Bar page: choice, the icon shows only while it is on.
+shell-topbar-when-on = When On
+# Top Bar page: choice, never shown.
+shell-topbar-hidden = Hidden
+# Top Bar page: battery choice, as a number.
+shell-topbar-percent = Percent
+# Top Bar page: battery choice, as an icon.
+shell-topbar-icon = Icon
+# Top Bar page: name of one choice for screen readers, such as "Clock: Hidden".
+shell-topbar-choice = { $part }: { $choice }
+# Top Bar page: the note at the bottom.
+shell-topbar-note = The preview shows everything on. Tapping the top bar always opens quick settings, even with everything hidden.
+
+## Editing a keyboard layout (Settings > Keyboard > a language > Edit Layout)
+
+# Keyboard language page: opens the layout editor.
+shell-layout-edit = Edit Layout
+# Title of the layout editor, such as "Hebrew Layout".
+shell-layout-title = { $language } Layout
+# Layout editor, when the language's layout can't be found.
+shell-layout-none = This layout can't be edited.
+# Layout editor, when the saved layout can't be read.
+shell-layout-broken = Your saved layout can't be read, so this is the standard one. Saving replaces it.
+# Layout editor: the letters view.
+shell-layout-letters = Letters
+# Layout editor: the capitals view.
+shell-layout-capitals = Capitals
+# Layout editor: the symbols view.
+shell-layout-symbols = Symbols
+# Layout editor: name of a key for screen readers, such as "Key: q".
+shell-layout-key = Key: { $key }
+# Layout editor: moves the chosen key left.
+shell-layout-move-left = Move Left
+# Layout editor: moves the chosen key right.
+shell-layout-move-right = Move Right
+# Layout editor: adds a key after the chosen one.
+shell-layout-add = Add a Key
+# Layout editor: removes the chosen key.
+shell-layout-remove = Remove
+# Layout editor: what the chosen key types.
+shell-layout-types = This Key Types
+# Layout editor: the chosen key's width.
+shell-layout-width = Width
+# Layout editor: name of a width for screen readers, such as "Width: Wide".
+shell-layout-width-choice = Width: { $choice }
+# Layout editor: a narrow key.
+shell-layout-narrow = Narrow
+# Layout editor: a normal key.
+shell-layout-normal = Normal
+# Layout editor: a wide key.
+shell-layout-wide = Wide
+# Layout editor: removes your layout and uses the standard one.
+shell-layout-standard = Put Back Standard
+# Layout editor: brings back the layout that was put back.
+shell-layout-undo = Undo
+# Layout editor, after Put Back Standard.
+shell-layout-standard-done = The standard layout is back. Undo brings yours back.
+# Layout editor, after Undo.
+shell-layout-undone = Your layout is back.
+# Layout editor: saves the layout.
+shell-layout-save = Save
+# Layout editor, after saving.
+shell-layout-saved = Saved. The keyboard uses it the next time it opens.
+# Layout editor, when saving failed.
+shell-layout-not-saved = The layout could not be saved: { $reason }
+# Layout editor: why it wasn't saved.
+shell-layout-empty-row = Not saved: a row has no keys.
+# Layout editor: why it wasn't saved.
+shell-layout-empty-key = Not saved: a key types nothing. Type something on it or remove it.
+# Layout editor: why it wasn't saved, such as "Not saved: every view needs Enter."
+shell-layout-missing = Not saved: every view needs { $key }.
+# Layout editor: the note at the bottom.
+shell-layout-note = Saved as a file you can copy to another device.
+# Name of the Shift key in the layout editor.
+shell-key-shift = Shift
+# Name of the Delete key in the layout editor.
+shell-key-delete = Delete
+# Name of the Enter key in the layout editor.
+shell-key-enter = Enter
+# Name of the space bar in the layout editor.
+shell-key-space = Space
+# Name of the key that opens symbols, as shown on it.
+shell-key-symbols = 123
+# Name of the key that goes back to letters, as shown on it.
+shell-key-letters = ABC
+# Name of the key that changes language.
+shell-key-language = Language

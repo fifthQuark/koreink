@@ -24,6 +24,7 @@ ctl-help =
       key DEVICE CODE                   הדמיה של לחיצה על מקש בהתקן קלט
       touch down|move X Y, touch up     אצבע מדומה, בפיקסלים של המסך, לבדיקות
       reload-buttons                    קריאה מחדש של קובצי לחצני הדפדוף
+      reload-gestures                   קריאה מחדש של קובץ הגדרות המחוות
       set-sleep-after MINUTES           שינה אחרי זמן כזה בלי מגע; 0 אף פעם
       rotate [0|90|180|270]             סיבוב התמונה עם כיוון השעון, או ברבע סיבוב נוסף
       shot FILE [--source|--simulated]  שמירת המסך כתמונת PNG
@@ -941,10 +942,10 @@ shell-keyboard-languages = שפות
 shell-keyboard-add = הוספה
 shell-keyboard-languages-none = המקלדת משתמשת בשפת המערכת. אפשר להוסיף שפה כדי לבחור.
 shell-keyboard-standard = רגילה
+shell-keyboard-own = ערוכה
 shell-keyboard-add-title = הוספת שפה
 shell-keyboard-move-up = העברה למעלה
 shell-keyboard-remove = הסרה
-shell-keyboard-edit-later = עריכת המקשים של פריסה תגיע בגרסה מאוחרת יותר.
 shell-keyboard-other = מקלדות אחרות
 shell-keyboard-real = מקלדות חיצוניות
 shell-keyboard-system = ברירת המחדל של המערכת
@@ -1367,3 +1368,105 @@ shell-name-author-words = { $count ->
 shell-name-rename-words = כל הספרים בסדרה { $series } יעברו לשם החדש, רק במכשיר הזה.
 shell-series-add-books = הוספת ספרים
 shell-series-rename = שינוי שם הסדרה
+
+## הגדרות > מחוות
+
+shell-gestures-title = מחוות
+shell-gestures-in-use = { $count ->
+    [one] אחת בשימוש
+   *[other] { $count } בשימוש
+}
+shell-gesture-edge-top = החלקה למטה מהקצה העליון
+shell-gesture-edge-bottom = החלקה למעלה מהקצה התחתון
+shell-gesture-edge-bottom-hold = החלקה למעלה והחזקה
+shell-gesture-corner-right = החלקה למעלה מהפינה הימנית התחתונה
+shell-gesture-corner-left = החלקה למעלה מהפינה השמאלית התחתונה
+shell-gesture-two-down = החלקה למטה בשתי אצבעות
+shell-gesture-two-up = החלקה למעלה בשתי אצבעות
+shell-gesture-two-tap = הקשה בשתי אצבעות
+shell-gesture-slide-left = החלקה לאורך הקצה השמאלי
+shell-gesture-do-none = כלום
+shell-gesture-do-home = דף הבית
+shell-gesture-do-back = חזרה
+shell-gesture-do-recents = אפליקציות אחרונות
+shell-gesture-do-quick-settings = הגדרות מהירות
+shell-gesture-do-screen-panel = מצבי מסך
+shell-gesture-do-clean = ניקוי המסך
+shell-gesture-do-next-refresh = מצב הרענון הבא
+shell-gesture-do-light = תאורה קדמית
+shell-gesture-do-dark = מצב כהה
+shell-gesture-do-rotate = סיבוב
+shell-gesture-do-sleep = שינה
+shell-gesture-do-light-level = עוצמת התאורה
+shell-gesture-do-warmth-level = חמימות
+shell-gesture-do-reading-mode = מצב קריאה
+shell-gesture-do-app = פתיחת אפליקציה
+shell-gesture-on-or-off = הפעלה או כיבוי
+shell-gesture-follows = לפי תנועת האצבע
+shell-gesture-choose = בחירה
+shell-gesture-no-apps = אין עדיין אפליקציות לפתיחה.
+shell-gestures-in-apps = מחוות גם בתוך אפליקציות
+shell-gestures-edge = רוחב הקצה
+shell-gestures-edge-small = צר
+shell-gestures-edge-normal = רגיל
+shell-gestures-edge-large = רחב
+shell-gestures-edge-mm = { $mm } מ״מ מהקצה
+shell-gestures-edge-note = מקצה רחב קל יותר להתחיל, והוא לוקח יותר מהמסך מהאפליקציות.
+shell-gestures-standard = החזרת המחוות הרגילות
+shell-gestures-standard-done = המחוות הרגילות חזרו.
+shell-gestures-not-saved = לא ניתן היה לשמור את השינוי.
+
+## הגדרות > מסך > הסרגל העליון
+
+shell-topbar-title = הסרגל העליון
+shell-topbar-preview = תצוגה מקדימה
+shell-topbar-clock = שעון
+shell-topbar-wifi = Wi-Fi
+shell-topbar-light = תאורה קדמית
+shell-topbar-battery = סוללה
+shell-topbar-always = תמיד
+shell-topbar-when-on = כשפועל
+shell-topbar-hidden = מוסתר
+shell-topbar-percent = אחוזים
+shell-topbar-icon = סמל
+shell-topbar-choice = { $part }: { $choice }
+shell-topbar-note = התצוגה המקדימה מראה הכול פועל. הקשה על הסרגל העליון תמיד פותחת את ההגדרות המהירות, גם כשהכול מוסתר.
+
+## Editing a keyboard layout
+
+shell-layout-edit = עריכת הפריסה
+shell-layout-title = פריסת { $language }
+shell-layout-none = אי אפשר לערוך את הפריסה הזאת.
+shell-layout-broken = אי אפשר לקרוא את הפריסה ששמרת, ולכן זו הפריסה הרגילה. שמירה תחליף אותה.
+shell-layout-letters = אותיות
+shell-layout-capitals = אותיות גדולות
+shell-layout-symbols = סמלים
+shell-layout-key = מקש: { $key }
+shell-layout-move-left = הזזה שמאלה
+shell-layout-move-right = הזזה ימינה
+shell-layout-add = הוספת מקש
+shell-layout-remove = הסרה
+shell-layout-types = המקש מקליד
+shell-layout-width = רוחב
+shell-layout-width-choice = רוחב: { $choice }
+shell-layout-narrow = צר
+shell-layout-normal = רגיל
+shell-layout-wide = רחב
+shell-layout-standard = חזרה לרגילה
+shell-layout-undo = ביטול
+shell-layout-standard-done = הפריסה הרגילה חזרה. ביטול יחזיר את שלך.
+shell-layout-undone = הפריסה שלך חזרה.
+shell-layout-save = שמירה
+shell-layout-saved = נשמר. המקלדת תשתמש בה בפעם הבאה שתיפתח.
+shell-layout-not-saved = לא היה אפשר לשמור את הפריסה: { $reason }
+shell-layout-empty-row = לא נשמר: באחת השורות אין מקשים.
+shell-layout-empty-key = לא נשמר: אחד המקשים לא מקליד כלום. אפשר להקליד בו משהו או להסיר אותו.
+shell-layout-missing = לא נשמר: בכל תצוגה צריך את { $key }.
+shell-layout-note = נשמר כקובץ שאפשר להעתיק למכשיר אחר.
+shell-key-shift = Shift
+shell-key-delete = מחיקה
+shell-key-enter = Enter
+shell-key-space = רווח
+shell-key-symbols = 123
+shell-key-letters = אבג
+shell-key-language = שפה

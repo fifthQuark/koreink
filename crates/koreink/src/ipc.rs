@@ -88,6 +88,8 @@ pub enum Request {
     ReloadButtons,
     /// Read `pen.toml` again (docs/06). Ends collecting taps and any calibration being tried.
     ReloadPen,
+    /// Read `gestures.toml` again (docs/04, D105).
+    ReloadGestures,
     /// Calibration (docs/06).
     PenCalibrate(PenCalibrate),
     /// A pretend pen, for the simulator and tests. It counts as built into the screen and goes
@@ -488,6 +490,7 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
             Request::Touch { phase, x, y }
         }
         "reload-pen" => Request::ReloadPen,
+        "reload-gestures" => Request::ReloadGestures,
         "pen-calibrate" => Request::PenCalibrate(match text("value") {
             Some("start") => PenCalibrate::Start,
             Some("cancel") => PenCalibrate::Cancel,
@@ -680,6 +683,10 @@ mod tests {
         assert_eq!(
             parse(br#"{"cmd":"reload-buttons"}"#),
             Ok(Request::ReloadButtons)
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"reload-gestures"}"#),
+            Ok(Request::ReloadGestures)
         );
         assert_eq!(
             parse(br#"{"cmd":"set-keyboard-layout","value":"us,il"}"#),

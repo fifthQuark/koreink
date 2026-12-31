@@ -58,6 +58,7 @@ Each gesture has one action, chosen in Settings > Gestures. Standard set:
 `dark`, `rotate`, `sleep`, `app:<id>`. A slide may also be set to `light-level` or `warmth-level`, which follow the finger.
 
 - **Settings:** any gesture can be changed or turned off. "Edge size" is Small (3 mm), Normal (5 mm) or Large (8 mm).
+  "Use gestures inside apps" (`in-apps`) set to Off keeps gestures to Kore Ink's own pages; the way out still works (D105).
   Each app can turn gestures off for itself in its details page, for drawing apps and games.
 - **There is always a way out.** With gestures off, or no gesture left for Home, `edge-bottom` still means Home if it is
   drawn twice within 2 seconds. Tapping the bar always opens quick settings.

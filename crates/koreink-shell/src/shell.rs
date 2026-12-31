@@ -269,6 +269,13 @@ impl Shell {
                 });
             }
         }));
+        // Settings > Screen > Top Bar draws the bar again when a choice changes.
+        let weak = Rc::downgrade(&shell);
+        shell.home.settings().set_bar_changed(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                s.draw_bar();
+            }
+        }));
         // Settings > Dark mode is the same switch as the quick settings tile.
         let now = Rc::downgrade(&shell);
         let set = Rc::downgrade(&shell);
@@ -465,25 +472,34 @@ impl Shell {
 
     fn draw_bar(self: &Rc<Self>) {
         let ui = self.ui.borrow().clone();
-        let time = glib::DateTime::now_local().ok().map(|n| {
-            tr!(
-                self.text,
-                "shell-clock",
-                hours = format!("{:02}", n.hour()),
-                minutes = format!("{:02}", n.minute())
-            )
-        });
+        let bar = self
+            .settings_path
+            .as_deref()
+            .map(crate::topbar::Choices::load)
+            .unwrap_or_default();
+        let time = glib::DateTime::now_local()
+            .ok()
+            .filter(|_| bar.clock)
+            .map(|n| {
+                tr!(
+                    self.text,
+                    "shell-clock",
+                    hours = format!("{:02}", n.hour()),
+                    minutes = format!("{:02}", n.minute())
+                )
+            });
         let battery = power::battery(&power::supply_dir()).map(|b| b.percent);
-        // The front light shows when it is on (docs/10, "Top bar settings": When on).
-        // Wi-Fi and the front light show when they are on (docs/10, "Top bar settings": When on).
-        let mut icons: Vec<&str> = Vec::new();
-        if crate::wifi::Wifi::find().is_some_and(|w| w.connected().is_some()) {
-            icons.push("wifi-high");
-        }
-        if self.light.is_some() && self.level.get().light > 0 {
-            icons.push("sun");
-        }
-        let button = ui.bar(time.as_deref(), &icons, battery, self.open.get());
+        // What shows follows Settings > Screen > Top Bar (docs/10, D105). Wi-Fi counts as on
+        // while connected.
+        let wifi = crate::wifi::Wifi::find().map(|w| w.connected().is_some());
+        let light = self.light.as_ref().map(|_| self.level.get().light > 0);
+        let icons = bar.icons(wifi, light, battery);
+        let button = ui.bar(
+            time.as_deref(),
+            &icons,
+            bar.percent(battery),
+            self.open.get(),
+        );
         let weak = Rc::downgrade(self);
         button.connect_clicked(move |_| {
             if let Some(s) = weak.upgrade() {

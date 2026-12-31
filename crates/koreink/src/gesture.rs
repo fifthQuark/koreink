@@ -222,6 +222,9 @@ pub struct Problem {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Table {
     pub edge_size: EdgeSize,
+    /// Gestures work over apps too, not only over Kore Ink's own pages (`in-apps`, D105). The
+    /// way out (`edge-bottom` twice) works either way.
+    pub in_apps: bool,
     /// A finger held still on an app is a right click, which opens its menu (docs/04).
     pub hold_right_click: bool,
     all: Actions,
@@ -232,12 +235,16 @@ impl Default for Table {
     fn default() -> Self {
         Table {
             edge_size: EdgeSize::default(),
+            in_apps: true,
             hold_right_click: true,
             all: Actions::standard(),
             apps: HashMap::new(),
         }
     }
 }
+
+/// The app id of Kore Ink's own pages, the shell: gestures always work over it.
+pub const SHELL_APP_ID: &str = "org.koreink.Shell"; // text-check: not for people (an app id)
 
 /// Largest settings file read, in bytes.
 const MAX_FILE: usize = 64 * 1024;
@@ -266,6 +273,10 @@ impl Table {
                     Some("normal") => table.edge_size = EdgeSize::Normal,
                     Some("large") => table.edge_size = EdgeSize::Large,
                     _ => problems.push(problem(key)),
+                },
+                "in-apps" => match item.as_bool() {
+                    Some(on) => table.in_apps = on,
+                    None => problems.push(problem(key)),
                 },
                 "hold-right-click" => match item.as_bool() {
                     Some(on) => table.hold_right_click = on,
@@ -308,8 +319,12 @@ impl Table {
         (table, problems)
     }
 
-    /// The actions for the app in front.
+    /// The actions for the app in front. With gestures off inside apps, an app other than Kore
+    /// Ink's own pages gets none, and the way out still leads Home.
     pub fn for_app(&self, app: Option<&str>) -> Actions {
+        if !self.in_apps && app.is_some_and(|a| a != SHELL_APP_ID) {
+            return Actions::none();
+        }
         app.and_then(|a| self.apps.get(a))
             .unwrap_or(&self.all)
             .clone()
@@ -1190,6 +1205,31 @@ mod tests {
         let (table, problems) = Table::parse("[[[");
         assert_eq!(table, Table::default());
         assert_eq!(problems.len(), 1);
+    }
+
+    #[test]
+    fn gestures_can_be_kept_to_kore_inks_own_pages() {
+        let (table, problems) = Table::parse("in-apps = false\ntwo-tap = \"rotate\"\n");
+        assert!(problems.is_empty());
+        assert!(!table.in_apps);
+        // Over the shell, and with no app in front, gestures work.
+        assert_eq!(*table.for_app(None).get(Gesture::TwoTap), Action::Rotate);
+        assert_eq!(
+            *table.for_app(Some(SHELL_APP_ID)).get(Gesture::EdgeTop),
+            Action::QuickSettings
+        );
+        // Over an app, none, so the app gets every touch, and the way out still leads Home.
+        let app = table.for_app(Some("org.example.Draw"));
+        assert_eq!(app, Actions::none());
+        assert!(!app.reaches_home());
+        let (bad, problems) = Table::parse("in-apps = \"no\"\n");
+        assert!(bad.in_apps);
+        assert_eq!(
+            problems,
+            vec![Problem {
+                key: "in-apps".into()
+            }]
+        );
     }
 
     #[test]

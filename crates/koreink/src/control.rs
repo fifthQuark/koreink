@@ -326,6 +326,14 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             }
             Ok(none)
         }
+        Request::ReloadGestures => {
+            // A file with mistakes still works for the lines that are right (docs/04).
+            let table = crate::gesture::settings_path()
+                .map(|p| crate::gesture::load(&p).0)
+                .unwrap_or_default();
+            state.set_gestures(table);
+            Ok(none)
+        }
         Request::ReloadPen => {
             state.reload_pen(crate::tables::pen_settings());
             Ok(none)
