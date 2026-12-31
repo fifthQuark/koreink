@@ -28,6 +28,8 @@ use smithay::utils::{Physical, Point};
 
 use inkmap::Rect;
 
+use crate::screen::add_rect;
+
 smithay::backend::renderer::element::render_elements! {
     /// The cursor, drawn above everything else (D96).
     CursorElement<=PixmanRenderer>;
@@ -66,9 +68,56 @@ pub struct Draw {
     renderer: PixmanRenderer,
     target: Image<'static, 'static>,
     tracker: OutputDamageTracker,
+    /// The newly drawn areas, before they are compared with the shadow buffer.
+    fresh: Vec<u32>,
     w: usize,
     h: usize,
     age: usize,
+}
+
+/// The side of the squares compared by [`take_changes`], in pixels.
+const TILE: usize = 32;
+
+/// Copy `area` of `fresh` into `shadow` where they differ, both `w` wide, and add the squares that
+/// changed to `changed`.
+fn take_changes(fresh: &[u32], shadow: &mut [u32], w: usize, area: Rect, changed: &mut Vec<Rect>) {
+    let bottom = area.y + area.h;
+    let mut tiles = vec![false; area.w.div_ceil(TILE)];
+    for y in (area.y..bottom).step_by(TILE) {
+        let rows = y..bottom.min(y + TILE);
+        tiles.fill(false);
+        for row in rows.clone() {
+            let at = row * w + area.x..row * w + area.x + area.w;
+            let (Some(new), Some(old)) = (fresh.get(at.clone()), shadow.get_mut(at)) else {
+                continue;
+            };
+            // Most rows are the same, and comparing whole rows is fastest.
+            if new == old {
+                continue;
+            }
+            let parts = new.chunks(TILE).zip(old.chunks_mut(TILE));
+            for ((new, old), tile) in parts.zip(&mut tiles) {
+                if new != old {
+                    old.copy_from_slice(new);
+                    *tile = true;
+                }
+            }
+        }
+        // Neighbors that changed go in as one rectangle.
+        let mut run: Option<Rect> = None;
+        for (i, &differs) in tiles.iter().enumerate() {
+            let x = i * TILE;
+            if differs {
+                let r = run.get_or_insert(Rect::new(area.x + x, y, 0, rows.len()));
+                r.w += TILE.min(area.w - x);
+            } else if let Some(r) = run.take() {
+                add_rect(changed, r);
+            }
+        }
+        if let Some(r) = run {
+            add_rect(changed, r);
+        }
+    }
 }
 
 impl Draw {
@@ -83,6 +132,7 @@ impl Draw {
             tracker: OutputDamageTracker::from_output(output),
             w,
             h,
+            fresh: vec![0; w.saturating_mul(h)],
             age: 0,
         })
     }
@@ -103,8 +153,10 @@ impl Draw {
     }
 
     /// Combine `space` for `output`, with `cursor` on top, and copy the damaged areas into
-    /// `shadow`, which is `w` by `h` with a stride of `w`. Returns the damaged areas, and where the
-    /// cursor is in panel pixels.
+    /// `shadow`, which is `w` by `h` with a stride of `w`. Returns the areas whose pixels really
+    /// changed, and where the cursor is in panel pixels. Apps often report more damage than they
+    /// changed, some the whole page at each pen stroke, and mapping costs far more than comparing
+    /// (D106).
     pub fn render(
         &mut self,
         output: &Output,
@@ -185,7 +237,8 @@ impl Draw {
         if rects.is_empty() || shadow.len() < w * h {
             return Ok((rects, cursor_rect));
         }
-        let Ok(mut dst) = Image::from_slice_mut(FormatCode::X8R8G8B8, w, h, shadow, w * 4, false)
+        let Ok(mut dst) =
+            Image::from_slice_mut(FormatCode::X8R8G8B8, w, h, &mut self.fresh, w * 4, false)
         else {
             return Ok((Vec::new(), cursor_rect));
         };
@@ -201,6 +254,48 @@ impl Draw {
                 (r.w as i32, r.h as i32),
             );
         }
-        Ok((rects, cursor_rect))
+        drop(dst);
+        let mut changed = Vec::new();
+        for r in &rects {
+            take_changes(&self.fresh, shadow, w, *r, &mut changed);
+        }
+        Ok((changed, cursor_rect))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_what_changed_is_taken() {
+        let (w, h) = (200, 100);
+        let mut shadow = vec![1u32; w * h];
+        let mut fresh = shadow.clone();
+        let mut changed = Vec::new();
+        let full = Rect::new(0, 0, w, h);
+        take_changes(&fresh, &mut shadow, w, full, &mut changed);
+        assert!(changed.is_empty());
+        // One pixel near each corner, the last in a square cut off by the edge.
+        fresh[w + 1] = 2;
+        fresh[99 * w + 199] = 3;
+        take_changes(&fresh, &mut shadow, w, full, &mut changed);
+        assert_eq!(
+            changed,
+            vec![Rect::new(0, 0, 32, 32), Rect::new(192, 96, 8, 4)]
+        );
+        assert_eq!(shadow, fresh);
+    }
+
+    #[test]
+    fn changes_outside_the_area_are_left() {
+        let (w, h) = (64, 64);
+        let mut shadow = vec![0u32; w * h];
+        let fresh = vec![5u32; w * h];
+        let mut changed = Vec::new();
+        let area = Rect::new(10, 20, 40, 3);
+        take_changes(&fresh, &mut shadow, w, area, &mut changed);
+        assert_eq!(changed, vec![area]);
+        assert_eq!(shadow.iter().filter(|&&p| p == 5).count(), 120);
     }
 }
