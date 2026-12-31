@@ -38,6 +38,7 @@
 #![forbid(unsafe_code)]
 
 mod index;
+pub mod system;
 mod zip;
 
 pub use index::{
@@ -128,6 +129,12 @@ pub enum Problem {
     Busy,
     /// The package manager failed.
     InstallFailed,
+    /// The battery is below what an update needs: this percent (docs/04).
+    LowBattery(u8),
+    /// The package lists or packages could not be downloaded.
+    Offline,
+    /// The person did not go on after the download.
+    Cancelled,
 }
 
 impl Problem {
@@ -147,6 +154,9 @@ impl Problem {
             Problem::NotAllowed => "not-allowed".into(), // text-check: not for people (a code)
             Problem::Busy => "busy".into(),             // text-check: not for people (a code)
             Problem::InstallFailed => "install-failed".into(), // text-check: not for people (a code)
+            Problem::LowBattery(n) => format!("low-battery {n}"), // text-check: not for people (a code)
+            Problem::Offline => "offline".into(), // text-check: not for people (a code)
+            Problem::Cancelled => "cancelled".into(), // text-check: not for people (a code)
         }
     }
 
@@ -167,6 +177,9 @@ impl Problem {
             "not-allowed" => Problem::NotAllowed,
             "busy" => Problem::Busy,
             "install-failed" => Problem::InstallFailed,
+            "low-battery" => Problem::LowBattery(rest.parse().ok().filter(|n| *n <= 100)?),
+            "offline" => Problem::Offline,
+            "cancelled" => Problem::Cancelled,
             _ => return None,
         })
     }
@@ -487,7 +500,8 @@ pub fn read_stream(
     zip::read(&mut io::BufReader::new(out), unpack_to)
 }
 
-pub(crate) fn write_problem(e: &io::Error) -> Problem {
+/// The problem an error writing a file is: no space, or anything else.
+pub fn write_problem(e: &io::Error) -> Problem {
     // ENOSPC, without libc.
     if e.raw_os_error() == Some(28) {
         Problem::NoSpace
@@ -851,6 +865,28 @@ pub enum Stage {
     Checking,
     /// Installing it: from here, files are being replaced.
     Installing,
+    /// Reading the distribution's package lists again (whole-system updates, D105).
+    Looking,
+    /// Downloading the packages of a whole-system update.
+    Downloading,
+    /// Downloaded and checked: the helper waits for `go` on its standard input, so the shell can
+    /// draw the installing page before anything is replaced.
+    Ready,
+    /// Finishing an update that the power, or anything else, stopped.
+    Finishing,
+}
+
+impl Stage {
+    fn word(self) -> &'static str {
+        match self {
+            Stage::Checking => "checking",
+            Stage::Installing => "installing",
+            Stage::Looking => "looking",
+            Stage::Downloading => "downloading",
+            Stage::Ready => "ready",
+            Stage::Finishing => "finishing",
+        }
+    }
 }
 
 /// One line the helper prints on its standard output.
@@ -862,14 +898,19 @@ pub enum Said {
     Done(String),
     /// It stopped.
     Failed(Problem),
+    /// How far the current stage is, in percent.
+    Progress(u8),
+    /// A package a whole-system update would change.
+    Change(system::Change),
 }
 
 impl Said {
     /// The line, without its newline.
     pub fn line(&self) -> String {
         match self {
-            Said::Stage(Stage::Checking) => "stage checking".into(), // text-check: not for people (protocol)
-            Said::Stage(Stage::Installing) => "stage installing".into(), // text-check: not for people (protocol)
+            Said::Stage(s) => format!("stage {}", s.word()), // text-check: not for people (protocol)
+            Said::Progress(n) => format!("progress {n}"), // text-check: not for people (protocol)
+            Said::Change(c) => format!("change {}", c.words()), // text-check: not for people (protocol)
             Said::Done(v) => format!("done {v}"), // text-check: not for people (protocol)
             Said::Failed(p) => format!("failed {}", p.code()), // text-check: not for people (protocol)
         }
@@ -879,8 +920,19 @@ impl Said {
     pub fn parse(line: &str) -> Option<Said> {
         let (word, rest) = line.trim_end().split_once(' ')?;
         match (word, rest) {
-            ("stage", "checking") => Some(Said::Stage(Stage::Checking)),
-            ("stage", "installing") => Some(Said::Stage(Stage::Installing)),
+            ("stage", w) => [
+                Stage::Checking,
+                Stage::Installing,
+                Stage::Looking,
+                Stage::Downloading,
+                Stage::Ready,
+                Stage::Finishing,
+            ]
+            .into_iter()
+            .find(|s| s.word() == w)
+            .map(Said::Stage),
+            ("progress", n) => n.parse().ok().filter(|n| *n <= 100).map(Said::Progress),
+            ("change", c) => system::Change::parse(c).map(Said::Change),
             ("done", v) if valid_word(v) => Some(Said::Done(v.to_owned())),
             ("failed", code) => Problem::from_code(code).map(Said::Failed),
             _ => None,
@@ -954,7 +1006,7 @@ pub fn run_with(
             match said {
                 Said::Done(v) => result = Some(Ok(v)),
                 Said::Failed(p) => result = Some(Err(p)),
-                Said::Stage(_) => {}
+                _ => {}
             }
         }
     }
@@ -963,6 +1015,64 @@ pub fn run_with(
         Some(r) => r,
         // pkexec exits 126 when polkit said no or the dialog was dismissed, and 127 when it could
         // not ask; the helper itself never started.
+        None if matches!(status.code(), Some(126 | 127)) => Err(Problem::NotAllowed),
+        None => Err(Problem::InstallFailed),
+    }
+}
+
+/// Run one of the helper's whole-system commands (`system look`, `system install` or
+/// `system resume`, D105) through `pkexec`, telling `told` each line it prints. When the helper
+/// is [`Stage::Ready`], `told` answers whether to go on: true writes `go`, false stops it with the
+/// download kept. Returns what `done` said.
+pub fn run_system(what: &str, told: impl FnMut(&Said) -> bool) -> Result<String, Problem> {
+    run_system_with(
+        PKEXEC.as_ref(),
+        &[HELPER.as_ref(), "system".as_ref(), what.as_ref()],
+        told,
+    )
+}
+
+/// [`run_system`] with another program, for tests.
+pub fn run_system_with(
+    program: &std::ffi::OsStr,
+    args: &[&std::ffi::OsStr],
+    mut told: impl FnMut(&Said) -> bool,
+) -> Result<String, Problem> {
+    let mut child = Command::new(program)
+        .args(args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|_| Problem::NotAllowed)?;
+    let mut input = child.stdin.take();
+    let mut result = None;
+    if let Some(out) = child.stdout.take() {
+        for line in io::BufReader::new(out).lines() {
+            let Ok(line) = line else { break };
+            let Some(said) = Said::parse(&line) else {
+                continue;
+            };
+            let go = told(&said);
+            match said {
+                Said::Done(v) => result = Some(Ok(v)),
+                Said::Failed(p) => result = Some(Err(p)),
+                Said::Stage(Stage::Ready) => {
+                    if go {
+                        if let Some(i) = input.as_mut() {
+                            let _ = i.write_all(b"go\n").and_then(|()| i.flush());
+                        }
+                    } else {
+                        input = None;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    drop(input);
+    let status = child.wait().map_err(|_| Problem::InstallFailed)?;
+    match result {
+        Some(r) => r,
         None if matches!(status.code(), Some(126 | 127)) => Err(Problem::NotAllowed),
         None => Err(Problem::InstallFailed),
     }
@@ -988,6 +1098,9 @@ mod tests {
             Problem::NotAllowed,
             Problem::Busy,
             Problem::InstallFailed,
+            Problem::LowBattery(40),
+            Problem::Offline,
+            Problem::Cancelled,
         ] {
             assert_eq!(Problem::from_code(&p.code()), Some(p.clone()));
             assert_eq!(
