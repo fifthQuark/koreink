@@ -305,6 +305,18 @@ impl SettingsTab {
             let b = ui.row(&tr!(t, "shell-users-change-password"), "", true);
             self.opens(&b, Screen::Password);
             rows.push(b.upcast());
+            // For a forgotten password (docs/23).
+            let code = ui.row(
+                &tr!(t, "shell-code-title"),
+                &if crate::recovery::has_code(&p.user) {
+                    tr!(t, "shell-on")
+                } else {
+                    tr!(t, "shell-off")
+                },
+                true,
+            );
+            self.opens(&code, Screen::RecoveryCode);
+            rows.push(code.upcast());
             parts.push(
                 ui.list(vec![Group {
                     heading: Some(tr!(t, "shell-users-signing-in")),
@@ -344,7 +356,18 @@ impl SettingsTab {
                 }])
                 .upcast(),
             );
-        } else if i_am_admin && !last {
+        } else if i_am_admin {
+            // Someone who forgot their password asks an administrator (docs/23).
+            let b = ui.button(&tr!(t, "shell-users-set-password"), false);
+            self.opens(
+                &b,
+                Screen::PasswordFor {
+                    user: p.user.clone(),
+                },
+            );
+            parts.push(b.upcast());
+        }
+        if !own && i_am_admin && !last {
             let b = ui.button(&tr!(t, "shell-users-remove"), false);
             self.opens(
                 &b,
@@ -615,6 +638,7 @@ impl SettingsTab {
                 checking: self.busy.get(),
                 password_too: false,
                 redraw,
+                forgot: None,
             },
         ));
     }
@@ -634,10 +658,30 @@ impl SettingsTab {
         self.redraw();
     }
 
-    pub(super) fn password_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
+    /// Change the person's own password, or with `for_user` set someone else's, as an
+    /// administrator (docs/23).
+    pub(super) fn password_page(
+        self: &Rc<Self>,
+        ui: &Ui,
+        page: &gtk4::Box,
+        for_user: Option<&str>,
+    ) {
         let t = &self.text;
-        page.append(&self.title_row(ui, &tr!(t, "shell-users-change-password")));
-        page.append(&self.para(ui, &tr!(t, "shell-password-about")));
+        match for_user {
+            None => {
+                page.append(&self.title_row(ui, &tr!(t, "shell-users-change-password")));
+                page.append(&self.para(ui, &tr!(t, "shell-password-about")));
+            }
+            Some(u) => {
+                let name = people::people()
+                    .into_iter()
+                    .find(|p| p.user == u)
+                    .map_or_else(|| u.to_owned(), |p| p.name);
+                page.append(&self.title_row(ui, &tr!(t, "shell-users-set-password")));
+                page.append(&self.para(ui, &tr!(t, "shell-password-for", name = name)));
+            }
+        }
+        let user = for_user.map_or_else(people::me, str::to_owned);
         let new = ui.text_field(&tr!(t, "shell-password-new"), "");
         let again = ui.text_field(&tr!(t, "shell-password-again"), "");
         let fields: Vec<gtk4::Entry> = [&new, &again]
@@ -664,7 +708,7 @@ impl SettingsTab {
             }
             me.busy.set(true);
             let me2 = Rc::clone(&me);
-            people::set_password(&people::me(), &a, move |r| me2.user_changed(r, true));
+            people::set_password(&user, &a, move |r| me2.user_changed(r, true));
         });
         page.append(&save);
     }

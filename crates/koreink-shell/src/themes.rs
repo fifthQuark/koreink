@@ -73,8 +73,12 @@ pub fn own_dir() -> Option<PathBuf> {
     dirs.first().filter(|d| !d.starts_with("/usr")).cloned()
 }
 
-/// The theme chosen in Settings, by file name; Plain when none was chosen.
+/// The theme chosen in Settings, by file name; Plain when none was chosen, and in a safe start
+/// (docs/23).
 pub fn chosen() -> String {
+    if crate::recovery::safe().is_some() {
+        return "plain".to_owned(); // text-check: not for people (a file name)
+    }
     crate::settings::path()
         .and_then(|p| crate::settings::text_value(&p, KEY))
         .filter(|s| valid_stem(s))

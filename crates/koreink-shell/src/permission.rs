@@ -284,6 +284,7 @@ impl Permission {
                             checking: self.busy.get(),
                             password_too: false,
                             redraw,
+                            forgot: None,
                         },
                     ),
                 );

@@ -87,7 +87,27 @@ fn unpack_and_install(dir: &Path) -> Result<String, Problem> {
     let plan = koreink_update::check(&contents, &keys, &scratch, &sys)?;
     say(&Said::Stage(Stage::Installing));
     koreink_update::install(&plan, &unpacked)?;
+    keep(&contents, &plan, &unpacked);
     Ok(plan.version)
+}
+
+/// Keep an update of Kore Ink itself, so the device can go back to it (D101, docs/23). An update
+/// of Kore Ink Reader alone is not kept. Failing to keep it does not undo the update.
+fn keep(contents: &koreink_update::Contents, plan: &koreink_update::Plan, unpacked: &Path) {
+    let main = plan
+        .steps
+        .iter()
+        .find(|s| s.name == koreink_update::MAIN_PACKAGE);
+    let Some(main) = main else {
+        return;
+    };
+    let dir = Path::new(koreink_update::kept::DIR);
+    // The cache and the kept versions are both in /var, so the folder is moved, not copied.
+    let kept = koreink_update::save_folder(contents, unpacked)
+        .and_then(|()| koreink_update::kept::keep(dir, &main.to, unpacked));
+    if let Err(e) = kept {
+        eprintln!("could not keep version {} to go back to: {e}", main.to); // text-check: not for people (log)
+    }
 }
 
 /// Remove folders left by an update that stopped, such as when the power went.

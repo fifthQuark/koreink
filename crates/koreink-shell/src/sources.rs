@@ -23,12 +23,23 @@ pub const OPDS: &str = "org.koreink.opds";
 
 /// Folders that may hold plugins, each in a folder of its own with its `plugin.toml`, most
 /// important first: `KOREINK_PLUGIN_DIR`, the person's own, then the system's (docs/12).
+/// In a safe start only the system's are used, the plugins that came with Kore Ink (docs/23).
 pub fn plugin_dirs() -> Vec<PathBuf> {
+    plugin_dirs_when(crate::recovery::safe().is_some())
+}
+
+/// Every folder that may hold plugins, also in a safe start, so Settings > Plugins can still list
+/// and remove the person's own.
+pub fn all_plugin_dirs() -> Vec<PathBuf> {
+    plugin_dirs_when(false)
+}
+
+fn plugin_dirs_when(safe: bool) -> Vec<PathBuf> {
     let mut d = Vec::new();
-    if let Some(dir) = std::env::var_os("KOREINK_PLUGIN_DIR") {
+    if !safe && let Some(dir) = std::env::var_os("KOREINK_PLUGIN_DIR") {
         d.push(PathBuf::from(dir));
     }
-    if let Some(home) = data_home() {
+    if !safe && let Some(home) = data_home() {
         d.push(home.join("koreink/plugins"));
     }
     let data = std::env::var("XDG_DATA_DIRS")

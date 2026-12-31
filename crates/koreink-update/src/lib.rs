@@ -45,6 +45,7 @@ pub use index::{
     index_toml, offers, parse_index, read_index,
 };
 
+pub mod kept;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::fmt;
@@ -701,6 +702,9 @@ pub struct Plan {
     pub kind: Kind,
     /// The packages it replaces, in the list's order.
     pub steps: Vec<Step>,
+    /// Going back to a version this device kept (D101): packages may be older than those
+    /// installed.
+    pub back: bool,
 }
 
 impl Plan {
@@ -770,7 +774,120 @@ pub fn plan(
         version: m.version.clone(),
         kind: m.kind,
         steps,
+        back: false,
     })
+}
+
+/// Check a version this device kept (D101, `docs/23`) as [`check`] does, for going back to it:
+/// the same signature and package checks, but a package may be older than the one installed.
+/// Only the root helper calls this, and only for a folder it kept itself.
+pub fn check_back(
+    c: &Contents,
+    keys: &[PathBuf],
+    scratch: &Path,
+    sys: &impl System,
+) -> Result<Plan, Problem> {
+    let text = std::str::from_utf8(&c.manifest).map_err(|_| Problem::NotAnUpdate)?;
+    let m = Manifest::parse(text)?;
+    signed_by(&c.manifest, &c.signature, keys, scratch)?;
+    if c.files.len() != m.packages.len() {
+        return Err(Problem::Damaged);
+    }
+    for p in &m.packages {
+        match c.files.get(&p.file) {
+            Some((sha, _)) if *sha == p.sha256 => {}
+            _ => return Err(Problem::Damaged),
+        }
+    }
+    plan_back(&m, &c.files, sys)
+}
+
+/// Which packages going back to `m` replaces on `sys`: those installed in another version.
+pub fn plan_back(
+    m: &Manifest,
+    files: &BTreeMap<String, (String, u64)>,
+    sys: &impl System,
+) -> Result<Plan, Problem> {
+    if sys.kind() != Some(m.kind) || sys.arch().as_deref() != Some(m.arch.as_str()) {
+        return Err(Problem::WrongSystem);
+    }
+    let mut steps = Vec::new();
+    for p in &m.packages {
+        let Some(now) = sys.installed(&p.name) else {
+            continue;
+        };
+        match sys.compare(&p.version, &now) {
+            Some(Ordering::Equal) => {}
+            Some(_) => steps.push(Step {
+                name: p.name.clone(),
+                from: now,
+                to: p.version.clone(),
+                file: p.file.clone(),
+                bytes: files.get(&p.file).map_or(0, |f| f.1),
+            }),
+            None => return Err(Problem::NotAnUpdate),
+        }
+    }
+    if steps.is_empty() {
+        return Err(Problem::NothingNew);
+    }
+    Ok(Plan {
+        version: m.version.clone(),
+        kind: m.kind,
+        steps,
+        back: true,
+    })
+}
+
+/// Read an update kept in a folder (D101): `update.toml`, `update.toml.sig` and the packages, as
+/// [`save_folder`] wrote them. Anything else in the folder makes it damaged.
+pub fn read_folder(dir: &Path) -> Result<Contents, Problem> {
+    let mut contents = Contents::default();
+    let entries = std::fs::read_dir(dir).map_err(|_| Problem::Unreadable)?;
+    for e in entries {
+        let e = e.map_err(|_| Problem::Unreadable)?;
+        let name = e.file_name();
+        let name = name.to_str().ok_or(Problem::Damaged)?.to_owned();
+        let ft = e.file_type().map_err(|_| Problem::Unreadable)?;
+        if !ft.is_file() || !valid_word(&name) {
+            return Err(Problem::Damaged);
+        }
+        let path = e.path();
+        if name == MANIFEST || name == SIGNATURE {
+            let limit = if name == MANIFEST {
+                MAX_MANIFEST
+            } else {
+                MAX_SIGNATURE
+            };
+            let mut bytes = Vec::new();
+            std::fs::File::open(&path)
+                .and_then(|f| f.take(limit + 1).read_to_end(&mut bytes))
+                .map_err(|_| Problem::Unreadable)?;
+            if bytes.len() as u64 > limit {
+                return Err(Problem::Damaged);
+            }
+            if name == MANIFEST {
+                contents.manifest = bytes;
+            } else {
+                contents.signature = bytes;
+            }
+            continue;
+        }
+        let f = std::fs::File::open(&path).map_err(|_| Problem::Unreadable)?;
+        let got = hash_copy(f, None).map_err(|_| Problem::Unreadable)?;
+        contents.files.insert(name, got);
+    }
+    if contents.manifest.is_empty() {
+        return Err(Problem::NotAnUpdate);
+    }
+    Ok(contents)
+}
+
+/// Write the list and its signature from `c` into `dir`, beside the packages unpacked there, so
+/// the folder can be kept and read again with [`read_folder`] (D101).
+pub fn save_folder(c: &Contents, dir: &Path) -> io::Result<()> {
+    std::fs::write(dir.join(MANIFEST), &c.manifest)?;
+    std::fs::write(dir.join(SIGNATURE), &c.signature)
 }
 
 /// Read and check the update file at `path` as the person, without unpacking it, to show what it
@@ -827,6 +944,9 @@ pub fn install(plan: &Plan, dir: &Path) -> Result<(), Problem> {
             let mut c = Command::new("apt-get"); // text-check: not for people (a program)
             c.args(["install", "-y", "--no-install-recommends"])
                 .env("DEBIAN_FRONTEND", "noninteractive"); // text-check: not for people (a setting)
+            if plan.back {
+                c.arg("--allow-downgrades");
+            }
             c
         }
     };

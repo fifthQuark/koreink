@@ -138,6 +138,9 @@ impl Shell {
             crate::light::Lights::level,
         );
         let home = Home::new(app, ui.clone());
+        // Counts this start as finished, and the version as working, once Home has run a while
+        // (docs/23).
+        crate::recovery::home_shown();
         let sleep = crate::sleep::Sleep::new(app, text.clone(), ui.clone());
         let low = crate::battery::LowBattery::new(app, text.clone(), ui.clone());
         // The permission dialog, and the shell as polkit's agent for the session (docs/18).
@@ -323,6 +326,7 @@ impl Shell {
         shell.draw_bar();
         shell.bar.present();
         shell.home.show();
+        shell.home.show_recovery_first();
         Shell::tick(&shell);
         shell.check_battery();
         // Callbacks hold the shell weakly; the application keeps it until it quits.

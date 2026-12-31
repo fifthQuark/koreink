@@ -1475,6 +1475,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "koreink-recovery"
+version = "0.1.0"
+dependencies = [
+ "koreink-pin",
+ "koreink-update",
+ "rustix 1.1.7",
+ "toml_edit",
+]
+
+[[package]]
 name = "koreink-shell"
 version = "0.1.0"
 dependencies = [

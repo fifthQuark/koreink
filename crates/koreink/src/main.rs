@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! koreink [--backend headless|nested|kms|bridge] [--panel NAME] [--size WxH] [--simulate] [--socket NAME]
-//!         [--shell PROGRAM] [--adapter PROGRAM]... [--locked] [--auth PROGRAM]
+//!         [--shell PROGRAM] [--adapter PROGRAM]... [--locked] [--safe] [--auth PROGRAM]
 //!         [--] [COMMAND ARGS...]
 //! ```
 //! The shell, usually `koreink-shell`, and each refresh adapter are started and started again
@@ -19,6 +19,10 @@ use koreink::run::{Clock, Compositor};
 use koreink::tables::{self, PanelError};
 use koreink_text::{Text, tr};
 
+/// Tells the shell to start safe, and why (docs/23): `starts` when starts did not finish,
+/// `crashed` when it kept stopping soon after starting.
+const SAFE_VAR: &str = "KOREINK_SAFE"; // text-check: not for people (a setting)
+
 /// Default output size: a 7.8-inch 300 ppi panel, upright.
 const DEFAULT_SIZE: (usize, usize) = (1404, 1872);
 
@@ -33,6 +37,7 @@ struct Options {
     adapters: Vec<String>,
     command: Vec<String>,
     locked: bool,
+    safe: bool,
     auth: Option<String>,
 }
 
@@ -58,6 +63,7 @@ fn parse_args(text: &Text) -> Result<Option<Options>, String> {
         adapters: Vec::new(),
         command: Vec::new(),
         locked: false,
+        safe: false,
         auth: None,
     };
     let mut args = std::env::args().skip(1);
@@ -85,6 +91,7 @@ fn parse_args(text: &Text) -> Result<Option<Options>, String> {
             "--shell" => o.shell = Some(value("--shell")?),
             "--adapter" => o.adapters.push(value("--adapter")?),
             "--locked" => o.locked = true,
+            "--safe" => o.safe = true,
             "--auth" => o.auth = Some(value("--auth")?),
             "--size" => {
                 let v = value("--size")?;
@@ -335,13 +342,24 @@ fn run(text: &Text) -> Result<(), String> {
     }
     let shells = o.shell.iter().map(|s| (s, true));
     for (kept, is_shell) in shells.chain(o.adapters.iter().map(|a| (a, false))) {
+        let mut program_env = env.clone();
+        if is_shell && o.safe {
+            program_env.push((SAFE_VAR.to_owned(), "starts".to_owned())); // text-check: not for people (a setting)
+        }
         let program = koreink::keep::Program {
             program: kept.into(),
             args: Vec::new(),
-            env: env.clone(),
+            env: program_env,
             // The shell connects through a socket the compositor gives it, so Reading mode
             // shows it (docs/18).
             trusted: is_shell.then(|| (compositor.display_handle(), koreink::lock::Trust::Shell)),
+            // A shell that keeps stopping soon after it starts starts safe: without the person's
+            // plugins and theme (docs/23).
+            safe_env: if is_shell {
+                vec![(SAFE_VAR.to_owned(), "crashed".to_owned())] // text-check: not for people (a setting)
+            } else {
+                Vec::new()
+            },
         };
         // The log has its own copy of the messages; the closure outlives this function.
         let log_text = Text::from_env();

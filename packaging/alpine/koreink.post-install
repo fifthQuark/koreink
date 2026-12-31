@@ -4,4 +4,6 @@
 chgrp koreink-pin /usr/libexec/koreink/koreink-pin
 chmod 2755 /usr/libexec/koreink/koreink-pin
 install -d -o root -g koreink-pin -m 2770 /var/lib/koreink/pin
+# Recovery at each start (docs/23, D101), before the login service.
+rc-update add koreink-recovery default >/dev/null 2>&1 || true
 exit 0

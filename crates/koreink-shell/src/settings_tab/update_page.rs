@@ -143,7 +143,7 @@ impl SettingsTab {
         self.updating.replace(Some(f));
     }
 
-    fn tell_updating(&self, on: bool) {
+    pub(super) fn tell_updating(&self, on: bool) {
         let f = self.updating.borrow().clone();
         if let Some(f) = f {
             f(on);
@@ -438,7 +438,7 @@ impl SettingsTab {
         .upcast()
     }
 
-    fn charge_words(&self, ui: &Ui, now: u8) -> gtk4::Label {
+    pub(super) fn charge_words(&self, ui: &Ui, now: u8) -> gtk4::Label {
         self.para(
             ui,
             &tr!(
@@ -540,7 +540,7 @@ impl SettingsTab {
 
 /// The battery's level when it is too low to install, or `None` when there is enough or no
 /// battery at all.
-fn battery_short() -> Option<u8> {
+pub(super) fn battery_short() -> Option<u8> {
     let b = crate::power::battery(&crate::power::supply_dir())?;
     let needs = if b.charging { NEEDS_CHARGING } else { NEEDS };
     (b.percent < needs).then_some(b.percent)
