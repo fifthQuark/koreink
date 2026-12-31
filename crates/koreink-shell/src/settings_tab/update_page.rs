@@ -19,10 +19,6 @@ use super::{PickFor, Screen, SettingsTab};
 use crate::ui::{Group, Ui};
 use crate::update_site::{self, Failed, Progress};
 
-/// Battery needed to install: 40%, or 20% while charging (docs/04).
-const NEEDS: u8 = 40;
-const NEEDS_CHARGING: u8 = 20;
-
 /// Where updating stands.
 #[derive(Debug, Clone, Default)]
 pub(super) enum State {
@@ -150,9 +146,9 @@ impl SettingsTab {
         }
     }
 
-    /// True while an update installs.
+    /// True while an update installs, of Kore Ink or of the whole system.
     pub fn installing_update(&self) -> bool {
-        matches!(*self.update.borrow(), State::Installing(_))
+        matches!(*self.update.borrow(), State::Installing(_)) || self.whole_working()
     }
 
     /// A file was chosen in the picker: back to the Update page, and check it.
@@ -226,20 +222,57 @@ impl SettingsTab {
         });
     }
 
-    pub(super) fn update_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
+    pub(super) fn update_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, height: i32) {
         let t = &self.text;
         let title = self.title_row(ui, &tr!(t, "shell-update-title"));
+        if self.whole_replacing() {
+            // The whole page says what is happening, and nothing leaves it (docs/04).
+            if let Some(back) = title.first_child() {
+                back.set_sensitive(false);
+            }
+            page.append(&title);
+            self.whole_full_page(ui, page);
+            return;
+        }
         let state = self.update.borrow().clone();
-        if matches!(state, State::Installing(_)) {
-            // Nothing leaves this page while files are replaced.
+        if matches!(state, State::Installing(_)) || self.whole_working() {
+            // Nothing leaves this page while an update works.
             if let Some(back) = title.first_child() {
                 back.set_sensitive(false);
             }
         }
         page.append(&title);
+        // Everything under the title turns pages, as on the other Settings pages (docs/10).
+        let body = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        self.update_body(ui, &body, state);
+        let mut parts = Vec::new();
+        while let Some(c) = body.first_child() {
+            body.remove(&c);
+            parts.push(c);
+        }
+        let me = Rc::clone(self);
+        let go: Rc<dyn Fn(u32)> = Rc::new(move |n| {
+            me.sub_page.set(n);
+            me.redraw();
+        });
+        self.paged(ui, page, parts, height, &self.sub_page, go);
+    }
+
+    /// What the Update page shows under its title, before it is split into pages.
+    fn update_body(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, state: State) {
+        let t = &self.text;
+        let installing = matches!(state, State::Installing(_));
+        let mut main_used = false;
+        if !installing {
+            main_used = self.whole_part(ui, page);
+            if self.whole_working() {
+                return;
+            }
+            page.append(&ui.heading(&tr!(t, "shell-update-koreink-heading")));
+        }
         match state {
             State::Idle => {
-                let main_used = self.online_part(ui, page);
+                let main_used = self.online_part(ui, page, main_used) || main_used;
                 page.append(&ui.heading(&tr!(t, "shell-update-file-heading")));
                 page.append(&self.para(ui, &tr!(t, "shell-update-words")));
                 page.append(&self.choose_button(ui, &tr!(t, "shell-update-choose"), !main_used));
@@ -308,7 +341,7 @@ impl SettingsTab {
     }
 
     /// The part of the page about the web site. True when it shows the page's main button.
-    fn online_part(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) -> bool {
+    fn online_part(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, main_taken: bool) -> bool {
         let t = &self.text;
         if matches!(*self.online.borrow(), Online::NotLooked) {
             self.look_online();
@@ -339,7 +372,7 @@ impl SettingsTab {
             }
             Online::Found(offers, at) => {
                 // Kore Ink and Kore Ink Reader are separate entries, each with its own Download.
-                let mut main_used = false;
+                let mut main_used = main_taken;
                 let short = battery_short();
                 for (name, offer) in offers {
                     page.append(&self.offer_list(ui, &name, &offer));
@@ -439,13 +472,14 @@ impl SettingsTab {
     }
 
     pub(super) fn charge_words(&self, ui: &Ui, now: u8) -> gtk4::Label {
+        let rule = super::system_page::rule();
         self.para(
             ui,
             &tr!(
                 self.text,
                 "shell-update-charge-words",
-                needs = u32::from(NEEDS),
-                charging = u32::from(NEEDS_CHARGING),
+                needs = u32::from(rule.min),
+                charging = u32::from(rule.min_charging),
                 now = u32::from(now)
             ),
         )
@@ -541,9 +575,7 @@ impl SettingsTab {
 /// The battery's level when it is too low to install, or `None` when there is enough or no
 /// battery at all.
 pub(super) fn battery_short() -> Option<u8> {
-    let b = crate::power::battery(&crate::power::supply_dir())?;
-    let needs = if b.charging { NEEDS_CHARGING } else { NEEDS };
-    (b.percent < needs).then_some(b.percent)
+    super::system_page::battery_short()
 }
 
 /// Free space where packages are installed.
@@ -589,7 +621,7 @@ fn site_words(t: &Text, f: Failed, site: &str) -> String {
 }
 
 /// Why an update was not installed, in words.
-fn problem_words(t: &Text, p: &Problem) -> String {
+pub(super) fn problem_words(t: &Text, p: &Problem) -> String {
     match p {
         Problem::Unreadable => tr!(t, "shell-update-unreadable"),
         Problem::TooLarge => tr!(t, "shell-update-too-large"),
@@ -604,5 +636,10 @@ fn problem_words(t: &Text, p: &Problem) -> String {
         Problem::NotAllowed => tr!(t, "shell-update-not-allowed"),
         Problem::Busy => tr!(t, "shell-update-busy"),
         Problem::InstallFailed => tr!(t, "shell-update-install-failed"),
+        Problem::LowBattery(needs) => {
+            tr!(t, "shell-system-low-battery", needs = u32::from(*needs))
+        }
+        Problem::Offline => tr!(t, "shell-system-offline"),
+        Problem::Cancelled => tr!(t, "shell-system-cancelled"),
     }
 }

@@ -28,6 +28,7 @@ mod plugins_page;
 mod recovery_page;
 mod size_page;
 mod sleep_page;
+mod system_page;
 mod theme_page;
 mod topbar_page;
 mod update_page;
@@ -389,6 +390,8 @@ pub struct SettingsTab {
     update: RefCell<update_page::State>,
     /// What Kore Ink's web site offers (D90).
     online: RefCell<update_page::Online>,
+    /// Where a whole-system update is (D111).
+    whole: RefCell<system_page::Whole>,
     /// Installing a plugin from a file.
     plugins: RefCell<plugins_page::State>,
     /// The lists read from plugin sources, by address (D86).
@@ -455,6 +458,7 @@ impl SettingsTab {
             accounts: RefCell::new(accounts_page::State::new()),
             update: RefCell::new(update_page::State::default()),
             online: RefCell::new(update_page::Online::default()),
+            whole: RefCell::new(system_page::Whole::default()),
             plugins: RefCell::new(plugins_page::State::default()),
             plugin_lists: RefCell::new(std::collections::HashMap::new()),
             updating: RefCell::new(None),
@@ -575,6 +579,7 @@ impl SettingsTab {
         if s == Screen::Update {
             // The site is read again each time the page opens (docs/08), unless downloading.
             self.forget_online();
+            self.forget_whole();
         }
         if s == Screen::Backup {
             // What a backup would hold is looked at again each time the page opens.
@@ -699,7 +704,7 @@ impl SettingsTab {
             Some(Screen::Language) => self.language_page(ui, &page),
             Some(Screen::Storage) => self.storage_page(ui, &page),
             Some(Screen::About) => self.about_page(ui, &page),
-            Some(Screen::Update) => self.update_page(ui, &page),
+            Some(Screen::Update) => self.update_page(ui, &page, height),
             Some(Screen::Licenses { page: n }) => self.licenses_page(ui, &page, n, width, height),
             Some(Screen::Users) => self.users_page(ui, &page),
             Some(Screen::User { user }) => self.user_page(ui, &page, &user, height),

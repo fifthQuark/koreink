@@ -150,6 +150,8 @@ otherwise waits for packets. It stops when turned off, in airplane mode and when
 reset that was asked for, gives kept books to the first person, counts the start of a new version and goes back to the
 last working one when that version failed three times, then ends. The shell waits one and two minutes after Home first
 shows to count the start as finished and the version as working, once per start.
+The update helper (`koreink-update`, D82, D111) runs only while the person looks for or installs an update, and
+once at start, from `koreink-recovery boot`, when an update was stopped halfway, to finish it.
 
 ## Acceptance checks
 

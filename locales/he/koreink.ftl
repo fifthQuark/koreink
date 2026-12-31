@@ -1634,3 +1634,35 @@ shell-portal-ok = אישור
 shell-portal-needed = כדי להשתמש ברשת { $network } צריך להיכנס בדף הכניסה שלה.
 shell-portal-sign-in = כניסה
 shell-portal-row = צריך כניסה
+
+shell-update-koreink-heading = Kore Ink
+shell-system-heading = עדכוני מערכת
+shell-system-words = עדכון של כל התוכנות במכשיר, כולל Kore Ink, מהחבילות החתומות של המערכת עצמה. הכול מורד ונבדק לפני שמשהו מוחלף.
+shell-system-look = חיפוש עדכוני מערכת
+shell-system-looking = מחפשים עדכוני מערכת…
+shell-system-up-to-date = המערכת מעודכנת.
+shell-system-count = { $count ->
+    [one] עדכון אחד
+   *[other] { $count } עדכונים
+}
+shell-system-more = { $count ->
+    [one] ועוד אחד
+   *[other] ועוד { $count }
+}
+shell-system-new-package = חדש, { $version }
+shell-system-before = קודם מורידים את העדכונים. אחר כך המסך מראה כמה מההתקנה הושלם, והמכשיר לא נכנס לשינה. אם החשמל נקטע בזמן ההתקנה, המכשיר משלים את העדכון בפעם הבאה שהוא מופעל.
+shell-system-install = הורדה והתקנה
+shell-system-downloading = מורידים את העדכונים: %{ $percent }.
+shell-system-installing-title = מעדכנים את המערכת
+shell-system-installing-percent = מתקינים: %{ $percent }
+shell-system-finishing-percent = משלימים את העדכון: %{ $percent }
+shell-system-keep-plugged-in = נא להשאיר את המכשיר מחובר למטען ולא לכבות אותו. הדף הזה ישתנה כשהעדכון יסתיים.
+shell-system-done = { $count ->
+    [one] תוכנה אחת עודכנה. כדי להשתמש בגרסאות החדשות צריך להפעיל את המכשיר מחדש.
+   *[other] { $count } תוכנות עודכנו. כדי להשתמש בגרסאות החדשות צריך להפעיל את המכשיר מחדש.
+}
+shell-system-stopped = עדכון נעצר לפני שהסתיים. החבילות שהורדו עדיין במכשיר, כך שאפשר להשלים אותו בלי רשת.
+shell-system-finish = השלמת העדכון
+shell-system-offline = לא הצלחנו להוריד את העדכונים. כדאי לבדוק שה־Wi-Fi פועל ולחפש שוב. מה שכבר הורד נשמר.
+shell-system-cancelled = ההתקנה לא התחילה. מה שהורד נשמר לפעם הבאה.
+shell-system-low-battery = הסוללה מתחת ל־%{ $needs }, ולכן העדכון לא התחיל. כדאי לטעון אותה ולנסות שוב.

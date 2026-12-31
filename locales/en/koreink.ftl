@@ -3525,3 +3525,59 @@ shell-portal-needed = { $network } needs you to sign in on its own page before i
 shell-portal-sign-in = Sign In
 # Settings > Wi-Fi: the network in use, waiting for its sign-in page.
 shell-portal-row = Needs Sign-in
+
+## Whole-system updates (D111, docs/04 "System updates")
+
+# Update page: the heading of the part about Kore Ink's own updates, under System Updates.
+shell-update-koreink-heading = Kore Ink
+# Update page: the heading of the part that updates every program on the device.
+shell-system-heading = System Updates
+# Update page: what System Updates does, before looking.
+shell-system-words = Updates every program on this device, Kore Ink included, from the system's own signed packages. Everything is downloaded and checked before anything is replaced.
+# Update page: the button that looks for system updates.
+shell-system-look = Look for System Updates
+# Update page: shown while the package lists are read.
+shell-system-looking = Looking for system updates…
+# Update page: nothing newer.
+shell-system-up-to-date = The system is up to date.
+# Update page: the heading of the list of packages an update changes.
+shell-system-count = { $count ->
+    [one] { $count } update
+   *[other] { $count } updates
+}
+# Update page: the last row of that list, when it is cut short.
+shell-system-more = { $count ->
+    [one] and { $count } more
+   *[other] and { $count } more
+}
+# Update page: the value of a row for a package the update adds.
+shell-system-new-package = New, { $version }
+# Update page: what happens when installing, before the Install button.
+shell-system-before = The updates are downloaded first. Then the screen says how far installing is, and the device stays awake. If the power goes while installing, the device finishes the update the next time it starts.
+# Update page: the button that downloads and installs system updates.
+shell-system-install = Download and Install
+# Update page: while downloading.
+shell-system-downloading = Downloading the updates: { $percent }%.
+# The page shown while system files are replaced: its title.
+shell-system-installing-title = Updating the System
+# The same page: how far installing is.
+shell-system-installing-percent = Installing: { $percent }%
+# The same page, while an update that stopped is finished.
+shell-system-finishing-percent = Finishing the update: { $percent }%
+# The same page: what to do meanwhile.
+shell-system-keep-plugged-in = Keep it plugged in, and do not turn it off. This page changes when the update is done.
+# Update page: the system update finished.
+shell-system-done = { $count ->
+    [one] { $count } program is updated. Start the device again to use the new versions.
+   *[other] { $count } programs are updated. Start the device again to use the new versions.
+}
+# Update page: an update stopped before it finished, such as when the power went.
+shell-system-stopped = An update stopped before it finished. The downloaded packages are still on the device, so it can be finished without the network.
+# Update page: the button that finishes it.
+shell-system-finish = Finish the Update
+# Update page: the package lists or packages could not be downloaded.
+shell-system-offline = The updates could not be downloaded. Check that Wi-Fi is on, then look again. What was downloaded is kept.
+# Update page: the person left the page before installing started.
+shell-system-cancelled = Installing did not start. What was downloaded is kept for next time.
+# Update page: the battery went below what an update needs.
+shell-system-low-battery = The battery is below { $needs }%, so the update did not start. Charge it, then try again.
