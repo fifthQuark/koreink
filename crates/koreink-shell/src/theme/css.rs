@@ -41,6 +41,7 @@
 //! | `ki-row.filled` | The chosen row on a panel, filled |
 //! | `ki-message` | Message box |
 //! | `ki-button.main` | The page's one main action |
+//! | `ki-button.ki-key` | A key in the keyboard layout editor: narrower than a touch target, as on the keyboard itself |
 //! | `ki-progress`, `ki-progress > .done` | How far through first start |
 //! | `ki-stats-numbers`, `ki-stat`, `ki-stat-number` | Numbers side by side in one panel: Reading stats, and the Pen page's values |
 //! | `ki-pen-area` | The Pen page's area to draw in |
@@ -123,6 +124,7 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
 .ki-tab.selected {{ font-weight: 700; border-bottom: {underline}px solid {accent}; }}
 .ki-button, .ki-icon-button {{ {button_edge} border-radius: {radius}px; min-height: {touch}px; min-width: {touch}px; padding: 0 {gap}px; background-color: {bg}; color: {fg}; box-shadow: {shadow}; {button_shade} }}
 .ki-button.main {{ background-color: {fg}; color: {bg}; font-weight: 700; }}
+.ki-button.ki-key {{ min-width: 0; padding: 0; }}
 .ki-button.accent {{ background-color: {accent}; color: {on_accent}; font-weight: 700; }}
 .ki-group-heading {{ font-weight: {heading}; margin-bottom: {gap}px; }}
 .ki-group {{ {rows_edge} border-radius: {radius}px; margin-bottom: {group_gap}px; {panel_shade} }}

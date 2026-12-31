@@ -1963,14 +1963,14 @@ shell-keyboard-add = Add
 shell-keyboard-languages-none = The keyboard uses the system's language. Add one to choose.
 # Keyboard language row value: the layout as it comes.
 shell-keyboard-standard = Standard
+# Keyboard language row value: a layout the person edited.
+shell-keyboard-own = Edited
 # Title of the page that adds a keyboard language.
 shell-keyboard-add-title = Add a Language
 # Keyboard language page: move it up the list.
 shell-keyboard-move-up = Move Up
 # Keyboard language page: remove it.
 shell-keyboard-remove = Remove
-# Keyboard language page, under its rows.
-shell-keyboard-edit-later = Editing the keys of a layout comes in a later version.
 # Keyboard page heading.
 shell-keyboard-other = Other Keyboards
 # Keyboard row, and the title of its page.
@@ -2518,3 +2518,78 @@ shell-topbar-icon = Icon
 shell-topbar-choice = { $part }: { $choice }
 # Top Bar page: the note at the bottom.
 shell-topbar-note = The preview shows everything on. Tapping the top bar always opens quick settings, even with everything hidden.
+
+## Editing a keyboard layout (Settings > Keyboard > a language > Edit Layout)
+
+# Keyboard language page: opens the layout editor.
+shell-layout-edit = Edit Layout
+# Title of the layout editor, such as "Hebrew Layout".
+shell-layout-title = { $language } Layout
+# Layout editor, when the language's layout can't be found.
+shell-layout-none = This layout can't be edited.
+# Layout editor, when the saved layout can't be read.
+shell-layout-broken = Your saved layout can't be read, so this is the standard one. Saving replaces it.
+# Layout editor: the letters view.
+shell-layout-letters = Letters
+# Layout editor: the capitals view.
+shell-layout-capitals = Capitals
+# Layout editor: the symbols view.
+shell-layout-symbols = Symbols
+# Layout editor: name of a key for screen readers, such as "Key: q".
+shell-layout-key = Key: { $key }
+# Layout editor: moves the chosen key left.
+shell-layout-move-left = Move Left
+# Layout editor: moves the chosen key right.
+shell-layout-move-right = Move Right
+# Layout editor: adds a key after the chosen one.
+shell-layout-add = Add a Key
+# Layout editor: removes the chosen key.
+shell-layout-remove = Remove
+# Layout editor: what the chosen key types.
+shell-layout-types = This Key Types
+# Layout editor: the chosen key's width.
+shell-layout-width = Width
+# Layout editor: name of a width for screen readers, such as "Width: Wide".
+shell-layout-width-choice = Width: { $choice }
+# Layout editor: a narrow key.
+shell-layout-narrow = Narrow
+# Layout editor: a normal key.
+shell-layout-normal = Normal
+# Layout editor: a wide key.
+shell-layout-wide = Wide
+# Layout editor: removes your layout and uses the standard one.
+shell-layout-standard = Put Back Standard
+# Layout editor: brings back the layout that was put back.
+shell-layout-undo = Undo
+# Layout editor, after Put Back Standard.
+shell-layout-standard-done = The standard layout is back. Undo brings yours back.
+# Layout editor, after Undo.
+shell-layout-undone = Your layout is back.
+# Layout editor: saves the layout.
+shell-layout-save = Save
+# Layout editor, after saving.
+shell-layout-saved = Saved. The keyboard uses it the next time it opens.
+# Layout editor, when saving failed.
+shell-layout-not-saved = The layout could not be saved: { $reason }
+# Layout editor: why it wasn't saved.
+shell-layout-empty-row = Not saved: a row has no keys.
+# Layout editor: why it wasn't saved.
+shell-layout-empty-key = Not saved: a key types nothing. Type something on it or remove it.
+# Layout editor: why it wasn't saved, such as "Not saved: every view needs Enter."
+shell-layout-missing = Not saved: every view needs { $key }.
+# Layout editor: the note at the bottom.
+shell-layout-note = Saved as a file you can copy to another device.
+# Name of the Shift key in the layout editor.
+shell-key-shift = Shift
+# Name of the Delete key in the layout editor.
+shell-key-delete = Delete
+# Name of the Enter key in the layout editor.
+shell-key-enter = Enter
+# Name of the space bar in the layout editor.
+shell-key-space = Space
+# Name of the key that opens symbols, as shown on it.
+shell-key-symbols = 123
+# Name of the key that goes back to letters, as shown on it.
+shell-key-letters = ABC
+# Name of the key that changes language.
+shell-key-language = Language

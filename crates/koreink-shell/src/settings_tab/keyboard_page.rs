@@ -51,7 +51,7 @@ fn settings(schema: &str) -> Option<gio::Settings> {
 }
 
 /// The on-screen layouts, in order: XKB ids such as `us`.
-fn sources() -> Vec<String> {
+pub(super) fn sources() -> Vec<String> {
     let Some(s) = settings(SOURCES) else {
         return Vec::new();
     };
@@ -104,7 +104,7 @@ fn save_hardware_layout(layout: &str) -> bool {
 
 impl SettingsTab {
     /// The language an XKB layout types, by name.
-    fn layout_name(&self, id: &str) -> String {
+    pub(super) fn layout_name(&self, id: &str) -> String {
         match LAYOUTS.iter().find(|(l, _)| *l == id) {
             Some((_, lang)) => self.list_language(lang),
             None => id.to_owned(),
@@ -227,7 +227,14 @@ impl SettingsTab {
                     .map(|(i, id)| {
                         let b = ui.row(
                             &self.layout_name(id),
-                            &tr!(t, "shell-keyboard-standard"),
+                            &if matches!(
+                                crate::keyboard_layout::load(id),
+                                crate::keyboard_layout::Saved::Own(_)
+                            ) {
+                                tr!(t, "shell-keyboard-own")
+                            } else {
+                                tr!(t, "shell-keyboard-standard")
+                            },
                             true,
                         );
                         self.opens(&b, Screen::KeyboardLang { at: i });
@@ -403,13 +410,13 @@ impl SettingsTab {
             });
             rows.push(remove.upcast());
         }
-        if !rows.is_empty() {
-            page.append(&ui.list(vec![Group {
-                heading: None,
-                rows,
-            }]));
-        }
-        page.append(&self.para(ui, &tr!(t, "shell-keyboard-edit-later")));
+        let edit = ui.row(&tr!(t, "shell-layout-edit"), "", true);
+        self.opens(&edit, Screen::KeyboardEdit { at });
+        rows.push(edit.upcast());
+        page.append(&ui.list(vec![Group {
+            heading: None,
+            rows,
+        }]));
     }
 
     /// Bluetooth and USB keyboards: the system's layout, each on-screen language alone, or the

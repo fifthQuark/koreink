@@ -19,6 +19,7 @@ mod dict_page;
 mod fonts_page;
 mod gestures_page;
 mod home_page;
+mod keyboard_edit_page;
 mod keyboard_page;
 mod pen_page;
 mod plugins_page;
@@ -160,6 +161,8 @@ enum Screen {
     KeyboardLangAdd,
     /// One on-screen language, by its place in the list.
     KeyboardLang { at: usize },
+    /// Editing a language's on-screen layout.
+    KeyboardEdit { at: usize },
     /// The layout for Bluetooth and USB keyboards.
     KeyboardReal,
     /// A field to try the keyboard.
@@ -346,6 +349,8 @@ pub struct SettingsTab {
     updating: RefCell<Option<Changed>>,
     /// The theme editor, while it is open.
     theme_edit: RefCell<Option<theme_page::Edit>>,
+    /// The keyboard layout being edited.
+    kb_edit: RefCell<Option<keyboard_edit_page::Editing>>,
 }
 
 impl std::fmt::Debug for SettingsTab {
@@ -394,6 +399,7 @@ impl SettingsTab {
             plugin_lists: RefCell::new(std::collections::HashMap::new()),
             updating: RefCell::new(None),
             theme_edit: RefCell::new(None),
+            kb_edit: RefCell::new(None),
         })
     }
 
@@ -465,6 +471,7 @@ impl SettingsTab {
     pub fn go_home(&self) {
         // Leaving Settings leaves the theme editor too, without saving.
         self.theme_edit.replace(None);
+        self.kb_edit.replace(None);
         if crate::themes::draft().is_some() {
             crate::themes::set_draft(None);
             self.fonts_changed();
@@ -517,6 +524,10 @@ impl SettingsTab {
         let left = self.stack.borrow_mut().pop();
         if left == Some(Screen::ButtonSetup) {
             self.stop_setup();
+        }
+        if matches!(left, Some(Screen::KeyboardEdit { .. })) {
+            // Back leaves the layout editor without saving.
+            self.kb_edit.replace(None);
         }
         if left == Some(Screen::ThemeEdit) {
             // Back leaves the editor without saving, and the theme in use shows again.
@@ -588,6 +599,7 @@ impl SettingsTab {
             Some(Screen::KeyboardApp) => self.keyboard_app_page(ui, &page),
             Some(Screen::KeyboardLangAdd) => self.keyboard_lang_add_page(ui, &page),
             Some(Screen::KeyboardLang { at }) => self.keyboard_lang_page(ui, &page, at),
+            Some(Screen::KeyboardEdit { at }) => self.keyboard_edit_page(ui, &page, at),
             Some(Screen::KeyboardReal) => self.keyboard_real_page(ui, &page),
             Some(Screen::KeyboardTry) => self.keyboard_try_page(ui, &page),
             Some(Screen::ButtonSetup) => self.button_setup_page(ui, &page),

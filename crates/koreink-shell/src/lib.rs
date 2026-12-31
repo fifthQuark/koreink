@@ -11,6 +11,7 @@ pub mod dict_download;
 pub mod dictionaries;
 pub mod fonts;
 pub mod home;
+pub mod keyboard_layout;
 pub mod keyboards;
 pub mod launch;
 pub mod library;
