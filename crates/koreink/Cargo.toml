@@ -25,6 +25,7 @@ kms = [
 inkmap.workspace = true
 koreink-text.workspace = true
 png.workspace = true
+libc.workspace = true
 rustix.workspace = true
 serde_json.workspace = true
 toml_edit.workspace = true

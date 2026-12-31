@@ -192,6 +192,18 @@ pub struct PenAxes {
     pub distance: Option<f64>,
 }
 
+/// How long after the pen last touched the parts of the page away from it are drawn (D107).
+const PEN_REST: Duration = Duration::from_millis(400);
+
+/// The least speed while the pen is near, of 1024. More made no difference on the Boox (D107).
+const PEN_SPEED: u32 = 700;
+
+/// How long the speed stays after the pen has left, for the next word.
+const PEN_SPEED_HOLD: Duration = Duration::from_secs(2);
+
+/// How far around the pen's path ink is expected, in panel pixels.
+const PEN_MARGIN: f64 = 64.0;
+
 /// Pixels per millimetre for gesture distances. Panels do not report their size to Kore Ink yet;
 /// e-paper tablets are close to 300 pixels per inch.
 const PX_PER_MM: f64 = 300.0 / 25.4;
@@ -247,6 +259,11 @@ pub struct Koreink {
     /// Shadow, mapped and shown frames.
     pub screen: Screen,
     draw: Draw,
+    /// Where the pen was in the last moments, in panel pixels (D107).
+    pen_trail: std::collections::VecDeque<(Duration, (f64, f64))>,
+    /// The processes asked to run fast for the pen, and until when, once it has left (D107).
+    pen_speed: Vec<i32>,
+    pen_speed_until: Option<Duration>,
     presenter: Box<dyn Presenter>,
     /// Show `inkmap::simulate` of the frame instead of the frame.
     pub simulate: bool,
@@ -510,6 +527,9 @@ impl Koreink {
                     .unwrap_or_default(),
             ),
             cursor_rect: None,
+            pen_trail: std::collections::VecDeque::new(),
+            pen_speed: Vec::new(),
+            pen_speed_until: None,
             #[cfg(feature = "kms")]
             libinput_pointers: Vec::new(),
         })
@@ -522,6 +542,8 @@ impl Koreink {
         let draw = [
             due,
             self.policy.settle_due(now),
+            self.rest_due(),
+            self.pen_speed_until,
             self.matcher.deadline(),
             self.presses.deadline(),
             self.blank_until,
@@ -572,6 +594,15 @@ impl Koreink {
         }
         let sends = self.presses.tick(now);
         self.send_keys(sends);
+        if self.pen_speed_until.is_some_and(|t| now >= t) {
+            self.pen_speed_until = None;
+            for pid in self.pen_speed.drain(..) {
+                crate::sys::min_speed(pid, None);
+            }
+        }
+        if self.rest_due().is_some_and(|t| now >= t) {
+            self.pending = true;
+        }
         if self.blank_until.is_some_and(|t| now < t) {
             // The blank screen stays a moment, so the driver draws it before the picture.
         } else if self.pending && now >= self.policy.due(now) {
@@ -646,6 +677,51 @@ impl Koreink {
         self.send_keys(sends);
     }
 
+    /// Ask for speed for Kore Ink and the app at `location`, until the pen has been away for
+    /// [`PEN_SPEED_HOLD`]. Pen work comes in short bursts, which the kernel would otherwise run at
+    /// the lowest speed.
+    fn pen_speed_up(&mut self, location: Point<f64, Logical>) {
+        self.pen_speed_until = None;
+        let app = self
+            .surface_under(location)
+            .and_then(|(surface, _)| surface.client())
+            .and_then(|client| client.get_credentials(&self.dh).ok())
+            .map(|c| c.pid);
+        for pid in [Some(std::process::id() as i32), app].into_iter().flatten() {
+            if !self.pen_speed.contains(&pid) {
+                self.pen_speed.push(pid);
+                crate::sys::min_speed(pid, Some(PEN_SPEED));
+            }
+        }
+    }
+
+    /// When to draw what was left out while the pen wrote.
+    fn rest_due(&self) -> Option<Duration> {
+        let last = self.pen_trail.back().map_or(Duration::ZERO, |(t, _)| *t);
+        self.draw.has_rest().then(|| last + PEN_REST)
+    }
+
+    /// The area the pen wrote in during the last moments, in panel pixels. `None` when it is not
+    /// writing.
+    fn pen_area(&self, now: Duration) -> Option<Rect> {
+        let (last, _) = self.pen_trail.back()?;
+        if now >= *last + PEN_REST {
+            return None;
+        }
+        let recent = self.pen_trail.iter().filter(|(t, _)| *t + PEN_REST > now);
+        let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, 0.0_f64, 0.0_f64);
+        for (_, (x, y)) in recent {
+            (x0, y0) = (x0.min(*x), y0.min(*y));
+            (x1, y1) = (x1.max(*x), y1.max(*y));
+        }
+        let full = self.screen.full();
+        let x0 = (x0 - PEN_MARGIN).max(0.0) as usize;
+        let y0 = (y0 - PEN_MARGIN).max(0.0) as usize;
+        let x1 = ((x1 + PEN_MARGIN) as usize).min(full.w);
+        let y1 = ((y1 + PEN_MARGIN) as usize).min(full.h);
+        (x0 < x1 && y0 < y1).then(|| Rect::new(x0, y0, x1 - x0, y1 - y0))
+    }
+
     /// Combine, map, compare, present, then send frame callbacks.
     fn redraw(&mut self, now: Duration) {
         self.pending = false;
@@ -658,6 +734,10 @@ impl Koreink {
             // This redraw commits the clean's picture.
             self.state_changed = true;
         }
+        // A full redraw takes the whole picture.
+        let pen = (!self.remap && !self.full)
+            .then(|| self.pen_area(now))
+            .flatten();
         let cursor = self.cursor_to_draw();
         let draw_cursor = cursor.as_ref().map(|c| match c {
             CursorDraw::Picture(shape, at) => crate::draw::Cursor::Picture(&shape.buffer, *at),
@@ -669,6 +749,7 @@ impl Koreink {
                 &self.output,
                 &self.space,
                 draw_cursor,
+                pen,
                 self.screen.shadow_mut(),
             )
             .unwrap_or_default();
@@ -1469,11 +1550,13 @@ impl Koreink {
             }
             self.matcher.reset();
             let location = self.panel_to_logical(p);
+            self.pen_speed_up(location);
             if let Some(focus) = self.surface_under(location) {
                 handle.proximity_in(location, focus, &t, SERIAL_COUNTER.next_serial(), time);
             }
         } else {
             self.policy.input(now, Input::PenOut);
+            self.pen_speed_until = Some(now + PEN_SPEED_HOLD);
             self.pen_grab = None;
             handle.proximity_out(time);
         }
@@ -1498,6 +1581,18 @@ impl Koreink {
         if let Some(v) = axes.distance {
             handle.distance(v);
         }
+        // Only while it touches: a pen in the air draws nothing.
+        if self.pen_grab.is_some() {
+            let now = self.now();
+            self.pen_trail.push_back((now, p));
+            while self
+                .pen_trail
+                .front()
+                .is_some_and(|(t, _)| *t + PEN_REST < now)
+            {
+                self.pen_trail.pop_front();
+            }
+        }
         let location = self.panel_to_logical(p);
         let focus = match &self.pen_grab {
             Some(grab) => Some(grab.clone()),
@@ -1519,6 +1614,8 @@ impl Koreink {
         if down {
             let location = self.panel_to_logical(p);
             self.pen_grab = self.surface_under(location);
+            self.pen_trail.push_back((self.now(), p));
+            self.pen_speed_up(location);
             if let Some(window) = self.space.element_under(location).map(|(w, _)| w.clone()) {
                 self.focus(Some(window));
             }

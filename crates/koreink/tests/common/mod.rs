@@ -105,6 +105,8 @@ pub fn fresh_map(c: &Compositor, src: &[u32]) -> Vec<u32> {
 pub enum Cmd {
     /// Fill a rectangle with a color, damage only it, and commit.
     Fill(Rect, u32),
+    /// Fill rectangles, but report the whole window as changed, as Rnote does.
+    FillDamageAll(Vec<(Rect, u32)>),
     /// Commit again with no change.
     Recommit,
     /// Send back a copy of everything drawn so far.
@@ -294,6 +296,17 @@ fn run_client(stream: UnixStream, rx: Receiver<Cmd>, ready: Sender<()>, done: Se
                 write(&image, r);
                 surface.attach(Some(&buffer), 0, 0);
                 surface.damage_buffer(r.x as i32, r.y as i32, r.w as i32, r.h as i32);
+                surface.commit();
+            }
+            Cmd::FillDamageAll(fills) => {
+                for (r, color) in fills {
+                    for y in r.y..r.y + r.h {
+                        image[y * wu + r.x..y * wu + r.x + r.w].fill(color);
+                    }
+                    write(&image, r);
+                }
+                surface.attach(Some(&buffer), 0, 0);
+                surface.damage_buffer(0, 0, w, h);
                 surface.commit();
             }
             Cmd::Recommit => {

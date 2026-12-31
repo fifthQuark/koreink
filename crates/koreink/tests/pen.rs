@@ -15,6 +15,7 @@ use std::sync::mpsc::channel;
 use std::time::Duration;
 
 use common::{Client, Cmd, PenSeen, compositor, connect, run_for};
+use inkmap::Rect;
 use koreink::rotation::Rotation;
 use koreink::run::Compositor;
 use koreink::state::PenAxes;
@@ -225,4 +226,73 @@ fn pen_position_is_right_in_all_four_rotations() {
         let want = r.to_logical(at, (W as f64, H as f64));
         assert_eq!(got, Some(want), "{deg}°");
     }
+}
+
+/// Put the pen down at (60, 60) in panel pixels, change `fills` while the whole window is reported
+/// as changed, and return which of them the screen then shows: at once, and once the pen rests.
+fn written(rotation: Rotation, fills: &[Rect]) -> (Vec<bool>, Vec<bool>) {
+    let mut c = compositor("generic-mono16", W, H);
+    c.state.set_rotation(rotation);
+    let client = connect(&mut c);
+    run_for(&mut c, Duration::from_millis(1000));
+    let (t, p) = (tablet(), pen());
+    let at = (60.0, 60.0);
+    c.state.pen_proximity(&t, &p, at, true, 0);
+    c.state.pen_tip(&t, &p, at, true, 0);
+    // The window's own coordinates of each area, from its two corners.
+    let place = |r: &Rect| {
+        let size = (W as f64, H as f64);
+        let (ax, ay) = rotation.to_logical((r.x as f64, r.y as f64), size);
+        let (bx, by) = rotation.to_logical(((r.x + r.w) as f64, (r.y + r.h) as f64), size);
+        let (x, y) = (ax.min(bx) as usize, ay.min(by) as usize);
+        Rect::new(x, y, (ax - bx).abs() as usize, (ay - by).abs() as usize)
+    };
+    let list = fills.iter().map(|r| (place(r), 0)).collect();
+    client.tx.send(Cmd::FillDamageAll(list)).unwrap();
+    let shown = |c: &Compositor| -> Vec<bool> {
+        let px = c.state.screen.shadow();
+        fills
+            .iter()
+            .map(|r| px[(r.y + r.h / 2) * W + r.x + r.w / 2] & 0xff == 0)
+            .collect()
+    };
+    // The pen stays down and moving, so it is not resting.
+    let mut handled = false;
+    let mut after = 0;
+    while after < 10 {
+        c.state.pen_motion(&t, &p, at, PenAxes::default(), 0);
+        run_for(&mut c, Duration::from_millis(10));
+        handled |= client.done.try_recv().is_ok();
+        after += u32::from(handled);
+    }
+    let now = shown(&c);
+    c.state.pen_tip(&t, &p, at, false, 0);
+    run_for(&mut c, Duration::from_millis(1000));
+    (now, shown(&c))
+}
+
+#[test]
+fn ink_comes_first_and_the_rest_when_the_pen_rests() {
+    let ink = Rect::new(50, 50, 20, 6);
+    for deg in [0, 90, 180, 270] {
+        let rotation = Rotation::from_degrees(deg).unwrap();
+        // One pixel high in the window, so the check of some rows can miss it.
+        let thin = match deg {
+            0 | 180 => Rect::new(200, 300, 20, 1),
+            _ => Rect::new(200, 300, 1, 20),
+        };
+        let (now, later) = written(rotation, &[ink, thin]);
+        assert!(now[0], "{deg}°: ink is drawn at once");
+        assert!(!now[1], "{deg}°: a line the check missed waits for the pen");
+        assert_eq!(later, [true, true], "{deg}°");
+    }
+}
+
+#[test]
+fn a_real_change_away_from_the_pen_is_drawn_at_once() {
+    let ink = Rect::new(50, 50, 20, 6);
+    let panel = Rect::new(150, 200, 100, 100);
+    let (now, later) = written(Rotation::R0, &[ink, panel]);
+    assert_eq!(now, [true, true]);
+    assert_eq!(later, [true, true]);
 }
