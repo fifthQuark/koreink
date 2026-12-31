@@ -3141,3 +3141,34 @@ shell-notify-heading = { $count ->
 shell-notify-clear = Clear All
 # Quick settings, under the notification list, such as "and 4 more".
 shell-notify-more = and { $count } more
+
+## SD cards (docs/23)
+
+# Notification when an SD card goes in.
+shell-card-added = Card Added
+# Under it, and on the Storage page: free space, such as "12 GB free".
+shell-card-added-free = { $free } free
+# Notification when a card was taken out without Eject.
+shell-card-pulled = The card was taken out while in use
+# Under it.
+shell-card-pulled-text = Use Eject next time, so no book is damaged.
+# Settings > Storage and Time: heading of the cards.
+shell-card-heading = Cards
+# A card without a name of its own.
+shell-card-name = SD Card
+# Settings > Storage and Time, under a card, such as "12 GB free of 32 GB".
+shell-card-space = { $free } free of { $size }
+# Settings > Storage and Time: makes a card safe to take out.
+shell-card-eject = Eject
+# Its name for screen readers, such as "Eject TRAVEL".
+shell-card-eject-named = Eject { $card }
+# After Eject worked.
+shell-card-ejected = The card can be taken out now.
+# When Eject could not, because a file on it is open.
+shell-card-busy = A book from the card is still open. Close it, then tap Eject again.
+# When Eject did not work for another reason.
+shell-card-eject-failed = The card could not be ejected. Wait a moment and try again.
+# Settings > Book Folders, under a card's folder.
+shell-settings-folder-card = On a card, while it is in
+# Settings > Book Folders: downloaded books go to the card.
+shell-settings-downloads-card = Save Downloads to the Card

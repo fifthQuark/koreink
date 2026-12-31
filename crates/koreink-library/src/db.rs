@@ -272,8 +272,15 @@ impl Library {
             std::fs::create_dir_all(dir)?;
         }
         let conn = Connection::open(db)?;
-        conn.busy_timeout(std::time::Duration::from_secs(5))?;
-        conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")?;
+        // Long enough for another scan of every folder, with its covers, to finish first.
+        conn.busy_timeout(std::time::Duration::from_secs(30))?;
+        // Turning WAL on takes a lock even when it is on already, which a second program
+        // opening at the same moment would see as "database is locked".
+        let mode: String = conn.query_row("PRAGMA journal_mode", [], |r| r.get(0))?;
+        if !mode.eq_ignore_ascii_case("wal") {
+            conn.execute_batch("PRAGMA journal_mode = WAL;")?;
+        }
+        conn.execute_batch("PRAGMA foreign_keys = ON;")?;
         conn.execute_batch(SCHEMA)?;
         conn.execute_batch(crate::edits::SHOWN_BOOKS)?;
         Ok(Library {
@@ -374,7 +381,11 @@ impl Library {
         let mut seen: HashSet<String> = HashSet::new();
         let mut new_covers = Vec::new();
         let mut returned: Vec<PathBuf> = Vec::new();
-        let tx = self.db.transaction()?;
+        // Immediate, so a second scan waits its turn (busy_timeout) instead of failing with
+        // "database is locked" when both read first and then write.
+        let tx = self
+            .db
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let time = now();
         for (path, meta) in found {
             let Some(text) = path_text(&path) else {

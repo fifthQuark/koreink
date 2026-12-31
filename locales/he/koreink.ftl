@@ -1504,3 +1504,20 @@ shell-notify-heading = { $count ->
 }
 shell-notify-clear = ניקוי הכול
 shell-notify-more = ועוד { $count }
+
+## SD cards
+
+shell-card-added = נוסף כרטיס
+shell-card-added-free = { $free } פנויים
+shell-card-pulled = הכרטיס הוצא בזמן שהיה בשימוש
+shell-card-pulled-text = בפעם הבאה כדאי ללחוץ על הוצאה, כדי שאף ספר לא ייפגע.
+shell-card-heading = כרטיסים
+shell-card-name = כרטיס SD
+shell-card-space = { $free } פנויים מתוך { $size }
+shell-card-eject = הוצאה
+shell-card-eject-named = הוצאת { $card }
+shell-card-ejected = אפשר להוציא את הכרטיס עכשיו.
+shell-card-busy = ספר מהכרטיס עדיין פתוח. צריך לסגור אותו ואז ללחוץ שוב על הוצאה.
+shell-card-eject-failed = לא היה אפשר להוציא את הכרטיס. אפשר לחכות רגע ולנסות שוב.
+shell-settings-folder-card = בכרטיס, כל עוד הוא בפנים
+shell-settings-downloads-card = שמירת הורדות בכרטיס

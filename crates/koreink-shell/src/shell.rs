@@ -65,6 +65,8 @@ pub struct Shell {
     portal: Rc<crate::portal::SignIn>,
     /// Notifications (docs/23).
     notify: Rc<crate::notify::Notifications>,
+    /// SD cards (docs/23).
+    cards: Rc<crate::cards::Cards>,
     /// The permission dialog (docs/18).
     permission: Rc<crate::permission::Permission>,
     /// The light's level before the light gesture turned it off.
@@ -146,6 +148,7 @@ impl Shell {
         let low = crate::battery::LowBattery::new(app, text.clone(), ui.clone());
         let portal = crate::portal::SignIn::new(app, text.clone(), ui.clone());
         let notify = crate::notify::Notifications::new(app, text.clone(), ui.clone());
+        let cards = crate::cards::Cards::new();
         // The permission dialog, and the shell as polkit's agent for the session (docs/18).
         let permission = crate::permission::Permission::new(app, text.clone(), ui.clone());
         permission.start_agent();
@@ -165,6 +168,7 @@ impl Shell {
             low,
             portal,
             notify,
+            cards,
             permission,
             light_before: Cell::new(40),
             keyboard: crate::keyboards::Runner::new(),
@@ -217,6 +221,26 @@ impl Shell {
                 if s.open.get() {
                     s.draw_quick();
                 }
+            }
+        }));
+        let weak = Rc::downgrade(&shell);
+        shell.cards.on_changed(Rc::new(move |ch| {
+            let Some(s) = weak.upgrade() else { return };
+            s.home.folders_changed();
+            let t = &s.text;
+            for c in &ch.added {
+                let free = crate::cards::free(c).map(|b| crate::settings_tab::size_words(t, b));
+                let body = match free {
+                    Some(f) => tr!(t, "shell-card-added-free", free = f),
+                    None => String::new(),
+                };
+                crate::notify::own(&tr!(t, "shell-card-added"), &body);
+            }
+            if !ch.pulled.is_empty() {
+                crate::notify::own(
+                    &tr!(t, "shell-card-pulled"),
+                    &tr!(t, "shell-card-pulled-text"),
+                );
             }
         }));
         let weak = Rc::downgrade(&shell);

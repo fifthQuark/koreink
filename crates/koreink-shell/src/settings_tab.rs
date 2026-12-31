@@ -454,6 +454,17 @@ impl SettingsTab {
         }
     }
 
+    /// A card came or went: the pages that list them are drawn again.
+    pub fn cards_changed(&self) {
+        let shown = matches!(
+            self.stack.borrow().last(),
+            Some(Screen::Storage | Screen::Folders)
+        );
+        if shown {
+            self.redraw();
+        }
+    }
+
     /// `f` runs after the book folders change.
     pub fn on_folders_changed(&self, f: Rc<dyn Fn()>) {
         self.folders_changed.replace(Some(f));
@@ -1089,8 +1100,16 @@ impl SettingsTab {
             let name = ui.text_label(&shown_path(&f));
             name.set_ellipsize(gtk4::pango::EllipsizeMode::Middle);
             words.append(&name);
+            let on_card = crate::cards::mounted().contains(&f)
+                && crate::settings::path()
+                    .is_none_or(|p| !crate::settings::book_folders(&p).contains(&f));
             if Some(&f) == main.as_ref() {
                 let n = ui.text_label(&tr!(t, "shell-settings-folder-main"));
+                n.add_css_class("ki-note");
+                words.append(&n);
+            } else if on_card {
+                // A card's books join by themselves while it is in (docs/23).
+                let n = ui.text_label(&tr!(t, "shell-settings-folder-card"));
                 n.add_css_class("ki-note");
                 words.append(&n);
             } else if !f.is_dir() {
@@ -1099,7 +1118,7 @@ impl SettingsTab {
                 words.append(&n);
             }
             row.append(&words);
-            if Some(&f) != main.as_ref() {
+            if Some(&f) != main.as_ref() && !on_card {
                 let remove = ui.button(&tr!(t, "shell-settings-folder-remove"), false);
                 ui.named(
                     &remove,
@@ -1117,6 +1136,21 @@ impl SettingsTab {
             panel.append(&row);
         }
         page.append(&panel);
+        if !crate::cards::mounted().is_empty()
+            && let Some(path) = crate::settings::path()
+        {
+            let on = crate::settings::flag(&path, "downloads_to_card");
+            let row = ui.switch_row(&tr!(t, "shell-settings-downloads-card"), on);
+            if let Some(sw) = row.last_child().and_downcast::<gtk4::ToggleButton>() {
+                sw.connect_toggled(move |b| {
+                    let _ = crate::settings::save_flag(&path, "downloads_to_card", b.is_active());
+                });
+            }
+            let group = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            group.add_css_class("ki-group");
+            group.append(&row);
+            page.append(&group);
+        }
         let add = ui.button(&tr!(t, "shell-settings-folder-add"), false);
         self.opens(
             &add,
@@ -1452,6 +1486,67 @@ impl SettingsTab {
                     .upcast(),
             );
         }
+        // Each card in, with Eject (docs/23).
+        let mut cards: Vec<gtk4::Widget> = Vec::new();
+        for c in crate::cards::all()
+            .into_iter()
+            .filter(|c| c.mount.is_some())
+        {
+            let name = if c.label.is_empty() {
+                tr!(t, "shell-card-name")
+            } else {
+                c.label.clone()
+            };
+            let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+            row.add_css_class("ki-row");
+            let words = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            words.set_hexpand(true);
+            words.set_valign(gtk4::Align::Center);
+            words.append(&ui.text_label(&name));
+            if let Some(free) = crate::cards::free(&c) {
+                let line = if c.size > 0 {
+                    tr!(
+                        t,
+                        "shell-card-space",
+                        free = size_words(t, free),
+                        size = size_words(t, c.size)
+                    )
+                } else {
+                    tr!(t, "shell-card-added-free", free = size_words(t, free))
+                };
+                let n = ui.text_label(&line);
+                n.add_css_class("ki-note");
+                words.append(&n);
+            }
+            row.append(&words);
+            if c.can_eject() {
+                let eject = ui.button(&tr!(t, "shell-card-eject"), false);
+                ui.named(
+                    &eject,
+                    &tr!(t, "shell-card-eject-named", card = name.as_str()),
+                );
+                eject.set_valign(gtk4::Align::Center);
+                let me = Rc::clone(self);
+                let object = c.object.clone();
+                eject.connect_clicked(move |b| {
+                    b.set_sensitive(false);
+                    let me = Rc::clone(&me);
+                    crate::cards::eject(&object, move |r| {
+                        let said = match r {
+                            Ok(()) => tr!(me.text, "shell-card-ejected"),
+                            Err(crate::cards::EjectError::Busy) => tr!(me.text, "shell-card-busy"),
+                            Err(crate::cards::EjectError::Other(_)) => {
+                                tr!(me.text, "shell-card-eject-failed")
+                            }
+                        };
+                        me.note.replace(Some(said));
+                        me.redraw();
+                    });
+                });
+                row.append(&eject);
+            }
+            cards.push(row.upcast());
+        }
         let mut time: Vec<gtk4::Widget> = Vec::new();
         if let Ok(now) = gtk4::glib::DateTime::now_local() {
             let when = now
@@ -1477,6 +1572,12 @@ impl SettingsTab {
             groups.push(Group {
                 heading: Some(tr!(t, "shell-settings-storage-heading")),
                 rows: space,
+            });
+        }
+        if !cards.is_empty() {
+            groups.push(Group {
+                heading: Some(tr!(t, "shell-card-heading")),
+                rows: cards,
             });
         }
         groups.push(Group {
@@ -2127,7 +2228,7 @@ fn home_space() -> Option<(u64, u64)> {
 }
 
 /// "21 GB" or "800 MB".
-fn size_words(t: &Text, bytes: u64) -> String {
+pub fn size_words(t: &Text, bytes: u64) -> String {
     const GB: u64 = 1_000_000_000;
     const MB: u64 = 1_000_000;
     if bytes >= 10 * GB {
