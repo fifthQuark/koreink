@@ -2939,10 +2939,10 @@ shell-backup-choose-other = Choose Another
 # While a backup is brought back. { $percent } is a number.
 shell-backup-restoring = Bringing the backup back… { $percent }%
 
-# When a backup was brought back. { $person } is who made it, { $books } how many books were added.
+# When a backup was brought back. { $person } is who made it, { $books } how many book files were put in place.
 shell-backup-restored = { $person }'s backup is back. { $books ->
-    [one] 1 book was added.
-   *[other] { $books } books were added.
+    [one] 1 book came back.
+   *[other] { $books } books came back.
 }
 
 # After bringing a backup back, when some files that differed were moved aside.

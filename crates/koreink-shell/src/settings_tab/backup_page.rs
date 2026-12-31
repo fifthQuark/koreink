@@ -13,7 +13,7 @@ use koreink_backup::{
 };
 use koreink_text::{Text, tr};
 
-use super::{PickFor, Screen, SettingsTab, size_words};
+use super::{PickFor, Screen, SettingsTab};
 use crate::ui::{Group, Ui};
 
 /// Where the Backup page stands.
@@ -425,6 +425,14 @@ impl SettingsTab {
         let options = self.backup_options();
         let mut parts: Vec<gtk4::Widget> = Vec::new();
         parts.push(self.para(ui, &tr!(t, "shell-backup-words")).upcast());
+        let make = ui.button(&tr!(t, "shell-backup-make"), true);
+        let me = Rc::clone(self);
+        make.connect_clicked(move |_| me.pick_for(PickFor::BackupFolder));
+        parts.push(make.upcast());
+        let restore = ui.button(&tr!(t, "shell-backup-bring-back"), false);
+        let me = Rc::clone(self);
+        restore.connect_clicked(move |_| me.pick_for(PickFor::Backup));
+        parts.push(restore.upcast());
         let mut rows: Vec<gtk4::Widget> = Vec::new();
         for p in Part::ALL {
             let (files, bytes) = plan.sizes.of(p);
@@ -489,14 +497,6 @@ impl SettingsTab {
                 .upcast(),
             );
         }
-        let make = ui.button(&tr!(t, "shell-backup-make"), true);
-        let me = Rc::clone(self);
-        make.connect_clicked(move |_| me.pick_for(PickFor::BackupFolder));
-        parts.push(make.upcast());
-        let restore = ui.button(&tr!(t, "shell-backup-bring-back"), false);
-        let me = Rc::clone(self);
-        restore.connect_clicked(move |_| me.pick_for(PickFor::Backup));
-        parts.push(restore.upcast());
         parts.push(ui.heading(&tr!(t, "shell-backup-moving-heading")).upcast());
         parts.push(self.para(ui, &tr!(t, "shell-backup-moving")).upcast());
         let me = Rc::clone(self);
@@ -721,4 +721,10 @@ pub(crate) fn whose_words(t: &Text, m: &koreink_backup::Manifest) -> String {
         person = m.person.clone(),
         date = local_date(m.made).unwrap_or_default()
     )
+}
+
+/// A size as the Settings pages say it, with anything under 1 MB shown as 1 MB, as on the
+/// Dictionaries page.
+fn size_words(t: &Text, bytes: u64) -> String {
+    super::size_words(t, if bytes > 0 { bytes.max(1_000_000) } else { 0 })
 }

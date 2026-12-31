@@ -240,14 +240,29 @@ pub fn check(file: &Path, places: &Places, progress: &Progress) -> Result<Conten
     let mut books_here = 0;
     let mut needs = 0;
     let manifest = open(file)?;
-    let got = pass(file, progress, |name, size, _, _| {
+    let got = pass(file, progress, |name, size, _, r| {
         let Some(part) = Part::of(name) else {
             return Err(ReadError::Damaged);
         };
         sizes.add(part, size);
-        let here = destination(places, &manifest, name)
-            .and_then(|d| std::fs::metadata(d).ok())
-            .is_some_and(|m| m.is_file() && m.len() == size);
+        // Here only when the same: same size, then the same sum.
+        let dest = destination(places, &manifest, name)
+            .filter(|d| std::fs::metadata(d).is_ok_and(|m| m.is_file() && m.len() == size));
+        let here = match dest {
+            Some(d) => {
+                let mut h = Sha256::new();
+                let mut buf = vec![0u8; 64 * 1024];
+                loop {
+                    let n = r.read(&mut buf).map_err(|_| ReadError::Damaged)?;
+                    if n == 0 {
+                        break;
+                    }
+                    h.update(buf.get(..n).unwrap_or_default());
+                }
+                sum_of(&d).is_some_and(|s| s == h.finalize().to_vec())
+            }
+            None => false,
+        };
         if part == Part::Books && here {
             books_here += 1;
         } else {

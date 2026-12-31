@@ -3,7 +3,7 @@
 //! signed-in person (docs/24). Never run as root.
 //!
 //! ```text
-//! koreink-backup make FOLDER [--no-books] [--name NAME]
+//! koreink-backup make FOLDER [--no-books] [--name NAME] [--person NAME]
 //! koreink-backup check FILE
 //! koreink-backup restore FILE
 //! ```
@@ -31,7 +31,7 @@ fn main() -> ExitCode {
         _ => {
             // text-check: not for people
             eprintln!(
-                "usage = koreink-backup make FOLDER [--no-books] [--name NAME] | check FILE | restore FILE"
+                "usage = koreink-backup make FOLDER [--no-books] [--name NAME] [--person NAME] | check FILE | restore FILE"
             ); // text-check: not for people
             ExitCode::from(2)
         }
@@ -42,6 +42,7 @@ fn make(places: &Places, args: &[String]) -> ExitCode {
     let mut folder = None;
     let mut options = Options::default();
     let mut name = String::from("koreink"); // text-check: not for people (a file name)
+    let mut person = String::new();
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -49,6 +50,11 @@ fn make(places: &Places, args: &[String]) -> ExitCode {
             "--name" => {
                 if let Some(n) = it.next() {
                     name.clone_from(n);
+                }
+            }
+            "--person" => {
+                if let Some(n) = it.next() {
+                    person.clone_from(n);
                 }
             }
             other => folder = Some(other.to_owned()),
@@ -60,7 +66,10 @@ fn make(places: &Places, args: &[String]) -> ExitCode {
     };
     let plan = koreink_backup::plan(places);
     let to = koreink_backup::file_name(Path::new(&folder), &name);
-    match koreink_backup::make(&plan, &options, places, &name, &to, &Progress::default()) {
+    if person.is_empty() {
+        person.clone_from(&name);
+    }
+    match koreink_backup::make(&plan, &options, places, &person, &to, &Progress::default()) {
         Ok(()) => {
             println!("file = {}", to.display()); // text-check: not for people
             print_sizes(&plan.sizes, options.books);

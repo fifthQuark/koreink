@@ -1363,8 +1363,8 @@ shell-backup-bring-back-now = החזרה
 shell-backup-choose-other = בחירה אחרת
 shell-backup-restoring = מחזיר את הגיבוי… { $percent }%
 shell-backup-restored = הגיבוי של { $person } חזר. { $books ->
-    [one] נוסף ספר אחד.
-   *[other] נוספו { $books } ספרים.
+    [one] ספר אחד חזר.
+   *[other] { $books } ספרים חזרו.
 }
 shell-backup-kept-aside = קבצים שהיו כאן והיו שונים נשמרו בתיקיית הגיבוי של Kore Ink.
 shell-backup-sign-in-now = צריך להתחבר שוב אל
