@@ -16,7 +16,7 @@ bin=$dest$prefix/bin
 share=$dest$prefix/share
 
 install -d "$bin"
-for p in koreink koreinkctl koreink-shell koreink-opds koreink-adapter-epdd; do
+for p in koreink koreinkctl koreink-shell koreink-opds koreink-backup koreink-adapter-epdd; do
     install -m 755 "$build/$p" "$bin/$p"
 done
 install -m 755 "$root/session/koreink-session" "$bin/koreink-session"

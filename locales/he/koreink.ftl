@@ -1548,3 +1548,73 @@ shell-forgot-code-wait = אפשר לנסות שוב בעוד { $seconds } שני
 shell-forgot-code-refused = יותר מדי קודים שגויים. אפשר לנסות שוב בעוד { $minutes } דקות.
 shell-forgot-code-failed = לא ניתן היה לקבוע את הסיסמה. אפשר לנסות שוב.
 shell-forgot-password-set = הסיסמה שלך שונתה. אפשר להקליד אותה כדי לפתוח.
+
+shell-backup-title = גיבוי
+shell-backup-last = נוצר לאחרונה ב־{ $date }
+shell-backup-never = עדיין לא נוצר
+shell-backup-words = שמירת הספרים, ההערות, פרטי הספרים, האוספים, זמני הקריאה, ההגדרות, הקטלוגים והתוספים בקובץ אחד. אפשר לשמור אותו בכרטיס זיכרון, בכונן USB או במחשב, ולהחזיר אותו כאן או במכשיר אחר.
+shell-backup-looking = בודק את הספרים וההגדרות…
+shell-backup-holds = מה יש בגיבוי
+shell-backup-part-books = ספרים
+shell-backup-part-notes = הערות ומקומות
+shell-backup-part-library = ספרייה
+shell-backup-part-settings = הגדרות ומראה
+shell-backup-part-sources = קטלוגים ותוספים
+shell-backup-part-dictionaries = מילונים
+shell-backup-part-size = { $files ->
+    [one] קובץ אחד, { $size }
+   *[other] { $files } קבצים, { $size }
+}
+shell-backup-include-books = כולל קובצי הספרים
+shell-backup-size = גודל הגיבוי
+shell-backup-left-out-heading = מה לא נכלל בגיבוי
+shell-backup-left-out = סיסמאות והתחברויות, ה־PIN שלך, רשתות Wi-Fi, קבצים של אנשים אחרים, אפליקציות מותקנות וספרים בכרטיסי זיכרון. הקובץ לא נעול בסיסמה: כל מי שמחזיק בו יכול לקרוא את ההערות שלך, לכן כדאי לשמור אותו במקום בטוח.
+shell-backup-folders-left-out = תיקיות הספרים האלה נשארות במקומן: { $folders }
+shell-backup-make = יצירת גיבוי
+shell-backup-bring-back = החזרת גיבוי
+shell-backup-moving-heading = מעבר למכשיר אחר
+shell-backup-moving = יוצרים גיבוי בכרטיס זיכרון או בכונן USB, או מעתיקים אותו למחשב. במכשיר השני מחזירים אותו בהגדרות, גיבוי, או בהפעלה הראשונה שלו. אחר כך מתחברים שוב במקומות ש־Kore Ink מבקש.
+shell-backup-where = איפה לשמור את הגיבוי
+shell-backup-save-here = שמירה כאן
+shell-backup-choose = בחירת גיבוי
+shell-backup-none-here = אין גיבויים בתיקייה הזאת.
+shell-backup-making = יוצר את הגיבוי… { $percent }%
+shell-backup-stop = עצירה
+shell-backup-made = הגיבוי מוכן: { $file } בתיקייה { $folder }.
+shell-backup-sign-in-later = אחרי ההחזרה צריך להתחבר שוב אל
+shell-backup-keep-safe = כדאי לשמור את הקובץ במקום בטוח. הוא לא נעול בסיסמה.
+shell-backup-done = סיום
+shell-backup-no-room = אין מספיק מקום: צריך { $needed } ופנויים { $free }.
+shell-backup-unwritable = לא ניתן לשמור את הגיבוי שם. כדאי לבדוק שכרטיס הזיכרון או הכונן מחוברים ולא מלאים, או לבחור תיקייה אחרת.
+shell-backup-unreadable = לא ניתן לקרוא את הקובץ הזה, ולכן לא נוצר גיבוי: { $file }
+shell-backup-stopped = נעצר. שום דבר לא נשמר.
+shell-backup-checking = בודק כל קובץ בגיבוי… { $percent }%
+shell-backup-whose = הגיבוי של { $person }, מ־{ $date }.
+shell-backup-books-here = ספרים שכבר כאן
+shell-backup-needs = מקום נדרש
+shell-backup-no-book-files = בגיבוי הזה אין קובצי ספרים. ההערות והפרטים יחזרו, וימצאו כל ספר כשהוא יחזור לכאן.
+shell-backup-what-happens = קבצים שלך שונים יישמרו בצד ולא יימחקו, ואף ספר לא יוסר. Kore Ink יופעל מחדש בסוף.
+shell-backup-bring-back-now = החזרה
+shell-backup-choose-other = בחירה אחרת
+shell-backup-restoring = מחזיר את הגיבוי… { $percent }%
+shell-backup-restored = הגיבוי של { $person } חזר. { $books ->
+    [one] ספר אחד חזר.
+   *[other] { $books } ספרים חזרו.
+}
+shell-backup-kept-aside = קבצים שהיו כאן והיו שונים נשמרו בתיקיית הגיבוי של Kore Ink.
+shell-backup-sign-in-now = צריך להתחבר שוב אל
+shell-backup-sign-in-catalog = קטלוג
+shell-backup-sign-in-sync = חשבון סנכרון
+shell-backup-sign-in-plugin = תוסף, להגדיר מחדש
+shell-backup-start-again-words = כדאי להפעיל את Kore Ink מחדש כדי שכל הדפים יקראו את מה שחזר.
+shell-backup-partly = חלק מהקבצים חזרו לפני העצירה. הקבצים שהוחלפו נשמרו בתיקיית הגיבוי של Kore Ink. כדי לסיים, יש להחזיר את הגיבוי שוב.
+shell-backup-nothing-changed = שום דבר במכשיר לא השתנה.
+shell-backup-cannot-read = לא ניתן לקרוא את הקובץ הזה.
+shell-backup-not-a-backup = זה לא גיבוי של Kore Ink.
+shell-backup-newer = הגיבוי הזה נוצר בגרסה חדשה יותר של Kore Ink. צריך לעדכן את Kore Ink קודם.
+shell-backup-damaged = הגיבוי הזה פגום או חסר. כדאי להעתיק אותו שוב ולנסות שוב.
+shell-backup-cannot-write = לא ניתן לכתוב קבצים במכשיר.
+shell-setup-restore-title = להחזיר גיבוי?
+shell-setup-restore-words = אם השתמשת ב־Kore Ink במכשיר אחר, אפשר להעביר את הספרים, ההערות וההגדרות מהגיבוי שלו. אחרת, אפשר לדלג על השלב הזה.
+shell-setup-restore-none = לא נמצא גיבוי בכרטיס זיכרון, בכונן USB או בתיקיית הבית. אפשר לחבר אחד ולחפש שוב, או לדלג על השלב הזה.
+shell-setup-restore-look-again = חיפוש חוזר

@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "koreink-backup"
+description = "Kore Ink backups: one person's books, notes, details, settings and sources in one file, and bringing them back (D110)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "koreink-backup"
+path = "src/main.rs"
+
+[dependencies]
+# The system's SQLite, as for the library (docs/00): a backup copies the databases with VACUUM INTO.
+rusqlite = { version = "=0.38.0", default-features = false }
+serde_json.workspace = true
+sha2.workspace = true
+tar.workspace = true
+toml_edit = { workspace = true, features = ["display"] }
+rustix = { workspace = true, features = ["fs"] }
+
+[lints]
+workspace = true

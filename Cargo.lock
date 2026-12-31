@@ -1436,6 +1436,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "koreink-backup"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "rustix 1.1.7",
+ "serde_json",
+ "sha2",
+ "tar",
+ "toml_edit",
+]
+
+[[package]]
 name = "koreink-library"
 version = "0.1.0"
 dependencies = [
@@ -1491,6 +1503,7 @@ dependencies = [
  "gtk4",
  "gtk4-layer-shell",
  "inkmap",
+ "koreink-backup",
  "koreink-library",
  "koreink-opds",
  "koreink-plugin",

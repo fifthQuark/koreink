@@ -109,7 +109,7 @@ impl SettingsTab {
         vec![self.text.language().to_string()]
     }
 
-    fn plugin_name(&self, m: &Manifest) -> String {
+    pub(super) fn plugin_name(&self, m: &Manifest) -> String {
         let langs = self.langs();
         let l: Vec<&str> = langs.iter().map(String::as_str).collect();
         m.name.get(&l).to_owned()

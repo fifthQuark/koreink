@@ -87,6 +87,19 @@ pub fn book_folders(path: &Path) -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
+/// When the person last made a backup (D110), in seconds since 1970.
+pub fn backup_made(path: &Path) -> Option<i64> {
+    read(path)?
+        .get("backup_made")
+        .and_then(toml_edit::Item::as_integer)
+        .filter(|t| *t > 0)
+}
+
+/// Remember that a backup was just made.
+pub fn save_backup_made(path: &Path, when: i64) -> std::io::Result<()> {
+    change(path, |doc| doc["backup_made"] = toml_edit::value(when))
+}
+
 /// Save the interface language, or follow the system again with `None`.
 pub fn save_language(path: &Path, language: Option<&str>) -> std::io::Result<()> {
     change(path, |doc| match language {

@@ -21,6 +21,7 @@ koreink-opds = { path = "../koreink-opds" }
 koreink-sync = { path = "../koreink-sync" }
 koreink-update = { path = "../koreink-update" }
 koreink-start = { path = "../koreink-start" }
+koreink-backup = { path = "../koreink-backup" }
 sha2.workspace = true
 tar.workspace = true
 lzma-rs.workspace = true

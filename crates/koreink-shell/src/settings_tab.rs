@@ -14,6 +14,8 @@ use gtk4::prelude::*;
 use koreink_text::{Text, tr};
 
 mod accounts_page;
+mod backup_page;
+pub(crate) use backup_page::{found_backups, read_error_words, whose_words};
 mod buttons_page;
 mod dict_page;
 mod fonts_page;
@@ -281,6 +283,8 @@ enum Screen {
     Reset { step: u8 },
     /// The person's own recovery code.
     RecoveryCode,
+    /// Backup and moving to another device (docs/24).
+    Backup,
 }
 
 /// What the picker chooses.
@@ -300,6 +304,10 @@ pub enum PickFor {
     Theme,
     /// The one folder Reading mode shows (docs/18).
     ReadingFolder,
+    /// The folder a new backup goes in (D110).
+    BackupFolder,
+    /// A backup to bring back (D110).
+    Backup,
 }
 
 /// A language offered on the Language page: its tag and its name in itself.
@@ -401,6 +409,8 @@ pub struct SettingsTab {
     made_code: RefCell<Option<String>>,
     /// Shows Books, from the Safe Start page.
     leave: RefCell<Option<Rc<dyn Fn()>>>,
+    /// The Backup page (D110).
+    backup: RefCell<backup_page::Backup>,
 }
 
 impl std::fmt::Debug for SettingsTab {
@@ -455,6 +465,7 @@ impl SettingsTab {
             keep_books: Cell::new(true),
             made_code: RefCell::new(None),
             leave: RefCell::new(None),
+            backup: RefCell::new(backup_page::Backup::default()),
         })
     }
 
@@ -564,6 +575,10 @@ impl SettingsTab {
         if s == Screen::Update {
             // The site is read again each time the page opens (docs/08), unless downloading.
             self.forget_online();
+        }
+        if s == Screen::Backup {
+            // What a backup would hold is looked at again each time the page opens.
+            self.forget_backup_plan();
         }
         self.stack.borrow_mut().push(s);
         if setup {
@@ -703,6 +718,7 @@ impl SettingsTab {
             Some(Screen::GoBack) => self.go_back_page(ui, &page),
             Some(Screen::Reset { step }) => self.reset_page(ui, &page, step),
             Some(Screen::RecoveryCode) => self.recovery_code_page(ui, &page),
+            Some(Screen::Backup) => self.backup_page(ui, &page, height),
             Some(Screen::License { index, page: n }) => {
                 self.license_page(ui, &page, index, n, width, height);
             }
@@ -1009,6 +1025,9 @@ impl SettingsTab {
         let b = ui.row(&tr!(t, "shell-users-title"), &self.users_words(), true);
         self.opens(&b, Screen::Users);
         rows.push(b.upcast());
+        let b = ui.row(&tr!(t, "shell-backup-title"), &self.backup_words(), true);
+        self.opens(&b, Screen::Backup);
+        rows.push(b.upcast());
         let free = home_space()
             .map(|(free, _)| size_words(t, free))
             .unwrap_or_default();
@@ -1211,6 +1230,8 @@ impl SettingsTab {
             PickFor::Plugin => tr!(t, "shell-plugins-choose"),
             PickFor::Photo => tr!(t, "shell-sleep-photo-choose"),
             PickFor::Theme => tr!(t, "shell-theme-choose"),
+            PickFor::BackupFolder => tr!(t, "shell-backup-where"),
+            PickFor::Backup => tr!(t, "shell-backup-choose"),
         };
         page.append(&self.title_row(ui, &title));
         let (places, here): (Vec<(String, PathBuf)>, Option<PathBuf>) = match dir {
@@ -1245,6 +1266,12 @@ impl SettingsTab {
                     me.change_folders(move |all| all.push(chosen));
                 });
                 page.append(&use_it);
+            } else if purpose == PickFor::BackupFolder {
+                let save = ui.button(&tr!(t, "shell-backup-save-here"), true);
+                let me = Rc::clone(self);
+                let chosen = h.clone();
+                save.connect_clicked(move |_| me.backup_folder_chosen(chosen.clone()));
+                page.append(&save);
             } else if purpose == PickFor::ReadingFolder {
                 let use_it = ui.button(&tr!(t, "shell-settings-folder-use"), true);
                 let me = Rc::clone(self);
@@ -1278,6 +1305,7 @@ impl SettingsTab {
             (Some(h), PickFor::Plugin) => plugins_page::plugin_files(h),
             (Some(h), PickFor::Photo) => sleep_page::picture_files(h),
             (Some(h), PickFor::Theme) => theme_page::theme_files(h),
+            (Some(h), PickFor::Backup) => backup_page::backup_files(h),
             _ => Vec::new(),
         };
         let mut items: Vec<(String, PathBuf, bool)> =
@@ -1306,6 +1334,8 @@ impl SettingsTab {
                         me.photo_chosen(&p);
                     } else if purpose == PickFor::Theme {
                         me.theme_chosen(&p);
+                    } else if purpose == PickFor::Backup {
+                        me.backup_file_chosen(p.clone());
                     } else {
                         me.update_chosen(p.clone());
                     }
@@ -1322,6 +1352,8 @@ impl SettingsTab {
                 tr!(t, "shell-sleep-photo-none-here")
             } else if purpose == PickFor::Theme {
                 tr!(t, "shell-theme-none-here")
+            } else if purpose == PickFor::Backup {
+                tr!(t, "shell-backup-none-here")
             } else {
                 tr!(t, "shell-settings-folder-none-inside")
             };
