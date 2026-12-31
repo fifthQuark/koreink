@@ -92,12 +92,19 @@ impl Deref for AppWindow {
 
 /// The size of the app that owns `surface` (D102): 1 over its client scale.
 pub fn factor_of(surface: &WlSurface) -> f64 {
+    factor(surface, crate::state::ClientState::client_scale)
+}
+
+/// The size the app that owns `surface` is moving to, which it may not have taken yet (D104).
+/// Configures and the scale it is told use this; its picture and input use [`factor_of`].
+pub fn target_factor_of(surface: &WlSurface) -> f64 {
+    factor(surface, crate::state::ClientState::target_scale)
+}
+
+fn factor(surface: &WlSurface, scale: fn(&crate::state::ClientState) -> f64) -> f64 {
     let c = surface
         .client()
-        .and_then(|c| {
-            c.get_data::<crate::state::ClientState>()
-                .map(crate::state::ClientState::client_scale)
-        })
+        .and_then(|c| c.get_data::<crate::state::ClientState>().map(scale))
         .unwrap_or(1.0);
     if c.is_finite() && c > 0.0 {
         1.0 / c

@@ -23,7 +23,7 @@ const MODES: [&str; 4] = ["quality", "auto", "fast", "fastest"];
 /// The color modes.
 const TONES: [&str; 3] = ["natural", "vivid", "gray"];
 /// The sizes an app can have of its own, in percent of everything else (D102).
-const APP_SIZES: [u32; 7] = [70, 80, 90, 100, 115, 130, 150];
+const APP_SIZES: [u32; 11] = [70, 80, 90, 100, 115, 130, 150, 175, 200, 250, 300];
 /// The choices for a full clean every N pages; 0 is off.
 const CLEAN_EVERY: [u32; 10] = [0, 4, 6, 8, 10, 12, 16, 20, 30, 50];
 /// The panel's layer surface.
@@ -389,7 +389,7 @@ impl ScreenPanel {
             #[expect(
                 clippy::cast_possible_truncation,
                 clippy::cast_sign_loss,
-                reason = "0.5 to 2, as the compositor sends it"
+                reason = "0.5 to 3, as the compositor sends it"
             )]
             let percent = (size * 100.0).round() as u32;
             let row = ui.stepper_row(

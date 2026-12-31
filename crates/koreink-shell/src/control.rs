@@ -334,7 +334,7 @@ impl State {
             app_size: own
                 .and_then(|a| a.get("size"))
                 .and_then(Value::as_f64)
-                .filter(|k| k.is_finite() && (0.5..=2.0).contains(k))
+                .filter(|k| k.is_finite() && (0.5..=3.0).contains(k))
                 .unwrap_or(1.0),
         }
     }

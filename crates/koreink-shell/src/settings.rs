@@ -200,7 +200,7 @@ pub fn app_screen(path: &Path) -> AppScreen {
                 .filter(|(k, _)| app_key_ok(k))
                 .filter_map(|(k, v)| {
                     let p = u32::try_from(v.as_integer()?).ok()?;
-                    (50..=200).contains(&p).then(|| (k.to_owned(), p))
+                    (50..=300).contains(&p).then(|| (k.to_owned(), p))
                 })
                 .take(MAX_APPS)
                 .collect()
@@ -319,8 +319,8 @@ mod tests {
             serde_json::json!({"cmd": "set-app-size", "app_id": "com.github.flxzt.rnote", "scale": 1.3})
         );
         // Sizes out of range are left out.
-        std::fs::write(&p, "[app_size]\nx = 900\ny = 150\n").unwrap();
-        assert_eq!(app_screen(&p).app_size, vec![("y".to_owned(), 150)]);
+        std::fs::write(&p, "[app_size]\nx = 900\ny = 300\n").unwrap();
+        assert_eq!(app_screen(&p).app_size, vec![("y".to_owned(), 300)]);
     }
 
     #[test]

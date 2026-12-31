@@ -19,7 +19,7 @@ ctl-help =
       set-mode auto|quality|fast|fastest [--app ID]
       set-tone natural|vivid|gray [--strength N] [--contrast N] [--app ID]
       set-pen on|off [--app ID]          Ready the screen for pen drawing from the start
-      set-app-size ID PERCENT           Draw one app larger or smaller, 50 to 200
+      set-app-size ID PERCENT           Draw one app larger or smaller, 50 to 300
       focus [ID]                        Bring an app to the front
       close [ID]                        Ask an app to close
       home                              Show Home
@@ -29,6 +29,7 @@ ctl-help =
       cover open|closed                 Pretend the cover opened or closed
       key DEVICE CODE                   Pretend a key was pressed on an input device
       touch down|move X Y, touch up     Pretend a finger, in panel pixels, for tests
+      pen near|down|move|up|away X Y    Pretend a pen, in panel pixels, for tests
       mouse move X Y, mouse move-by DX DY, mouse press|release [left|right|middle], mouse scroll N
                                         Pretend a mouse, for tests
       reload-buttons                    Read the page buttons' files again

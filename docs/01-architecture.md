@@ -107,13 +107,14 @@ Later: session-lock, image copy capture, XWayland for X11-only apps.
 | `{"cmd":"set-tone","value":"natural\|vivid\|gray","strength":50,"contrast":50,"app_id":"..."}` | Color mode (`docs/02`) |
 | `{"cmd":"set-app-mode","app_id":"...","value":"..."}` | Remembered per app |
 | `{"cmd":"set-pen","value":true,"app_id":"..."}` | Pen drawing from the start, for one app or, without `app_id`, all apps (D102). Told to the adapter with the mode |
-| `{"cmd":"set-app-size","app_id":"...","scale":1.3}` | One app drawn larger or smaller than everything else, 0.5 to 2; 1 forgets it (D102) |
+| `{"cmd":"set-app-size","app_id":"...","scale":1.3}` | One app drawn larger or smaller than everything else, 0.5 to 3; 1 forgets it (D102, D104) |
 | `{"cmd":"home"}`, `focus`, `close`, `rotate` | Window control |
 | `{"cmd":"set-size","value":"small\|normal\|large\|larger\|largest"}` or `{"cmd":"set-size","scale":0.9}` | Size of everything: the output's fractional scale, 90% to 150% by name, or 0.5 to 2 as a number. The shell sends its own steps as numbers (`docs/10`, D80) |
 | `{"cmd":"set-sleep-after","value":600}` | Ask the shell to sleep after this many seconds without input; 0 never (`docs/04`) |
 | `{"cmd":"set-clean-every","value":12}` | Clean the screen fully every this many page turns in readers, 0 off (`docs/10`, Screen panel). The state reports it as `clean_every` |
 | `{"cmd":"key","device":"gpio-keys","code":109}` | A pretend key press and release from an input device, for the simulator and tests. It goes through page button translation like a real one |
 | `{"cmd":"touch","phase":"down\|move\|up","x":600,"y":400}` | A pretend finger at a panel point, for the simulator and tests. It goes through gestures like a real one |
+| `{"cmd":"pen","phase":"near\|down\|move\|up\|away","x":600,"y":400}` | A pretend pen with pressure at a panel point, for the simulator and tests (D104) |
 | `{"cmd":"mouse","do":"move\|move-by\|press\|release\|scroll",...}` | A pretend mouse, for the simulator and tests: `move` to `x`,`y` in panel pixels, `move-by` `dx`,`dy` in layout pixels (it can push against an edge), `press` or `release` a `button` (`left`, `right` or `middle`), or `scroll` by `notches`. It shows the cursor like a real one (D96) |
 | `{"cmd":"reload-mouse"}` | Read `mouse.toml` again and apply it to mice and touchpads, after the shell changes it (D96) |
 | `{"cmd":"reload-buttons"}` | Read the page buttons' data files and `buttons.toml` again, after the shell changes it (`docs/04`) |

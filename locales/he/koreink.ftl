@@ -13,7 +13,7 @@ ctl-help =
       set-mode auto|quality|fast|fastest [--app ID]
       set-tone natural|vivid|gray [--strength N] [--contrast N] [--app ID]
       set-pen on|off [--app ID]          הכנת המסך לציור בעט מההתחלה
-      set-app-size ID PERCENT           ציור אפליקציה אחת גדולה או קטנה יותר, 50 עד 200
+      set-app-size ID PERCENT           ציור אפליקציה אחת גדולה או קטנה יותר, 50 עד 300
       focus [ID]                        הבאת אפליקציה לקדמת המסך
       close [ID]                        בקשה מאפליקציה להיסגר
       home                              הצגת הבית
@@ -23,6 +23,7 @@ ctl-help =
       cover open|closed                 הדמיה של פתיחת הכיסוי או סגירתו
       key DEVICE CODE                   הדמיה של לחיצה על מקש בהתקן קלט
       touch down|move X Y, touch up     אצבע מדומה, בפיקסלים של המסך, לבדיקות
+      pen near|down|move|up|away X Y    עט מדומה, בפיקסלים של המסך, לבדיקות
       mouse move X Y, mouse move-by DX DY, mouse press|release [left|right|middle], mouse scroll N
                                         עכבר מדומה, לבדיקות
       reload-buttons                    קריאה מחדש של קובצי לחצני הדפדוף

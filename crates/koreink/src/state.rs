@@ -812,7 +812,7 @@ impl Koreink {
                 .map(|l| l.wl_surface().clone()),
         );
         for surface in surfaces {
-            let own = scale * crate::app_window::factor_of(&surface);
+            let own = scale * crate::app_window::target_factor_of(&surface);
             tell_scale(&surface, own, transform);
             for (popup, _) in PopupManager::popups_for_surface(&surface) {
                 tell_scale(popup.wl_surface(), own, transform);
@@ -1692,23 +1692,67 @@ impl Koreink {
             return;
         };
         let c = 1.0 / k;
-        if (data.compositor.client_scale() - c).abs() < 1e-9 {
+        if (data.target_scale() - c).abs() < 1e-9 {
             return;
         }
-        data.compositor.set_client_scale(c);
-        // wl_output's scale and xdg-output's size for that client follow its client scale.
-        self.output.change_current_state(None, None, None, None);
         let transform = self.output.current_transform();
         let scale = self.size.scale() * k;
         tell_scale(surface, scale, transform);
         for (popup, _) in PopupManager::popups_for_surface(surface) {
             tell_scale(popup.wl_surface(), scale, transform);
         }
-        self.configure_full(toplevel);
-        if toplevel.is_initial_configure_sent() {
-            toplevel.send_pending_configure();
+        let now = (data.client_scale() - c).abs() < 1e-9;
+        if now || !toplevel.is_initial_configure_sent() {
+            // Nothing drawn at another size yet: input and the picture follow at once.
+            data.set_waiting(None);
+            data.compositor.set_client_scale(c);
+            // wl_output's scale and xdg-output's size for that client follow its client scale.
+            self.output.change_current_state(None, None, None, None);
+            self.configure_full(toplevel);
+            if toplevel.is_initial_configure_sent() {
+                toplevel.send_configure();
+            }
+        } else {
+            // The app draws at its new size only once it answers this configure, so input
+            // switches then too, and stays as it is for an app that never answers (D104).
+            data.set_waiting(Some(WaitingScale {
+                scale: c,
+                serial: None,
+            }));
+            self.configure_full(toplevel);
+            let serial = toplevel.send_configure();
+            data.set_waiting(Some(WaitingScale {
+                scale: c,
+                serial: Some(serial),
+            }));
         }
         self.pending = true;
+    }
+
+    /// The app answered a configure: if it was the one asking for its new size, input and its
+    /// picture switch to that size now (D104).
+    fn app_took_configure(&mut self, surface: &WlSurface, serial: Serial) {
+        let Some(client) = surface.client() else {
+            return;
+        };
+        let Some(data) = client.get_data::<ClientState>() else {
+            return;
+        };
+        let Some(WaitingScale {
+            scale,
+            serial: Some(asked),
+        }) = data.waiting()
+        else {
+            return;
+        };
+        if !serial.is_no_older_than(&asked) {
+            return;
+        }
+        data.set_waiting(None);
+        data.compositor.set_client_scale(scale);
+        self.output.change_current_state(None, None, None, None);
+        self.pending = true;
+        self.state_changed = true;
     }
 
     /// The mode for the app in front: its own, or the one for all apps. Tells the policy and the
@@ -1961,7 +2005,7 @@ impl Koreink {
         let size = area
             .size
             .to_f64()
-            .downscale(crate::app_window::factor_of(toplevel.wl_surface()))
+            .downscale(crate::app_window::target_factor_of(toplevel.wl_surface()))
             .to_i32_round::<i32>();
         let size = (size.w.max(1), size.h.max(1));
         toplevel.with_pending_state(|s| {
@@ -2010,12 +2054,39 @@ impl Koreink {
 #[derive(Debug, Default)]
 pub struct ClientState {
     compositor: CompositorClientState,
+    /// A new app size the app has not taken yet (D104): the client scale it gets, and the
+    /// configure that asks for it. Input and the app's picture switch together when the app
+    /// answers that configure.
+    waiting: std::sync::Mutex<Option<WaitingScale>>,
+}
+
+/// A client scale waiting for the app to answer a configure (D104).
+#[derive(Debug, Clone, Copy)]
+struct WaitingScale {
+    scale: f64,
+    serial: Option<Serial>,
 }
 
 impl ClientState {
     /// Smithay's client scale for this client: 1 over the app's own size (D102).
     pub fn client_scale(&self) -> f64 {
         self.compositor.client_scale()
+    }
+
+    /// The client scale the app is moving to: the one waiting for it, or else its own (D104).
+    pub fn target_scale(&self) -> f64 {
+        self.waiting()
+            .map_or_else(|| self.client_scale(), |w| w.scale)
+    }
+
+    fn waiting(&self) -> Option<WaitingScale> {
+        self.waiting.lock().ok().and_then(|w| *w)
+    }
+
+    fn set_waiting(&self, waiting: Option<WaitingScale>) {
+        if let Ok(mut w) = self.waiting.lock() {
+            *w = waiting;
+        }
     }
 }
 
@@ -2125,6 +2196,16 @@ impl ShmHandler for Koreink {
 }
 
 impl XdgShellHandler for Koreink {
+    fn ack_configure(
+        &mut self,
+        surface: WlSurface,
+        configure: smithay::wayland::shell::xdg::Configure,
+    ) {
+        if let smithay::wayland::shell::xdg::Configure::Toplevel(c) = configure {
+            self.app_took_configure(&surface, c.serial);
+        }
+    }
+
     fn app_id_changed(&mut self, surface: ToplevelSurface) {
         self.apply_app_size(&surface);
         // Apps usually name themselves just after their window got focus.
@@ -2309,7 +2390,7 @@ smithay::delegate_viewporter!(Koreink);
 
 impl FractionalScaleHandler for Koreink {
     fn new_fractional_scale(&mut self, surface: WlSurface) {
-        let scale = self.size.scale() * crate::app_window::factor_of(&surface);
+        let scale = self.size.scale() * crate::app_window::target_factor_of(&surface);
         tell_scale(&surface, scale, self.output.current_transform());
     }
 }
@@ -2319,7 +2400,7 @@ impl FractionalScaleHandler for Koreink {
 fn tell_scale(surface: &WlSurface, scale: f64, transform: Transform) {
     #[expect(
         clippy::cast_possible_truncation,
-        reason = "a scale between 0.25 and 4: the size of everything times an app's own size"
+        reason = "a scale between 0.25 and 6: the size of everything times an app's own size"
     )]
     let whole = scale.ceil() as i32;
     smithay::wayland::compositor::with_surface_tree_downward(

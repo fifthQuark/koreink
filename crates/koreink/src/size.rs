@@ -69,16 +69,27 @@ impl Scale {
     pub const MIN: f64 = 0.5;
     /// The largest scale taken.
     pub const MAX: f64 = 2.0;
+    /// The largest size one app can have, over the size of everything (D104).
+    pub const APP_MAX: f64 = 3.0;
 
     /// `value`, if it is a scale that can be used.
     pub fn new(value: f64) -> Option<Scale> {
-        if !(value.is_finite() && (Scale::MIN..=Scale::MAX).contains(&value)) {
+        Scale::within(value, Scale::MAX)
+    }
+
+    /// `value`, if it is a size one app can have: 0.5 to 3 (D104).
+    pub fn app(value: f64) -> Option<Scale> {
+        Scale::within(value, Scale::APP_MAX)
+    }
+
+    fn within(value: f64, max: f64) -> Option<Scale> {
+        if !(value.is_finite() && (Scale::MIN..=max).contains(&value)) {
             return None;
         }
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
-            reason = "0.5 to 2 checked above"
+            reason = "0.5 to 3 checked above"
         )]
         Some(Scale((value * 1000.0).round() as u32))
     }
@@ -113,6 +124,9 @@ mod tests {
         assert_eq!(Size::from_word("huge"), None);
         assert_eq!(Scale::new(0.81).map(Scale::scale), Some(0.81));
         assert_eq!(Scale::new(0.1), None);
+        assert_eq!(Scale::new(3.0), None);
+        assert_eq!(Scale::app(3.0).map(Scale::scale), Some(3.0));
+        assert_eq!(Scale::app(3.1), None);
         assert_eq!(Scale::new(f64::NAN), None);
         assert!((Scale::from(Size::Large).scale() - 1.15).abs() < 1e-9);
         assert!(Size::ALL.windows(2).all(|w| w[0].scale() < w[1].scale()));
