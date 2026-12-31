@@ -90,6 +90,8 @@ pub struct State {
     pub pen: bool,
     /// The app in front's own choice of pen drawing, when it has one (D102).
     pub app_pen: Option<bool>,
+    /// Extra speed while the pen is near, for more battery (D108).
+    pub pen_boost: bool,
     /// How much larger the app in front is drawn than everything else: 1 is the same (D102).
     pub app_size: f64,
 }
@@ -331,6 +333,7 @@ impl State {
             }),
             pen: v.get("pen").and_then(Value::as_bool).unwrap_or(false),
             app_pen: own.and_then(|a| a.get("pen")).and_then(Value::as_bool),
+            pen_boost: v.get("pen_boost").and_then(Value::as_bool).unwrap_or(true),
             app_size: own
                 .and_then(|a| a.get("size"))
                 .and_then(Value::as_f64)

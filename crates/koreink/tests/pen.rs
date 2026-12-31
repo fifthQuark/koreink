@@ -296,3 +296,34 @@ fn a_real_change_away_from_the_pen_is_drawn_at_once() {
     assert_eq!(now, [true, true]);
     assert_eq!(later, [true, true]);
 }
+
+#[test]
+fn extra_speed_for_the_pen_ends_when_it_is_turned_off() {
+    let mut c = compositor("generic-mono16", W, H);
+    let _client = connect(&mut c);
+    run_for(&mut c, Duration::from_millis(100));
+    let (t, p) = (tablet(), pen());
+    assert_eq!(c.state.state_json()["pen_boost"], true);
+    c.state.pen_proximity(&t, &p, (60.0, 60.0), true, 0);
+    assert!(c.state.pen_speed_held());
+    // Off in the middle of it: taken back at the next tick, and not asked for again.
+    c.state.set_pen_boost(false);
+    run_for(&mut c, Duration::from_millis(20));
+    assert!(!c.state.pen_speed_held());
+    c.state.pen_tip(&t, &p, (60.0, 60.0), true, 0);
+    c.state
+        .pen_motion(&t, &p, (70.0, 60.0), PenAxes::default(), 0);
+    run_for(&mut c, Duration::from_millis(20));
+    assert!(!c.state.pen_speed_held());
+    assert_eq!(c.state.state_json()["pen_boost"], false);
+    // On again, and gone by itself some time after the pen left.
+    c.state.set_pen_boost(true);
+    c.state
+        .pen_motion(&t, &p, (80.0, 60.0), PenAxes::default(), 0);
+    c.state.pen_tip(&t, &p, (80.0, 60.0), false, 0);
+    c.state.pen_proximity(&t, &p, (80.0, 60.0), true, 0);
+    assert!(c.state.pen_speed_held());
+    c.state.pen_proximity(&t, &p, (80.0, 60.0), false, 0);
+    run_for(&mut c, Duration::from_millis(2500));
+    assert!(!c.state.pen_speed_held());
+}

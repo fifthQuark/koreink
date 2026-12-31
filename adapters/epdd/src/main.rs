@@ -12,6 +12,8 @@
 //! - An app set for pen drawing in Kore Ink (`"pen": true` on the mode message, D102) gets the
 //!   fields of epdd's `draw` mode instead: its pen path stays on and its scroll mode off, so no
 //!   clean-up after a stroke holds back the next one. `--draw FIELDS` replaces those fields.
+//! - `"pen_boost": false` on the mode message (D108) adds `boost=off`: epdd then spends no extra
+//!   battery while the pen is near. An epdd that does not know the word ignores it.
 //! - With `--clean`, a `full` hint for a natural break becomes `clean`. epdd does not take that
 //!   line yet; the port has to add it (docs/plans/m3.md).
 //!
@@ -145,6 +147,10 @@ fn translate(v: &Value, clean: bool, draw: &str) -> Reply {
             line.push_str(f);
         }
         line.push_str(" sat=1.0");
+        // `reset` turns it on again.
+        if v.get("pen_boost").and_then(Value::as_bool) == Some(false) {
+            line.push_str(" boost=off");
+        }
         return Reply::Answer(None, vec![line]);
     }
     let Some(id) = v.get("id").and_then(Value::as_u64) else {
@@ -304,6 +310,18 @@ mod tests {
             lines(json!({"mode": "quality", "app": "a", "pen": false}), false),
             vec!["profile app=a reset motion=off sat=1.0"]
         );
+        // Saving battery with the pen (D108) goes with any mode; on is epdd's own default.
+        for (boost, end) in [(false, " boost=off"), (true, "")] {
+            assert_eq!(
+                lines(
+                    json!({"mode": "auto", "app": "a", "pen": true, "pen_boost": boost}),
+                    false
+                ),
+                vec![format!(
+                    "profile app=a reset motion=off pen=on sat=1.0{end}"
+                )]
+            );
+        }
         assert!(fields_ok("motion=always sat=1.0"));
         assert!(fields_ok(""));
         assert!(!fields_ok("motion=always\nclean"));

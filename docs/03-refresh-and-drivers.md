@@ -41,9 +41,11 @@ The compositor listens on `$XDG_RUNTIME_DIR/koreink-refresh.sock` (mode 0600), J
   `wake` or `switch`. `color` (optional) says whether the changed area has color. Adapters use them to
   choose between waveforms of one class, such as DU or A2 for `fast` and GL16 or GCC16 for `text`
   (D46). Adapters ignore fields they do not know.
-- `{"mode":"auto","app":"org.example.App","pen":false}` (no reply) is sent when the mode in use or the app in front
+- `{"mode":"auto","app":"org.example.App","pen":false,"pen_boost":true}` (no reply) is sent when the mode in use or the app in front
   changes, for drivers that keep settings per app. `pen` is true for an app set for pen drawing in the Screen panel
   (D102): the driver should be ready for the pen from the start, rather than switching at each pen-down.
+  `pen_boost` is false when the owner turned off extra speed for the pen (D108): the driver should then not keep the
+  processor or the panel's power ready while the pen is only near.
 
 - Send the hint **before** the matching commit and wait up to 5 ms for the reply. On timeout,
   commit anyway. After 3 timeouts in a row, stop waiting until the adapter reconnects.

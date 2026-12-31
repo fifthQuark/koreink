@@ -130,6 +130,8 @@ pub struct Settings {
     pub pen: bool,
     /// Pen drawing per app (D102).
     pub app_pen: HashMap<String, bool>,
+    /// `set-pen-boost` off: no extra speed, and so no extra battery, while the pen is near (D108).
+    pub pen_saves_battery: bool,
     /// `set-app-size`: how much larger or smaller an app is drawn than everything else (D102).
     pub app_sizes: HashMap<String, crate::size::Scale>,
 }
@@ -681,6 +683,9 @@ impl Koreink {
     /// [`PEN_SPEED_HOLD`]. Pen work comes in short bursts, which the kernel would otherwise run at
     /// the lowest speed.
     fn pen_speed_up(&mut self, location: Point<f64, Logical>) {
+        if self.settings.pen_saves_battery {
+            return;
+        }
         self.pen_speed_until = None;
         let app = self
             .surface_under(location)
@@ -693,6 +698,21 @@ impl Koreink {
                 crate::sys::min_speed(pid, Some(PEN_SPEED));
             }
         }
+    }
+
+    /// Whether speed was asked for and not taken back yet.
+    pub fn pen_speed_held(&self) -> bool {
+        !self.pen_speed.is_empty()
+    }
+
+    /// Turn the extra speed for the pen on or off (D108). Off takes back what was asked for at
+    /// the next tick.
+    pub fn set_pen_boost(&mut self, on: bool) {
+        self.settings.pen_saves_battery = !on;
+        if !on && self.pen_speed_held() {
+            self.pen_speed_until = Some(self.now());
+        }
+        self.mode_changed();
     }
 
     /// When to draw what was left out while the pen wrote.
@@ -1871,7 +1891,13 @@ impl Koreink {
         self.policy.set_mode(mode);
         self.policy.set_pen_app(pen);
         if let Some(a) = self.adapter.as_mut()
-            && a.mode(mode, self.focused_app.as_deref(), pen).is_err()
+            && a.mode(
+                mode,
+                self.focused_app.as_deref(),
+                pen,
+                !self.settings.pen_saves_battery,
+            )
+            .is_err()
         {
             self.adapter = None;
         }
@@ -1953,6 +1979,7 @@ impl Koreink {
         m.insert("color".into(), json!(color));
         m.insert("mode".into(), json!(self.settings.mode.as_str()));
         m.insert("pen".into(), json!(self.settings.pen));
+        m.insert("pen_boost".into(), json!(!self.settings.pen_saves_battery));
         m.insert(
             "tone".into(),
             json!({"value": tone_mode, "strength": tone.strength, "contrast": tone.contrast}),

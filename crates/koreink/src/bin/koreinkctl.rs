@@ -255,6 +255,10 @@ fn build(text: &Text, command: &str, rest: &[String]) -> Result<Option<Value>, E
             "value": one(&["on", "off"])? == "on",
             "app_id": app,
         }),
+        "set-pen-boost" => json!({
+            "cmd": command,
+            "value": one(&["on", "off"])? == "on",
+        }),
         "set-app-size" => match free.as_slice() {
             [id, percent] => {
                 let p: u32 = percent

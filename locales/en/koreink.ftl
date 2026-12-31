@@ -19,6 +19,7 @@ ctl-help =
       set-mode auto|quality|fast|fastest [--app ID]
       set-tone natural|vivid|gray [--strength N] [--contrast N] [--app ID]
       set-pen on|off [--app ID]          Ready the screen for pen drawing from the start
+      set-pen-boost on|off              Faster ink while the pen is near, for more battery
       set-app-size ID PERCENT           Draw one app larger or smaller, 50 to 300
       focus [ID]                        Bring an app to the front
       close [ID]                        Ask an app to close
@@ -1696,6 +1697,8 @@ shell-screen-contrast = Contrast
 shell-screen-strength = Color Strength
 # Screen panel switch: the screen is ready for pen drawing as soon as the app is in front, instead of switching at each pen stroke.
 shell-screen-pen = Pen Drawing
+# Screen panel switch: Kore Ink runs faster while the pen is near, so ink follows the pen more closely, but the battery empties sooner.
+shell-screen-pen-boost = Faster Pen, More Battery Use
 # Screen panel row: how large the app in front is drawn, compared with everything else. Its value is a percentage.
 shell-screen-app-size = App Size
 # Screen panel row: a full clean of the screen every few page turns in readers.

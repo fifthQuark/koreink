@@ -154,6 +154,8 @@ pub struct AppScreen {
     pub pen: bool,
     /// Pen drawing per app.
     pub app_pen: Vec<(String, bool)>,
+    /// `pen_boost = false`: the pen saves battery instead of being as fast as it can (D108).
+    pub pen_saves_battery: bool,
     /// Size per app, in percent of everything else.
     pub app_size: Vec<(String, u32)>,
 }
@@ -161,7 +163,10 @@ pub struct AppScreen {
 impl AppScreen {
     /// The commands that give the compositor these settings, which it does not keep.
     pub fn commands(&self) -> Vec<serde_json::Value> {
-        let mut out = vec![serde_json::json!({"cmd": "set-pen", "value": self.pen})];
+        let mut out = vec![
+            serde_json::json!({"cmd": "set-pen", "value": self.pen}),
+            serde_json::json!({"cmd": "set-pen-boost", "value": !self.pen_saves_battery}),
+        ];
         for (app, on) in &self.app_pen {
             out.push(serde_json::json!({"cmd": "set-pen", "value": on, "app_id": app}));
         }
@@ -212,6 +217,10 @@ pub fn app_screen(path: &Path) -> AppScreen {
             .and_then(toml_edit::Item::as_bool)
             .unwrap_or(false),
         app_pen,
+        pen_saves_battery: doc
+            .get("pen_boost")
+            .and_then(toml_edit::Item::as_bool)
+            .is_some_and(|on| !on),
         app_size,
     }
 }
@@ -230,6 +239,11 @@ pub fn save_app_pen(path: &Path, app: Option<&str>, on: bool) -> std::io::Result
         }
         Some(_) => {}
     })
+}
+
+/// Save whether the pen gets extra speed (D108).
+pub fn save_pen_boost(path: &Path, on: bool) -> std::io::Result<()> {
+    change(path, |doc| doc["pen_boost"] = toml_edit::value(on))
 }
 
 /// Save one app's size in percent; 100 forgets it.
@@ -313,11 +327,18 @@ mod tests {
         assert_eq!(a.app_pen, vec![("com.github.flxzt.rnote".to_owned(), true)]);
         assert_eq!(a.app_size, vec![("com.github.flxzt.rnote".to_owned(), 130)]);
         let cmds = a.commands();
-        assert_eq!(cmds.len(), 3);
+        assert_eq!(cmds.len(), 4);
         assert_eq!(
-            cmds[2],
+            cmds[3],
             serde_json::json!({"cmd": "set-app-size", "app_id": "com.github.flxzt.rnote", "scale": 1.3})
         );
+        // Extra pen speed is on until it is turned off.
+        let boost = |on: bool| Some(serde_json::json!({"cmd": "set-pen-boost", "value": on}));
+        assert_eq!(cmds.get(1).cloned(), boost(true));
+        save_pen_boost(&p, false).unwrap();
+        assert_eq!(app_screen(&p).commands().get(1).cloned(), boost(false));
+        save_pen_boost(&p, true).unwrap();
+        assert_eq!(app_screen(&p).commands().get(1).cloned(), boost(true));
         // Sizes out of range are left out.
         std::fs::write(&p, "[app_size]\nx = 900\ny = 300\n").unwrap();
         assert_eq!(app_screen(&p).app_size, vec![("y".to_owned(), 300)]);

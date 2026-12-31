@@ -43,6 +43,11 @@ pub enum Request {
         /// One app, or all.
         app_id: Option<String>,
     },
+    /// Extra speed while the pen is near, for more battery (D108).
+    SetPenBoost {
+        /// On or off.
+        on: bool,
+    },
     /// How much larger or smaller one app is drawn than everything else (D102). 1 is the same.
     SetAppSize {
         /// The app.
@@ -351,6 +356,12 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                 .and_then(Value::as_bool)
                 .ok_or(ErrorCode::BadValue)?,
             app_id: app_id()?,
+        },
+        "set-pen-boost" => Request::SetPenBoost {
+            on: obj
+                .get("value")
+                .and_then(Value::as_bool)
+                .ok_or(ErrorCode::BadValue)?,
         },
         "set-app-size" => Request::SetAppSize {
             app_id: app_id()?.ok_or(ErrorCode::BadValue)?,

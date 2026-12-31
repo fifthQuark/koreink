@@ -275,10 +275,11 @@ From top to bottom:
 
 ## Screen panel
 
-Opens over the bottom of any app, so the effect on the page stays visible. Refresh mode, Pen Drawing, App Size, color
+Opens over the bottom of any app, so the effect on the page stays visible. Refresh mode, Pen Drawing, Faster Pen, App Size, color
 mode, contrast, color strength, full clean every N pages, and whether this applies to the current app or all apps.
 Color rows appear only on color panels. App Size shows only for the app in front, under This App. Terms and effects are
-in `docs/02` and `docs/03`; Pen Drawing and App Size are D102; App Size goes up to 300% (D104).
+in `docs/02` and `docs/03`; Pen Drawing and App Size are D102; App Size goes up to 300% (D104);
+Faster Pen is D108 and is for the whole device, under This App and All Apps alike.
 
 ## Sleep screen settings
 

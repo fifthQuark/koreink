@@ -120,6 +120,8 @@ fn sizes_out_of_range_and_pen_drawing_without_a_value_are_refused() {
         r#"{"cmd":"set-app-size","scale":1.5}"#,
         r#"{"cmd":"set-pen"}"#,
         r#"{"cmd":"set-pen","value":"yes"}"#,
+        r#"{"cmd":"set-pen-boost"}"#,
+        r#"{"cmd":"set-pen-boost","value":1}"#,
     ] {
         assert_eq!(
             koreink::ipc::parse(line.as_bytes()).err(),

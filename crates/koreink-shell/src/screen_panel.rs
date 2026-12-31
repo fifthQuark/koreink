@@ -354,8 +354,8 @@ impl ScreenPanel {
 }
 
 impl ScreenPanel {
-    /// Pen drawing for the app in front or for all apps, and, under This App, the app's own
-    /// size (D102).
+    /// Pen drawing for the app in front or for all apps, extra pen speed (D108), and, under This
+    /// App, the app's own size (D102).
     fn pen_and_size(self: &Rc<Self>, ui: &Ui, state: &State) -> gtk4::Box {
         let t = &self.text;
         let group = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
@@ -376,6 +376,20 @@ impl ScreenPanel {
                     if let Some(path) = crate::settings::path() {
                         let _ = crate::settings::save_app_pen(&path, app.as_deref(), on);
                     }
+                }
+            });
+        }
+        group.append(&row);
+        // Extra speed for the pen costs battery, so it can be turned off (D108). It is for the
+        // whole device: This App and All Apps show the same switch.
+        let row = ui.switch_row(&tr!(t, "shell-screen-pen-boost"), state.pen_boost);
+        if let Some(sw) = row.last_child().and_downcast::<gtk4::ToggleButton>() {
+            let text = self.text.clone();
+            sw.connect_toggled(move |sw| {
+                let on = sw.is_active();
+                send(&text, &json!({"cmd": "set-pen-boost", "value": on}));
+                if let Some(path) = crate::settings::path() {
+                    let _ = crate::settings::save_pen_boost(&path, on);
                 }
             });
         }

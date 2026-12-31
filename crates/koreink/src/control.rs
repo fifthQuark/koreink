@@ -260,6 +260,10 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             state.mode_changed();
             Ok(none)
         }
+        Request::SetPenBoost { on } => {
+            state.set_pen_boost(on);
+            Ok(none)
+        }
         Request::SetAppSize { app_id, scale } => {
             if (scale.scale() - 1.0).abs() < 1e-9 {
                 state.settings.app_sizes.remove(&app_id);

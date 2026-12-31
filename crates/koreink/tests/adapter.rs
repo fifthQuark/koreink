@@ -105,6 +105,12 @@ fn hints_say_why_and_whether_there_is_color() {
         (&mode["app"], &mode["pen"]),
         (&"test.client".into(), &true.into())
     );
+    // So is turning off the extra speed for the pen (D108).
+    assert_eq!(mode["pen_boost"], true);
+    c.state.set_pen_boost(false);
+    let got = messages(&rx);
+    let mode = got.iter().find(|v| v.get("mode").is_some()).unwrap();
+    assert_eq!(mode["pen_boost"], false);
     client.tx.send(Cmd::Quit).unwrap();
 
     // A colored picture on a color panel says so.

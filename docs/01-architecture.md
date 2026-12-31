@@ -107,6 +107,7 @@ Later: session-lock, image copy capture, XWayland for X11-only apps.
 | `{"cmd":"set-tone","value":"natural\|vivid\|gray","strength":50,"contrast":50,"app_id":"..."}` | Color mode (`docs/02`) |
 | `{"cmd":"set-app-mode","app_id":"...","value":"..."}` | Remembered per app |
 | `{"cmd":"set-pen","value":true,"app_id":"..."}` | Pen drawing from the start, for one app or, without `app_id`, all apps (D102). Told to the adapter with the mode |
+| `{"cmd":"set-pen-boost","value":false}` | Whether Kore Ink and the adapter spend battery on speed while the pen is near, for the whole device; on at first (D108). The state and the mode message report it as `pen_boost` |
 | `{"cmd":"set-app-size","app_id":"...","scale":1.3}` | One app drawn larger or smaller than everything else, 0.5 to 3; 1 forgets it (D102, D104) |
 | `{"cmd":"home"}`, `focus`, `close`, `rotate` | Window control |
 | `{"cmd":"set-size","value":"small\|normal\|large\|larger\|largest"}` or `{"cmd":"set-size","scale":0.9}` | Size of everything: the output's fractional scale, 90% to 150% by name, or 0.5 to 2 as a number. The shell sends its own steps as numbers (`docs/10`, D80) |

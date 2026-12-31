@@ -13,6 +13,7 @@ ctl-help =
       set-mode auto|quality|fast|fastest [--app ID]
       set-tone natural|vivid|gray [--strength N] [--contrast N] [--app ID]
       set-pen on|off [--app ID]          הכנת המסך לציור בעט מההתחלה
+      set-pen-boost on|off              דיו מהיר יותר כשהעט קרוב, תמורת יותר סוללה
       set-app-size ID PERCENT           ציור אפליקציה אחת גדולה או קטנה יותר, 50 עד 300
       focus [ID]                        הבאת אפליקציה לקדמת המסך
       close [ID]                        בקשה מאפליקציה להיסגר
@@ -801,6 +802,7 @@ shell-screen-gray-about = בלי צבע
 shell-screen-contrast = ניגודיות
 shell-screen-strength = עוצמת הצבע
 shell-screen-pen = ציור בעט
+shell-screen-pen-boost = עט מהיר יותר, צריכת סוללה גבוהה יותר
 shell-screen-app-size = גודל האפליקציה
 shell-screen-clean-every = ניקוי מלא כל
 shell-screen-pages = { $count ->
