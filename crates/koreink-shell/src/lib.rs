@@ -43,6 +43,7 @@ pub mod sync_run;
 pub mod theme;
 pub mod themes;
 pub mod topbar;
+pub mod tour;
 pub mod ui;
 pub mod unlock;
 pub mod update_site;
