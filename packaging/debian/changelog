@@ -1,3 +1,11 @@
+koreink (0.1.0+r100) unstable; urgency=medium
+
+  * Version 2 testing build, to install by hand. Not published. Its number is
+    above every version 1.5 release, so a device running it is not offered
+    version 1.5 again.
+
+ -- Kore Ink <koreink@invalid>  Fri, 01 Jan 2027 22:30:00 +0200
+
 koreink (0.1.0+r22) unstable; urgency=medium
 
   * Version 1.5 testing release.
