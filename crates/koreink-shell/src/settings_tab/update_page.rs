@@ -755,6 +755,18 @@ pub(super) fn problem_words(t: &Text, p: &Problem) -> String {
         Problem::NotAllowed => tr!(t, "shell-update-not-allowed"),
         Problem::Busy => tr!(t, "shell-update-busy"),
         Problem::InstallFailed => tr!(t, "shell-update-install-failed"),
+        Problem::PackageFailed {
+            package: Some(package),
+            why,
+        } => tr!(
+            t,
+            "shell-update-package-failed",
+            package = package.clone(),
+            why = why.clone()
+        ),
+        Problem::PackageFailed { package: None, why } => {
+            tr!(t, "shell-update-install-failed-why", why = why.clone())
+        }
         Problem::LowBattery(needs) => {
             tr!(t, "shell-system-low-battery", needs = u32::from(*needs))
         }

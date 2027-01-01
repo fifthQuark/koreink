@@ -1413,8 +1413,12 @@ shell-update-no-space = There is not enough free space to install the update.
 shell-update-not-allowed = This device did not allow the update. Installing updates needs polkit and an administrator's account.
 # Why an update was not installed: another update is being installed.
 shell-update-busy = Another update is being installed. Try again when it is done.
-# Why an update was not installed: apk or apt failed.
-shell-update-install-failed = The system could not install the update.
+# Why an update was not installed: apk or apt failed and said nothing about why.
+shell-update-install-failed = The system's package manager failed without saying why. Try again; if it fails again, the update's log has the details.
+# Why an update was not installed: apk or apt failed while installing one package. $why is the package manager's own line, in English.
+shell-update-package-failed = { $package } could not be installed, so the update stopped. The package manager said: { $why }
+# Why an update was not installed: apk or apt failed, naming no package. $why is its own line, in English.
+shell-update-install-failed-why = The system's package manager stopped the update. It said: { $why }
 # Update page (D90): the heading over the part about Kore Ink's web site. { $site } is its name, such as koreink.org.
 shell-update-site-heading = From { $site }
 # Update page: while the site's list of updates is read.
