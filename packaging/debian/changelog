@@ -1,3 +1,18 @@
+koreink (0.1.0+r19) unstable; urgency=medium
+
+  * Version 1.5 testing release.
+  * Apps draw with the GPU where the device has one, and Cairo is used only
+    without it, so Rnote's strokes show again (D105).
+  * Only what really changed is drawn (D106).
+  * Pen strokes are drawn first and at full speed (D107).
+  * Faster Pen, More Battery Use: a switch under Pen Drawing in the Screen
+    panel (D108).
+  * A check at each start decides whether apps use the GPU, with a switch for
+    each app in the Screen panel (D109).
+  * The Screen panel's settings are kept through updates and restarts (D114).
+
+ -- Kore Ink <koreink@invalid>  Fri, 01 Jan 2027 12:00:00 +0200
+
 koreink (0.1.0+r18) unstable; urgency=medium
 
   * Version 1.5 testing release.
