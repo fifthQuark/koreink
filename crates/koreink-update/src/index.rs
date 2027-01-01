@@ -152,8 +152,17 @@ pub enum Offer {
         /// The version installed now.
         installed: String,
     },
-    /// Nothing newer: the installed version, which is as new as the list's, or newer.
+    /// Nothing newer: the installed version, which is as new as the list's newest.
     Current(String),
+    /// The installed version is newer than anything on the list, as when a testing version was
+    /// installed and the device now reads only the normal list (D97). Nothing is offered: an
+    /// update never goes back to an older version.
+    Ahead {
+        /// The version installed now.
+        installed: String,
+        /// The newest version on the list.
+        newest: String,
+    },
 }
 
 /// What `list` offers `sys`, one entry for each package on it that is installed, in the list's
@@ -192,7 +201,11 @@ pub fn offers(list: &[Release], sys: &impl System) -> Vec<(String, Offer)> {
                 release: newest.clone(),
                 installed: now,
             },
-            _ => Offer::Current(now),
+            Some(Ordering::Less) => Offer::Ahead {
+                installed: now,
+                newest: newest.version.clone(),
+            },
+            None | Some(Ordering::Equal) => Offer::Current(now),
         };
         found.push((name.to_owned(), offer));
     }
@@ -312,7 +325,10 @@ mod tests {
         );
         assert_eq!(
             offers(&list, &Sys(Some("0.1.0-r20")))[0].1,
-            Offer::Current("0.1.0-r20".into())
+            Offer::Ahead {
+                installed: "0.1.0-r20".into(),
+                newest: "0.1.0-r13".into()
+            }
         );
         assert!(offers(&list, &Sys(None)).is_empty());
         assert!(offers(&list[2..3], &Sys(Some("0.1.0-r11"))).is_empty());

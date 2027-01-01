@@ -64,6 +64,7 @@ Later parts are added only when someone has a real plugin for them. Each one mus
 ```toml
 id = "org.example.feeds"
 name = "Feeds"
+version = "1.2"               # optional: shown when the plugin is updated (D93)
 protocol = 1
 exec = "feeds-plugin"
 abilities = ["list", "content", "refresh", "state", "actions"]

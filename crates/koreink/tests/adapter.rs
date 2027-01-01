@@ -109,10 +109,26 @@ fn hints_say_why_and_whether_there_is_color() {
     let mode = got.iter().find(|v| v.get("mode").is_some()).unwrap();
     assert_eq!(mode["mode"], "auto");
     assert_eq!(mode["app"], "test.client");
+    assert_eq!(mode["pen"], false);
     let hint = got.iter().find(|v| v.get("id").is_some()).unwrap();
     assert_eq!(hint["class"], "fast");
     assert_eq!(hint["why"], "typing");
     assert_eq!(hint["color"], false);
+    // An app set for pen drawing is announced so (D102), at once.
+    c.state.settings.app_pen.insert("test.client".into(), true);
+    c.state.mode_changed();
+    let got = messages(&rx);
+    let mode = got.iter().find(|v| v.get("mode").is_some()).unwrap();
+    assert_eq!(
+        (&mode["app"], &mode["pen"]),
+        (&"test.client".into(), &true.into())
+    );
+    // So is turning off the extra speed for the pen (D108).
+    assert_eq!(mode["pen_boost"], true);
+    c.state.set_pen_boost(false);
+    let got = messages(&rx);
+    let mode = got.iter().find(|v| v.get("mode").is_some()).unwrap();
+    assert_eq!(mode["pen_boost"], false);
     client.tx.send(Cmd::Quit).unwrap();
 
     // A colored picture on a color panel says so.

@@ -1,6 +1,6 @@
 # 23 Recovery: safe start, going back, a forgotten password, and reset
 
-**Version 2, step 1** (`docs/20`, `docs/05` "Later steps", D101). Version 2's finish line asks that a person who has
+**Version 2, step 1** (`docs/20`, `docs/05` "Later steps", D132). Version 2's finish line asks that a person who has
 never used Linux "gets it working again after a failed update, all by touch". This is the design document `docs/05`
 asks for before a later step starts, with the choices made so far. The owner can change any of them.
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! On-screen keyboard layouts that people edit (docs/15 "Editing a layout", `KeyboardEdit.png`,
-//! D105): a layout is three views, Letters, Capitals and Symbols, each rows of keys. Kore Ink
+//! D134): a layout is three views, Letters, Capitals and Symbols, each rows of keys. Kore Ink
 //! makes a language's standard layout itself from its XKB layout (the letters and capitals of the
 //! keys in the letter rows), so no layout file is copied from anywhere. Saving writes an ordinary
 //! squeekboard layout file, `~/.local/share/squeekboard/keyboards/<name>.yaml`, and a wide one

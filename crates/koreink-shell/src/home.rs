@@ -4,8 +4,9 @@
 //! (`library`), Catalog, when
 //! a catalog plugin is installed (`catalog`), and Apps: every installed app with a desktop file,
 //! in pages that fit the screen without scrolling. Tapping one starts it full-screen (docs/08).
+//! Apps installed or removed while Home is up come and go by themselves (D101).
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 
 use gtk4::gio;
@@ -56,6 +57,10 @@ pub struct Home {
     page: Cell<u32>,
     size: Cell<(i32, i32)>,
     apps: RefCell<Vec<gio::AppInfo>>,
+    /// How many app tiles the Apps page held when it was last drawn.
+    per_page: Cell<usize>,
+    /// Tells Home when apps are installed or removed; kept so it keeps telling.
+    apps_watch: OnceCell<gio::AppInfoMonitor>,
     tab: Cell<Tab>,
     catalog: Rc<Catalog>,
     books: Rc<Books>,
@@ -86,6 +91,27 @@ pub fn listed_apps(all: Vec<gio::AppInfo>) -> Vec<gio::AppInfo> {
             .collate(b.display_name().as_str())
     });
     apps
+}
+
+/// What each app's tile shows, in list order.
+fn keys(apps: &[gio::AppInfo]) -> Vec<launch::TileKey> {
+    apps.iter().map(launch::tile_key).collect()
+}
+
+/// Whether the Apps page at `page` (from 1), with `per_page` tiles, looks different with the
+/// list `new` than with `old`: other tiles on it, or another number of pages. A `per_page` of 0
+/// means the page was never drawn, so it needs drawing.
+pub fn apps_page_changed<T: PartialEq>(old: &[T], new: &[T], per_page: usize, page: u32) -> bool {
+    if per_page == 0 {
+        return true;
+    }
+    if pages(old.len(), per_page) != pages(new.len(), per_page) {
+        return true;
+    }
+    let total = pages(new.len(), per_page);
+    let first = usize::try_from(page.clamp(1, total) - 1).unwrap_or(0) * per_page;
+    let shown_old = old.iter().skip(first).take(per_page);
+    !shown_old.eq(new.iter().skip(first).take(per_page))
 }
 
 /// How many of `count` items fit on a page of `per_page`, as pages: at least one.
@@ -144,6 +170,8 @@ impl Home {
             page: Cell::new(1),
             size: Cell::new((0, 0)),
             apps: RefCell::new(Vec::new()),
+            per_page: Cell::new(0),
+            apps_watch: OnceCell::new(),
             tab: Cell::new(Tab::Books),
             catalog,
             books,
@@ -255,6 +283,8 @@ impl Home {
             }
         });
         home.window.add_controller(tap);
+        // The wheel turns the page and never scrolls it (D96).
+        home.ui.borrow().wheel_pages(&home.window);
         let weak = Rc::downgrade(&home);
         home.window.connect_focus_widget_notify(move |_| {
             if let Some(home) = weak.upgrade() {
@@ -262,6 +292,14 @@ impl Home {
             }
         });
         home.reload();
+        // After the first listing, which is when GIO starts watching the desktop files.
+        let weak = Rc::downgrade(&home);
+        let watch = launch::watch_apps(move || {
+            if let Some(home) = weak.upgrade() {
+                home.apps_changed();
+            }
+        });
+        let _ = home.apps_watch.set(watch);
         home
     }
 
@@ -285,6 +323,26 @@ impl Home {
     pub fn reload(self: &Rc<Self>) {
         *self.apps.borrow_mut() = listed_apps(launch::apps());
         self.draw();
+    }
+
+    /// Apps were installed, removed or changed. The list is read again; the page is drawn again
+    /// only when the Apps tab shows and what it shows changed: the tiles on the page shown, or
+    /// the number of pages. Nothing else on the screen is touched (D101).
+    fn apps_changed(self: &Rc<Self>) {
+        let new = listed_apps(launch::apps());
+        let old = self.apps.replace(new);
+        let new = self.apps.borrow();
+        let shown = self.tab.get() == Tab::Apps && self.setup.borrow().is_none();
+        let changed = apps_page_changed(
+            &keys(&old),
+            &keys(&new),
+            self.per_page.get(),
+            self.page.get(),
+        );
+        drop(new);
+        if shown && changed {
+            self.draw();
+        }
     }
 
     /// Show Home on top, with the tab shown last at its top page.
@@ -726,6 +784,7 @@ impl Home {
         let body_h = height - margin - tabs_h - footer_h - 2 * row_gap;
         let rows = ((body_h + row_gap) / (tile_h + row_gap)).max(1);
         let per_page = usize::try_from(rows * columns).unwrap_or(1).max(1);
+        self.per_page.set(per_page);
         let total = pages(apps.len(), per_page);
         let page = self.page.get().clamp(1, total);
         self.page.set(page);
@@ -805,5 +864,37 @@ mod tests {
         assert_eq!(pages(8, 8), 1);
         assert_eq!(pages(9, 8), 2);
         assert_eq!(pages(9, 0), 9);
+    }
+
+    #[test]
+    fn apps_page_is_drawn_again_only_when_what_it_shows_changes() {
+        // Four tiles a page, page 1 shown.
+        let old = ["a", "b", "c", "d", "e"];
+        // Same list: nothing to draw.
+        assert!(!apps_page_changed(&old, &old, 4, 1));
+        // An app on page 2 changes, page 1 shown: nothing to draw.
+        assert!(!apps_page_changed(&old, &["a", "b", "c", "d", "f"], 4, 1));
+        // ... but page 2 shown: draw.
+        assert!(apps_page_changed(&old, &["a", "b", "c", "d", "f"], 4, 2));
+        // A new app sorted onto page 1.
+        assert!(apps_page_changed(
+            &old,
+            &["a", "aa", "b", "c", "d", "e"],
+            4,
+            1
+        ));
+        // A removed app takes away page 2: the footer changes.
+        assert!(apps_page_changed(&old, &["a", "b", "c", "d"], 4, 1));
+        // A new page appears.
+        assert!(apps_page_changed(
+            &["a", "b", "c", "d"],
+            &["a", "b", "c", "d", "e"],
+            4,
+            1
+        ));
+        // Never drawn yet.
+        assert!(apps_page_changed(&old, &old, 0, 1));
+        // From an empty list (the "no apps" line) to one app.
+        assert!(apps_page_changed::<&str>(&[], &["a"], 4, 1));
     }
 }

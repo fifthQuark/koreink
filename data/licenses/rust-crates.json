@@ -1579,6 +1579,26 @@
 ]
 },
 {
+"name": "gbm",
+"version": "0.18.0",
+"license": "MIT",
+"site": "https://github.com/Smithay/gbm.rs",
+"about": "libgbm bindings for rust",
+"texts": [
+75
+]
+},
+{
+"name": "gbm-sys",
+"version": "0.4.0",
+"license": "MIT",
+"site": "https://github.com/Drakulix/gbm.rs/tree/master/gbm-sys",
+"about": "Bindgen generated unsafe libgbm wrapper",
+"texts": [
+86
+]
+},
+{
 "name": "gdk-pixbuf",
 "version": "0.22.11",
 "license": "MIT",

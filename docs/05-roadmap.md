@@ -46,6 +46,8 @@ The riskiest original part, and it needs no compositor.
 ## M3 Input and refresh policy
 
 - [x] Touch, pointer, keyboard, on-screen keyboard, rotation
+- [x] Mouse and touchpad (version 1.5, D96): a cursor only while one is used, drawn `fast`; edge push; the wheel turns
+      Kore Ink's pages; right click as press and hold; Settings > Mouse and Touchpad
 - [x] text-input-v3 and input-method-v2 tested with fcitx5, including its candidate window
 - [x] Squeekboard running, with the six checks in `docs/15` (results in `docs/plans/m3.md`). **Report the results to the owner before building the layout editor**
 - [x] Page turn buttons (`docs/04`): data files, set up by pressing, rotation, hold, remotes. Tested with recorded key events from the table there.
@@ -103,11 +105,11 @@ The riskiest original part, and it needs no compositor.
 
 After the M4 pages exist. Needs a full image or virtual machine, not only the simulator. Test on Debian and Alpine.
 
-- [x] greetd, the greeter, and a session for an ordinary user (D99; the start step in setup is not done)
-- [x] Permission dialog for polkit, used by Get apps, Users, updates and saved Wi-Fi (D99; Get apps comes with step 5)
-- [ ] Reading mode: the lock in the compositor, the locked pages and reader, and after sleep. **Review with the owner before going on** (built in D99, waiting for that review; the reader's own locked setting is still to do)
+- [x] greetd, the greeter, and a session for an ordinary user (D131; the start step in setup is not done)
+- [x] Permission dialog for polkit, used by Get apps, Users, updates and saved Wi-Fi (D131; Get apps comes with step 5)
+- [ ] Reading mode: the lock in the compositor, the locked pages and reader, and after sleep. **Review with the owner before going on** (built in D131, waiting for that review; the reader's own locked setting is still to do)
 - [ ] `koreink-app-scope`: Just me or Everyone, the default, and uninstalling (`docs/08`)
-- [ ] `koreink-pin`, with fuzz tests and a review by someone who did not write it (built with its fuzz target in D99; the review is still to do)
+- [ ] `koreink-pin`, with fuzz tests and a review by someone who did not write it (built with its fuzz target in D131; the review is still to do)
 - [ ] Setup steps, skipping, and the tour made from the real pages
 - [ ] All checks in `docs/18` pass
 
@@ -138,6 +140,7 @@ In its own repository. It can run beside M5 and later, because KOReader covers r
 - [ ] Low battery notices, and turning off at 3% without losing the place
 - [ ] **v2** System updates with the minimum charge, tried by cutting the power at each stage (built and tried in containers at 11 stages on Alpine and Debian, D111; still to try on the device)
 - [ ] Updates from koreink.org (D90): the Release workflow run with the owner's keys, the site published, `install.sh` on the device, and an update found and installed from Settings
+- [ ] Testing updates (D97): a testing version published to koreink.org/testing without touching the normal site, found and installed by a device set to Testing, and the same device back on Normal keeping it until a newer normal version
 - [ ] **v2** Rnote and Xournal++ compared on a pen device (`docs/06`)
 - [ ] Page turn buttons: data file, all four rotations, and no page turns while asleep
 - [ ] Adapter for that driver, if it has refresh controls
@@ -203,11 +206,11 @@ Not scheduled, and nothing in M0 to M10 waits for these. Write a design document
 
 | Later step | What it must answer |
 |---|---|
-| **Recovery** | A safe start without plugins and themes, going back to the last working version, a forgotten password, factory reset. All of it without a keyboard. Do this first, since it makes updates safer. Design: `docs/23`; first part built (D101) |
+| **Recovery** | A safe start without plugins and themes, going back to the last working version, a forgotten password, factory reset. All of it without a keyboard. Do this first, since it makes updates safer. Design: `docs/23`; first part built (D132) |
 | **Backup and moving to another device** | Books, notes, details, collections, settings and sources in one file or folder. What is left out, such as passwords. Designed in `docs/24` (D110) |
-| **Notifications** | Which ones deserve a redraw on e-ink, where they wait, and quiet while reading. Built: `docs/25` (D107) |
+| **Notifications** | Which ones deserve a redraw on e-ink, where they wait, and quiet while reading. Built: `docs/25` (D136) |
 | **Books by cable** | Depends on each device: whether its USB port can act as a drive or as MTP. Never let a computer and Kore Ink write to the same storage at once. Built as Settings > USB: `docs/25` (D113) |
-| **KDE Connect** | Phones and computers pair with the device and everything KDE Connect does works where the hardware allows (R55, D98). Its design is written: `docs/22`, and the section below. Pages drawn and approved; first part built: D115 |
+| **KDE Connect** | Phones and computers pair with the device and everything KDE Connect does works where the hardware allows (R55, D130). Its design is written: `docs/22`, and the section below. Pages drawn and approved; first part built: D115 |
 | **Screenshots** | How to take one, where it goes, and whether it keeps the panel's look or the original colors. Built: `docs/25` (D112) |
 | **Screen reader** | Orca or another reader, speech output, and gestures for it. The labels are already there |
 | **Page Turn Buttons page shaped by each device** | The owner's request (2026-12-24), for after v1: a table in the device's buttons data file (`docs/04`) says which parts of Settings > Page Turn Buttons show and in what order, and the device's size for its picture, so each device gets the page that suits its buttons. Parts that a later version adds, such as holding a button, the volume keys or waking with a button, are passed over by older versions. With no table, every part shows |
@@ -240,7 +243,7 @@ exception for one that is playing sound.
 ### KDE Connect
 
 **Goal:** a phone or computer with KDE Connect, GSConnect or Valent pairs with the device by touch, and every KDE Connect feature works where the hardware allows
-(`docs/22`, version 2 step 12, D98). In the order of `docs/22`, each item useful alone:
+(`docs/22`, version 2 step 12, D130). In the order of `docs/22`, each item useful alone:
 
 - [x] Check `kdeconnect-proto` (protocol 8, the pairing code, Bluetooth, memory, `cargo deny`) and record the choice in `docs/00` (D115: not used)
 - [x] `koreink-connect`: discovery by broadcast and address, TLS, pairing with the code and PIN, Ping, battery, Phones and Computers page (D115)

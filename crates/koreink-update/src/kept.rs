@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The versions this device keeps, to go back to (D101, `docs/23` "Going back").
+//! The versions this device keeps, to go back to (D132, `docs/23` "Going back").
 //!
 //! After an update of Kore Ink installs, the root helper moves the checked update (its signed list
 //! and packages) into a folder of its own in [`DIR`], named by its version, and notes in

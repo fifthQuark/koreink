@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# Recovery at each start (docs/23, D101): a reset asked for in Settings, and going back to the
+# Recovery at each start (docs/23, D132): a reset asked for in Settings, and going back to the
 # last working version after an update that did not start three times. It does its work before
 # the login service starts, so no one is signed in, and ends (docs/08).
 [Unit]

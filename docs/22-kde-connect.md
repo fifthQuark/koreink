@@ -2,7 +2,7 @@
 
 **Requirement (R55):** Kore Ink works with KDE Connect, and does everything KDE Connect does, as far as the
 device's hardware allows. The owner, 2026-12-28: "make sure it is feature complete with kde-connect". Version 2,
-step 12 (`docs/20`, D98).
+step 12 (`docs/20`, D130).
 
 This is the design document that `docs/05` asks for before a later step starts. Show it to the owner, and draw
 the pages in `docs/design/` before building them.

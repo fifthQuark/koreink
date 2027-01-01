@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What the top bar shows (docs/10 "Top bar settings", `TopBar.png`, D105): the clock, Wi-Fi,
+//! What the top bar shows (docs/10 "Top bar settings", `TopBar.png`, D134): the clock, Wi-Fi,
 //! the front light and the battery, each Always, When On or Hidden (the battery: Percent, Icon
 //! or Hidden). Kept in `shell.toml` as `bar_clock`, `bar_wifi`, `bar_light` and `bar_battery`.
 //! An icon that is off shows as off: Wi-Fi with a line through it, the light dimmed. Tapping the

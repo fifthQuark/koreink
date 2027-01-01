@@ -3,11 +3,6 @@
 A reading environment for e-ink: a Linux desktop for e-readers and e-ink tablets, for black-and-white
 and color panels. It is a Wayland compositor, a color-mapping library and a touch shell, written in Rust.
 
-Status: version 1 is complete and merged, tagged `v1-canary` until it has run on a real device. The first device is the
-Boox Go Color 7 Gen 2 running Nura (postmarketOS); the steps for that run are in `docs/plans/m5.md`. What version 1
-holds, and what waits for versions 2 and 3, is in `docs/20-versions.md`; the milestones are in `docs/05-roadmap.md`,
-whose "Future versions" table also lists what comes after version 1, such as a Page Turn Buttons page shaped by each
-device.
 
 ## What version 1 does
 
@@ -52,9 +47,10 @@ Reader (`koreink-reader`) as its own step. It runs as root, or through `doas` or
 | `--repo-only` | Adds the repository and its key, and installs nothing |
 
 For example, `curl -fsSL https://koreink.org/install.sh | sh -s -- --no-reader`. The script is in the
-[koreink-website](https://github.com/fifthQuark/koreink-website) repository; koreink.org itself only hosts files. After that, Settings > About > Update
+[koreink-website](https://github.com/fifthQuark/koreink-website) repository; koreink.org itself only hosts files. After that, Settings > Update
 Kore Ink finds new versions of Kore Ink and Kore Ink Reader on the site (D90), and `apk upgrade` or `apt upgrade`
-updates them too.
+updates them too. Settings > Update Kore Ink > Update Channel > Testing also offers testing versions, from koreink.org/testing,
+which come before they are ready and can have mistakes (D97).
 
 A login manager then lists a **Kore Ink** session, or run `koreink-session` from a text console.
 

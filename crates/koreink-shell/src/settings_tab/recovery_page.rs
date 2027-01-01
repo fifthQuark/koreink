@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Settings > About > Recovery, the Safe Start page, going back, reset and the recovery code
-//! (`docs/23`, D101). The work is done by the root helper, through `crate::recovery`.
+//! (`docs/23`, D132). The work is done by the root helper, through `crate::recovery`.
 
 use std::rc::Rc;
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SPDX-License-Identifier: MIT OR Apache-2.0 -->
-<!-- Recovery (docs/23, D101). The shell runs pkexec /usr/libexec/koreink/koreink-recovery with
+<!-- Recovery (docs/23, D132). The shell runs pkexec /usr/libexec/koreink/koreink-recovery with
      one of these first arguments. Noting that the installed version works, using a recovery code
      and resetting when the password is forgotten are allowed to the person at the device without
      a password: the first changes nothing else, the code is itself the proof, and a reset without

@@ -227,7 +227,7 @@ pub fn open_book(
         crate::people::open_locked(&book.path)
     } else {
         match app {
-            Some(app) => app.launch(&[file], None::<&gio::AppLaunchContext>),
+            Some(app) => crate::launch::launch(app, &[file]),
             None => {
                 gio::AppInfo::launch_default_for_uri(&file.uri(), None::<&gio::AppLaunchContext>)
             }

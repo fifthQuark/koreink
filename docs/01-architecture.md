@@ -18,6 +18,7 @@
 |---|---|
 | `inkmap` | Panel profiles, gamut mapping, dithering, simulation. Pure functions, no `unsafe` |
 | `koreink` | The compositor, on Smithay, and the `koreinkctl` program. Modules: `policy` (refresh and gestures, pure), `ipc` (socket messages), `sys` (the only `unsafe`: buffer mapping, passing file descriptors) |
+| `koreink-gpu-check` | A small program run once at each start: draws a page with the GPU and with the CPU and reports the times (D109). The only one with OpenGL |
 | `koreink-shell` | Bar, library, apps, settings (gtk4-rs) |
 | `koreink-plugin` | Starts plugins and speaks their protocol. Used by the shell and by `koreink-reader`, which may use it because it is MIT OR Apache-2.0 |
 | `koreink-text` | Fluent message files, language fallback and the test languages (`docs/15`). Used by every program |
@@ -106,6 +107,9 @@ Later: session-lock, image copy capture, XWayland for X11-only apps.
 | `{"cmd":"set-mode","value":"auto\|quality\|fast\|fastest","app_id":"..."}` | Refresh mode, for one app if `app_id` is given |
 | `{"cmd":"set-tone","value":"natural\|vivid\|gray","strength":50,"contrast":50,"app_id":"..."}` | Color mode (`docs/02`) |
 | `{"cmd":"set-app-mode","app_id":"...","value":"..."}` | Remembered per app |
+| `{"cmd":"set-pen","value":true,"app_id":"..."}` | Pen drawing from the start, for one app or, without `app_id`, all apps (D102). Told to the adapter with the mode |
+| `{"cmd":"set-pen-boost","value":false}` | Whether Kore Ink and the adapter spend battery on speed while the pen is near, for the whole device; on at first (D108). The state and the mode message report it as `pen_boost` |
+| `{"cmd":"set-app-size","app_id":"...","scale":1.3}` | One app drawn larger or smaller than everything else, 0.5 to 3; 1 forgets it (D102, D104) |
 | `{"cmd":"home"}`, `focus`, `close`, `rotate` | Window control |
 | `{"cmd":"set-size","value":"small\|normal\|large\|larger\|largest"}` or `{"cmd":"set-size","scale":0.9}` | Size of everything: the output's fractional scale, 90% to 150% by name, or 0.5 to 2 as a number. The shell sends its own steps as numbers (`docs/10`, D80) |
 | `{"cmd":"set-sleep-after","value":600}` | Ask the shell to sleep after this many seconds without input; 0 never (`docs/04`) |
@@ -113,9 +117,11 @@ Later: session-lock, image copy capture, XWayland for X11-only apps.
 | `{"cmd":"key","device":"gpio-keys","code":109}` | A pretend key press and release from an input device, for the simulator and tests. It goes through page button translation like a real one |
 | `{"cmd":"touch","phase":"down\|move\|up","x":600,"y":400}` | A pretend finger at a panel point, for the simulator and tests. It goes through gestures like a real one |
 | `{"cmd":"reload-pen"}` | Read `~/.config/koreink/pen.toml` again, after the shell changes it: pressure curve, side button, Ignore Hand While Writing and saved calibrations (`docs/06`, D95). Ends collecting taps and any calibration being tried |
-| `{"cmd":"reload-gestures"}` | Read `~/.config/koreink/gestures.toml` again, after the shell changes it in Settings > Gestures: each gesture's action, Use Gestures Inside Apps (`in-apps`) and the edge size (`docs/04`, D105) |
+| `{"cmd":"reload-gestures"}` | Read `~/.config/koreink/gestures.toml` again, after the shell changes it in Settings > Gestures: each gesture's action, Use Gestures Inside Apps (`in-apps`) and the edge size (`docs/04`, D134) |
 | `{"cmd":"pen-calibrate","value":"start\|fit\|cancel"}` | Calibration (`docs/06`). `start`: pen positions pass unmapped while taps are collected. `fit` with `"points"`: five `[cross x, cross y, tap x, tap y]` in points of the turned picture; answers `device`, `before_mm`, `after_mm`, and either `redo` (the tap to make again) or `matrix` and `seconds`, the new map then being tried for 15 seconds. `cancel` drops it. The state reports `pen`: `devices` (`key`, `name`, `built_in`, `calibrated`), `collecting` and `trying` |
 | `{"cmd":"pen","phase":"near\|down\|move\|up\|away\|press\|release","x":600,"y":400,"pressure":0.5,"tilt":[20,-10]}` | A pretend pen at a panel point, for the simulator and tests, built into the screen. It goes through calibration, pressure and the side button like a real one |
+| `{"cmd":"mouse","do":"move\|move-by\|press\|release\|scroll",...}` | A pretend mouse, for the simulator and tests: `move` to `x`,`y` in panel pixels, `move-by` `dx`,`dy` in layout pixels (it can push against an edge), `press` or `release` a `button` (`left`, `right` or `middle`), or `scroll` by `notches`. It shows the cursor like a real one (D96) |
+| `{"cmd":"reload-mouse"}` | Read `mouse.toml` again and apply it to mice and touchpads, after the shell changes it (D96) |
 | `{"cmd":"reload-buttons"}` | Read the page buttons' data files and `buttons.toml` again, after the shell changes it (`docs/04`) |
 | `{"cmd":"set-keyboard-layout","value":"us,il"}` | Use these XKB layouts for real keyboards now, switched with Alt and Shift when there are several (`docs/15`). At start the compositor reads `hardware_layout` from `~/.config/koreink/keyboard.toml` |
 | `{"cmd":"learn-buttons","value":true}` | For "Set up by pressing": the next two key presses go to subscribers as `{"event":"button","device":…,"code":…}` and not to apps. Stops by itself after two presses or a minute; `false` stops it sooner. The state reports page buttons as `page_buttons`: `built_in` and `devices` (names), `follow`, `chosen` and `learning` |

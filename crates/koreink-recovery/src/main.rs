@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! `koreink-recovery`: the root helper for recovery (`docs/23`, D101).
+//! `koreink-recovery`: the root helper for recovery (`docs/23`, D132).
 //!
 //! ```text
 //! koreink-recovery working                # through pkexec, the person at the device: the

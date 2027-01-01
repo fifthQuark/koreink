@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-// First start on a ready-made image (docs/18, D99). Before anyone has a user, setup runs as the
+// First start on a ready-made image (docs/18, D131). Before anyone has a user, setup runs as the
 // temporary account koreink-setup. Only while /var/lib/koreink/setup-pending is there, and only
 // for that account at the device itself, it may make the first person, give them a PIN, and end
 // setup with koreink-start. koreink-start removes the file at the end, which ends these rights.

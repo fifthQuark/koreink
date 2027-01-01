@@ -105,6 +105,8 @@ pub fn fresh_map(c: &Compositor, src: &[u32]) -> Vec<u32> {
 pub enum Cmd {
     /// Fill a rectangle with a color, damage only it, and commit.
     Fill(Rect, u32),
+    /// Fill rectangles, but report the whole window as changed, as Rnote does.
+    FillDamageAll(Vec<(Rect, u32)>),
     /// Commit again with no change.
     Recommit,
     /// Send back a copy of everything drawn so far.
@@ -122,6 +124,8 @@ pub enum Cmd {
     Size(Sender<(i32, i32)>),
     /// Change the window's app id, as an app pretending to be another might.
     AppId(String),
+    /// Answer configures from now on, or stop answering them, like an app that hangs.
+    Answer(bool),
     /// Disconnect.
     Quit,
 }
@@ -210,6 +214,7 @@ struct App {
     tablets: Option<ZwpTabletManagerV2>,
     tablet_seat: Option<ZwpTabletSeatV2>,
     pen: Vec<PenSeen>,
+    answers: bool,
 }
 
 fn run_client(stream: UnixStream, rx: Receiver<Cmd>, ready: Sender<()>, done: Sender<()>) {
@@ -232,6 +237,7 @@ fn run_client(stream: UnixStream, rx: Receiver<Cmd>, ready: Sender<()>, done: Se
         tablets: None,
         tablet_seat: None,
         pen: Vec::new(),
+        answers: true,
     };
     queue.roundtrip(&mut app).unwrap();
     if let (Some(m), Some(seat)) = (&app.tablets, &app.seat) {
@@ -305,6 +311,17 @@ fn run_client(stream: UnixStream, rx: Receiver<Cmd>, ready: Sender<()>, done: Se
                 surface.damage_buffer(r.x as i32, r.y as i32, r.w as i32, r.h as i32);
                 surface.commit();
             }
+            Cmd::FillDamageAll(fills) => {
+                for (r, color) in fills {
+                    for y in r.y..r.y + r.h {
+                        image[y * wu + r.x..y * wu + r.x + r.w].fill(color);
+                    }
+                    write(&image, r);
+                }
+                surface.attach(Some(&buffer), 0, 0);
+                surface.damage_buffer(0, 0, w, h);
+                surface.commit();
+            }
             Cmd::Recommit => {
                 surface.attach(Some(&buffer), 0, 0);
                 surface.commit();
@@ -329,6 +346,7 @@ fn run_client(stream: UnixStream, rx: Receiver<Cmd>, ready: Sender<()>, done: Se
                 toplevel.set_app_id(id);
                 surface.commit();
             }
+            Cmd::Answer(on) => app.answers = on,
             Cmd::FullScreen(on) => {
                 if on {
                     toplevel.set_fullscreen(None);
@@ -397,7 +415,9 @@ impl Dispatch<xdg_surface::XdgSurface, ()> for App {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let xdg_surface::Event::Configure { serial } = event {
+        if let xdg_surface::Event::Configure { serial } = event
+            && app.answers
+        {
             xdg.ack_configure(serial);
             app.configured = true;
         }

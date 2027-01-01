@@ -9,7 +9,8 @@
 - libadwaita is left out because its look depends on soft grays, rounded shadows and animated page
   changes, all of which are poor on e-ink.
 - Use the Cairo renderer (`GSK_RENDERER=cairo`) so no GPU is needed. Confirm at the start of M4 that
-  the chosen GTK version still supports it well.
+  the chosen GTK version still supports it well. The compositor sets it for the shell and every app
+  started from it (D103), but only where apps cannot draw with a GPU (D105).
 
 ### Why not Qt
 
@@ -111,9 +112,9 @@ design). Do not draw, trace, edit or generate icons. If an idea has no icon in t
 | Color, dark, fast | `palette`, `circle-half`, `lightning` | Sleep, screen | `moon`, `device-tablet` |
 | Status | `book`, `book-open`, `pause-circle`, `check-circle`, `x-circle` | Close, add, less | `x`, `plus`, `minus` |
 | Home tabs when names do not fit | `book-open`, `books`, `globe`, `squares-four` | Open and close quick settings, check | `caret-down`, `caret-up`, `check` |
-| Gestures (D105) | `arrow-down`, `arrow-up`, `arrow-circle-up`, `arrow-elbow-right-up`, `arrow-elbow-left-up`, `caret-double-down`, `caret-double-up`, `hand-tap`, `arrows-vertical` | Clock, battery, front light off (D105) | `clock`, `battery-full`, `battery-high`, `battery-medium`, `battery-low`, `battery-empty`, `sun-dim` |
-| Keyboard layout editor (D105) | `caret-left`, `caret-right`, `plus`, `trash`, `globe` (the language key) | | |
-| Notifications (D107) | `bell` (the top bar, and a banner without its app's icon) | | |
+| Gestures (D134) | `arrow-down`, `arrow-up`, `arrow-circle-up`, `arrow-elbow-right-up`, `arrow-elbow-left-up`, `caret-double-down`, `caret-double-up`, `hand-tap`, `arrows-vertical` | Clock, battery, front light off (D134) | `clock`, `battery-full`, `battery-high`, `battery-medium`, `battery-low`, `battery-empty`, `sun-dim` |
+| Keyboard layout editor (D134) | `caret-left`, `caret-right`, `plus`, `trash`, `globe` (the language key) | | |
+| Notifications (D136) | `bell` (the top bar, and a banner without its app's icon) | | |
 | Screenshot (D112) | `camera` (quick settings) | | |
 | USB (D113) | `usb` (the page while a computer has the books) | | |
 
@@ -279,10 +280,13 @@ From top to bottom:
 
 ## Screen panel
 
-Opens over the bottom of any app, so the effect on the page stays visible. Refresh mode, color mode, contrast, color
-strength, full clean every N pages, and whether this applies to the current app or all apps. Color rows appear only on
-color panels. Terms and effects are in `docs/02` and `docs/03`. Every setting here is kept by the shell and set again
-when Kore Ink starts, so an update or a restart changes none of them (D114).
+Opens over the bottom of any app, so the effect on the page stays visible. Refresh mode, Pen Drawing, Faster Pen, App Size, color
+mode, contrast, color strength, full clean every N pages, and whether this applies to the current app or all apps.
+Color rows appear only on color panels. App Size shows only for the app in front, under This App. Terms and effects are
+in `docs/02` and `docs/03`; Pen Drawing and App Size are D102; App Size goes up to 300% (D104);
+Faster Pen is D108 and is for the whole device, under This App and All Apps alike. Every setting here is kept by the shell and set
+again when Kore Ink starts, so an update or a restart changes none of them (D114).
+Use the GPU When Next Opened (D109) shows under This App, on devices whose GPU works.
 
 ## Sleep screen settings
 

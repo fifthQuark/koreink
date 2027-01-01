@@ -8,3 +8,4 @@ pub mod install;
 pub mod manifest;
 pub mod protocol;
 pub mod runner;
+mod unzip;

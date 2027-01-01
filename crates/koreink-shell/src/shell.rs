@@ -363,7 +363,7 @@ impl Shell {
             .map(crate::fonts::Everything::load)
             .unwrap_or_default();
         send(&shell.text, &size.command());
-        // The Screen panel's settings, kept by the shell for the compositor (D114).
+        // The Screen panel's settings, kept by the shell for the compositor (D102, D114).
         if let Some(path) = shell.settings_path.as_deref() {
             for cmd in crate::settings::app_screen(path).commands() {
                 send(&shell.text, &cmd);
@@ -528,6 +528,7 @@ impl Shell {
                 self.home.set_lock(s.lock);
                 self.usb.set_locked(s.lock.locked);
                 self.connect.set_locked(s.lock.locked);
+                self.home.settings().set_mouse(&s.mouse);
                 self.keyboard
                     .set_devices(&s.buttons.devices, &s.buttons.built_in);
                 let changed = *self.state.borrow() != s;
@@ -620,7 +621,7 @@ impl Shell {
             )
         });
         let battery = power::battery(&power::supply_dir()).map(|b| b.percent);
-        // What shows follows Settings > Screen > Top Bar (docs/10, D105). Wi-Fi counts as on
+        // What shows follows Settings > Screen > Top Bar (docs/10, D134). Wi-Fi counts as on
         // while connected.
         let wifi = crate::wifi::Wifi::find().map(|w| w.connected().is_some());
         let light = self.light.as_ref().map(|_| self.level.get().light > 0);
@@ -1144,11 +1145,22 @@ impl Shell {
 pub fn start_again() -> std::io::Error {
     use std::os::unix::process::CommandExt as _;
     match std::env::current_exe() {
-        Ok(exe) => std::process::Command::new(exe)
+        Ok(exe) => std::process::Command::new(installed(exe))
             .args(std::env::args_os().skip(1))
             .exec(),
         Err(e) => e,
     }
+}
+
+/// The program at the path this one was started from. Once an update has replaced it, Linux names
+/// the running one `… (deleted)`; the new one is at the path without that (D100).
+fn installed(exe: PathBuf) -> PathBuf {
+    if exe.exists() {
+        return exe;
+    }
+    exe.to_str()
+        .and_then(|p| p.strip_suffix(" (deleted)")) // text-check: not for people (what Linux adds)
+        .map_or(exe.clone(), PathBuf::from)
 }
 
 /// Send a command; a failure is logged, since the tile shows the state the compositor reports.
@@ -1213,3 +1225,15 @@ fn action_rows(buttons: Vec<gtk4::Button>) -> Vec<gtk4::Box> {
 
 /// The most action buttons in one row of quick settings.
 const ACTIONS_PER_ROW: usize = 4;
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn starting_again_after_an_update_uses_the_new_program() {
+        let here = std::env::temp_dir();
+        assert_eq!(installed(here.clone()), here);
+        let gone = here.join("koreink-shell-not-here (deleted)");
+        assert_eq!(installed(gone), here.join("koreink-shell-not-here"));
+    }
+}

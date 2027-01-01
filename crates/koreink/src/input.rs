@@ -13,8 +13,8 @@ use smithay::wayland::tablet_manager::TabletDescriptor;
 
 use crate::state::PenAxes;
 use smithay::input::keyboard::FilterResult;
-use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent};
-use smithay::utils::{Logical, Point, SERIAL_COUNTER};
+use smithay::input::pointer::AxisFrame;
+use smithay::utils::SERIAL_COUNTER;
 
 use crate::state::Koreink;
 
@@ -78,17 +78,11 @@ pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
                 return;
             };
             let location = state.panel_to_logical((p.x, p.y));
-            pointer_to(state, location, Event::time_msec(&event));
+            state.pointer_used();
+            state.pointer_moved_to(location, Event::time_msec(&event));
         }
         InputEvent::PointerMotion { event } => {
-            let Some(pointer) = state.seat.get_pointer() else {
-                return;
-            };
-            let (w, h) = state.logical_size();
-            let mut to = pointer.current_location() + event.delta();
-            to.x = to.x.clamp(0.0, w - 1.0);
-            to.y = to.y.clamp(0.0, h - 1.0);
-            pointer_to(state, to, Event::time_msec(&event));
+            state.pointer_moved_by(event.delta(), Event::time_msec(&event));
         }
         InputEvent::TouchDown { event } => {
             if let Some(p) = touch_point(state, &event) {
@@ -158,33 +152,13 @@ pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
         InputEvent::TouchCancel { .. } => state.touch_cancel(),
         InputEvent::TouchFrame { .. } => state.touch_frame(),
         InputEvent::PointerButton { event } => {
-            let serial = SERIAL_COUNTER.next_serial();
-            let Some(pointer) = state.seat.get_pointer() else {
-                return;
-            };
-            if event.state() == smithay::backend::input::ButtonState::Pressed {
-                let location = pointer.current_location();
-                state.note_panel_press(location);
-                let window = state.space.element_under(location).map(|(w, _)| w.clone());
-                if window.is_some() {
-                    state.focus(window);
-                }
-            }
-            pointer.button(
-                state,
-                &ButtonEvent {
-                    button: event.button_code(),
-                    state: event.state(),
-                    serial,
-                    time: Event::time_msec(&event),
-                },
+            state.pointer_button(
+                event.button_code(),
+                event.state() == smithay::backend::input::ButtonState::Pressed,
+                Event::time_msec(&event),
             );
-            pointer.frame(state);
         }
         InputEvent::PointerAxis { event } => {
-            let Some(pointer) = state.seat.get_pointer() else {
-                return;
-            };
             let mut frame = AxisFrame::new(Event::time_msec(&event)).source(event.source());
             for axis in [Axis::Vertical, Axis::Horizontal] {
                 let amount = event
@@ -194,8 +168,7 @@ pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
                     frame = frame.value(axis, a);
                 }
             }
-            pointer.axis(state, frame);
-            pointer.frame(state);
+            state.pointer_axis(frame);
         }
         // Devices with keys, so Settings can offer Page Turn Buttons for a remote (docs/04), and
         // pens, so it can offer Pen (docs/06).
@@ -207,6 +180,12 @@ pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
             if device.has_capability(DeviceCapability::TabletTool) {
                 state.pen_device_added(&tablet_of(&device), built_in(&device));
             }
+            // Mice and touchpads, for the cursor and Settings > Mouse and Touchpad (D96). A
+            // touchpad is told apart by its gestures.
+            if device.has_capability(DeviceCapability::Pointer) {
+                let touchpad = device.has_capability(DeviceCapability::Gesture);
+                state.pointer_device_added(device.name(), touchpad);
+            }
         }
         InputEvent::DeviceRemoved { device } => {
             if state.key_devices.remove(&device.name()) {
@@ -215,6 +194,7 @@ pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
             if device.has_capability(DeviceCapability::TabletTool) {
                 state.pen_device_removed(&tablet_of(&device));
             }
+            state.pointer_device_removed(&device.name());
         }
         _ => {}
     }
@@ -265,21 +245,4 @@ fn touch_point<E: AbsolutePositionEvent<B>, B: InputBackend>(
     state
         .to_panel(event.x_transformed(aw), event.y_transformed(ah))
         .map(|p| (p.x, p.y))
-}
-
-fn pointer_to(state: &mut Koreink, location: Point<f64, Logical>, time: u32) {
-    let Some(pointer) = state.seat.get_pointer() else {
-        return;
-    };
-    let under = state.surface_under(location);
-    pointer.motion(
-        state,
-        under,
-        &MotionEvent {
-            location,
-            serial: SERIAL_COUNTER.next_serial(),
-            time,
-        },
-    );
-    pointer.frame(state);
 }

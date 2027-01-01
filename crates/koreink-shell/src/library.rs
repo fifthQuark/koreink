@@ -4,7 +4,7 @@
 //! Opened), each in pages that fit the screen. A tap opens a book; pressing and holding one opens
 //! its details, with its series, collections and status. Search covers title, author, series and
 //! collection names. Details can be edited for one book, and several chosen books given a series,
-//! an author, a collection or a status at once (`library/edit.rs`, docs/19, D104).
+//! an author, a collection or a status at once (`library/edit.rs`, docs/19, D133).
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;

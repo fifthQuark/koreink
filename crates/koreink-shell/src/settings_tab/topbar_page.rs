@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Settings > Screen > Top Bar (docs/10 "Top bar settings", `TopBar.png`, D105): a preview of
+//! Settings > Screen > Top Bar (docs/10 "Top bar settings", `TopBar.png`, D134): a preview of
 //! the bar, then the clock, Wi-Fi, the front light and the battery, each with its choices. Rows
 //! for hardware the device does not have are left out. The choices are in [`crate::topbar`].
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The time zone (docs/25, D109): the list of zones from tzdata, country names from iso-codes,
+//! The time zone (docs/25, D138): the list of zones from tzdata, country names from iso-codes,
 //! setting the system's zone through `systemd-timedated` or, where it is not (Alpine),
 //! `koreink-start set-zone`, and the zone nearest a place, for Set Automatically.
 

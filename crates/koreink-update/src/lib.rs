@@ -716,7 +716,7 @@ pub struct Plan {
     pub kind: Kind,
     /// The packages it replaces, in the list's order.
     pub steps: Vec<Step>,
-    /// Going back to a version this device kept (D101): packages may be older than those
+    /// Going back to a version this device kept (D132): packages may be older than those
     /// installed.
     pub back: bool,
 }
@@ -792,7 +792,7 @@ pub fn plan(
     })
 }
 
-/// Check a version this device kept (D101, `docs/23`) as [`check`] does, for going back to it:
+/// Check a version this device kept (D132, `docs/23`) as [`check`] does, for going back to it:
 /// the same signature and package checks, but a package may be older than the one installed.
 /// Only the root helper calls this, and only for a folder it kept itself.
 pub fn check_back(
@@ -853,7 +853,7 @@ pub fn plan_back(
     })
 }
 
-/// Read an update kept in a folder (D101): `update.toml`, `update.toml.sig` and the packages, as
+/// Read an update kept in a folder (D132): `update.toml`, `update.toml.sig` and the packages, as
 /// [`save_folder`] wrote them. Anything else in the folder makes it damaged.
 pub fn read_folder(dir: &Path) -> Result<Contents, Problem> {
     let mut contents = Contents::default();
@@ -898,7 +898,7 @@ pub fn read_folder(dir: &Path) -> Result<Contents, Problem> {
 }
 
 /// Write the list and its signature from `c` into `dir`, beside the packages unpacked there, so
-/// the folder can be kept and read again with [`read_folder`] (D101).
+/// the folder can be kept and read again with [`read_folder`] (D132).
 pub fn save_folder(c: &Contents, dir: &Path) -> io::Result<()> {
     std::fs::write(dir.join(MANIFEST), &c.manifest)?;
     std::fs::write(dir.join(SIGNATURE), &c.signature)

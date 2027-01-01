@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Editing book details and changing several books at once (docs/19, `EditBook.png`, D104).
+//! Editing book details and changing several books at once (docs/19, `EditBook.png`, D133).
 //!
 //! - **Edit details**, from a book's details: cover, title, author, sort author as, series, book
 //!   number, language and year. "Only on this device": the book file is never changed, and the

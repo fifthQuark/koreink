@@ -156,7 +156,7 @@ pub fn save_text_value(path: &Path, key: &str, value: &str) -> std::io::Result<(
     change(path, |doc| doc[key] = toml_edit::value(value))
 }
 
-/// The largest number of apps whose own screen settings are kept.
+/// The largest number of apps whose own screen settings are kept (D102).
 const MAX_APPS: usize = 200;
 
 /// The refresh modes, as the compositor names them, in the order the Screen panel shows them.
@@ -203,8 +203,9 @@ impl Colors {
 }
 
 /// Everything the Screen panel sets, which the compositor does not keep, so that a restart,
-/// such as the one after an update, changes none of it (D114). For all apps: `refresh_mode`,
-/// `colors` and `clean_every`. Per app, tables by app id: `app_mode` and `app_colors`.
+/// such as the one after an update, changes none of it (D102, D114). For all apps:
+/// `refresh_mode`, `colors`, `clean_every`, `pen_drawing` and `pen_boost`. Per app, tables by
+/// app id: `app_mode`, `app_colors`, `app_pen` and `app_size` (percent).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct AppScreen {
     /// Refresh mode for all apps, one of [`MODES`], once chosen.
@@ -217,6 +218,14 @@ pub struct AppScreen {
     pub app_colors: Vec<(String, Colors)>,
     /// A full clean every this many pages, 0 off, once chosen.
     pub clean_every: Option<u32>,
+    /// Pen drawing for all apps.
+    pub pen: bool,
+    /// Pen drawing per app.
+    pub app_pen: Vec<(String, bool)>,
+    /// `pen_boost = false`: the pen saves battery instead of being as fast as it can (D108).
+    pub pen_saves_battery: bool,
+    /// Size per app, in percent of everything else.
+    pub app_size: Vec<(String, u32)>,
 }
 
 impl AppScreen {
@@ -247,6 +256,16 @@ impl AppScreen {
         if let Some(n) = self.clean_every {
             out.push(serde_json::json!({"cmd": "set-clean-every", "value": n}));
         }
+        out.push(serde_json::json!({"cmd": "set-pen", "value": self.pen}));
+        out.push(serde_json::json!({"cmd": "set-pen-boost", "value": !self.pen_saves_battery}));
+        for (app, on) in &self.app_pen {
+            out.push(serde_json::json!({"cmd": "set-pen", "value": on, "app_id": app}));
+        }
+        for (app, percent) in &self.app_size {
+            out.push(serde_json::json!({
+                "cmd": "set-app-size", "app_id": app, "scale": f64::from(*percent) / 100.0,
+            }));
+        }
         out
     }
 }
@@ -256,12 +275,33 @@ fn app_key_ok(app: &str) -> bool {
     !app.is_empty() && app.len() <= 256 && !app.chars().any(char::is_control)
 }
 
-/// Read the Screen panel's settings at `path`.
+/// Read the pen drawing and size settings at `path`.
 pub fn app_screen(path: &Path) -> AppScreen {
     let Some(doc) = read(path) else {
         return AppScreen::default();
     };
     let table = |key: &str| doc.get(key).and_then(toml_edit::Item::as_table);
+    let app_pen = table("app_pen")
+        .map(|t| {
+            t.iter()
+                .filter(|(k, _)| app_key_ok(k))
+                .filter_map(|(k, v)| Some((k.to_owned(), v.as_bool()?)))
+                .take(MAX_APPS)
+                .collect()
+        })
+        .unwrap_or_default();
+    let app_size = table("app_size")
+        .map(|t| {
+            t.iter()
+                .filter(|(k, _)| app_key_ok(k))
+                .filter_map(|(k, v)| {
+                    let p = u32::try_from(v.as_integer()?).ok()?;
+                    (50..=300).contains(&p).then(|| (k.to_owned(), p))
+                })
+                .take(MAX_APPS)
+                .collect()
+        })
+        .unwrap_or_default();
     let app_mode = table("app_mode")
         .map(|t| {
             t.iter()
@@ -297,7 +337,91 @@ pub fn app_screen(path: &Path) -> AppScreen {
             .and_then(toml_edit::Item::as_integer)
             .and_then(|n| u32::try_from(n).ok())
             .filter(|n| *n <= MAX_CLEAN_EVERY),
+        pen: doc
+            .get("pen_drawing")
+            .and_then(toml_edit::Item::as_bool)
+            .unwrap_or(false),
+        app_pen,
+        pen_saves_battery: doc
+            .get("pen_boost")
+            .and_then(toml_edit::Item::as_bool)
+            .is_some_and(|on| !on),
+        app_size,
     }
+}
+
+/// Save pen drawing for one app, or for all apps with `None`.
+pub fn save_app_pen(path: &Path, app: Option<&str>, on: bool) -> std::io::Result<()> {
+    change(path, |doc| match app {
+        None => doc["pen_drawing"] = toml_edit::value(on),
+        Some(a) if app_key_ok(a) => {
+            if !doc.contains_table("app_pen") {
+                doc["app_pen"] = toml_edit::table();
+            }
+            if let Some(t) = doc["app_pen"].as_table_mut() {
+                t[a] = toml_edit::value(on);
+            }
+        }
+        Some(_) => {}
+    })
+}
+
+/// The apps told to draw with the GPU or without it (D109): the table `app_gpu` (app id = true or
+/// false).
+pub fn app_gpu(path: &Path) -> Vec<(String, bool)> {
+    let doc = read(path).unwrap_or_default();
+    let Some(t) = doc.get("app_gpu").and_then(toml_edit::Item::as_table) else {
+        return Vec::new();
+    };
+    t.iter()
+        .filter(|(k, _)| app_key_ok(k))
+        .filter_map(|(k, v)| Some((k.to_owned(), v.as_bool()?)))
+        .take(MAX_APPS)
+        .collect()
+}
+
+/// Save whether one app draws with the GPU.
+pub fn save_app_gpu(path: &Path, app: &str, on: bool) -> std::io::Result<()> {
+    if !app_key_ok(app) {
+        return Ok(());
+    }
+    change(path, |doc| {
+        if !doc.contains_table("app_gpu") {
+            doc["app_gpu"] = toml_edit::table();
+        }
+        if let Some(t) = doc["app_gpu"].as_table_mut() {
+            t[app] = toml_edit::value(on);
+        }
+    })
+}
+
+/// Save whether the pen gets extra speed (D108).
+pub fn save_pen_boost(path: &Path, on: bool) -> std::io::Result<()> {
+    change(path, |doc| doc["pen_boost"] = toml_edit::value(on))
+}
+
+/// Save one app's size in percent; 100 forgets it.
+pub fn save_app_size(path: &Path, app: &str, percent: u32) -> std::io::Result<()> {
+    if !app_key_ok(app) {
+        return Ok(());
+    }
+    change(path, |doc| {
+        if percent == 100 {
+            if let Some(t) = doc
+                .get_mut("app_size")
+                .and_then(toml_edit::Item::as_table_mut)
+            {
+                t.remove(app);
+            }
+            return;
+        }
+        if !doc.contains_table("app_size") {
+            doc["app_size"] = toml_edit::table();
+        }
+        if let Some(t) = doc["app_size"].as_table_mut() {
+            t[app] = toml_edit::value(i64::from(percent));
+        }
+    })
 }
 
 /// Keep a Screen panel command that was sent to the compositor, so that it is sent again when
@@ -308,6 +432,7 @@ pub fn remember(path: &Path, cmd: &serde_json::Value) -> std::io::Result<()> {
     if app.is_some_and(|a| !app_key_ok(a)) {
         return Ok(());
     }
+    let flag = cmd.get("value").and_then(serde_json::Value::as_bool);
     match text("cmd") {
         Some("set-mode") => {
             let Some(m) = text("value").filter(|m| MODES.contains(m)) else {
@@ -348,6 +473,30 @@ pub fn remember(path: &Path, cmd: &serde_json::Value) -> std::io::Result<()> {
             }),
             None => Ok(()),
         },
+        Some("set-pen") => match flag {
+            Some(on) => save_app_pen(path, app, on),
+            None => Ok(()),
+        },
+        Some("set-pen-boost") => match flag {
+            Some(on) => save_pen_boost(path, on),
+            None => Ok(()),
+        },
+        Some("set-app-size") => {
+            let percent = cmd
+                .get("scale")
+                .and_then(serde_json::Value::as_f64)
+                .filter(|s| (0.5..=3.0).contains(s))
+                .map(|s| s * 100.0);
+            match (app, percent) {
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "50 to 300 after the check above"
+                )]
+                (Some(a), Some(p)) => save_app_size(path, a, p.round() as u32),
+                _ => Ok(()),
+            }
+        }
         _ => Ok(()),
     }
 }
@@ -420,6 +569,48 @@ mod tests {
         assert_eq!(load(&p), Settings { dark: true });
     }
 
+    #[test]
+    fn pen_drawing_and_app_sizes_are_kept_per_app() {
+        let p = temp("apps");
+        assert_eq!(app_screen(&p), AppScreen::default());
+        save_app_pen(&p, Some("com.github.flxzt.rnote"), true).unwrap();
+        save_app_pen(&p, None, false).unwrap();
+        save_app_size(&p, "com.github.flxzt.rnote", 130).unwrap();
+        save_app_size(&p, "org.gnome.Papers", 90).unwrap();
+        save_app_size(&p, "org.gnome.Papers", 100).unwrap();
+        let a = app_screen(&p);
+        assert_eq!(a.app_pen, vec![("com.github.flxzt.rnote".to_owned(), true)]);
+        assert_eq!(a.app_size, vec![("com.github.flxzt.rnote".to_owned(), 130)]);
+        let cmds = a.commands();
+        assert_eq!(cmds.len(), 4);
+        assert_eq!(
+            cmds[3],
+            serde_json::json!({"cmd": "set-app-size", "app_id": "com.github.flxzt.rnote", "scale": 1.3})
+        );
+        // Extra pen speed is on until it is turned off.
+        let boost = |on: bool| Some(serde_json::json!({"cmd": "set-pen-boost", "value": on}));
+        assert_eq!(cmds.get(1).cloned(), boost(true));
+        save_pen_boost(&p, false).unwrap();
+        assert_eq!(app_screen(&p).commands().get(1).cloned(), boost(false));
+        save_pen_boost(&p, true).unwrap();
+        assert_eq!(app_screen(&p).commands().get(1).cloned(), boost(true));
+        // Sizes out of range are left out.
+        std::fs::write(&p, "[app_size]\nx = 900\ny = 300\n").unwrap();
+        assert_eq!(app_screen(&p).app_size, vec![("y".to_owned(), 300)]);
+    }
+
+    #[test]
+    fn the_gpu_choice_is_kept_per_app() {
+        let p = temp("gpu");
+        assert!(app_gpu(&p).is_empty());
+        save_app_gpu(&p, "a", true).unwrap();
+        save_app_gpu(&p, "b", false).unwrap();
+        save_app_gpu(&p, "a", false).unwrap();
+        save_app_gpu(&p, "", true).unwrap();
+        let both = vec![("a".to_owned(), false), ("b".to_owned(), false)];
+        assert_eq!(app_gpu(&p), both);
+    }
+
     /// Every command the Screen panel and Quick Settings send is kept, and a shell starting
     /// again, as after an update, sends the same settings back to a compositor that forgot them
     /// (D114).
@@ -434,6 +625,10 @@ mod tests {
             json!({"cmd": "set-tone", "value": "vivid", "strength": 70, "contrast": 40}),
             json!({"cmd": "set-tone", "value": "gray", "strength": 50, "contrast": 80, "app_id": rnote}),
             json!({"cmd": "set-clean-every", "value": 12}),
+            json!({"cmd": "set-pen", "value": true, "app_id": rnote}),
+            json!({"cmd": "set-pen", "value": false}),
+            json!({"cmd": "set-pen-boost", "value": false}),
+            json!({"cmd": "set-app-size", "app_id": rnote, "scale": 1.5}),
         ];
         // Earlier values are replaced by later ones.
         remember(&p, &json!({"cmd": "set-mode", "value": "fastest"})).unwrap();
@@ -457,6 +652,7 @@ mod tests {
             json!({"cmd": "set-mode", "value": "slowest"}),
             json!({"cmd": "set-tone", "value": "vivid", "strength": 101}),
             json!({"cmd": "set-clean-every", "value": 5000}),
+            json!({"cmd": "set-app-size", "app_id": rnote, "scale": 9.0}),
             json!({"cmd": "set-mode", "value": "fast", "app_id": ""}),
             json!({"cmd": "rotate", "value": 90}),
         ] {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Recovery for Kore Ink (`docs/23`, D101): recovery codes for a forgotten password, and
+//! Recovery for Kore Ink (`docs/23`, D132): recovery codes for a forgotten password, and
 //! resetting the device. Going back to the last working version keeps its state with the update
 //! helper, in `koreink_update::kept`.
 //!

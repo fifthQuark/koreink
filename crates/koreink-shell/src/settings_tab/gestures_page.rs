@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Settings > Gestures (docs/04 "Gestures", `Gestures.png`, `GestureAction.png`, D105): what
+//! Settings > Gestures (docs/04 "Gestures", `Gestures.png`, `GestureAction.png`, D134): what
 //! each gesture does, gestures inside apps, the edge size, and the standard set again. The
 //! compositor watches the gestures; the shell writes `~/.config/koreink/gestures.toml`, keeping
 //! what it does not change (such as each app's own section), and sends `reload-gestures`.

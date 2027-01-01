@@ -88,7 +88,7 @@ Rows for hardware that is missing are hidden, as always. A setting outside this 
 9. **Reader, second part:** the "Second version" column, as chosen with the owner, and sharing notes with KOReader.
 10. **Pen:** test and calibration pages, and Rnote compared with Xournal++. The pages are built (D95); the comparison needs the first pen device.
 11. **Everyday gaps:** Wi-Fi sign-in pages, notifications, screenshots, SD cards, time zone while traveling, books by cable where the device allows it. Its design is in `docs/25`.
-12. **KDE Connect:** phones and computers that use KDE Connect, GSConnect or Valent pair with the device, and everything KDE Connect does works where the hardware allows: files, links and text, clipboard, notifications both ways, calls and messages, the phone as touchpad and keyboard, presenter, the pen as a drawing tablet, a second screen, media, volume, commands, lock, finding each other, battery and browsing files (`docs/22`). Added by the owner (D98).
+12. **KDE Connect:** phones and computers that use KDE Connect, GSConnect or Valent pair with the device, and everything KDE Connect does works where the hardware allows: files, links and text, clipboard, notifications both ways, calls and messages, the phone as touchpad and keyboard, presenter, the pen as a drawing tablet, a second screen, media, volume, commands, lock, finding each other, battery and browsing files (`docs/22`). Added by the owner (D130).
 13. **A second real device,** and a measured color panel.
 
 Steps 1 to 4 must be in version 2. The others may move to a 2.1 if they hold it up.

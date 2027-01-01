@@ -101,7 +101,7 @@ The same file. On the Backup page, under **Moving to Another Device**:
 What a device keeps for itself stays with it: page turn buttons and the pen are remembered by device name, so the new
 device's own settings apply until changed there.
 
-**Factory reset (Recovery, D101)** erases the people on the device. Its page says before the hold that a backup can be
+**Factory reset (Recovery, D132)** erases the people on the device. Its page says before the hold that a backup can be
 made first, and the first start after a reset offers to bring one back. A backup on a memory card is not touched by a
 reset. (To be joined when Recovery and Backup are both in `v2-testing`.)
 

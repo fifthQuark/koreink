@@ -360,7 +360,7 @@ fn unpack_and_install(kind: Kind, dir: &Path, journal: &Path) -> Result<String, 
     Ok(checked.version)
 }
 
-/// Keep an update of Kore Ink itself, so the device can go back to it (D101, docs/23). An update
+/// Keep an update of Kore Ink itself, so the device can go back to it (D132, docs/23). An update
 /// of Kore Ink Reader alone is not kept. Failing to keep it does not undo the update.
 fn keep(contents: &koreink_update::Contents, plan: &koreink_update::Plan, unpacked: &Path) {
     let main = plan

@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# The groups for PINs and for opening at the greeter with one tap (docs/18, D99).
+# The groups for PINs and for opening at the greeter with one tap (docs/18, D131).
 addgroup -S koreink-pin 2>/dev/null
 addgroup -S koreink-nopass 2>/dev/null
 exit 0

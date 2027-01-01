@@ -58,7 +58,7 @@ Each gesture has one action, chosen in Settings > Gestures. Standard set:
 `dark`, `rotate`, `sleep`, `app:<id>`. A slide may also be set to `light-level` or `warmth-level`, which follow the finger.
 
 - **Settings:** any gesture can be changed or turned off. "Edge size" is Small (3 mm), Normal (5 mm) or Large (8 mm).
-  "Use gestures inside apps" (`in-apps`) set to Off keeps gestures to Kore Ink's own pages; the way out still works (D105).
+  "Use gestures inside apps" (`in-apps`) set to Off keeps gestures to Kore Ink's own pages; the way out still works (D134).
   Each app can turn gestures off for itself in its details page, for drawing apps and games.
 - **There is always a way out.** With gestures off, or no gesture left for Home, `edge-bottom` still means Home if it is
   drawn twice within 2 seconds. Tapping the bar always opens quick settings.
@@ -85,6 +85,25 @@ closes quick settings; a press anywhere but on the Screen panel closes the Scree
 the swipe from the top.
 
 Keyboard: Super (home), Super+Tab (recents), Super+R (refresh), Super+Q (close).
+
+## Mouse and touchpad
+
+A mouse or touchpad works in every app, as on a desktop: apps get the pointer, buttons and wheel through `wl_pointer`.
+Kore Ink adds what an e-ink screen needs (D96):
+
+- **The cursor shows only while a mouse or touchpad is used.** It appears when a connected one moves or clicks, and goes
+  when a finger or the pen touches the screen or the last one is unplugged. Without a mouse or touchpad there is never a
+  cursor, whatever else sends pointer events. It is drawn by the compositor, above everything, from the system's cursor theme, without
+  animation, about 4 mm tall, and larger with Size of everything.
+- **The cursor moves the way pen strokes are drawn.** When only the cursor changed, it takes the stylus's path: drawn at
+  once, `fast` with reason `pen`, in every mode, so drivers give it their pen fast path; what it passed over is redrawn in
+  full quality once the mouse rests.
+- **Edges.** Pushing the pointer on past the top edge (about 10 mm more, within a second) does what `edge-top` does, and past
+  the bottom edge what `edge-bottom` does. Clicking the bar opens quick settings, as a tap does.
+- **In Kore Ink's own pages** the wheel turns the page, one page per notch, and never scrolls. A right click does what
+  press and hold does. Nothing changes when the cursor passes over a control: a hover highlight would cost a refresh.
+- **Settings > Mouse and Touchpad**, shown while one is connected: pointer speed, main button, natural scrolling, and tap to
+  click for a touchpad (`~/.config/koreink/mouse.toml`).
 
 ## Page turn buttons
 
@@ -205,6 +224,8 @@ history and totals are kept for Reading stats (D91).
 - **Now (D82, D90):** updates from koreink.org, read when the page opens, or from a file the person picks, both signed with a trusted key and installed through `koreink-update`. The site's update is downloaded and checked against the site's signed list first.
 - **A power cut never leaves it halfway (D111).** Everything is downloaded first, then a journal is written and the packages are installed with the network off. If the power goes, the next start finishes the update from the downloaded packages, before the session starts. `scripts/power-cut.sh` tries this at each stage in containers; it still has to be tried on a real device, where what the kernel had not written is lost too.
 - **Recovery (`docs/23`):** each update of Kore Ink is kept, and a version that does not start three times is replaced by the last working one at the next start.
+- **After installing (D100):** Start Again restarts the device through logind, so the compositor, the adapter and the shell all run the new version. If logind refuses, or the device is still on 30 seconds later, the page says so and asks to turn it off and on with the power button.
+- **Update channel (D97):** Settings > Update Kore Ink (a row of its own, no longer under About) > Update Channel, Normal or Testing. Testing also reads koreink.org/testing and offers the newest of both, with a warning that testing versions can have mistakes. Going back to Normal never installs an older version: the testing version stays until a newer normal one comes out.
 
 ## Helping ordinary apps
 

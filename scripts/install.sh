@@ -20,6 +20,8 @@ for p in koreink koreinkctl koreink-shell koreink-opds koreink-backup koreink-ad
     install -m 755 "$build/$p" "$bin/$p"
 done
 install -m 755 "$root/session/koreink-session" "$bin/koreink-session"
+# Run once at each start, to see whether apps gain from the GPU (D109).
+install -D -m 755 "$build/koreink-gpu-check" "$dest$prefix/libexec/koreink/koreink-gpu-check"
 # Updates from Settings > About (D82): the root helper, started only through polkit.
 install -D -m 755 "$build/koreink-update" "$dest$prefix/libexec/koreink/koreink-update"
 install -D -m 644 "$root/data/polkit/org.koreink.update.policy" \
@@ -32,7 +34,7 @@ for f in "$root"/data/update-keys/*.pub; do
     [ -e "$f" ] || continue
     install -m 644 "$f" "$share/koreink/update-keys/"
 done
-# People (docs/18, D99): the PIN checker and the lock's PAM check, their PAM files and the PIN
+# People (docs/18, D131): the PIN checker and the lock's PAM check, their PAM files and the PIN
 # policy. koreink-pin is made set-group-id koreink-pin by the package's own install script, once
 # that group exists. PAM_FLAVOR says which distribution's PAM files: debian or alpine.
 install -D -m 755 "$build/koreink-pin" "$dest$prefix/libexec/koreink/koreink-pin"
@@ -52,13 +54,13 @@ install -D -m 755 "$build/koreink-connect" "$dest$prefix/libexec/koreink/koreink
 install -D -m 644 "$root/data/polkit/org.koreink.usb.policy" \
     "$share/polkit-1/actions/org.koreink.usb.policy"
 install -d "$share/koreink/devices" "$share/koreink/usb"
-# The time zone's Set Automatically asks GeoClue for the city (docs/25, D109).
+# The time zone's Set Automatically asks GeoClue for the city (docs/25, D138).
 install -D -m 644 "$root/data/geoclue/koreink.conf" "$dest/etc/geoclue/conf.d/koreink.conf"
 flavor=${PAM_FLAVOR:-debian}
 for f in koreink-unlock koreink-greeter; do
     install -D -m 644 "$root/data/pam/$f.$flavor" "$dest/etc/pam.d/$f"
 done
-# Recovery (docs/23, D101): its root helper, its polkit actions, and the one run at each start,
+# Recovery (docs/23, D132): its root helper, its polkit actions, and the one run at each start,
 # for the distribution's own service manager.
 install -D -m 755 "$build/koreink-recovery" "$dest$prefix/libexec/koreink/koreink-recovery"
 install -D -m 644 "$root/data/polkit/org.koreink.recovery.policy" \

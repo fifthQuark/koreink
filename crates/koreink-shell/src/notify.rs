@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Notifications (docs/25, D107). The shell is the session's notification server
+//! Notifications (docs/25, D136). The shell is the session's notification server
 //! (`org.freedesktop.Notifications`), so nothing else draws over the e-ink screen. A notification
 //! shows as a banner at the top, in one fast refresh of that strip, and waits in the list in
 //! quick settings. While the person reads, nothing is shown but battery warnings (the owner):

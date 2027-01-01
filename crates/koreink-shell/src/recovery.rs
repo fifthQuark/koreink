@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Recovery in the shell (`docs/23`, D101): safe start, going back to the last working version,
+//! Recovery in the shell (`docs/23`, D132): safe start, going back to the last working version,
 //! recovery codes and resetting the device. The changes to the device are made by the root
 //! helper `koreink-recovery`, through polkit; this module asks it and reads what it leaves.
 

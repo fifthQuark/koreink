@@ -11,6 +11,7 @@ Build-Depends: debhelper-compat (= 13),
                libinput-dev,
                libudev-dev,
                libseat-dev,
+               libgbm-dev,
                libgtk-4-dev,
                libgtk4-layer-shell-dev,
                libcurl4-openssl-dev,
@@ -24,7 +25,7 @@ Rules-Requires-Root: no
 Package: koreink
 Architecture: linux-any
 Depends: ${shlibs:Depends}, ${misc:Depends}, koreink-shell (= ${binary:Version}),
-         dbus-daemon, polkitd, pkexec, openssl, libpam-runtime, accountsservice
+         dbus-daemon, polkitd, pkexec, openssl, adwaita-icon-theme, libpam-runtime, accountsservice
 Recommends: koreink-reader | koreader, squeekboard | wvkbd, greetd, umtp-responder
 Description: Wayland session for e-ink devices: compositor
  Kore Ink is a Wayland compositor and shell for e-ink tablets and readers. It

@@ -25,6 +25,7 @@ use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{DisplayHandle, Resource as _};
 use smithay::utils::{Logical, Point};
 
+use crate::app_window::AppWindow;
 use crate::run::THREAD_STACK;
 use crate::state::{ClientState, Koreink};
 
@@ -69,7 +70,7 @@ pub struct Lock {
     /// Locked now.
     pub locked: bool,
     /// Windows hidden by the lock, bottom first, with where they were.
-    hidden_windows: Vec<(Window, Point<i32, Logical>)>,
+    hidden_windows: Vec<(AppWindow, Point<i32, Logical>)>,
     /// Layer surfaces hidden by the lock.
     hidden_layers: Vec<LayerSurface>,
     /// A check is under way; another waits until it ends.
@@ -146,7 +147,7 @@ impl Koreink {
         }
         self.lock.locked = true;
         self.lock.tried = None;
-        let windows: Vec<Window> = self.space.elements().cloned().collect();
+        let windows: Vec<AppWindow> = self.space.elements().cloned().collect();
         for w in windows {
             let Some(t) = w.toplevel() else { continue };
             if trust_of(t.wl_surface()) != Trust::App {
@@ -204,7 +205,11 @@ impl Koreink {
 
     /// A new window of an ordinary app while locked: kept hidden until the lock opens.
     /// Returns true when it was hidden.
-    pub fn hide_new_window(&mut self, window: &Window, loc: Point<i32, Logical>) -> bool {
+    pub fn hide_new_window(
+        &mut self,
+        window: &crate::app_window::AppWindow,
+        loc: Point<i32, Logical>,
+    ) -> bool {
         let Some(t) = window.toplevel() else {
             return false;
         };

@@ -133,6 +133,12 @@ impl Compositor {
         Ok(socket)
     }
 
+    /// Let apps hand over windows drawn by the GPU whose render node has device number `device`.
+    pub fn accept_gpu_windows(&mut self, device: u64) -> std::io::Result<()> {
+        let handle = self.handle();
+        self.state.accept_gpu_windows(device, handle)
+    }
+
     /// Accept refresh adapters and restarted bridges on `listener` (docs/03).
     pub fn listen_refresh(
         &mut self,

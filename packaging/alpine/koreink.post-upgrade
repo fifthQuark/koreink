@@ -1,9 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# koreink-pin runs set-group-id koreink-pin, to read and count tries in its folder (D99).
+# koreink-pin runs set-group-id koreink-pin, to read and count tries in its folder (D131).
 chgrp koreink-pin /usr/libexec/koreink/koreink-pin
 chmod 2755 /usr/libexec/koreink/koreink-pin
 install -d -o root -g koreink-pin -m 2770 /var/lib/koreink/pin
-# Recovery at each start (docs/23, D101), before the login service.
+# Recovery at each start (docs/23, D132), before the login service.
 rc-update add koreink-recovery default >/dev/null 2>&1 || true
 exit 0

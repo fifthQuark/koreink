@@ -6,7 +6,8 @@ Plugins extend Kore Ink itself, have no window, and are covered in `docs/12` and
 ## Running other apps
 
 Any normal Linux app that supports Wayland runs full-screen, listed under Home > Apps
-through its `.desktop` file. X11-only apps need XWayland, which comes later and starts only when such
+through its `.desktop` file. An app installed or removed by any route, a terminal included, comes or goes
+there by itself, without starting Kore Ink again (D101). X11-only apps need XWayland, which comes later and starts only when such
 an app does. Nothing has to be made for Kore Ink.
 
 ## Light, dark, color and gray
@@ -140,13 +141,14 @@ importance:
 5. **Wi-Fi off when unused**, as a setting: turn it off after a period without traffic.
 
 Background activity allowed in v1: compositor, shell, one adapter if needed, and standard system
-services. Anything else needs a line here saying why. Source plugins (`docs/12`)
+services. Anything else needs a line here saying why. Portals count as standard services: when xdg-desktop-portal and its GTK part are installed, the first program that asks starts them (the shell does, through GTK) and they stay for the session (D103). Source plugins (`docs/12`)
 run only while in use. Sync by itself (D84) runs in the shell, and its timer wakes the shell only when a
-pass is due, never more often than every 15 minutes, and only when the person signed in and chose it. `koreink-connect`
-(D98, `docs/22`) runs while the person has turned on Phones and Computers, so that a phone can reach the device: it has
+pass is due, never more often than every 15 minutes, and only when the person signed in and chose it. Home > Apps follows installs and removals (D101) through GIO's watch on the desktop file folders, which
+wakes the shell only when a desktop file changes: no timer and no polling. `koreink-connect`
+(D130, `docs/22`) runs while the person has turned on Phones and Computers, so that a phone can reach the device: it has
 no timers, announces itself only when it starts, when the network changes, after waking and while its page is open, and
 otherwise waits for packets. It stops when turned off, in airplane mode and when the person's session ends.
-`koreink-recovery boot` (D101, `docs/23`) runs once at each start of the device, before the login service: it does a
+`koreink-recovery boot` (D132, `docs/23`) runs once at each start of the device, before the login service: it does a
 reset that was asked for, gives kept books to the first person, counts the start of a new version and goes back to the
 last working one when that version failed three times, then ends. The shell waits one and two minutes after Home first
 shows to count the start as finished and the version as working, once per start.

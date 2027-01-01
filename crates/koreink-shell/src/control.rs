@@ -97,12 +97,22 @@ pub struct State {
     pub buttons: PageButtons,
     /// Pen devices and calibration (docs/06).
     pub pen: PenState,
+    /// Mice and touchpads (D96).
+    pub mouse: Mouse,
     /// The window in front asked to fill the whole screen, so the bar is hidden.
     pub full_screen: bool,
     /// The app in front's own refresh mode, when it has one.
     pub app_mode: Option<String>,
     /// The app in front's own colors (mode, strength, contrast), when it has them.
     pub app_tone: Option<(String, u8, u8)>,
+    /// Pen drawing from the start, for all apps (D102).
+    pub pen_drawing: bool,
+    /// The app in front's own choice of pen drawing, when it has one (D102).
+    pub app_pen: Option<bool>,
+    /// Extra speed while the pen is near, for more battery (D108).
+    pub pen_boost: bool,
+    /// How much larger the app in front is drawn than everything else: 1 is the same (D102).
+    pub app_size: f64,
 }
 
 /// One window.
@@ -400,6 +410,7 @@ impl State {
                 .unwrap_or(0),
             buttons: PageButtons::from_json(v.get("page_buttons")),
             pen: PenState::from_json(v.get("pen")),
+            mouse: Mouse::from_json(v.get("mouse")),
             full_screen,
             app_mode: own
                 .and_then(|a| a.get("mode"))
@@ -412,6 +423,50 @@ impl State {
                     percent(t.get("contrast"), 50),
                 ))
             }),
+            pen_drawing: v
+                .get("pen_drawing")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            app_pen: own
+                .and_then(|a| a.get("pen_drawing"))
+                .and_then(Value::as_bool),
+            pen_boost: v.get("pen_boost").and_then(Value::as_bool).unwrap_or(true),
+            app_size: own
+                .and_then(|a| a.get("size"))
+                .and_then(Value::as_f64)
+                .filter(|k| k.is_finite() && (0.5..=3.0).contains(k))
+                .unwrap_or(1.0),
+        }
+    }
+}
+
+/// Mice and touchpads connected now, as the compositor reports them (D96).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Mouse {
+    /// Their names.
+    pub devices: Vec<String>,
+    /// One of them is a touchpad.
+    pub touchpad: bool,
+}
+
+impl Mouse {
+    fn from_json(v: Option<&Value>) -> Mouse {
+        let Some(v) = v else {
+            return Mouse::default();
+        };
+        Mouse {
+            devices: v
+                .get("devices")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .take(64)
+                        .collect()
+                })
+                .unwrap_or_default(),
+            touchpad: v.get("touchpad").and_then(Value::as_bool).unwrap_or(false),
         }
     }
 }

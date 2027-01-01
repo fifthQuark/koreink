@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The only module where `unsafe` is allowed: buffer mapping, passing file descriptors, and
-//! reading the seat keymap. Every `unsafe` block needs a `// SAFETY:` comment.
+//! The only module where `unsafe` is allowed: buffer mapping, passing file descriptors,
+//! reading the seat keymap, and asking the kernel for speed. Every `unsafe` block needs a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
 use std::fs::File;
@@ -80,6 +80,50 @@ pub fn with_keymap<T>(
     // reference count is taken and none outlives `xkb`. `f` is documented not to clone it.
     let keymap = unsafe { xkb.keymap() };
     f(keymap)
+}
+
+/// The kernel's `struct sched_attr` with speed limits, which libc's version leaves out.
+#[repr(C)]
+#[derive(Debug, Default)]
+struct SchedAttr {
+    size: u32,
+    policy: u32,
+    flags: u64,
+    nice: i32,
+    priority: u32,
+    runtime: u64,
+    deadline: u64,
+    period: u64,
+    util_min: u32,
+    util_max: u32,
+}
+
+/// Ask the kernel to run every thread of process `pid` at `level` (0 to 1024) of the fastest
+/// core's speed at least, or with `None` to decide by itself again. It counts only while a thread
+/// has work. Where the kernel does not know such hints, or does not allow it, nothing happens.
+pub fn min_speed(pid: i32, level: Option<u32>) {
+    let path = format!("/proc/{pid}/task"); // text-check: not for people
+    let Ok(threads) = std::fs::read_dir(path) else {
+        return;
+    };
+    let attributes = SchedAttr {
+        size: size_of::<SchedAttr>() as u32,
+        flags: (libc::SCHED_FLAG_KEEP_ALL | libc::SCHED_FLAG_UTIL_CLAMP_MIN) as u64,
+        // The largest value takes the hint away again.
+        util_min: level.map_or(u32::MAX, |l| l.min(1024)),
+        ..SchedAttr::default()
+    };
+    for thread in threads.flatten() {
+        let Some(id) = thread.file_name().to_str().and_then(|n| n.parse().ok()) else {
+            continue;
+        };
+        let id: libc::pid_t = id;
+        // SAFETY: the kernel only reads `size` bytes of `attributes`, which lives through the
+        // call. A thread that has ended gives an error, which changes nothing.
+        unsafe {
+            libc::syscall(libc::SYS_sched_setattr, id, &raw const attributes, 0);
+        }
+    }
 }
 
 #[cfg(test)]

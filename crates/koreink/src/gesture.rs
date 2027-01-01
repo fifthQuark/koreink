@@ -226,7 +226,7 @@ pub struct Problem {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Table {
     pub edge_size: EdgeSize,
-    /// Gestures work over apps too, not only over Kore Ink's own pages (`in-apps`, D105). The
+    /// Gestures work over apps too, not only over Kore Ink's own pages (`in-apps`, D134). The
     /// way out (`edge-bottom` twice) works either way.
     pub in_apps: bool,
     /// A finger held still on an app is a right click, which opens its menu (docs/04).

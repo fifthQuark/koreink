@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Editing a language's on-screen layout (docs/15 "Editing a layout", `KeyboardEdit.png`,
-//! D105): Letters, Capitals or Symbols; tap a key, then change what it types, its width or its
+//! D134): Letters, Capitals or Symbols; tap a key, then change what it types, its width or its
 //! place, add a key beside it, or remove it. Space, Enter, Delete, Shift, the symbols key and the
 //! language key can be moved but not removed. Save writes squeekboard's own layout file; Put
 //! Back Standard removes it, kept once for Undo. The layout itself is in

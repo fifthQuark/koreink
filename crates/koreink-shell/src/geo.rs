@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Where the device is, for the time zone's Set Automatically (docs/25, D109): one answer from
+//! Where the device is, for the time zone's Set Automatically (docs/25, D138): one answer from
 //! GeoClue, the standard location service, at city accuracy, then it stops. GeoClue's Wi-Fi
 //! location sends the names of nearby networks to a location service (BeaconDB by default);
 //! Settings says so beside the switch, which is off at first.

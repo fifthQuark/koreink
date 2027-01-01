@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT OR Apache-2.0
-# PINs (docs/18, D99): koreink-pin reads and counts tries in a folder only root and the
+# PINs (docs/18, D131): koreink-pin reads and counts tries in a folder only root and the
 # koreink-pin group can use, so it runs set-group-id koreink-pin. koreink-nopass holds the
 # people who open at the greeter with one tap, always locked in Reading mode.
 set -e

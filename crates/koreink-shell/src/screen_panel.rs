@@ -19,6 +19,8 @@ use crate::shell::send;
 use crate::ui::Ui;
 
 use crate::settings::{MODES, TONES};
+/// The sizes an app can have of its own, in percent of everything else (D102).
+const APP_SIZES: [u32; 11] = [70, 80, 90, 100, 115, 130, 150, 175, 200, 250, 300];
 /// The choices for a full clean every N pages; 0 is off.
 const CLEAN_EVERY: [u32; 10] = [0, 4, 6, 8, 10, 12, 16, 20, 30, 50];
 /// The panel's layer surface.
@@ -225,6 +227,9 @@ impl ScreenPanel {
         });
         col.append(&seg);
 
+        // Pen drawing from the start, and the app's own size (D102).
+        col.append(&self.pen_and_size(&ui, &state));
+
         // Color, on color panels.
         let tone_at = TONES.iter().position(|m| *m == state.tone).unwrap_or(0);
         if state.has_color() {
@@ -342,6 +347,108 @@ impl ScreenPanel {
             col.append(&seg);
         }
         self.window.set_child(Some(&col));
+    }
+}
+
+impl ScreenPanel {
+    /// Pen drawing for the app in front or for all apps, extra pen speed (D108), and, under This
+    /// App, the app's own size (D102).
+    fn pen_and_size(self: &Rc<Self>, ui: &Ui, state: &State) -> gtk4::Box {
+        let t = &self.text;
+        let group = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        group.add_css_class("ki-group");
+        let app = self.app().filter(|_| !self.all_apps.get());
+        let pen = match &app {
+            Some(_) => state.app_pen.unwrap_or(state.pen_drawing),
+            None => state.pen_drawing,
+        };
+        let row = ui.switch_row(&tr!(t, "shell-screen-pen"), pen);
+        if let Some(sw) = row.last_child().and_downcast::<gtk4::ToggleButton>() {
+            let weak = Rc::downgrade(self);
+            sw.connect_toggled(move |sw| {
+                if let Some(s) = weak.upgrade() {
+                    let on = sw.is_active();
+                    send_kept(&s.text, &s.for_app(json!({"cmd": "set-pen", "value": on})));
+                }
+            });
+        }
+        group.append(&row);
+        // Extra speed for the pen costs battery, so it can be turned off (D108). It is for the
+        // whole device: This App and All Apps show the same switch.
+        let row = ui.switch_row(&tr!(t, "shell-screen-pen-boost"), state.pen_boost);
+        if let Some(sw) = row.last_child().and_downcast::<gtk4::ToggleButton>() {
+            let text = self.text.clone();
+            sw.connect_toggled(move |sw| {
+                let on = sw.is_active();
+                send_kept(&text, &json!({"cmd": "set-pen-boost", "value": on}));
+            });
+        }
+        group.append(&row);
+        if let Some(app) = app {
+            let size = if state.app_size > 0.0 {
+                state.app_size
+            } else {
+                1.0
+            };
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "0.5 to 3, as the compositor sends it"
+            )]
+            let percent = (size * 100.0).round() as u32;
+            let row = ui.stepper_row(
+                &tr!(t, "shell-screen-app-size"),
+                &tr!(t, "shell-percent", value = percent),
+            );
+            if let Some(stepper) = row.last_child() {
+                let at = APP_SIZES
+                    .iter()
+                    .position(|n| *n >= percent)
+                    .unwrap_or(APP_SIZES.len() - 1);
+                for (button, to) in [
+                    (stepper.first_child(), at.checked_sub(1)),
+                    (
+                        stepper.last_child(),
+                        (at + 1 < APP_SIZES.len()).then_some(at + 1),
+                    ),
+                ] {
+                    let Some(b) = button.and_downcast::<gtk4::Button>() else {
+                        continue;
+                    };
+                    b.set_sensitive(to.is_some());
+                    let text = self.text.clone();
+                    let app = app.clone();
+                    b.connect_clicked(move |_| {
+                        if let Some(i) = to {
+                            let p = APP_SIZES[i];
+                            send_kept(
+                                &text,
+                                &json!({
+                                    "cmd": "set-app-size",
+                                    "app_id": app,
+                                    "scale": f64::from(p) / 100.0,
+                                }),
+                            );
+                        }
+                    });
+                }
+            }
+            group.append(&row);
+            // Drawing with the GPU, where there is one that works (D109). An app takes it up when
+            // it is started, as the name says.
+            if let (Some(fast), Some(path)) = (crate::launch::gpu_found(), crate::settings::path())
+            {
+                let on = crate::launch::uses_gpu(&app, fast, &crate::settings::app_gpu(&path));
+                let row = ui.switch_row(&tr!(t, "shell-screen-gpu"), on);
+                if let Some(sw) = row.last_child().and_downcast::<gtk4::ToggleButton>() {
+                    sw.connect_toggled(move |sw| {
+                        let _ = crate::settings::save_app_gpu(&path, &app, sw.is_active());
+                    });
+                }
+                group.append(&row);
+            }
+        }
+        group
     }
 }
 

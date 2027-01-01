@@ -20,7 +20,7 @@
 //! without a PIN and their session always starts locked in Reading mode.
 //!
 //! `set-zone` points `/etc/localtime` at a zone that tzdata has, for systems without
-//! `systemd-timedated`, such as Alpine (docs/25, D109). It also writes `/etc/timezone`.
+//! `systemd-timedated`, such as Alpine (docs/25, D138). It also writes `/etc/timezone`.
 //!
 //! Exit status: 0 done, 2 misuse, 7 not allowed, 8 cannot read or write, 9 no greetd.
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Settings > Storage and Time > Time Zone (docs/25, D109): Set Automatically, a search, then
+//! Settings > Storage and Time > Time Zone (docs/25, D138): Set Automatically, a search, then
 //! countries and their cities, or parts of the world and their cities where tzdata's table has
 //! no countries.
 

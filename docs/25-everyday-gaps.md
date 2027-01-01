@@ -5,7 +5,7 @@ traveling, and books by cable where the device allows it.
 
 This is the design document that `docs/05` asks for before notifications, screenshots and books by cable start.
 SD cards and the time zone had no drawn pages or design either, so they are here too. Wi-Fi sign-in pages are
-built (D106, from `docs/18` and `WifiSignIn.png`). The owner answered its questions on 2026-12-31; the answers,
+built (D135, from `docs/18` and `WifiSignIn.png`). The owner answered its questions on 2026-12-31; the answers,
 in their words, are at the end, and the sections below follow them.
 
 The rules from the rest of Kore Ink hold for all of it: standard system services only, nothing waits for a

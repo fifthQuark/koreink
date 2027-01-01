@@ -36,6 +36,25 @@ pub enum Request {
         /// One app, or all.
         app_id: Option<String>,
     },
+    /// Pen drawing from the start, for one app or all (D102).
+    SetPen {
+        /// On or off.
+        on: bool,
+        /// One app, or all.
+        app_id: Option<String>,
+    },
+    /// Extra speed while the pen is near, for more battery (D108).
+    SetPenBoost {
+        /// On or off.
+        on: bool,
+    },
+    /// How much larger or smaller one app is drawn than everything else (D102). 1 is the same.
+    SetAppSize {
+        /// The app.
+        app_id: String,
+        /// The factor, 0.5 to 3 (D104).
+        scale: crate::size::Scale,
+    },
     /// A mode remembered for one app.
     SetAppMode {
         /// The app.
@@ -77,6 +96,11 @@ pub enum Request {
         /// Where, in panel pixels.
         y: u32,
     },
+    /// A pretend mouse, for the simulator, tests and screenshots (D96). It shows the cursor
+    /// like a real one.
+    Mouse(MouseDo),
+    /// Read `mouse.toml` again and apply it to mice and touchpads (D96).
+    ReloadMouse,
     /// A pretend key press and release from input device `device`, for the simulator and tests.
     Key {
         /// The input device's name.
@@ -88,7 +112,7 @@ pub enum Request {
     ReloadButtons,
     /// Read `pen.toml` again (docs/06). Ends collecting taps and any calibration being tried.
     ReloadPen,
-    /// Read `gestures.toml` again (docs/04, D105).
+    /// Read `gestures.toml` again (docs/04, D134).
     ReloadGestures,
     /// Calibration (docs/06).
     PenCalibrate(PenCalibrate),
@@ -170,6 +194,19 @@ pub enum PenCalibrate {
     Fit(Vec<[i32; 4]>),
     /// Stop collecting, and drop a calibration being tried.
     Cancel,
+}
+
+/// What a pretend mouse does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MouseDo {
+    /// Go to a point of the panel, in pixels.
+    MoveTo(u32, u32),
+    /// Move by this much in layout pixels, as a real mouse does; it can push against an edge.
+    MoveBy(i32, i32),
+    /// Press (`true`) or release a button, a Linux button code.
+    Button(u32, bool),
+    /// Turn the wheel by this many notches; down is positive.
+    Scroll(i32),
 }
 
 /// What a pretend pen does.
@@ -374,6 +411,27 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                 app_id: app_id()?,
             }
         }
+        "set-pen" => Request::SetPen {
+            on: obj
+                .get("value")
+                .and_then(Value::as_bool)
+                .ok_or(ErrorCode::BadValue)?,
+            app_id: app_id()?,
+        },
+        "set-pen-boost" => Request::SetPenBoost {
+            on: obj
+                .get("value")
+                .and_then(Value::as_bool)
+                .ok_or(ErrorCode::BadValue)?,
+        },
+        "set-app-size" => Request::SetAppSize {
+            app_id: app_id()?.ok_or(ErrorCode::BadValue)?,
+            scale: obj
+                .get("scale")
+                .and_then(Value::as_f64)
+                .and_then(crate::size::Scale::app)
+                .ok_or(ErrorCode::BadValue)?,
+        },
         "set-app-mode" => Request::SetAppMode {
             app_id: app_id()?.ok_or(ErrorCode::BadValue)?,
             mode: mode(text("value"))?,
@@ -582,6 +640,44 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                 tilt,
             }
         }
+        "mouse" => {
+            let coord = |k: &str| {
+                obj.get(k)
+                    .and_then(Value::as_u64)
+                    .filter(|v| *v <= 100_000)
+                    .and_then(|v| u32::try_from(v).ok())
+                    .ok_or(ErrorCode::BadValue)
+            };
+            let by = |k: &str| {
+                obj.get(k)
+                    .and_then(Value::as_i64)
+                    .filter(|v| v.abs() <= 10_000)
+                    .and_then(|v| i32::try_from(v).ok())
+                    .ok_or(ErrorCode::BadValue)
+            };
+            // BTN_LEFT, BTN_RIGHT and BTN_MIDDLE.
+            let button = match text("button") {
+                None | Some("left") => 0x110,
+                Some("right") => 0x111,
+                Some("middle") => 0x112,
+                Some(_) => return Err(ErrorCode::BadValue),
+            };
+            Request::Mouse(match text("do") {
+                Some("move") => MouseDo::MoveTo(coord("x")?, coord("y")?),
+                Some("move-by") => MouseDo::MoveBy(by("dx")?, by("dy")?),
+                Some("press") => MouseDo::Button(button, true),
+                Some("release") => MouseDo::Button(button, false),
+                Some("scroll") => MouseDo::Scroll(
+                    obj.get("notches")
+                        .and_then(Value::as_i64)
+                        .filter(|n| (-20..=20).contains(n) && *n != 0)
+                        .and_then(|n| i32::try_from(n).ok())
+                        .ok_or(ErrorCode::BadValue)?,
+                ),
+                _ => return Err(ErrorCode::BadValue),
+            })
+        }
+        "reload-mouse" => Request::ReloadMouse,
         "cover" => Request::Cover(match text("value") {
             Some("closed") => true,
             Some("open") => false,
@@ -771,6 +867,34 @@ mod tests {
         );
         assert_eq!(parse(br#"{"cmd":"reading"}"#), Err(ErrorCode::BadValue));
         assert_eq!(parse(br#"{"cmd":"page-turned"}"#), Ok(Request::PageTurned));
+        assert_eq!(
+            parse(br#"{"cmd":"mouse","do":"move","x":10,"y":20}"#),
+            Ok(Request::Mouse(MouseDo::MoveTo(10, 20)))
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"mouse","do":"move-by","dx":-3,"dy":40}"#),
+            Ok(Request::Mouse(MouseDo::MoveBy(-3, 40)))
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"mouse","do":"press","button":"right"}"#),
+            Ok(Request::Mouse(MouseDo::Button(0x111, true)))
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"mouse","do":"release"}"#),
+            Ok(Request::Mouse(MouseDo::Button(0x110, false)))
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"mouse","do":"scroll","notches":-2}"#),
+            Ok(Request::Mouse(MouseDo::Scroll(-2)))
+        );
+        assert!(parse(br#"{"cmd":"mouse","do":"scroll","notches":0}"#).is_err());
+        assert!(parse(br#"{"cmd":"mouse","do":"press","button":"fourth"}"#).is_err());
+        assert!(parse(br#"{"cmd":"mouse","do":"move-by","dx":1e9,"dy":0}"#).is_err());
+        assert!(parse(br#"{"cmd":"mouse","do":"fly"}"#).is_err());
+        assert_eq!(
+            parse(br#"{"cmd":"reload-mouse"}"#),
+            Ok(Request::ReloadMouse)
+        );
         assert_eq!(parse(b"[1]"), Err(ErrorCode::NotAnObject));
         assert_eq!(parse(b"{"), Err(ErrorCode::BadJson));
         assert_eq!(parse(br#"{"cmd":"dance"}"#), Err(ErrorCode::UnknownCommand));
