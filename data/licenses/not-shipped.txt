@@ -1,9 +1,14 @@
-# Crates in Cargo.lock that Kore Ink does not ship: only for benchmarks and tests, or for other
-# operating systems. Checked by licenses::tests in koreink-shell; anything else needs scripts/licenses.sh.
+# Crates in Cargo.lock that Kore Ink does not ship: only for benchmarks and tests, for other
+# operating systems, or left out by the features Kore Ink turns on (rcgen without x509-parser).
+# Checked by licenses::tests in koreink-shell; anything else needs scripts/licenses.sh.
 aho-corasick
 alloca
 anes
 anstyle
+asn1-rs
+asn1-rs-derive
+asn1-rs-impl
+bit-vec
 cast
 ciborium
 ciborium-io
@@ -14,9 +19,16 @@ clap_lex
 criterion
 criterion-plot
 crunchy
+data-encoding
+der-parser
 either
 half
 itertools
+lazy_static
+minimal-lexical
+nom
+num-bigint
+num-integer
 objc2-cloud-kit
 objc2-contacts
 objc2-core-data
@@ -28,20 +40,26 @@ objc2-quartz-core
 objc2-symbols
 objc2-uniform-type-identifiers
 objc2-user-notifications
+oid-registry
 oorandom
 page_size
 regex
 regex-automata
 regex-syntax
+rusticata-macros
 same-file
 serde
 serde_derive
+synstructure
+time-macros
 tinytemplate
 walkdir
+wasi
 winapi
 winapi-i686-pc-windows-gnu
 winapi-util
 winapi-x86_64-pc-windows-gnu
+x509-parser
 zerocopy-derive
 zerofrom
 zerovec

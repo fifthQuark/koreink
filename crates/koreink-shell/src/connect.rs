@@ -1,0 +1,733 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Phones and computers (docs/22, first part): starts `koreink-connect` while Settings >
+//! Phones and Computers is on, talks to it over its socket, and shows the pairing dialog.
+//! Everything the person sees is drawn here; the program has no window.
+
+use std::cell::{Cell, RefCell};
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use gtk4::gio;
+use gtk4::glib;
+use gtk4::prelude::*;
+use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
+use koreink_text::{Text, tr};
+use serde_json::{Value, json};
+
+use crate::ui::Ui;
+
+/// `shell.toml`: Phones and Computers is on.
+pub const KEY: &str = "connect"; // text-check: not for people (a settings key)
+
+/// A device the program knows: paired, or in reach.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Dev {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub paired: bool,
+    pub connected: bool,
+    pub battery: Option<(u8, bool)>,
+}
+
+impl Dev {
+    fn from(v: &Value) -> Option<Dev> {
+        Some(Dev {
+            id: v.get("id")?.as_str()?.to_owned(),
+            name: v.get("name")?.as_str()?.to_owned(),
+            kind: v.get("type")?.as_str()?.to_owned(),
+            paired: v.get("paired")?.as_bool()?,
+            connected: v.get("connected")?.as_bool()?,
+            battery: v.get("battery").and_then(|b| {
+                Some((
+                    u8::try_from(b.get("charge")?.as_u64()?.min(100)).ok()?,
+                    b.get("charging")?.as_bool()?,
+                ))
+            }),
+        })
+    }
+
+    /// The icon for its kind.
+    pub fn icon(&self) -> &'static str {
+        match self.kind.as_str() {
+            "phone" | "tablet" => "device-mobile",
+            "laptop" => "laptop",
+            "tv" => "television-simple",
+            _ => "desktop",
+        }
+    }
+}
+
+/// A name from another device, kept in its own direction: a Latin name in a Hebrew sentence keeps
+/// its quotes on the right sides.
+pub fn isolated(name: &str) -> String {
+    format!("\u{2068}{name}\u{2069}") // text-check: not for people (direction marks)
+}
+
+/// A device's name as shown: always in quotes, as KDE asks (docs/22).
+pub fn quoted(text: &Text, name: &str) -> String {
+    tr!(text, "shell-connect-quoted", name = isolated(name))
+}
+
+/// This device's name for others: its model, else its host name.
+pub fn device_name() -> String {
+    let model = std::fs::read_to_string("/proc/device-tree/model") // text-check: not for people (a path)
+        .or_else(|_| std::fs::read_to_string("/sys/class/dmi/id/product_name")) // text-check: not for people (a path)
+        .ok()
+        .map(|m| m.trim_end_matches('\0').trim().to_owned())
+        .filter(|m| !m.is_empty());
+    let name = model.unwrap_or_else(|| glib::host_name().to_string());
+    let clean: String = name
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == ' ' || *c == '-')
+        .take(32)
+        .collect();
+    if clean.trim().is_empty() {
+        "Kore Ink".into() // text-check: not for people (a fallback device name)
+    } else {
+        clean.trim().to_owned()
+    }
+}
+
+/// Where the program is: beside the shell while developing, else with Kore Ink's helpers.
+fn program() -> PathBuf {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("koreink-connect")))
+        .filter(|p| cfg!(debug_assertions) && p.exists())
+        .unwrap_or_else(|| PathBuf::from("/usr/libexec/koreink/koreink-connect")) // text-check: not for people (a path)
+}
+
+fn socket_path() -> Option<PathBuf> {
+    std::env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join("koreink-connect.sock"))
+}
+
+/// The switch in `shell.toml`; off at first.
+/// Addresses added by hand, space-separated in the settings file: announced to each time.
+const ADDRESSES: &str = "connect_addresses";
+
+/// The addresses added by hand (docs/22 "Add by address").
+pub fn addresses() -> Vec<String> {
+    crate::settings::path()
+        .and_then(|p| crate::settings::text_value(&p, ADDRESSES))
+        .map(|v| {
+            v.split_whitespace()
+                .filter(|a| valid_address(a))
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// An IP address, or a host name of letters, digits, dots and dashes (as koreink-connect checks).
+pub fn valid_address(a: &str) -> bool {
+    if a.parse::<std::net::IpAddr>().is_ok() {
+        return true;
+    }
+    !a.is_empty()
+        && a.len() <= 253
+        && !a.starts_with(['.', '-'])
+        && a.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+        && a.chars().any(|c| c.is_ascii_alphabetic())
+}
+
+pub fn enabled() -> bool {
+    crate::settings::path().is_some_and(|p| crate::settings::flag(&p, KEY))
+}
+
+/// A pair request from someone, waiting for the person.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Request {
+    id: String,
+    name: String,
+    kind: String,
+    code: String,
+}
+
+type Callback = Rc<dyn Fn()>;
+
+thread_local! {
+    static CONNECT: RefCell<Option<Rc<Connect>>> = const { RefCell::new(None) };
+}
+
+/// The one [`Connect`].
+pub fn get() -> Option<Rc<Connect>> {
+    CONNECT.with_borrow(Clone::clone)
+}
+
+/// The program, its devices and the pairing dialog.
+pub struct Connect {
+    text: Rc<Text>,
+    ui: RefCell<Ui>,
+    window: gtk4::ApplicationWindow,
+    pad: Rc<crate::unlock::Pad>,
+    process: RefCell<Option<gio::Subprocess>>,
+    out: RefCell<Option<gio::OutputStream>>,
+    devices: RefCell<Vec<Dev>>,
+    request: RefCell<Option<Request>>,
+    /// Our own request: the device and the code it should show.
+    waiting: RefCell<Option<(String, String)>>,
+    /// The PIN pad shows, for Accept.
+    asking_pin: Cell<bool>,
+    locked: Cell<bool>,
+    changed: RefCell<Option<Callback>>,
+    /// Bumped at each start, so an old connection's reads stop.
+    generation: Cell<u32>,
+}
+
+impl std::fmt::Debug for Connect {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Connect")
+            .field("devices", &self.devices.borrow().len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Connect {
+    pub fn new(app: &gtk4::Application, text: Rc<Text>, ui: Ui) -> Rc<Connect> {
+        let window = gtk4::ApplicationWindow::builder()
+            .application(app)
+            .title(tr!(text, "shell-connect-title"))
+            .decorated(false)
+            .build();
+        window.add_css_class("koreink");
+        window.add_css_class("ki-see-through");
+        window.init_layer_shell();
+        window.set_layer(Layer::Overlay);
+        window.set_namespace(Some("koreink-connect-pair"));
+        for edge in [Edge::Left, Edge::Right] {
+            window.set_anchor(edge, true);
+        }
+        window.set_exclusive_zone(-1);
+        window.set_keyboard_mode(KeyboardMode::OnDemand);
+        let c = Rc::new(Connect {
+            text,
+            ui: RefCell::new(ui),
+            window,
+            pad: crate::unlock::Pad::new(),
+            process: RefCell::new(None),
+            out: RefCell::new(None),
+            devices: RefCell::new(Vec::new()),
+            request: RefCell::new(None),
+            waiting: RefCell::new(None),
+            asking_pin: Cell::new(false),
+            locked: Cell::new(false),
+            changed: RefCell::new(None),
+            generation: Cell::new(0),
+        });
+        CONNECT.with_borrow_mut(|x| *x = Some(Rc::clone(&c)));
+        c
+    }
+
+    pub fn set_ui(&self, ui: Ui) {
+        *self.ui.borrow_mut() = ui;
+    }
+
+    /// Settings redraws when the devices change.
+    pub fn on_changed(&self, f: Callback) {
+        self.changed.replace(Some(f));
+    }
+
+    fn tell_changed(&self) {
+        let f = self.changed.borrow().clone();
+        if let Some(f) = f {
+            f();
+        }
+    }
+
+    pub fn devices(&self) -> Vec<Dev> {
+        self.devices.borrow().clone()
+    }
+
+    /// The code our own request should show on `id`, while it waits.
+    pub fn waiting_code(&self, id: &str) -> Option<String> {
+        self.waiting
+            .borrow()
+            .as_ref()
+            .filter(|(w, _)| w == id)
+            .map(|(_, c)| c.clone())
+    }
+
+    pub fn running(&self) -> bool {
+        self.process.borrow().is_some()
+    }
+
+    /// Turn Phones and Computers on or off, and keep it.
+    pub fn set_enabled(self: &Rc<Self>, on: bool) {
+        if let Some(p) = crate::settings::path() {
+            let _ = crate::settings::save_flag(&p, KEY, on);
+        }
+        if on {
+            self.start()
+        } else {
+            self.stop()
+        }
+        self.tell_changed();
+    }
+
+    /// Start the program, if Phones and Computers is on and it is not running.
+    pub fn start(self: &Rc<Self>) {
+        if !enabled() || self.running() {
+            return;
+        }
+        let bin = program();
+        let name = device_name();
+        let argv = [bin.as_os_str(), "--name".as_ref(), name.as_ref()]; // text-check: not for people (an argument)
+        let Ok(p) = gio::Subprocess::newv(&argv, gio::SubprocessFlags::NONE) else {
+            return;
+        };
+        self.process.replace(Some(p));
+        let generation = self.generation.get().wrapping_add(1);
+        self.generation.set(generation);
+        self.attach(generation, 0);
+    }
+
+    /// Stop it: every connection closes, and no port stays open (docs/22).
+    pub fn stop(&self) {
+        self.generation.set(self.generation.get().wrapping_add(1));
+        self.out.replace(None);
+        if let Some(p) = self.process.take() {
+            p.force_exit();
+        }
+        self.devices.borrow_mut().clear();
+        self.request.replace(None);
+        self.waiting.replace(None);
+        self.window.set_visible(false);
+    }
+
+    /// Connect to the program's socket, trying for a few seconds while it starts.
+    fn attach(self: &Rc<Self>, generation: u32, tries: u32) {
+        let Some(path) = socket_path() else { return };
+        let weak = Rc::downgrade(self);
+        let client = gio::SocketClient::new();
+        let addr = gio::UnixSocketAddress::new(&path);
+        client.connect_async(&addr, gio::Cancellable::NONE, move |r| {
+            let Some(s) = weak.upgrade() else { return };
+            if s.generation.get() != generation {
+                return;
+            }
+            match r {
+                Ok(conn) => s.read(conn, generation),
+                Err(_) if tries < 25 => {
+                    let weak = Rc::downgrade(&s);
+                    glib::timeout_add_local_once(
+                        std::time::Duration::from_millis(200),
+                        move || {
+                            if let Some(s) = weak.upgrade() {
+                                s.attach(generation, tries + 1);
+                            }
+                        },
+                    );
+                }
+                Err(_) => {}
+            }
+        });
+    }
+
+    fn read(self: &Rc<Self>, conn: gio::SocketConnection, generation: u32) {
+        self.out.replace(Some(conn.output_stream()));
+        self.send(&json!({"cmd": "locked", "value": self.locked.get()}));
+        for a in addresses() {
+            self.send(&json!({"cmd": "add", "address": a}));
+        }
+        let input = gio::DataInputStream::new(&conn.input_stream());
+        let weak = Rc::downgrade(self);
+        glib::MainContext::default().spawn_local(async move {
+            let _keep = conn;
+            loop {
+                let Ok(Some(line)) = input.read_line_utf8_future(glib::Priority::DEFAULT).await
+                else {
+                    break;
+                };
+                let Some(s) = weak.upgrade() else { break };
+                if s.generation.get() != generation {
+                    break;
+                }
+                if let Ok(v) = serde_json::from_str::<Value>(&line) {
+                    s.event(&v);
+                }
+            }
+        });
+    }
+
+    fn send(&self, v: &Value) {
+        let Some(out) = self.out.borrow().clone() else {
+            return;
+        };
+        let mut line = v.to_string();
+        line.push('\n');
+        let _ = out.write_all(line.as_bytes(), gio::Cancellable::NONE);
+    }
+
+    pub fn refresh(&self) {
+        self.send(&json!({"cmd": "refresh"}));
+    }
+
+    pub fn pair(&self, id: &str) {
+        self.send(&json!({"cmd": "pair", "id": id}));
+    }
+
+    pub fn unpair(&self, id: &str) {
+        self.send(&json!({"cmd": "unpair", "id": id}));
+    }
+
+    pub fn ping(&self, id: &str) {
+        self.send(&json!({"cmd": "ping", "id": id}));
+    }
+
+    /// A phone or computer on a network that blocks broadcasts.
+    pub fn add_address(&self, address: &str) -> bool {
+        let a = address.trim();
+        if !valid_address(a) {
+            return false;
+        }
+        let mut all = addresses();
+        if !all.iter().any(|x| x == a) {
+            all.push(a.to_owned());
+            if let Some(p) = crate::settings::path() {
+                let _ = crate::settings::save_text_value(&p, ADDRESSES, &all.join(" "));
+            }
+        }
+        self.send(&json!({"cmd": "add", "address": a}));
+        true
+    }
+
+    /// Reading mode locked or opened: while locked no pairing (docs/22 "Reading mode").
+    pub fn set_locked(&self, locked: bool) {
+        if self.locked.replace(locked) != locked {
+            self.send(&json!({"cmd": "locked", "value": locked}));
+            if locked && self.request.borrow().is_some() {
+                self.decline();
+            }
+        }
+    }
+
+    /// This device's battery changed.
+    pub fn set_battery(&self, charge: u8, charging: bool) {
+        self.send(&json!({"cmd": "battery", "charge": charge, "charging": charging}));
+    }
+
+    fn event(self: &Rc<Self>, v: &Value) {
+        let t = Rc::clone(&self.text);
+        let text = |k: &str| {
+            v.get(k)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        };
+        match text("event").as_str() {
+            "devices" => {
+                let list = v
+                    .get("devices")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(Dev::from).collect())
+                    .unwrap_or_default();
+                self.devices.replace(list);
+                self.tell_changed();
+            }
+            "pair-request" => {
+                self.request.replace(Some(Request {
+                    id: text("id"),
+                    name: text("name"),
+                    kind: text("type"),
+                    code: text("code"),
+                }));
+                self.asking_pin.set(false);
+                self.pad.clear();
+                self.show();
+            }
+            "pair-waiting" => {
+                self.waiting.replace(Some((text("id"), text("code"))));
+                self.tell_changed();
+            }
+            "pair-ended" => {
+                let id = text("id");
+                if self.request.borrow().as_ref().is_some_and(|r| r.id == id) {
+                    self.request.replace(None);
+                    self.window.set_visible(false);
+                }
+                let was_ours = self
+                    .waiting
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|(w, _)| *w == id);
+                if was_ours {
+                    self.waiting.replace(None);
+                }
+                let paired = v.get("paired").and_then(Value::as_bool).unwrap_or(false);
+                let name = self.name_of(&id);
+                if paired {
+                    crate::notify::own(&tr!(t, "shell-connect-paired", name = isolated(&name)), "");
+                } else if was_ours {
+                    crate::notify::own(
+                        &tr!(t, "shell-connect-not-paired", name = isolated(&name)),
+                        "",
+                    );
+                }
+                self.tell_changed();
+            }
+            "pair-refused-locked" => {
+                crate::notify::own(
+                    &tr!(
+                        t,
+                        "shell-connect-unlock-first",
+                        name = isolated(&text("name"))
+                    ),
+                    &tr!(t, "shell-connect-unlock-first-text"),
+                );
+            }
+            "ping" => {
+                let body = v
+                    .get("message")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned();
+                crate::notify::own(
+                    &tr!(t, "shell-connect-ping", name = isolated(&text("name"))),
+                    &body,
+                );
+            }
+            "battery-low" => {
+                let charge = v.get("charge").and_then(Value::as_u64).unwrap_or(0);
+                crate::notify::own(
+                    &tr!(
+                        t,
+                        "shell-connect-battery-low",
+                        name = isolated(&text("name"))
+                    ),
+                    &tr!(t, "shell-connect-battery-left", percent = charge),
+                );
+            }
+            _ => {}
+        }
+    }
+
+    fn name_of(&self, id: &str) -> String {
+        self.devices
+            .borrow()
+            .iter()
+            .find(|d| d.id == id)
+            .map(|d| d.name.clone())
+            .unwrap_or_default()
+    }
+
+    fn decline(&self) {
+        if let Some(r) = self.request.take() {
+            self.send(&json!({"cmd": "decline", "id": r.id}));
+        }
+        self.asking_pin.set(false);
+        self.window.set_visible(false);
+    }
+
+    fn accept(&self) {
+        if let Some(r) = self.request.take() {
+            self.send(&json!({"cmd": "accept", "id": r.id}));
+        }
+        self.asking_pin.set(false);
+        self.window.set_visible(false);
+    }
+
+    /// Accept: a paired device can send files, type and run commands, so the PIN is asked
+    /// first when the person has one (docs/22).
+    fn accept_pressed(self: &Rc<Self>) {
+        let has_pin = crate::people::pin_status().is_some_and(|s| s.has_pin);
+        if has_pin {
+            self.asking_pin.set(true);
+            self.show();
+        } else {
+            self.accept();
+        }
+    }
+
+    fn check_pin(self: &Rc<Self>, pin: String) {
+        let weak = Rc::downgrade(self);
+        let Ok(p) = gio::Subprocess::newv(
+            &[
+                std::ffi::OsStr::new(crate::people::PIN_HELPER),
+                std::ffi::OsStr::new("check"), // text-check: not for people (a command)
+            ],
+            gio::SubprocessFlags::STDIN_PIPE,
+        ) else {
+            return;
+        };
+        let mut input = pin.into_bytes();
+        input.push(0);
+        let p2 = p.clone();
+        p.communicate_async(
+            Some(&glib::Bytes::from_owned(input)),
+            gio::Cancellable::NONE,
+            move |_| {
+                let Some(s) = weak.upgrade() else { return };
+                if p2.has_exited() && p2.exit_status() == 0 {
+                    s.accept();
+                } else {
+                    let status = crate::people::pin_status();
+                    s.pad.say(crate::unlock::wrong_words(&s.text, status));
+                    s.show();
+                }
+            },
+        );
+    }
+
+    /// The pairing dialog, or the PIN pad after Accept.
+    fn show(self: &Rc<Self>) {
+        let Some(r) = self.request.borrow().clone() else {
+            self.window.set_visible(false);
+            return;
+        };
+        let ui = self.ui.borrow().clone();
+        let t = &self.text;
+        let gap = ui.tokens.gap as i32;
+        let outer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        outer.add_css_class("ki-page");
+        // The code floats over the page, as drawn (docs/22); the PIN pad takes the whole screen.
+        for edge in [Edge::Top, Edge::Bottom] {
+            self.window.set_anchor(edge, self.asking_pin.get());
+        }
+        self.window.set_css_classes(if self.asking_pin.get() {
+            &["koreink"]
+        } else {
+            &["koreink", "ki-see-through"]
+        });
+        if self.asking_pin.get() {
+            let weak = Rc::downgrade(self);
+            let weak2 = Rc::downgrade(self);
+            let weak3 = Rc::downgrade(self);
+            let page = self.pad.page(
+                &ui,
+                crate::unlock::PadPage {
+                    name: crate::people::me(),
+                    why: Some(tr!(t, "shell-connect-pin-why", name = quoted(t, &r.name))),
+                    open_name: tr!(t, "shell-connect-accept"),
+                    open: Rc::new(move |pin| {
+                        if let Some(s) = weak.upgrade() {
+                            s.check_pin(pin);
+                        }
+                    }),
+                    back: Rc::new(move || {
+                        if let Some(s) = weak2.upgrade() {
+                            s.decline();
+                        }
+                    }),
+                    checking: false,
+                    password_too: false,
+                    redraw: Rc::new(move || {
+                        if let Some(s) = weak3.upgrade() {
+                            s.show();
+                        }
+                    }),
+                    forgot: None,
+                },
+            );
+            outer.append(&page);
+        } else {
+            let card = gtk4::Box::new(gtk4::Orientation::Vertical, gap * 2);
+            card.add_css_class("ki-message");
+            card.set_valign(gtk4::Align::Center);
+            card.set_vexpand(true);
+            card.set_accessible_role(gtk4::AccessibleRole::AlertDialog);
+            let top = gtk4::Box::new(gtk4::Orientation::Horizontal, gap * 2);
+            let dev = Dev {
+                id: r.id.clone(),
+                name: r.name.clone(),
+                kind: r.kind.clone(),
+                paired: false,
+                connected: true,
+                battery: None,
+            };
+            let icon = ui.icon(dev.icon(), 8.0);
+            ui.decorative(&icon);
+            top.append(&icon);
+            let title = ui.heading(&tr!(
+                t,
+                "shell-connect-pair-title",
+                name = quoted(t, &r.name)
+            ));
+            title.set_css_classes(&["ki-message-title"]);
+            title.set_xalign(0.0);
+            title.set_wrap(true);
+            top.append(&title);
+            card.append(&top);
+            let check = ui.paragraph(&tr!(t, "shell-connect-pair-check"));
+            check.set_xalign(0.0);
+            card.append(&check);
+            card.append(&code_boxes(&ui, t, &r.code));
+            let why = ui.paragraph(&tr!(t, "shell-connect-pair-why"));
+            why.set_xalign(0.0);
+            card.append(&why);
+            let buttons = gtk4::Box::new(gtk4::Orientation::Horizontal, gap * 2);
+            buttons.set_homogeneous(true);
+            let decline = ui.button(&tr!(t, "shell-connect-decline"), false);
+            let accept = ui.button(&tr!(t, "shell-connect-accept"), true);
+            let weak = Rc::downgrade(self);
+            decline.connect_clicked(move |_| {
+                if let Some(s) = weak.upgrade() {
+                    s.decline();
+                }
+            });
+            let weak = Rc::downgrade(self);
+            accept.connect_clicked(move |_| {
+                if let Some(s) = weak.upgrade() {
+                    s.accept_pressed();
+                }
+            });
+            buttons.append(&decline);
+            buttons.append(&accept);
+            card.append(&buttons);
+            let after = ui.paragraph(&tr!(t, "shell-connect-pair-after"));
+            after.set_halign(gtk4::Align::Center);
+            card.append(&after);
+            outer.append(&card);
+        }
+        self.window.set_child(Some(&outer));
+        self.window.present();
+    }
+}
+
+/// The 8-character code in large boxes, read out one character at a time.
+pub fn code_boxes(ui: &Ui, t: &Text, code: &str) -> gtk4::Box {
+    let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+    row.set_halign(gtk4::Align::Center);
+    // The code reads left to right in every language, as on the other device.
+    row.set_direction(gtk4::TextDirection::Ltr);
+    let spelled: Vec<String> = code.chars().map(String::from).collect();
+    ui.named(
+        &row,
+        &tr!(t, "shell-connect-code", code = spelled.join(" ")),
+    );
+    for ch in code.chars() {
+        let l = gtk4::Label::new(Some(&ch.to_string()));
+        l.add_css_class("ki-code-box");
+        row.append(&l);
+    }
+    row
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn devices_read_from_the_program() {
+        let v = json!({"id": "a1", "name": "Pixel", "type": "phone", "paired": true,
+                       "connected": true, "battery": {"charge": 64, "charging": true}});
+        let d = Dev::from(&v).unwrap();
+        assert_eq!(d.battery, Some((64, true)));
+        assert_eq!(d.icon(), "device-mobile");
+        let v = json!({"id": "a1", "name": "PC", "type": "desktop", "paired": false,
+                       "connected": true, "battery": null});
+        assert_eq!(Dev::from(&v).unwrap().battery, None);
+        assert!(Dev::from(&json!({"id": "x"})).is_none());
+    }
+
+    #[test]
+    fn names_for_others_are_plain() {
+        let n = device_name();
+        assert!(!n.is_empty() && n.chars().count() <= 32);
+        assert!(
+            n.chars()
+                .all(|c| c.is_alphanumeric() || c == ' ' || c == '-')
+        );
+    }
+}

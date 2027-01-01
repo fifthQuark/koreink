@@ -65,6 +65,8 @@ pub struct Shell {
     portal: Rc<crate::portal::SignIn>,
     /// Settings > USB: the port and its pages (docs/25).
     usb: Rc<crate::usb::Usb>,
+    /// Phones and Computers over KDE Connect (docs/22).
+    connect: Rc<crate::connect::Connect>,
     /// Notifications (docs/25).
     notify: Rc<crate::notify::Notifications>,
     /// SD cards (docs/25).
@@ -157,6 +159,7 @@ impl Shell {
         let low = crate::battery::LowBattery::new(app, text.clone(), ui.clone());
         let portal = crate::portal::SignIn::new(app, text.clone(), ui.clone());
         let usb = crate::usb::Usb::new(app, text.clone(), ui.clone());
+        let connect = crate::connect::Connect::new(app, text.clone(), ui.clone());
         let notify = crate::notify::Notifications::new(app, text.clone(), ui.clone());
         let cards = crate::cards::Cards::new();
         // The permission dialog, and the shell as polkit's agent for the session (docs/18).
@@ -178,6 +181,7 @@ impl Shell {
             low,
             portal,
             usb,
+            connect,
             notify,
             cards,
             zone_watch: RefCell::new(None),
@@ -240,6 +244,8 @@ impl Shell {
             let weak = Rc::downgrade(&shell);
             let sub = w.watch(move || {
                 if let Some(s) = weak.upgrade() {
+                    // A new network: phones there hear this device (docs/22, no timers).
+                    s.connect.refresh();
                     s.check_zone();
                 }
             });
@@ -258,6 +264,13 @@ impl Shell {
             }
         }));
         shell.usb.start();
+        let weak = Rc::downgrade(&shell);
+        shell.connect.on_changed(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                s.home.settings().connect_changed();
+            }
+        }));
+        shell.connect.start();
         let weak = Rc::downgrade(&shell);
         shell.cards.on_changed(Rc::new(move |ch| {
             let Some(s) = weak.upgrade() else { return };
@@ -438,6 +451,7 @@ impl Shell {
         let keep = shell.clone();
         app.connect_shutdown(move |_| {
             crate::reading::stop();
+            keep.connect.stop();
             keep.quick.set_visible(false);
         });
         Ok(shell)
@@ -513,6 +527,7 @@ impl Shell {
                 self.home.settings().set_pen(&s.pen);
                 self.home.set_lock(s.lock);
                 self.usb.set_locked(s.lock.locked);
+                self.connect.set_locked(s.lock.locked);
                 self.keyboard
                     .set_devices(&s.buttons.devices, &s.buttons.built_in);
                 let changed = *self.state.borrow() != s;
@@ -581,6 +596,7 @@ impl Shell {
         self.low.set_ui(ui.clone());
         self.portal.set_ui(ui.clone());
         self.usb.set_ui(ui.clone());
+        self.connect.set_ui(ui.clone());
         self.notify.set_ui(ui.clone());
         self.permission.set_ui(ui.clone());
         self.screen.set_ui(ui.clone());
@@ -993,6 +1009,7 @@ impl Shell {
         let Some(b) = power::battery(&power::supply_dir()) else {
             return;
         };
+        self.connect.set_battery(b.percent, b.charging);
         if self.sleep.asleep() {
             return;
         }

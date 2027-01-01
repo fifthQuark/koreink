@@ -204,7 +204,7 @@ To draw in `docs/design/` before building:
 
 Each line is useful alone, so step 12 can stop after any of them.
 
-1. The program, discovery, pairing with the code and PIN, Ping, battery, and the Phones and Computers page.
+1. The program, discovery, pairing with the code and PIN, Ping, battery, and the Phones and Computers page. **Built: D115.** mDNS and Bluetooth are left for later.
 2. Sending and receiving files, links and text. This covers "books by cable" from step 11 without a cable.
 3. Notifications both ways, calls and Messages with contacts, once step 11 has notifications.
 4. Clipboard, run commands, lock, find this device, find my phone, connectivity.

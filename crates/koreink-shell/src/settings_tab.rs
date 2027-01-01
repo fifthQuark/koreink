@@ -17,6 +17,7 @@ mod accounts_page;
 mod backup_page;
 pub(crate) use backup_page::{found_backups, read_error_words, whose_words};
 mod buttons_page;
+mod connect_page;
 mod dict_page;
 mod fonts_page;
 mod gestures_page;
@@ -213,6 +214,12 @@ enum Screen {
     Screenshots,
     /// What the USB port does with a computer (docs/25).
     Usb,
+    /// Phones and Computers (docs/22).
+    Phones,
+    /// A paired phone or computer, by its ID.
+    ConnectDevice(String),
+    /// Add a phone or computer by its address.
+    ConnectAddress,
     /// The sleep picture.
     SleepPicture,
     /// The themes, each drawn small (docs/11).
@@ -712,6 +719,9 @@ impl SettingsTab {
             Some(Screen::SleepAfter) => self.sleep_after_page(ui, &page),
             Some(Screen::Screenshots) => self.screenshot_page(ui, &page),
             Some(Screen::Usb) => self.usb_page(ui, &page),
+            Some(Screen::Phones) => self.phones_page(ui, &page),
+            Some(Screen::ConnectDevice(id)) => self.connect_device_page(ui, &page, &id),
+            Some(Screen::ConnectAddress) => self.connect_address_page(ui, &page),
             Some(Screen::SleepPicture) => self.sleep_screen_page(ui, &page, height),
             Some(Screen::Theme) => self.theme_page(ui, &page, height),
             Some(Screen::ThemeEdit) => self.theme_edit_page(ui, &page, height),
@@ -1009,6 +1019,9 @@ impl SettingsTab {
         );
         self.opens(&acct, Screen::Accounts);
         conn_rows.push(acct.upcast());
+        let phones = ui.row(&tr!(t, "shell-connect-title"), &self.connect_words(), true);
+        self.opens(&phones, Screen::Phones);
+        conn_rows.push(phones.upcast());
         groups.push(Group {
             heading: Some(tr!(t, "shell-settings-connections")),
             rows: conn_rows,
