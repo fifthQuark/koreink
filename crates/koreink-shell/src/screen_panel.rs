@@ -18,10 +18,7 @@ use crate::control::State;
 use crate::shell::send;
 use crate::ui::Ui;
 
-/// The refresh modes, as the compositor names them, in the order shown.
-const MODES: [&str; 4] = ["quality", "auto", "fast", "fastest"];
-/// The color modes.
-const TONES: [&str; 3] = ["natural", "vivid", "gray"];
+use crate::settings::{MODES, TONES};
 /// The choices for a full clean every N pages; 0 is off.
 const CLEAN_EVERY: [u32; 10] = [0, 4, 6, 8, 10, 12, 16, 20, 30, 50];
 /// The panel's layer surface.
@@ -146,7 +143,7 @@ impl ScreenPanel {
         let cmd = self.for_app(json!({
             "cmd": "set-tone", "value": tone, "strength": strength, "contrast": contrast,
         }));
-        send(&self.text, &cmd);
+        send_kept(&self.text, &cmd);
     }
 
     /// A slider value, sent once the slider stops.
@@ -223,7 +220,7 @@ impl ScreenPanel {
         each_button(&seg, move |i| {
             if let Some(s) = weak.upgrade() {
                 let cmd = s.for_app(json!({"cmd": "set-mode", "value": MODES[i]}));
-                send(&s.text, &cmd);
+                send_kept(&s.text, &cmd);
             }
         });
         col.append(&seg);
@@ -316,7 +313,7 @@ impl ScreenPanel {
                 let text = self.text.clone();
                 b.connect_clicked(move |_| {
                     if let Some(i) = to {
-                        send(
+                        send_kept(
                             &text,
                             &json!({"cmd": "set-clean-every", "value": CLEAN_EVERY[i]}),
                         );
@@ -373,5 +370,16 @@ fn each_button(seg: &gtk4::Box, pick: impl Fn(usize) + 'static) {
             b.connect_clicked(move |_| pick(i));
         }
         i += 1;
+    }
+}
+
+/// Send a command and keep it in the shell's settings, because the compositor forgets it when it
+/// starts again, such as after an update (D114). The shell sends it again at its start.
+pub(crate) fn send_kept(text: &Text, cmd: &Value) {
+    send(text, cmd);
+    if let Some(path) = crate::settings::path()
+        && let Err(e) = crate::settings::remember(&path, cmd)
+    {
+        eprintln!("{}", tr!(text, "shell-not-saved", reason = e.to_string()));
     }
 }

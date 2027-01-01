@@ -281,7 +281,8 @@ From top to bottom:
 
 Opens over the bottom of any app, so the effect on the page stays visible. Refresh mode, color mode, contrast, color
 strength, full clean every N pages, and whether this applies to the current app or all apps. Color rows appear only on
-color panels. Terms and effects are in `docs/02` and `docs/03`.
+color panels. Terms and effects are in `docs/02` and `docs/03`. Every setting here is kept by the shell and set again
+when Kore Ink starts, so an update or a restart changes none of them (D114).
 
 ## Sleep screen settings
 

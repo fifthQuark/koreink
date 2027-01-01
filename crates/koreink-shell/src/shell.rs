@@ -350,6 +350,12 @@ impl Shell {
             .map(crate::fonts::Everything::load)
             .unwrap_or_default();
         send(&shell.text, &size.command());
+        // The Screen panel's settings, kept by the shell for the compositor (D114).
+        if let Some(path) = shell.settings_path.as_deref() {
+            for cmd in crate::settings::app_screen(path).commands() {
+                send(&shell.text, &cmd);
+            }
+        }
         // The device stays awake while Settings installs an update (D82).
         let weak = Rc::downgrade(&shell);
         shell.home.settings().on_updating(Rc::new(move |on| {
@@ -1090,7 +1096,7 @@ impl Shell {
                     }
                 });
             }
-            Control::Fast => send(
+            Control::Fast => crate::screen_panel::send_kept(
                 &self.text,
                 &json!({"cmd": "set-mode", "value": if on { "auto" } else { "fast" }}),
             ),

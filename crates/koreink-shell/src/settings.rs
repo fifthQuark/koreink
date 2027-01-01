@@ -156,6 +156,226 @@ pub fn save_text_value(path: &Path, key: &str, value: &str) -> std::io::Result<(
     change(path, |doc| doc[key] = toml_edit::value(value))
 }
 
+/// The largest number of apps whose own screen settings are kept.
+const MAX_APPS: usize = 200;
+
+/// The refresh modes, as the compositor names them, in the order the Screen panel shows them.
+pub const MODES: [&str; 4] = ["quality", "auto", "fast", "fastest"];
+/// The color modes, as the compositor names them.
+pub const TONES: [&str; 3] = ["natural", "vivid", "gray"];
+/// The most pages between full cleans that the compositor takes.
+const MAX_CLEAN_EVERY: u32 = 1000;
+
+/// Colors for all apps or one app: the color mode, with its strength and contrast in percent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Colors {
+    /// One of [`TONES`].
+    pub mode: String,
+    /// Color strength, 0 to 100.
+    pub strength: u8,
+    /// Contrast, 0 to 100.
+    pub contrast: u8,
+}
+
+impl Colors {
+    fn from_item(item: &toml_edit::Item) -> Option<Colors> {
+        let t = item.as_table_like()?;
+        let mode = t.get("mode")?.as_str()?;
+        let percent = |k: &str| match t.get(k) {
+            None => Some(50),
+            Some(v) => u8::try_from(v.as_integer()?).ok().filter(|p| *p <= 100),
+        };
+        TONES.contains(&mode).then_some(())?;
+        Some(Colors {
+            mode: mode.to_owned(),
+            strength: percent("strength")?,
+            contrast: percent("contrast")?,
+        })
+    }
+
+    fn to_item(&self) -> toml_edit::Item {
+        let mut t = toml_edit::InlineTable::new();
+        t.insert("mode", self.mode.as_str().into());
+        t.insert("strength", i64::from(self.strength).into());
+        t.insert("contrast", i64::from(self.contrast).into());
+        toml_edit::value(t)
+    }
+}
+
+/// Everything the Screen panel sets, which the compositor does not keep, so that a restart,
+/// such as the one after an update, changes none of it (D114). For all apps: `refresh_mode`,
+/// `colors` and `clean_every`. Per app, tables by app id: `app_mode` and `app_colors`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct AppScreen {
+    /// Refresh mode for all apps, one of [`MODES`], once chosen.
+    pub mode: Option<String>,
+    /// Refresh mode per app.
+    pub app_mode: Vec<(String, String)>,
+    /// Colors for all apps, once chosen.
+    pub colors: Option<Colors>,
+    /// Colors per app.
+    pub app_colors: Vec<(String, Colors)>,
+    /// A full clean every this many pages, 0 off, once chosen.
+    pub clean_every: Option<u32>,
+}
+
+impl AppScreen {
+    /// The commands that give the compositor these settings, which it does not keep.
+    pub fn commands(&self) -> Vec<serde_json::Value> {
+        let mut out = Vec::new();
+        if let Some(m) = &self.mode {
+            out.push(serde_json::json!({"cmd": "set-mode", "value": m}));
+        }
+        for (app, m) in &self.app_mode {
+            out.push(serde_json::json!({"cmd": "set-mode", "value": m, "app_id": app}));
+        }
+        let tone = |c: &Colors| {
+            serde_json::json!({
+                "cmd": "set-tone", "value": c.mode, "strength": c.strength, "contrast": c.contrast,
+            })
+        };
+        if let Some(c) = &self.colors {
+            out.push(tone(c));
+        }
+        for (app, c) in &self.app_colors {
+            let mut cmd = tone(c);
+            if let Some(o) = cmd.as_object_mut() {
+                o.insert("app_id".into(), serde_json::json!(app));
+            }
+            out.push(cmd);
+        }
+        if let Some(n) = self.clean_every {
+            out.push(serde_json::json!({"cmd": "set-clean-every", "value": n}));
+        }
+        out
+    }
+}
+
+/// An app id as kept: one word that the compositor takes.
+fn app_key_ok(app: &str) -> bool {
+    !app.is_empty() && app.len() <= 256 && !app.chars().any(char::is_control)
+}
+
+/// Read the Screen panel's settings at `path`.
+pub fn app_screen(path: &Path) -> AppScreen {
+    let Some(doc) = read(path) else {
+        return AppScreen::default();
+    };
+    let table = |key: &str| doc.get(key).and_then(toml_edit::Item::as_table);
+    let app_mode = table("app_mode")
+        .map(|t| {
+            t.iter()
+                .filter(|(k, _)| app_key_ok(k))
+                .filter_map(|(k, v)| {
+                    let m = v.as_str().filter(|m| MODES.contains(m))?;
+                    Some((k.to_owned(), m.to_owned()))
+                })
+                .take(MAX_APPS)
+                .collect()
+        })
+        .unwrap_or_default();
+    let app_colors = table("app_colors")
+        .map(|t| {
+            t.iter()
+                .filter(|(k, _)| app_key_ok(k))
+                .filter_map(|(k, v)| Some((k.to_owned(), Colors::from_item(v)?)))
+                .take(MAX_APPS)
+                .collect()
+        })
+        .unwrap_or_default();
+    AppScreen {
+        mode: doc
+            .get("refresh_mode")
+            .and_then(toml_edit::Item::as_str)
+            .filter(|m| MODES.contains(m))
+            .map(str::to_owned),
+        app_mode,
+        colors: doc.get("colors").and_then(Colors::from_item),
+        app_colors,
+        clean_every: doc
+            .get("clean_every")
+            .and_then(toml_edit::Item::as_integer)
+            .and_then(|n| u32::try_from(n).ok())
+            .filter(|n| *n <= MAX_CLEAN_EVERY),
+    }
+}
+
+/// Keep a Screen panel command that was sent to the compositor, so that it is sent again when
+/// the shell starts (D114). Commands that are not the panel's, or have bad values, are left out.
+pub fn remember(path: &Path, cmd: &serde_json::Value) -> std::io::Result<()> {
+    let text = |k: &str| cmd.get(k).and_then(serde_json::Value::as_str);
+    let app = text("app_id");
+    if app.is_some_and(|a| !app_key_ok(a)) {
+        return Ok(());
+    }
+    match text("cmd") {
+        Some("set-mode") => {
+            let Some(m) = text("value").filter(|m| MODES.contains(m)) else {
+                return Ok(());
+            };
+            set(path, "refresh_mode", "app_mode", app, toml_edit::value(m))
+        }
+        Some("set-tone") => {
+            let percent = |k: &str| match cmd.get(k) {
+                None => Some(50),
+                Some(v) => v
+                    .as_u64()
+                    .and_then(|n| u8::try_from(n).ok())
+                    .filter(|n| *n <= 100),
+            };
+            let (Some(mode), Some(strength), Some(contrast)) = (
+                text("value").filter(|m| TONES.contains(m)),
+                percent("strength"),
+                percent("contrast"),
+            ) else {
+                return Ok(());
+            };
+            let c = Colors {
+                mode: mode.to_owned(),
+                strength,
+                contrast,
+            };
+            set(path, "colors", "app_colors", app, c.to_item())
+        }
+        Some("set-clean-every") => match cmd
+            .get("value")
+            .and_then(serde_json::Value::as_u64)
+            .and_then(|n| u32::try_from(n).ok())
+            .filter(|n| *n <= MAX_CLEAN_EVERY)
+        {
+            Some(n) => change(path, |doc| {
+                doc["clean_every"] = toml_edit::value(i64::from(n))
+            }),
+            None => Ok(()),
+        },
+        _ => Ok(()),
+    }
+}
+
+/// Save `value` under `all` for all apps, or in the table `per_app` for one app.
+fn set(
+    path: &Path,
+    all: &str,
+    per_app: &str,
+    app: Option<&str>,
+    value: toml_edit::Item,
+) -> std::io::Result<()> {
+    change(path, |doc| match app {
+        None => doc[all] = value,
+        Some(a) => {
+            if !doc.contains_table(per_app) {
+                doc[per_app] = toml_edit::table();
+            }
+            if let Some(t) = doc[per_app].as_table_mut() {
+                let full = t.len() >= MAX_APPS && !t.contains_key(a);
+                if !full {
+                    t[a] = value;
+                }
+            }
+        }
+    })
+}
+
 /// Change the file at `path` with `f`, keeping the rest, through a new file and a rename.
 fn change(path: &Path, f: impl FnOnce(&mut toml_edit::DocumentMut)) -> std::io::Result<()> {
     let mut doc = read(path).unwrap_or_default();
@@ -198,6 +418,72 @@ mod tests {
         assert!(text.contains("# mine"));
         assert!(text.contains("later = 3"));
         assert_eq!(load(&p), Settings { dark: true });
+    }
+
+    /// Every command the Screen panel and Quick Settings send is kept, and a shell starting
+    /// again, as after an update, sends the same settings back to a compositor that forgot them
+    /// (D114).
+    #[test]
+    fn an_update_keeps_the_screen_panel_settings() {
+        use serde_json::json;
+        let p = temp("update");
+        let rnote = "com.github.flxzt.rnote";
+        let sent = [
+            json!({"cmd": "set-mode", "value": "fast"}),
+            json!({"cmd": "set-mode", "value": "quality", "app_id": rnote}),
+            json!({"cmd": "set-tone", "value": "vivid", "strength": 70, "contrast": 40}),
+            json!({"cmd": "set-tone", "value": "gray", "strength": 50, "contrast": 80, "app_id": rnote}),
+            json!({"cmd": "set-clean-every", "value": 12}),
+        ];
+        // Earlier values are replaced by later ones.
+        remember(&p, &json!({"cmd": "set-mode", "value": "fastest"})).unwrap();
+        remember(&p, &json!({"cmd": "set-clean-every", "value": 4})).unwrap();
+        for cmd in &sent {
+            remember(&p, cmd).unwrap();
+        }
+        // The file is read again from scratch, as by a shell that has just started.
+        let again = app_screen(&p).commands();
+        let mut want: Vec<String> = sent.iter().map(ToString::to_string).collect();
+        let mut got: Vec<String> = again.iter().map(ToString::to_string).collect();
+        want.sort();
+        got.sort();
+        assert_eq!(got, want);
+        // Other settings in the file are kept.
+        save(&p, Settings { dark: true }).unwrap();
+        assert_eq!(app_screen(&p).commands().len(), again.len());
+        assert_eq!(load(&p), Settings { dark: true });
+        // Bad values and other commands are not kept.
+        for bad in [
+            json!({"cmd": "set-mode", "value": "slowest"}),
+            json!({"cmd": "set-tone", "value": "vivid", "strength": 101}),
+            json!({"cmd": "set-clean-every", "value": 5000}),
+            json!({"cmd": "set-mode", "value": "fast", "app_id": ""}),
+            json!({"cmd": "rotate", "value": 90}),
+        ] {
+            remember(&p, &bad).unwrap();
+        }
+        assert_eq!(app_screen(&p).commands(), again);
+        // A hand-edited file with bad values keeps only the good ones.
+        std::fs::write(
+            &p,
+            "refresh_mode = \"slow\"\nclean_every = -3\ncolors = { mode = \"pink\" }\n\
+             [app_mode]\na = \"fast\"\nb = 3\n[app_colors]\na = { mode = \"gray\" }\n",
+        )
+        .unwrap();
+        let a = app_screen(&p);
+        assert_eq!((a.mode, a.colors, a.clean_every), (None, None, None));
+        assert_eq!(a.app_mode, vec![("a".to_owned(), "fast".to_owned())]);
+        assert_eq!(
+            a.app_colors,
+            vec![(
+                "a".to_owned(),
+                Colors {
+                    mode: "gray".to_owned(),
+                    strength: 50,
+                    contrast: 50
+                }
+            )]
+        );
     }
 
     #[test]
