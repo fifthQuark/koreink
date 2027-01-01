@@ -111,6 +111,8 @@ pub struct Dev {
     pub paired: bool,
     pub connected: bool,
     pub battery: Option<(u8, bool)>,
+    /// A phone's mobile signal: its kind, such as "4G", and strength 0 to 4.
+    pub signal: Option<(String, u8)>,
 }
 
 impl Dev {
@@ -125,6 +127,12 @@ impl Dev {
                 Some((
                     u8::try_from(b.get("charge")?.as_u64()?.min(100)).ok()?,
                     b.get("charging")?.as_bool()?,
+                ))
+            }),
+            signal: v.get("signal").and_then(|s| {
+                Some((
+                    s.get("kind")?.as_str()?.to_owned(),
+                    u8::try_from(s.get("strength")?.as_u64()?.min(4)).ok()?,
                 ))
             }),
         })
@@ -207,6 +215,25 @@ pub const NOTES_OFF: &str = "connect_notes_off";
 pub const SEND_NOTES: &str = "connect_send_notes";
 /// Devices whose calls are not shown here (shown at first).
 pub const CALLS_OFF: &str = "connect_calls_off";
+/// Devices whose clipboard is taken by itself (off at first: it can hold passwords).
+pub const CLIPBOARD_AUTO: &str = "connect_clipboard_auto";
+/// Kore Ink's actions paired devices may run (none at first).
+pub const COMMANDS: &str = "connect_commands";
+
+/// Kore Ink's own actions a phone may run (docs/22, "Run commands"): key and name. Page turns
+/// work in Reading mode too; the others do not.
+pub fn actions(t: &Text) -> Vec<(String, String)> {
+    [
+        ("next-page", tr!(t, "shell-connect-action-next")),
+        ("previous-page", tr!(t, "shell-connect-action-previous")),
+        ("clean", tr!(t, "shell-connect-action-clean")),
+        ("lock", tr!(t, "shell-connect-action-lock")),
+        ("sleep", tr!(t, "shell-connect-action-sleep")),
+    ]
+    .into_iter()
+    .map(|(k, n)| (k.to_owned(), n))
+    .collect()
+}
 
 /// Whether `id` is in the space-separated list kept as `key` in the settings file.
 pub fn in_list(key: &str, id: &str) -> bool {
@@ -328,6 +355,10 @@ pub struct Connect {
     sms: RefCell<std::collections::HashMap<String, std::collections::BTreeMap<i64, Vec<Sms>>>>,
     /// Numbers for this device's notifications sent to phones.
     sent_notes: Cell<u32>,
+    /// A computer's own commands, by device: key and name.
+    theirs: RefCell<std::collections::HashMap<String, Vec<(String, String)>>>,
+    /// "Here I am": the screen that flashes while a phone looks for this device.
+    here: RefCell<Option<gtk4::ApplicationWindow>>,
     /// Bumped at each start, so an old connection's reads stop.
     generation: Cell<u32>,
 }
@@ -375,6 +406,8 @@ impl Connect {
             ringing: RefCell::new(std::collections::HashMap::new()),
             sms: RefCell::new(std::collections::HashMap::new()),
             sent_notes: Cell::new(0),
+            theirs: RefCell::new(std::collections::HashMap::new()),
+            here: RefCell::new(None),
             generation: Cell::new(0),
         });
         CONNECT.with_borrow_mut(|x| *x = Some(Rc::clone(&c)));
@@ -499,6 +532,7 @@ impl Connect {
         for a in addresses() {
             self.send(&json!({"cmd": "add", "address": a}));
         }
+        self.send_commands();
         // Books go to the main book folder, the Library's first; the rest to Downloads (docs/22).
         if let Some(books) = crate::sources::book_folder() {
             self.send(&json!({"cmd": "folders", "books": books, "other": downloads()}));
@@ -542,11 +576,170 @@ impl Connect {
 
     pub fn unpair(&self, id: &str) {
         set_open_books(id, false);
-        for key in [NOTES_OFF, SEND_NOTES, CALLS_OFF] {
+        for key in [NOTES_OFF, SEND_NOTES, CALLS_OFF, CLIPBOARD_AUTO] {
             set_in_list(key, id, false);
         }
         self.sms.borrow_mut().remove(id);
         self.send(&json!({"cmd": "unpair", "id": id}));
+    }
+
+    /// Tell the program which of Kore Ink's actions paired devices may run.
+    pub fn send_commands(&self) {
+        let list: Vec<Value> = actions(&self.text)
+            .into_iter()
+            .filter(|(k, _)| in_list(COMMANDS, k))
+            .map(|(k, n)| json!({"key": k, "name": n}))
+            .collect();
+        self.send(&json!({"cmd": "commands", "list": list}));
+    }
+
+    /// A computer's own commands, once asked for.
+    pub fn their_commands(&self, id: &str) -> Vec<(String, String)> {
+        self.theirs.borrow().get(id).cloned().unwrap_or_default()
+    }
+
+    /// Ask a computer for its commands, run one, lock it, or make a phone ring.
+    pub fn ask_theirs(&self, id: &str) {
+        self.send(&json!({"cmd": "ask-theirs", "id": id}));
+    }
+
+    pub fn run_theirs(&self, id: &str, key: &str) {
+        self.send(&json!({"cmd": "run-theirs", "id": id, "key": key}));
+    }
+
+    pub fn lock_them(&self, id: &str) {
+        self.send(&json!({"cmd": "lock-them", "id": id}));
+    }
+
+    pub fn find(&self, id: &str) {
+        self.send(&json!({"cmd": "find", "id": id}));
+    }
+
+    /// Send this device's clipboard text to `id` (Send Clipboard, docs/22).
+    pub fn send_clipboard(self: &Rc<Self>, id: &str) {
+        let Some(d) = gtk4::gdk::Display::default() else {
+            return;
+        };
+        let me = Rc::clone(self);
+        let id = id.to_owned();
+        glib::MainContext::default().spawn_local(async move {
+            if let Ok(Some(text)) = d.clipboard().read_text_future().await {
+                me.send(&json!({"cmd": "clipboard", "id": id, "text": text.as_str()}));
+            }
+        });
+    }
+
+    /// Run one of Kore Ink's actions for a paired device. In Reading mode only page turns.
+    fn run_action(&self, key: &str) {
+        if !in_list(COMMANDS, key) {
+            return;
+        }
+        let page = match key {
+            "next-page" => Some(109),
+            "previous-page" => Some(104),
+            _ => None,
+        };
+        let cmd = match (key, page) {
+            (_, Some(code)) => json!({"cmd": "key", "device": "kde-connect", "code": code}), // text-check: not for people (a device name)
+            _ if self.locked.get() => return,
+            ("clean", _) => json!({"cmd": "refresh"}),
+            ("lock", _) => json!({"cmd": "lock"}),
+            ("sleep", _) => json!({"cmd": "sleep"}),
+            _ => return,
+        };
+        let _ = crate::control::send(&cmd);
+    }
+
+    /// "Here I am" (`KdeHereIAm`): the screen turns black and white each second until touched.
+    fn here_i_am(self: &Rc<Self>, name: &str) {
+        if self.here.borrow().is_some() {
+            return;
+        }
+        let Some(app) = gio::Application::default().and_downcast::<gtk4::Application>() else {
+            return;
+        };
+        let t = &self.text;
+        let w = gtk4::ApplicationWindow::builder()
+            .application(&app)
+            .title(tr!(t, "shell-connect-here-title"))
+            .decorated(false)
+            .build();
+        w.add_css_class("koreink");
+        w.init_layer_shell();
+        w.set_layer(Layer::Overlay);
+        w.set_namespace(Some("koreink-connect-here"));
+        for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
+            w.set_anchor(edge, true);
+        }
+        w.set_exclusive_zone(-1);
+        let page = gtk4::Box::new(
+            gtk4::Orientation::Vertical,
+            self.ui.borrow().tokens.gap as i32 * 3,
+        );
+        page.add_css_class("ki-here");
+        // The whole screen flips; the words sit in the middle.
+        page.set_vexpand(true);
+        let first = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        first.set_vexpand(true);
+        page.append(&first);
+        let big = gtk4::Label::new(Some(&tr!(t, "shell-connect-here-big")));
+        big.add_css_class("ki-here-big");
+        big.set_wrap(true);
+        big.set_justify(gtk4::Justification::Center);
+        let who = gtk4::Label::new(Some(&tr!(
+            t,
+            "shell-connect-here-who",
+            name = isolated(name)
+        )));
+        who.set_wrap(true);
+        who.set_justify(gtk4::Justification::Center);
+        let stop = gtk4::Label::new(Some(&tr!(t, "shell-connect-here-stop")));
+        page.append(&big);
+        page.append(&who);
+        page.append(&stop);
+        let last = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        last.set_vexpand(true);
+        page.append(&last);
+        w.set_child(Some(&page));
+        let weak = Rc::downgrade(self);
+        let touch = gtk4::GestureClick::new();
+        touch.connect_pressed(move |_, _, _, _| {
+            if let Some(me) = weak.upgrade() {
+                me.stop_here();
+            }
+        });
+        w.add_controller(touch);
+        // Black and white each second, for at most two minutes (docs/22: no sound needed).
+        let flips = Rc::new(Cell::new(0u32));
+        let pw = page.clone();
+        let weak = Rc::downgrade(self);
+        glib::timeout_add_seconds_local(1, move || {
+            let Some(me) = weak.upgrade() else {
+                return glib::ControlFlow::Break;
+            };
+            if me.here.borrow().is_none() {
+                return glib::ControlFlow::Break;
+            }
+            flips.set(flips.get() + 1);
+            if flips.get() > 120 {
+                me.stop_here();
+                return glib::ControlFlow::Break;
+            }
+            if pw.has_css_class("ki-here-dark") {
+                pw.remove_css_class("ki-here-dark");
+            } else {
+                pw.add_css_class("ki-here-dark");
+            }
+            glib::ControlFlow::Continue
+        });
+        w.present();
+        self.here.replace(Some(w));
+    }
+
+    fn stop_here(&self) {
+        if let Some(w) = self.here.take() {
+            w.destroy();
+        }
     }
 
     /// Send one of this device's notifications to each paired device that takes them. Nothing
@@ -962,6 +1155,41 @@ impl Connect {
                 }
             }
             "phone-note" => self.phone_note(v),
+            "clipboard" => {
+                // Only from a device whose "Share the Clipboard by Itself" is on (docs/22).
+                if in_list(CLIPBOARD_AUTO, &text("id"))
+                    && let Some(d) = gtk4::gdk::Display::default()
+                {
+                    d.clipboard().set_text(&text("text"));
+                }
+            }
+            "run-command" => self.run_action(&text("key")),
+            "lock" => {
+                let _ = crate::control::send(&json!({"cmd": "lock"}));
+                crate::notify::own(
+                    &tr!(t, "shell-connect-locked-by", name = isolated(&text("name"))),
+                    "",
+                );
+            }
+            "find-me" => self.here_i_am(&text("name")),
+            "their-commands" => {
+                let list: Vec<(String, String)> = v
+                    .get("commands")
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|c| {
+                                Some((
+                                    c.get(0)?.as_str()?.to_owned(),
+                                    c.get(1)?.as_str()?.to_owned(),
+                                ))
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                self.theirs.borrow_mut().insert(text("id"), list);
+                self.tell_changed();
+            }
             "phone-note-gone" => {
                 let n = self.notes.borrow_mut().remove(&(text("id"), text("key")));
                 if let Some(n) = n {
@@ -1167,6 +1395,7 @@ impl Connect {
                 paired: false,
                 connected: true,
                 battery: None,
+                signal: None,
             };
             let icon = ui.icon(dev.icon(), 8.0);
             ui.decorative(&icon);

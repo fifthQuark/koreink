@@ -194,6 +194,9 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
 .ki-bubble-mine {{ background-color: {fg}; color: {bg}; }}
 .ki-bubble-time {{ font-size: smaller; }}
 .ki-unread {{ font-weight: 700; }}
+.ki-here {{ padding: {gap}px; }}
+.ki-here-big {{ font-size: 96px; font-weight: 700; }}
+window.koreink .ki-here.ki-here-dark, window.koreink .ki-here.ki-here-dark label {{ background-color: {fg}; color: {bg}; }}
 .ki-tablet-area {{ border: {sheet_line}px dashed {line}; background-color: {bg}; }}
 .ki-tablet-label {{ background-color: {bg}; padding: {gap}px; margin: {margin}px; border-radius: {radius}px; }}
 .ki-radio {{ min-width: {radio}px; min-height: {radio}px; border: {border}px solid {fg}; border-radius: 50%; background-color: {bg}; }}

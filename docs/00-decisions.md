@@ -252,6 +252,15 @@ See `docs/07`.
 - **Off at first,** with no timers, and nothing while asleep (`docs/08`). Each person has their own identity and paired devices.
 - **The rule on adding.** `docs/20` says adding to a version means moving something out, and steps 5 to 13 may move to a 2.1. The owner added it; which step, if any, moves out is still the owner's choice.
 
+**D118. KDE Connect, fourth part: clipboard, commands, lock and finding, 2027-01-01.** Built from `docs/22` ("Order of work", line 4) on the branch `kde-connect-control`. Details chosen without the owner, so they can be changed:
+- **A fix to D117:** Kore Ink did not list notifications, calls, messages and contacts among what it takes, so a real phone would not have sent them. Every kind the program handles is now listed, and a test checks it.
+- **Clipboard:** Send Clipboard on each device's page sends this device's clipboard text. Another device's clipboard is taken only where "Take Its Clipboard by Itself" is on, off at first since it can hold passwords, and never in Reading mode. Kore Ink does not yet send its own clipboard by itself: that needs the compositor to tell the shell when the clipboard changes.
+- **Commands for Phones:** Next Page, Previous Page, Clean the Screen, Lock to Reading Mode and Sleep, each with a switch on a page under Phones and Computers, all off at first. Page turns go to the app in front as Page Down and Page Up, and work in Reading mode; the others do not. Commands the administrator adds are left for later.
+- **A computer's commands** show on its page under Its Commands, and a tap runs one there; Lock It locks it.
+- **Lock:** a paired device can lock Kore Ink to Reading mode, with a notification saying which; unlocking from another device is always refused. Paired devices are told when the lock changes.
+- **Finding:** Find It makes a phone ring. A device looking for Kore Ink gets "Here I Am": the screen turns black and white each second until touched, for at most two minutes.
+- **Signal:** a phone's mobile signal shows on its page.
+
 **D117. KDE Connect, third part: notifications, calls and messages, 2027-01-01.** Built from `docs/22` ("Order of work", line 3) on the branch `kde-connect-notify`, at the owner's word "Work on KDE connect part 3". Details chosen without the owner, so they can be changed:
 - **The phone's notifications** join Kore Ink's own list, under the phone's name, with its buttons. Dismissing one here dismisses it on the phone, and one the phone takes away goes here too. A silent one goes only to the list. While reading they wait like any other; in Reading mode only "Notification on "Phone"" shows, with no text or buttons. Reply is left for later.
 - **This device's notifications** go to a phone only where its switch is on, off at first as in KDE, and never while Reading mode is locked.
@@ -921,6 +930,7 @@ Reader does it. Kore Ink offers only the general `opens` hook and the default-re
 | Phones and computers (D115) | `koreink-connect`: the KDE Connect protocol with Tokio, rustls (ring) and rcgen; `kdeconnect-proto` checked and not used | **New, medium.** Talks to other devices on the network, needs outside review |
 | Files, links and text from phones and computers (D116) | `koreink-connect` with its own file connections, Book details' Send to | **New, small** |
 | Notifications, calls and messages from phones (D117) | `koreink-connect` and the shell's own notification list; contacts only to name people | **New, small** |
+| Clipboard, commands, lock and finding with phones (D118) | `koreink-connect`, the compositor's `key`, `refresh`, `lock` and `sleep` requests, a Here I Am window | **New, small** |
 | Who an app is shown to | `koreink-app-scope`, through polkit | **New, small** |
 | Checking a PIN | `koreink-pin`, called by Linux's `pam_exec`; Argon2id from the `argon2` crate | **New, small.** Security-sensitive, needs outside review |
 | Choosing what opens at start, and the one tap | `koreink-start`, through pkexec; greetd keeps the choice in its own file | **New, small.** Root helper, needs outside review |

@@ -1954,7 +1954,7 @@ shell-connect-paired = הצימוד עם „{ $name }” הושלם
 # Notification: our request was declined or not answered.
 shell-connect-not-paired = הצימוד עם „{ $name }” לא הושלם
 # Notification: a device asked to pair while Reading mode was locked.
-shell-connect-unlock-first = „{ $name }” ביקש להתצמד
+shell-connect-unlock-first = ‏„{ $name }” ביקש להתצמד
 # Under it.
 shell-connect-unlock-first-text = יש לפתוח את המכשיר הזה, ואז לבקש צימוד שוב מהמכשיר השני.
 # Notification: a ping.
@@ -1998,7 +1998,7 @@ shell-connect-why-space = אין מספיק מקום במכשיר הזה.
 # Why: the folder could not be written.
 shell-connect-why-folder = לא ניתן היה לכתוב לתיקייה.
 # Why: the other device did not take it.
-shell-connect-why-no-answer = „{ $name }” לא קיבל אותו תוך דקה.
+shell-connect-why-no-answer = ‏„{ $name }” לא קיבל אותו תוך דקה.
 # Why: the connection broke.
 shell-connect-why-network = החיבור אל „{ $name }” נקטע. אפשר לנסות שוב כששני המכשירים באותה רשת Wi-Fi.
 # Notification: a link arrived and opened.
@@ -2006,7 +2006,7 @@ shell-connect-link = קישור מ„{ $name }”
 # Notification: text arrived and was copied.
 shell-connect-text = טקסט מ„{ $name }”, הועתק
 # Notification: something was sent while Reading mode was locked.
-shell-connect-share-locked = „{ $name }” שלח משהו
+shell-connect-share-locked = ‏„{ $name }” שלח משהו
 # Under it.
 shell-connect-share-locked-text = קבצים, קישורים וטקסט לא מתקבלים כשמצב קריאה פועל. יש לפתוח את הנעילה ולשלוח שוב.
 # Book details: a row for each paired phone or computer in reach. $name is in quotes already.
@@ -2056,3 +2056,59 @@ shell-connect-mute = השתקת הצלצול
 shell-connect-call-missed = שיחה שלא נענתה מ{ $caller }
 # A missed call while Reading mode is locked, or from a hidden number.
 shell-connect-call-missed-unknown = שיחה שלא נענתה ב„{ $name }”
+
+## Phones and Computers: clipboard, commands, lock and finding (docs/22, part 4)
+
+# Phones and Computers: the row that opens which actions phones may run.
+shell-connect-commands = פקודות לטלפונים
+# Its value when none is on.
+shell-connect-commands-none = אין
+# Its value otherwise. $count is a number.
+shell-connect-commands-some = { $count ->
+    [one] אחת פועלת
+   *[other] { $count } פועלות
+}
+# Commands for Phones, at the top.
+shell-connect-commands-about = טלפון או מחשב מצומדים יכולים להפעיל את הפעולות שמופעלות כאן. במצב קריאה פועלות רק העברות עמוד.
+# The actions.
+shell-connect-action-next = העמוד הבא
+# An action: turn to the previous page.
+shell-connect-action-previous = העמוד הקודם
+# An action: clean the e-ink screen.
+shell-connect-action-clean = ניקוי המסך
+# An action: lock to Reading mode.
+shell-connect-action-lock = נעילה למצב קריאה
+# An action: sleep.
+shell-connect-action-sleep = שינה
+# A paired phone's page: its mobile signal.
+shell-connect-signal = קליטה
+# Its value. $kind is such as 4G, $bars 0 to 4.
+shell-connect-signal-value = { $kind }, { $bars } מתוך 4
+# A switch, off at first: the device's clipboard is taken by itself.
+shell-connect-clipboard-auto = לקבל את לוח ההעתקה שלו מעצמו
+# Buttons on a paired device's page.
+shell-connect-ring = איתור
+# Button: send this device's clipboard.
+shell-connect-send-clipboard = שליחת לוח ההעתקה
+# Button, for a computer: lock it.
+shell-connect-lock-it = נעילה
+# Button and page title, for a computer: the commands it offers.
+shell-connect-their-commands = הפקודות שלו
+# After Find It.
+shell-connect-ringing = ביקשנו ממנו לצלצל.
+# After Send Clipboard.
+shell-connect-clipboard-sent = לוח ההעתקה נשלח.
+# Its Commands, while none have come.
+shell-connect-their-commands-none = מבקש את הפקודות שלו. אפשר להוסיף פקודות ב־KDE Connect שבמחשב.
+# After a tap on one of its commands.
+shell-connect-command-sent = נשלח. הפקודה רצה במחשב.
+# Notification: a paired device locked this one.
+shell-connect-locked-by = ‏„{ $name }” נעל את המכשיר הזה
+# Here I am: the window's name.
+shell-connect-here-title = אני כאן
+# Here I am: the big words.
+shell-connect-here-big = אני כאן
+# Under them.
+shell-connect-here-who = ‏„{ $name }” מחפש את המכשיר הזה.
+# At the bottom.
+shell-connect-here-stop = נגיעה בכל מקום עוצרת
