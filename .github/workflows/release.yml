@@ -61,8 +61,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: fifthQuark/koreink-reader
-          # A release from v1.5 takes the reader's v1.5 branch too (D99); empty is the default one.
-          ref: ${{ github.ref_name == 'v1.5' && 'v1.5' || '' }}
+          # A release from v1.5 takes the reader's v1.5 branch too (D99), and one from v2, v2-testing
+          # or another branch whose name starts with v2 takes its v2 branch; empty is the default one.
+          ref: ${{ github.ref_name == 'v1.5' && 'v1.5' || startsWith(github.ref_name, 'v2') && 'v2' || '' }}
           path: koreink-reader
           submodules: true
           token: ${{ secrets.READER_TOKEN || github.token }}
