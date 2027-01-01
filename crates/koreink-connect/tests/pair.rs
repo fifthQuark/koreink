@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Two copies of koreink-connect on this machine find each other by address, show the same code,
-//! pair, Ping, send a low battery, unpair, refuse while locked, and survive junk (docs/22, D115).
+//! pair, Ping, send a low battery, files, links and text, unpair, refuse while locked, and survive junk (docs/22, D115).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::io::{BufRead, BufReader, Write};
@@ -123,6 +123,48 @@ fn two_copies_pair() {
     b.send(json!({"cmd": "battery", "charge": 12, "charging": false}));
     a.wait("ping", |v| is(v, "ping"));
     a.wait("low battery", |v| is(v, "battery-low") && v["charge"] == 12);
+
+    // Files, links and text (docs/22, part 2): a book to the book folder, the rest to the other.
+    let (books, other) = (dir.join("books"), dir.join("other")); // text-check: not for people
+    a.send(json!({"cmd": "folders", "books": books, "other": other}));
+    let big: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+    let src = dir.join("My Book.epub"); // text-check: not for people
+    std::fs::write(&src, &big).unwrap();
+    b.send(json!({"cmd": "send-file", "id": a_id, "path": src}));
+    let got = a.wait("received", |v| is(v, "received"));
+    assert_eq!(got["book"], true);
+    b.wait("sent", |v| is(v, "sent"));
+    assert_eq!(std::fs::read(books.join("My Book.epub")).unwrap(), big);
+    let note = dir.join("notes.jpg"); // text-check: not for people
+    std::fs::write(&note, b"x").unwrap();
+    b.send(json!({"cmd": "send-file", "id": a_id, "path": note}));
+    a.wait("received", |v| is(v, "received") && v["book"] == false);
+    assert!(other.join("notes.jpg").exists());
+    // The same name again is kept beside the first.
+    b.send(json!({"cmd": "send-file", "id": a_id, "path": src}));
+    a.wait("second copy", |v| {
+        is(v, "received")
+            && v["path"]
+                .as_str()
+                .is_some_and(|p| p.ends_with("My Book (2).epub"))
+    });
+    assert!(
+        !std::fs::read_dir(&books).unwrap().any(|e| e
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with('.'))
+    );
+    b.send(json!({"cmd": "send-url", "id": a_id, "url": "https://example.org/"}));
+    a.wait("link", |v| {
+        is(v, "share-url") && v["url"] == "https://example.org/"
+    });
+    b.send(json!({"cmd": "send-text", "id": a_id, "text": "hello"}));
+    a.wait("text", |v| is(v, "share-text") && v["text"] == "hello");
+    a.send(json!({"cmd": "locked", "value": true}));
+    b.send(json!({"cmd": "send-text", "id": a_id, "text": "while locked"}));
+    a.wait("refused", |v| is(v, "share-refused-locked"));
+    a.send(json!({"cmd": "locked", "value": false}));
 
     a.forget();
     b.send(json!({"cmd": "unpair", "id": a_id}));

@@ -30,18 +30,47 @@ pub mod kind {
     pub const PING: &str = "kdeconnect.ping";
     pub const BATTERY: &str = "kdeconnect.battery";
     pub const BATTERY_REQUEST: &str = "kdeconnect.battery.request";
+    pub const SHARE: &str = "kdeconnect.share.request";
+    pub const SHARE_UPDATE: &str = "kdeconnect.share.request.update";
 }
 
-/// What Kore Ink takes and sends in this part (docs/22 "Order of work", 1).
-pub const INCOMING: [&str; 3] = [kind::PING, kind::BATTERY, kind::BATTERY_REQUEST];
+/// What Kore Ink takes (docs/22 "Order of work", 1 and 2).
+pub const INCOMING: [&str; 5] = [
+    kind::PING,
+    kind::BATTERY,
+    kind::BATTERY_REQUEST,
+    kind::SHARE,
+    kind::SHARE_UPDATE,
+];
 /// What Kore Ink sends.
-pub const OUTGOING: [&str; 3] = [kind::PING, kind::BATTERY, kind::BATTERY_REQUEST];
+pub const OUTGOING: [&str; 4] = [
+    kind::PING,
+    kind::BATTERY,
+    kind::BATTERY_REQUEST,
+    kind::SHARE,
+];
 
-/// One packet: its type and body. The `id` field is sent and never read.
+/// Ports a file is offered on, one connection each (docs/22).
+pub const PAYLOAD_PORTS: std::ops::RangeInclusive<u16> = 1739..=1764;
+/// The longest a file offer waits for the other side to connect.
+pub const PAYLOAD_WAIT_SECS: u64 = 60;
+/// Progress goes to the shell at most this often (docs/22).
+pub const PROGRESS_SECS: u64 = 2;
+
+/// A file that comes with a packet: its size, and the port the sender offers it on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Payload {
+    pub size: u64,
+    pub port: u16,
+}
+
+/// One packet: its type and body, and a file's size and port when one comes with it. The `id`
+/// field is sent and never read.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Packet {
     pub kind: String,
     pub body: Map<String, Value>,
+    pub payload: Option<Payload>,
 }
 
 impl Packet {
@@ -49,6 +78,7 @@ impl Packet {
         Packet {
             kind: kind.to_owned(),
             body: body.as_object().cloned().unwrap_or_default(),
+            payload: None,
         }
     }
 
@@ -63,15 +93,33 @@ impl Packet {
             return None;
         }
         let body = v.get("body")?.as_object()?.clone();
+        // A size of -1 (unknown) or a port outside the file ports is no file.
+        let payload = v
+            .get("payloadSize")
+            .and_then(Value::as_u64)
+            .zip(
+                v.get("payloadTransferInfo")
+                    .and_then(|i| i.get("port"))
+                    .and_then(Value::as_u64)
+                    .and_then(|p| u16::try_from(p).ok())
+                    .filter(|p| PAYLOAD_PORTS.contains(p)),
+            )
+            .map(|(size, port)| Payload { size, port });
         Some(Packet {
             kind: kind.to_owned(),
             body,
+            payload,
         })
     }
 
     /// The line to send, with its newline.
     pub fn line(&self, now_ms: u64) -> Vec<u8> {
-        let mut s = json!({"id": now_ms, "type": self.kind, "body": self.body}).to_string();
+        let mut v = json!({"id": now_ms, "type": self.kind, "body": self.body});
+        if let (Some(p), Some(o)) = (self.payload, v.as_object_mut()) {
+            o.insert("payloadSize".into(), Value::from(p.size));
+            o.insert("payloadTransferInfo".into(), json!({"port": p.port}));
+        }
+        let mut s = v.to_string();
         s.push('\n');
         s.into_bytes()
     }
@@ -104,6 +152,104 @@ pub fn valid_address(a: &str) -> bool {
         && a.chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
         && a.chars().any(|c| c.is_ascii_alphabetic())
+}
+
+/// What a share request brings.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Share {
+    /// A web address: only `http` and `https` are opened.
+    Url(String),
+    /// Text for the clipboard, at most 64 KiB.
+    Text(String),
+    /// A file, named safely for this device.
+    File { name: String, payload: Payload },
+}
+
+/// Read a share request. A file name is made safe; anything else is `None`.
+pub fn share_from(p: &Packet) -> Option<Share> {
+    if p.kind != kind::SHARE {
+        return None;
+    }
+    if let Some(name) = p.body.get("filename").and_then(Value::as_str) {
+        return Some(Share::File {
+            name: safe_file_name(name)?,
+            payload: p.payload?,
+        });
+    }
+    if let Some(url) = p.body.get("url").and_then(Value::as_str) {
+        let url = url.trim();
+        let web = url.starts_with("https://") || url.starts_with("http://"); // text-check: not for people
+        return (web && url.len() <= 8192 && !url.chars().any(char::is_control))
+            .then(|| Share::Url(url.to_owned()));
+    }
+    let text = p.body.get("text").and_then(Value::as_str)?;
+    (text.len() <= 64 * 1024).then(|| Share::Text(text.to_owned()))
+}
+
+/// A share request for a file, with its size and the port it is offered on.
+pub fn share_file(name: &str, size: u64, port: u16) -> Packet {
+    let mut p = Packet::new(kind::SHARE, json!({"filename": name}));
+    p.payload = Some(Payload { size, port });
+    p
+}
+
+/// A file name that is safe to write: the last part of what was sent, without control
+/// characters, leading dots or spaces, at most 200 bytes, the extension kept. `None` if nothing
+/// is left.
+pub fn safe_file_name(name: &str) -> Option<String> {
+    let last = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let clean: String = last.chars().filter(|c| !c.is_control()).collect();
+    let clean = clean
+        .trim()
+        .trim_start_matches(['.', ' '])
+        .trim_end_matches(['.', ' ']);
+    if clean.is_empty() {
+        return None;
+    }
+    if clean.len() <= 200 {
+        return Some(clean.to_owned());
+    }
+    let (stem, ext) = split_ext(clean);
+    let room = 200usize.saturating_sub(ext.len());
+    let mut cut = room.min(stem.len());
+    while !stem.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    Some(format!("{}{ext}", &stem[..cut])) // text-check: not for people
+}
+
+/// `("book", ".epub")`; a name without an extension has an empty one.
+fn split_ext(name: &str) -> (&str, &str) {
+    match name.rfind('.') {
+        Some(i) if i > 0 && name.len() - i <= 10 => (&name[..i], &name[i..]),
+        _ => (name, ""),
+    }
+}
+
+/// True for the files a reader opens: they go to the book folder (docs/22).
+pub fn is_book(name: &str) -> bool {
+    let ext = split_ext(name)
+        .1
+        .trim_start_matches('.')
+        .to_ascii_lowercase();
+    [
+        "epub", "pdf", "cbz", "cbr", "cb7", "cbt", "djvu", "djv", "fb2", "mobi", "azw", "azw3",
+        "txt", "rtf", "doc", "docx", "odt", "chm", "xps", "oxps", "md",
+    ]
+    .contains(&ext.as_str())
+}
+
+/// `name` in `dir`, or "name (2).ext" and on when that is taken.
+pub fn free_name(dir: &Path, name: &str) -> PathBuf {
+    let first = dir.join(name);
+    if !first.exists() {
+        return first;
+    }
+    let (stem, ext) = split_ext(name);
+    (2..10_000)
+        .map(|n| dir.join(format!("{stem} ({n}){ext}"))) // text-check: not for people
+        .find(|p| !p.exists())
+        .unwrap_or(first)
 }
 
 /// The kinds of device KDE knows.
@@ -401,6 +547,73 @@ mod tests {
     use super::*;
 
     const ID: &str = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6";
+
+    #[test]
+    fn payloads_round_trip() {
+        let p = share_file("a.epub", 1234, 1739);
+        let back = Packet::parse(p.line(1).strip_suffix(b"\n").unwrap()).unwrap();
+        assert_eq!(
+            back.payload,
+            Some(Payload {
+                size: 1234,
+                port: 1739
+            })
+        );
+        assert_eq!(
+            share_from(&back),
+            Some(Share::File {
+                name: "a.epub".into(),
+                payload: Payload {
+                    size: 1234,
+                    port: 1739
+                }
+            })
+        );
+        // No file when the port is not a file port, or the size is unknown.
+        let line = br#"{"id":1,"type":"kdeconnect.share.request","body":{"filename":"a"},"payloadSize":5,"payloadTransferInfo":{"port":22}}"#;
+        assert_eq!(share_from(&Packet::parse(line).unwrap()), None);
+        let line = br#"{"id":1,"type":"kdeconnect.share.request","body":{"filename":"a"},"payloadSize":-1,"payloadTransferInfo":{"port":1740}}"#;
+        assert_eq!(share_from(&Packet::parse(line).unwrap()), None);
+    }
+
+    #[test]
+    fn shares() {
+        let url = Packet::new(kind::SHARE, json!({"url": "https://example.org/a"}));
+        assert_eq!(
+            share_from(&url),
+            Some(Share::Url("https://example.org/a".into()))
+        );
+        let bad = Packet::new(kind::SHARE, json!({"url": "file:///etc/passwd"}));
+        assert_eq!(share_from(&bad), None);
+        let text = Packet::new(kind::SHARE, json!({"text": "hello"}));
+        assert_eq!(share_from(&text), Some(Share::Text("hello".into())));
+    }
+
+    #[test]
+    fn file_names() {
+        assert_eq!(
+            safe_file_name("../../etc/passwd").as_deref(),
+            Some("passwd")
+        );
+        assert_eq!(
+            safe_file_name("C:\\x\\book.epub").as_deref(),
+            Some("book.epub")
+        );
+        assert_eq!(safe_file_name(".hidden").as_deref(), Some("hidden"));
+        assert_eq!(safe_file_name("a\nb.pdf").as_deref(), Some("ab.pdf"));
+        assert_eq!(safe_file_name(".."), None);
+        assert_eq!(safe_file_name("   "), None);
+        let long = format!("{}.epub", "א".repeat(300));
+        let cut = safe_file_name(&long).unwrap();
+        assert!(cut.len() <= 200 && cut.ends_with(".epub"));
+        assert!(is_book("X.EPUB") && is_book("a.cbz") && !is_book("a.jpg") && !is_book("epub"));
+        let dir = std::env::temp_dir().join(format!("kc-names-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.epub"), b"").unwrap();
+        assert_eq!(free_name(&dir, "a.epub"), dir.join("a (2).epub"));
+        assert_eq!(free_name(&dir, "b.epub"), dir.join("b.epub"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn addresses() {

@@ -3971,8 +3971,6 @@ shell-connect-ping-button = Ping
 shell-connect-ping-sent = Ping sent.
 # A paired device's page: forget it.
 shell-connect-unpair = Unpair
-# A paired device's page, at the bottom, for now.
-shell-connect-more-soon = Sending books, notifications and the rest come in later updates.
 # When a paired device's page opens for a device no longer known.
 shell-connect-gone = This device is no longer paired.
 # The pairing dialog's title.
@@ -4016,3 +4014,48 @@ shell-plugins-installed-version = Installed: { $version }
 shell-plugins-update-button = Update
 # Choose a Plugin File: the button that installs the folder shown, when it is a plugin's folder.
 shell-plugins-use-folder = Use This Plugin Folder
+
+## Phones and Computers: files, links and text (docs/22, part 2)
+
+# A paired device's page: while a file arrives. $file is its name.
+shell-connect-receiving = Receiving { $file }
+# While a file is sent.
+shell-connect-sending = Sending { $file }
+# A paired device's page: a switch.
+shell-connect-open-books = Open Books When They Arrive
+# A paired device's page, at the bottom.
+shell-connect-send-how = To send a book, open its details in the Library. Notifications, the clipboard and the rest come in later updates.
+# Notification: a file arrived. $file is its name.
+shell-connect-received = Received { $file }
+# Under it, for a book. $name is the device's name.
+shell-connect-received-book = From “{ $name }”. It is in your book folder.
+# Under it, for any other file.
+shell-connect-received-other = From “{ $name }”. It is in Downloads.
+# Button on that notification.
+shell-connect-open = Open
+# Notification: a file was sent.
+shell-connect-sent = Sent { $file } to “{ $name }”
+# Notification: a file did not arrive.
+shell-connect-not-received = { $file } Did Not Arrive
+# Notification: a file was not sent.
+shell-connect-not-sent = { $file } Was Not Sent
+# Why: no room.
+shell-connect-why-space = There is not enough room on this device.
+# Why: the folder could not be written.
+shell-connect-why-folder = The folder could not be written.
+# Why: the other device did not take it.
+shell-connect-why-no-answer = “{ $name }” did not take it within a minute.
+# Why: the connection broke.
+shell-connect-why-network = The connection to “{ $name }” broke. Try again when both are on the same Wi-Fi.
+# Notification: a link arrived and opened.
+shell-connect-link = Link from “{ $name }”
+# Notification: text arrived and was copied.
+shell-connect-text = Text from “{ $name }”, Copied
+# Notification: something was sent while Reading mode was locked.
+shell-connect-share-locked = “{ $name }” Sent Something
+# Under it.
+shell-connect-share-locked-text = Files, links and text are not taken while Reading mode is on. Unlock, then send again.
+# Book details: a row for each paired phone or computer in reach. $name is in quotes already.
+shell-library-send-to = Send to { $name }
+# Notification after that tap. $title is the book's title; $name is in quotes already.
+shell-library-sending = Sending { $title } to { $name }

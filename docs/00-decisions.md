@@ -246,6 +246,15 @@ See `docs/07`.
 - **Off at first,** with no timers, and nothing while asleep (`docs/08`). Each person has their own identity and paired devices.
 - **The rule on adding.** `docs/20` says adding to a version means moving something out, and steps 5 to 13 may move to a 2.1. The owner added it; which step, if any, moves out is still the owner's choice.
 
+**D116. KDE Connect, second part: files, links and text, 2027-01-01.** Built from `docs/22` ("Order of work", line 2) on the branch `kde-connect-files`, after the owner merged the first part. Details chosen without the owner, so they can be changed:
+- **Receiving:** a file comes on its own TLS connection to the port the sender names (1739 to 1764), with Kore Ink as the TLS client, from the paired device's address only, and only if its certificate is the paired one. It is written under a hidden name and renamed when all of it is there; a name already taken gets "(2)". Books (EPUB, PDF, comics and other files a reader opens) go to the main book folder, the rest to Downloads. A file bigger than the free room, less 64 MB, is refused, and so is anything past the size offered.
+- **Links** open in the default browser, only `http` and `https`; **text** goes to the clipboard. Each shows a notification naming the device. An OPDS link offered to Catalog is left for later.
+- **Sending:** Book details has "Send to" for each paired device in reach. The file is offered on the first free file port for one minute, to that device's address alone, with Kore Ink as the TLS server.
+- **Reading mode** takes no files, links or text, and sends none; a notification says so.
+- **Open Books When They Arrive** is a switch on each device's page, off at first, kept as `connect_open_books` in `shell.toml`. Otherwise the notification has Open.
+- **Progress** shows on the device's page, updated at most every 2 seconds. Several files sent at once (`share.request.update`) are taken one by one; their total is not shown yet.
+- **Not tried with real KDE Connect yet**, as for D115: the two copies in the test send books, other files, links and text to each other.
+
 **D115. KDE Connect, first part, 2027-01-01.** Built from `docs/22` ("Order of work", line 1) after the owner approved the drawn pages ("Everything looks good, just making sure this device can connect to laptops as well"), on the branch `kde-connect`. Details chosen without the owner, so they can be changed:
 - **Our own protocol code, not `kdeconnect-proto`:** version 0.2.1 (MIT) was checked as docs/22 asks. It stops the program on some input from the other side (an `unwrap` on the other side's device ID, an `expect` when mDNS finds no IPv4 address), has no Bluetooth link, and does not make the pairing code, so `koreink-connect` (new crate) does discovery, TLS and pairing itself with Tokio and rustls (ring), and rcgen for its certificate. Nothing from that crate was copied.
 - **The program** runs only while Phones and Computers is on, as the person, started by the shell from `/usr/libexec/koreink/koreink-connect`, and stops when the shell's connection closes. Its key, certificate and paired devices are in `~/.local/share/koreink/connect/` (files readable only by the person). A paired device whose certificate changes is unpaired.
@@ -895,6 +904,7 @@ Reader does it. Kore Ink offers only the general `opens` hook and the default-re
 | Screenshots (D112) | The compositor's `shot` request, a quick settings button, a gesture action, a Settings > Screen choice | **New, small** |
 | Settings > USB (D113) | `koreink-usb` with configfs, umtprd for MTP, NetworkManager's shared mode, a HID pen report and the compositor's `pen-out` | **New, medium** |
 | Phones and computers (D115) | `koreink-connect`: the KDE Connect protocol with Tokio, rustls (ring) and rcgen; `kdeconnect-proto` checked and not used | **New, medium.** Talks to other devices on the network, needs outside review |
+| Files, links and text from phones and computers (D116) | `koreink-connect` with its own file connections, Book details' Send to | **New, small** |
 | Who an app is shown to | `koreink-app-scope`, through polkit | **New, small** |
 | Checking a PIN | `koreink-pin`, called by Linux's `pam_exec`; Argon2id from the `argon2` crate | **New, small.** Security-sensitive, needs outside review |
 | Choosing what opens at start, and the one tap | `koreink-start`, through pkexec; greetd keeps the choice in its own file | **New, small.** Root helper, needs outside review |

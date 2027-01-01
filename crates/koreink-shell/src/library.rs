@@ -2178,6 +2178,42 @@ impl LibraryTab {
             })
         });
         rows.push(row.upcast());
+        // Send to a paired phone or computer that is in reach (docs/22); not in Reading mode.
+        if !crate::people::locked() {
+            for d in crate::connect::get()
+                .map(|c| c.reachable())
+                .unwrap_or_default()
+            {
+                let row = ui.row(
+                    &tr!(
+                        t,
+                        "shell-library-send-to",
+                        name = crate::connect::quoted(t, &d.name)
+                    ),
+                    "",
+                    false,
+                );
+                let path = book.path.clone();
+                let text = Rc::clone(&self.text);
+                let title = book.title.clone();
+                row.connect_clicked(move |_| {
+                    if let Some(c) = crate::connect::get() {
+                        c.send_file(&d.id, &path);
+                    }
+                    let to = crate::connect::quoted(&text, &d.name);
+                    crate::notify::own(
+                        &tr!(
+                            text,
+                            "shell-library-sending",
+                            title = crate::connect::isolated(&title),
+                            name = to
+                        ),
+                        "",
+                    );
+                });
+                rows.push(row.upcast());
+            }
+        }
         // Edit details (`BookDetails.png`); Reading mode changes no details (docs/19).
         if !crate::people::locked() {
             let row = ui.row(&tr!(t, "shell-library-edit-details"), "", true);
