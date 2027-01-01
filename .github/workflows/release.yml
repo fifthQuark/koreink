@@ -133,13 +133,14 @@ jobs:
         run: |
           pkgver=$(sed -n 's/^pkgver=//p' koreink/packaging/alpine/APKBUILD)
           pkgrel=$(sed -n 's/^pkgrel=//p' koreink/packaging/alpine/APKBUILD)
-          tag="v$pkgver-r$pkgrel"
+          # Version 2 numbers its releases 2.0.N with pkgrel 0 (D139): the tag is then v2.0.N.
+          if [ "$pkgrel" = 0 ]; then tag="v$pkgver"; else tag="v$pkgver-r$pkgrel"; fi
           # gh prints GitHub's error on standard output when there is no such tag: keep nothing then.
           if ! have=$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha 2>/dev/null); then
             have=
           fi
           if [ -n "$have" ] && [ "$have" != "$SHA" ]; then
-            echo "::error::$tag was published from $have. Raise pkgrel and debian/changelog before publishing this commit."
+            echo "::error::$tag was published from $have. Raise the version in the APKBUILD and debian/changelog before publishing this commit."
             exit 1
           fi
       # The pages branch holds only the newest site of each channel, one commit, so the package
@@ -206,13 +207,14 @@ jobs:
         run: |
           pkgver=$(sed -n 's/^pkgver=//p' packaging/alpine/APKBUILD)
           pkgrel=$(sed -n 's/^pkgrel=//p' packaging/alpine/APKBUILD)
-          tag="v$pkgver-r$pkgrel"
+          if [ "$pkgrel" = 0 ]; then version=$pkgver; else version="$pkgver-r$pkgrel"; fi
+          tag="v$version"
           if [ "$CHANNEL" = testing ]; then
-            title="Kore Ink $pkgver-r$pkgrel (testing)"
+            title="Kore Ink $version (testing)"
             more="--prerelease"
             notes="A testing version of Kore Ink and Kore Ink Reader for Alpine and Debian, x86_64 and aarch64. It can have mistakes. Devices get it with Settings > Update Kore Ink > Update Channel > Testing, or from https://koreink.org/testing/install.sh. The alpine and debian zips hold the signed packages; the koreink-update files are what Settings > About installs."
           else
-            title="Kore Ink $pkgver-r$pkgrel"
+            title="Kore Ink $version"
             more=
             notes="Kore Ink and Kore Ink Reader for Alpine and Debian, x86_64 and aarch64. To install, see https://koreink.org/install.sh or the README. The alpine and debian zips hold the signed packages; the koreink-update files are what Settings > About installs."
           fi

@@ -1,3 +1,10 @@
+koreink (2.0.1) unstable; urgency=medium
+
+  * Version 2.0 testing release, the first: versions are 2.0.N from now on
+    (D139), above every version 1.5 release.
+
+ -- Kore Ink <koreink@invalid>  Fri, 01 Jan 2027 22:45:00 +0200
+
 koreink (0.1.0+r22) unstable; urgency=medium
 
   * Version 1.5 testing release.
