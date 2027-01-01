@@ -109,11 +109,32 @@ impl SettingsTab {
                 me.redraw();
             });
         }
-        let name = ui.row(
-            &tr!(t, "shell-connect-this-device"),
-            &crate::connect::device_name(),
-            false,
-        );
+        // This device's name, as others see it, can be changed here (the owner).
+        let name = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32 * 2);
+        name.add_css_class("ki-row");
+        let label = gtk4::Label::new(Some(&tr!(t, "shell-connect-this-device")));
+        label.set_xalign(0.0);
+        let field = ui.field();
+        ui.named(&field, &tr!(t, "shell-connect-this-device"));
+        field.set_text(&crate::connect::device_name());
+        field.set_max_length(32);
+        field.set_hexpand(true);
+        let me = Rc::clone(self);
+        field.connect_activate(move |f| {
+            let saved = crate::connect::save_device_name(&f.text());
+            if saved && let Some(c) = crate::connect::get() {
+                c.restart();
+            }
+            let note = if saved {
+                tr!(&me.text, "shell-connect-name-saved")
+            } else {
+                tr!(&me.text, "shell-connect-name-empty")
+            };
+            me.note.replace(Some(note));
+            me.redraw();
+        });
+        name.append(&label);
+        name.append(&field);
         let mut parts: Vec<gtk4::Widget> = vec![
             ui.list(vec![Group {
                 heading: None,

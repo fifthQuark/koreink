@@ -67,6 +67,10 @@ install -D -m 644 "$root/data/polkit/org.koreink.recovery.policy" \
     "$share/polkit-1/actions/org.koreink.recovery.policy"
 if [ "$flavor" = alpine ]; then
     install -D -m 755 "$root/data/init/koreink-recovery.openrc" "$dest/etc/init.d/koreink-recovery"
+    # Nura/postmarketOS's firewall lets phones and computers reach Phones and Computers
+    # (docs/22); without it they cannot find the device.
+    install -D -m 644 "$root/data/nftables/60_koreink-connect.nft" \
+        "$dest/etc/nftables.d/60_koreink-connect.nft"
 fi
 install -D -m 644 "$root/session/koreink.desktop" "$share/wayland-sessions/koreink.desktop"
 install -D -m 644 "$root/session/koreink-mimeapps.list" "$share/applications/koreink-mimeapps.list"

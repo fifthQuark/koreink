@@ -4102,3 +4102,8 @@ shell-connect-mute = Mute Ringer
 shell-connect-call-missed = Missed Call from { $caller }
 # A missed call while Reading mode is locked, or from a hidden number.
 shell-connect-call-missed-unknown = Missed Call on “{ $name }”
+
+# Phones and Computers: after a new name for this device is typed and Enter pressed.
+shell-connect-name-saved = Name saved. Phones and computers see it now.
+# When the name typed is empty or only punctuation.
+shell-connect-name-empty = Type a name for this device.

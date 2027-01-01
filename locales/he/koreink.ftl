@@ -2056,3 +2056,8 @@ shell-connect-mute = השתקת הצלצול
 shell-connect-call-missed = שיחה שלא נענתה מ{ $caller }
 # A missed call while Reading mode is locked, or from a hidden number.
 shell-connect-call-missed-unknown = שיחה שלא נענתה ב„{ $name }”
+
+# Phones and Computers: after a new name for this device is typed and Enter pressed.
+shell-connect-name-saved = השם נשמר. טלפונים ומחשבים רואים אותו עכשיו.
+# When the name typed is empty or only punctuation.
+shell-connect-name-empty = יש להקליד שם למכשיר הזה.

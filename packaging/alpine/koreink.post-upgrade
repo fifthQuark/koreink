@@ -6,4 +6,9 @@ chmod 2755 /usr/libexec/koreink/koreink-pin
 install -d -o root -g koreink-pin -m 2770 /var/lib/koreink/pin
 # Recovery at each start (docs/23, D132), before the login service.
 rc-update add koreink-recovery default >/dev/null 2>&1 || true
+# Phones and Computers (docs/22): load the firewall file now, where the firewall runs, so phones
+# can find the device without a restart.
+if rc-service nftables status >/dev/null 2>&1; then
+    rc-service nftables reload >/dev/null 2>&1 || true
+fi
 exit 0
