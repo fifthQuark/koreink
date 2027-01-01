@@ -19,6 +19,29 @@ use crate::ui::Ui;
 /// `shell.toml`: Phones and Computers is on.
 pub const KEY: &str = "connect"; // text-check: not for people (a settings key)
 
+/// A file coming from or going to a device, while it moves.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Moving {
+    pub n: u64,
+    pub id: String,
+    pub file: String,
+    pub incoming: bool,
+    pub done: u64,
+    pub total: u64,
+}
+
+impl Moving {
+    /// Percent moved, 0 to 100.
+    pub fn percent(&self) -> u32 {
+        if self.total == 0 {
+            return 100;
+        }
+        u32::try_from(self.done.saturating_mul(100) / self.total)
+            .unwrap_or(100)
+            .min(100)
+    }
+}
+
 /// A device the program knows: paired, or in reach.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dev {
@@ -103,6 +126,48 @@ fn socket_path() -> Option<PathBuf> {
 }
 
 /// The switch in `shell.toml`; off at first.
+/// Where files that are not books go: the Downloads folder.
+fn downloads() -> PathBuf {
+    glib::user_special_dir(glib::UserDirectory::Downloads)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Downloads")))
+        .unwrap_or_else(|| PathBuf::from("/tmp")) // text-check: not for people (a path)
+}
+
+/// Open a received file with its default app.
+fn open_file(path: &std::path::Path) {
+    let file = gio::File::for_path(path);
+    let _ = gio::AppInfo::launch_default_for_uri(&file.uri(), None::<&gio::AppLaunchContext>);
+}
+
+/// Devices whose books open when they arrive, space-separated IDs in the settings file.
+const OPEN_BOOKS: &str = "connect_open_books";
+
+/// Books from `id` open when they arrive ("Open books when they arrive", off at first).
+pub fn open_books(id: &str) -> bool {
+    crate::settings::path()
+        .and_then(|p| crate::settings::text_value(&p, OPEN_BOOKS))
+        .is_some_and(|v| v.split_whitespace().any(|x| x == id))
+}
+
+/// Turn "Open books when they arrive" on or off for `id`.
+pub fn set_open_books(id: &str, on: bool) {
+    let Some(p) = crate::settings::path() else {
+        return;
+    };
+    let mut ids: Vec<String> = crate::settings::text_value(&p, OPEN_BOOKS)
+        .map(|v| {
+            v.split_whitespace()
+                .filter(|x| *x != id)
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default();
+    if on {
+        ids.push(id.to_owned());
+    }
+    let _ = crate::settings::save_text_value(&p, OPEN_BOOKS, &ids.join(" "));
+}
+
 /// Addresses added by hand, space-separated in the settings file: announced to each time.
 const ADDRESSES: &str = "connect_addresses";
 
@@ -172,6 +237,8 @@ pub struct Connect {
     asking_pin: Cell<bool>,
     locked: Cell<bool>,
     changed: RefCell<Option<Callback>>,
+    /// Files moving now.
+    moving: RefCell<Vec<Moving>>,
     /// Bumped at each start, so an old connection's reads stop.
     generation: Cell<u32>,
 }
@@ -214,6 +281,7 @@ impl Connect {
             asking_pin: Cell::new(false),
             locked: Cell::new(false),
             changed: RefCell::new(None),
+            moving: RefCell::new(Vec::new()),
             generation: Cell::new(0),
         });
         CONNECT.with_borrow_mut(|x| *x = Some(Rc::clone(&c)));
@@ -331,6 +399,10 @@ impl Connect {
         for a in addresses() {
             self.send(&json!({"cmd": "add", "address": a}));
         }
+        // Books go to the main book folder, the Library's first; the rest to Downloads (docs/22).
+        if let Some(books) = crate::sources::book_folder() {
+            self.send(&json!({"cmd": "folders", "books": books, "other": downloads()}));
+        }
         let input = gio::DataInputStream::new(&conn.input_stream());
         let weak = Rc::downgrade(self);
         glib::MainContext::default().spawn_local(async move {
@@ -369,7 +441,33 @@ impl Connect {
     }
 
     pub fn unpair(&self, id: &str) {
+        set_open_books(id, false);
         self.send(&json!({"cmd": "unpair", "id": id}));
+    }
+
+    /// Files moving to or from `id` now.
+    pub fn moving(&self, id: &str) -> Vec<Moving> {
+        self.moving
+            .borrow()
+            .iter()
+            .filter(|m| m.id == id)
+            .cloned()
+            .collect()
+    }
+
+    /// Paired devices that are connected now, for "Send to".
+    pub fn reachable(&self) -> Vec<Dev> {
+        self.devices
+            .borrow()
+            .iter()
+            .filter(|d| d.paired && d.connected)
+            .cloned()
+            .collect()
+    }
+
+    /// Send a file to a paired device (docs/22, "Send to").
+    pub fn send_file(&self, id: &str, path: &std::path::Path) {
+        self.send(&json!({"cmd": "send-file", "id": id, "path": path}));
     }
 
     pub fn ping(&self, id: &str) {
@@ -486,6 +584,110 @@ impl Connect {
                 crate::notify::own(
                     &tr!(t, "shell-connect-ping", name = isolated(&text("name"))),
                     &body,
+                );
+            }
+            "receiving" | "sending" | "progress" => {
+                let n = v.get("transfer").and_then(Value::as_u64).unwrap_or(0);
+                let m = Moving {
+                    n,
+                    id: text("id"),
+                    file: text("file"),
+                    incoming: text("event") == "receiving"
+                        || self.moving.borrow().iter().any(|m| m.n == n && m.incoming),
+                    done: v.get("done").and_then(Value::as_u64).unwrap_or(0),
+                    total: v.get("total").and_then(Value::as_u64).unwrap_or(0),
+                };
+                let mut all = self.moving.borrow_mut();
+                all.retain(|x| x.n != n);
+                all.push(m);
+                drop(all);
+                self.tell_changed();
+            }
+            "received" => {
+                let n = v.get("transfer").and_then(Value::as_u64).unwrap_or(0);
+                self.moving.borrow_mut().retain(|x| x.n != n);
+                self.tell_changed();
+                let path = std::path::PathBuf::from(text("path"));
+                let book = v.get("book").and_then(Value::as_bool).unwrap_or(false);
+                let file = path
+                    .file_name()
+                    .map(|f| f.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| text("file"));
+                let title = tr!(t, "shell-connect-received", file = isolated(&file));
+                let from = isolated(&text("name"));
+                let body = if book {
+                    tr!(t, "shell-connect-received-book", name = from)
+                } else {
+                    tr!(t, "shell-connect-received-other", name = from)
+                };
+                if book && open_books(&text("id")) {
+                    open_file(&path);
+                    crate::notify::own(&title, &body);
+                } else {
+                    let open = tr!(t, "shell-connect-open");
+                    crate::notify::own_ask(
+                        &title,
+                        &body,
+                        vec![("open".to_owned(), open)],
+                        Rc::new(move |key| {
+                            if key == "open" {
+                                open_file(&path);
+                            }
+                        }),
+                    );
+                }
+            }
+            "sent" | "failed" => {
+                let n = v.get("transfer").and_then(Value::as_u64).unwrap_or(0);
+                let incoming = self.moving.borrow().iter().any(|m| m.n == n && m.incoming);
+                self.moving.borrow_mut().retain(|x| x.n != n);
+                self.tell_changed();
+                let (file, name) = (isolated(&text("file")), isolated(&text("name")));
+                if text("event") == "sent" {
+                    crate::notify::own(&tr!(t, "shell-connect-sent", file = file, name = name), "");
+                } else {
+                    let title = if incoming {
+                        tr!(t, "shell-connect-not-received", file = file)
+                    } else {
+                        tr!(t, "shell-connect-not-sent", file = file)
+                    };
+                    let why = match text("why").as_str() {
+                        "space" => tr!(t, "shell-connect-why-space"),
+                        "folder" => tr!(t, "shell-connect-why-folder"),
+                        "no-answer" => tr!(t, "shell-connect-why-no-answer", name = name),
+                        _ => tr!(t, "shell-connect-why-network", name = name),
+                    };
+                    crate::notify::own(&title, &why);
+                }
+            }
+            "share-url" => {
+                // A link opens in the default browser (docs/22); the notice says where it came from.
+                let url = text("url");
+                let _ = gio::AppInfo::launch_default_for_uri(&url, None::<&gio::AppLaunchContext>);
+                crate::notify::own(
+                    &tr!(t, "shell-connect-link", name = isolated(&text("name"))),
+                    &url,
+                );
+            }
+            "share-text" => {
+                let body = text("text");
+                if let Some(d) = gtk4::gdk::Display::default() {
+                    d.clipboard().set_text(&body);
+                }
+                let shown: String = body.chars().take(300).collect();
+                crate::notify::own(
+                    &tr!(t, "shell-connect-text", name = isolated(&text("name"))),
+                    &shown,
+                );
+            }
+            "share-refused-locked" => {
+                crate::notify::own(
+                    &tr!(
+                        t,
+                        "shell-connect-share-locked",
+                        name = isolated(&text("name"))
+                    ),
+                    &tr!(t, "shell-connect-share-locked-text"),
                 );
             }
             "battery-low" => {

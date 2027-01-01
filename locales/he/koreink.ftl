@@ -1931,8 +1931,6 @@ shell-connect-ping-button = פינג
 shell-connect-ping-sent = הפינג נשלח.
 # A paired device's page: forget it.
 shell-connect-unpair = ביטול צימוד
-# A paired device's page, at the bottom, for now.
-shell-connect-more-soon = שליחת ספרים, התראות ושאר האפשרויות יגיעו בעדכונים הבאים.
 # When a paired device's page opens for a device no longer known.
 shell-connect-gone = המכשיר הזה כבר לא מצומד.
 # The pairing dialog's title.
@@ -1970,3 +1968,48 @@ shell-plugins-updates = הוא מעדכן את גרסה { $old } לגרסה { $n
 shell-plugins-installed-version = מותקנת: { $version }
 shell-plugins-update-button = עדכון
 shell-plugins-use-folder = שימוש בתיקיית התוסף הזאת
+
+## Phones and Computers: files, links and text (docs/22, part 2)
+
+# A paired device's page: while a file arrives. $file is its name.
+shell-connect-receiving = מקבל את { $file }
+# While a file is sent.
+shell-connect-sending = שולח את { $file }
+# A paired device's page: a switch.
+shell-connect-open-books = לפתוח ספרים כשהם מגיעים
+# A paired device's page, at the bottom.
+shell-connect-send-how = כדי לשלוח ספר, יש לפתוח את הפרטים שלו בספרייה. התראות, לוח ההעתקה ושאר האפשרויות יגיעו בעדכונים הבאים.
+# Notification: a file arrived. $file is its name.
+shell-connect-received = { $file } התקבל
+# Under it, for a book. $name is the device's name.
+shell-connect-received-book = מ„{ $name }”. הוא בתיקיית הספרים שלך.
+# Under it, for any other file.
+shell-connect-received-other = מ„{ $name }”. הוא בתיקיית ההורדות.
+# Button on that notification.
+shell-connect-open = פתיחה
+# Notification: a file was sent.
+shell-connect-sent = { $file } נשלח אל „{ $name }”
+# Notification: a file did not arrive.
+shell-connect-not-received = { $file } לא התקבל
+# Notification: a file was not sent.
+shell-connect-not-sent = { $file } לא נשלח
+# Why: no room.
+shell-connect-why-space = אין מספיק מקום במכשיר הזה.
+# Why: the folder could not be written.
+shell-connect-why-folder = לא ניתן היה לכתוב לתיקייה.
+# Why: the other device did not take it.
+shell-connect-why-no-answer = „{ $name }” לא קיבל אותו תוך דקה.
+# Why: the connection broke.
+shell-connect-why-network = החיבור אל „{ $name }” נקטע. אפשר לנסות שוב כששני המכשירים באותה רשת Wi-Fi.
+# Notification: a link arrived and opened.
+shell-connect-link = קישור מ„{ $name }”
+# Notification: text arrived and was copied.
+shell-connect-text = טקסט מ„{ $name }”, הועתק
+# Notification: something was sent while Reading mode was locked.
+shell-connect-share-locked = „{ $name }” שלח משהו
+# Under it.
+shell-connect-share-locked-text = קבצים, קישורים וטקסט לא מתקבלים כשמצב קריאה פועל. יש לפתוח את הנעילה ולשלוח שוב.
+# Book details: a row for each paired phone or computer in reach. $name is in quotes already.
+shell-library-send-to = שליחה אל { $name }
+# Notification after that tap. $title is the book's title; $name is in quotes already.
+shell-library-sending = שולח את { $title } אל { $name }

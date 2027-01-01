@@ -204,6 +204,36 @@ impl SettingsTab {
                     .upcast(),
             );
         }
+        // Files on their way, updated at most every 2 seconds (docs/22).
+        for m in crate::connect::get()
+            .map(|c| c.moving(&d.id))
+            .unwrap_or_default()
+        {
+            let name = if m.incoming {
+                tr!(
+                    t,
+                    "shell-connect-receiving",
+                    file = crate::connect::isolated(&m.file)
+                )
+            } else {
+                tr!(
+                    t,
+                    "shell-connect-sending",
+                    file = crate::connect::isolated(&m.file)
+                )
+            };
+            let value = tr!(t, "shell-connect-battery-left", percent = m.percent());
+            rows.push(ui.row(&name, &value, false).upcast());
+        }
+        let open = ui.switch_row(
+            &tr!(t, "shell-connect-open-books"),
+            crate::connect::open_books(&d.id),
+        );
+        if let Some(sw) = open.last_child().and_downcast::<gtk4::ToggleButton>() {
+            let id = d.id.clone();
+            sw.connect_toggled(move |b| crate::connect::set_open_books(&id, b.is_active()));
+        }
+        rows.push(open.upcast());
         page.append(&ui.list(vec![Group {
             heading: None,
             rows,
@@ -234,7 +264,7 @@ impl SettingsTab {
         buttons.append(&ping);
         buttons.append(&unpair);
         page.append(&buttons);
-        page.append(&self.para(ui, &tr!(t, "shell-connect-more-soon")));
+        page.append(&self.para(ui, &tr!(t, "shell-connect-send-how")));
     }
 
     pub(super) fn connect_address_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {

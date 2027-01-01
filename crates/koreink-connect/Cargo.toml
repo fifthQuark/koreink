@@ -17,7 +17,7 @@ serde_json.workspace = true
 sha2.workspace = true
 toml_edit = { workspace = true, features = ["display"] }
 rustix = { workspace = true, features = ["fs", "rand"] }
-tokio = { version = "=1.55.0", default-features = false, features = ["rt", "net", "time", "io-util", "macros", "sync"] }
+tokio = { version = "=1.55.0", default-features = false, features = ["rt", "net", "time", "io-util", "macros", "sync", "fs"] }
 rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
 rcgen = { version = "=0.14.12", default-features = false, features = ["ring", "pem"] }

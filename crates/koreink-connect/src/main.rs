@@ -9,8 +9,11 @@
 //! ```
 //!
 //! From the shell: `refresh`, `pair`, `accept`, `decline`, `unpair`, `ping` (with `id`),
-//! `locked` and `battery` (with their values), `add` (with `address`). To the shell: `devices`,
-//! `pair-request`, `pair-waiting`, `pair-ended`, `ping` and `battery-low`.
+//! `locked` and `battery` (with their values), `add` (with `address`), `folders` (with `books`
+//! and `other`), and `send-file`, `send-url`, `send-text` (with `id` and `path`, `url` or
+//! `text`). To the shell: `devices`, `pair-request`, `pair-waiting`, `pair-ended`, `ping`,
+//! `battery-low`, `share-url`, `share-text`, `share-refused-locked`, and for files `receiving`,
+//! `sending`, `progress`, `received`, `sent` and `failed`.
 //!
 //! It stops when the shell's connection closes. No timers: it announces itself when it starts and on `refresh`, and otherwise waits for a
 //! packet. It never acts for a device that is not paired, apart from pairing.
@@ -23,9 +26,9 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use koreink_connect::{Identity, Known, Packet, Pair, Store, kind};
+use koreink_connect::{Identity, Known, Packet, Pair, Payload, Share, Store, kind};
 use rustls::DigitallySignedStruct;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::CryptoProvider;
@@ -223,6 +226,8 @@ enum Pairing {
 /// A device connected now.
 struct Link {
     ident: Identity,
+    /// Where it is: files are fetched from, and offered only to, this address.
+    addr: IpAddr,
     cert: Vec<u8>,
     paired: bool,
     pairing: Pairing,
@@ -243,6 +248,10 @@ struct State {
     /// Addresses and names added by hand, announced to with the broadcast.
     addresses: Vec<String>,
     udp: Option<Rc<UdpSocket>>,
+    /// Where received files go, from the shell: books, and everything else.
+    folders: Option<(PathBuf, PathBuf)>,
+    /// Numbers for transfers, so the shell can tell them apart.
+    transfers: u64,
     server: Arc<rustls::ServerConfig>,
     client: Arc<rustls::ClientConfig>,
 }
@@ -286,6 +295,260 @@ fn devices(st: &Shared) {
 fn send(st: &Shared, id: &str, p: Packet) {
     if let Some(l) = st.borrow().links.get(id) {
         let _ = l.tx.send(p);
+    }
+}
+
+fn paired_link(st: &Shared, id: &str) -> bool {
+    st.borrow().links.get(id).is_some_and(|l| l.paired)
+}
+
+/// The free bytes under `dir`, or `None` when that cannot be read.
+fn free_bytes(dir: &Path) -> Option<u64> {
+    let v = rustix::fs::statvfs(dir).ok()?;
+    Some(v.f_bavail.saturating_mul(v.f_frsize))
+}
+
+/// Room kept free on the device whatever arrives.
+const KEEP_FREE: u64 = 64 * 1024 * 1024;
+/// A transfer with nothing moving for this long has failed.
+const STALLED: Duration = Duration::from_secs(30);
+
+/// One file coming or going: tells the shell how it goes, at most every 2 seconds.
+struct Transfer {
+    st: Shared,
+    n: u64,
+    id: String,
+    who: String,
+    file: String,
+    size: u64,
+    done: u64,
+    told: Instant,
+}
+
+impl Transfer {
+    fn new(st: &Shared, id: &str, file: &str, size: u64, event: &str) -> Transfer {
+        let n = {
+            let mut s = st.borrow_mut();
+            s.transfers += 1;
+            s.transfers
+        };
+        let who = st
+            .borrow()
+            .links
+            .get(id)
+            .map(|l| l.ident.name.clone())
+            .unwrap_or_default();
+        let t = Transfer {
+            st: Rc::clone(st),
+            n,
+            id: id.to_owned(),
+            who,
+            file: file.to_owned(),
+            size,
+            done: 0,
+            told: Instant::now(),
+        };
+        t.tell(event, json!({}));
+        t
+    }
+
+    fn tell(&self, event: &str, more: Value) {
+        let mut v = json!({"event": event, "transfer": self.n, "id": self.id, "name": self.who,
+                           "file": self.file, "done": self.done, "total": self.size});
+        if let (Some(o), Some(m)) = (v.as_object_mut(), more.as_object()) {
+            o.extend(m.clone());
+        }
+        tell(&self.st, v);
+    }
+
+    fn moved(&mut self, n: usize) {
+        self.done += n as u64;
+        if self.told.elapsed() >= Duration::from_secs(koreink_connect::PROGRESS_SECS) {
+            self.told = Instant::now();
+            self.tell("progress", json!({}));
+        }
+    }
+
+    fn failed(&self, why: &str) {
+        self.tell("failed", json!({"why": why}));
+    }
+}
+
+/// The certificate on the other end of a file connection, if it is the paired device's.
+fn same_cert(found: Option<&[CertificateDer<'_>]>, want: &[u8]) -> bool {
+    found
+        .and_then(|c| c.first())
+        .is_some_and(|c| c.as_ref() == want)
+}
+
+/// Fetch a file a paired device offers: connect to its port, start TLS as the client, check it
+/// is the same device, and write the file under a hidden name until all of it is there.
+async fn receive(st: Shared, id: String, addr: IpAddr, file: String, payload: Payload) {
+    let book = koreink_connect::is_book(&file);
+    let mut t = Transfer::new(&st, &id, &file, payload.size, "receiving");
+    let (dir, client, cert) = {
+        let s = st.borrow();
+        let Some(l) = s.links.get(&id) else { return };
+        let Some((books, other)) = s.folders.clone() else {
+            drop(s);
+            t.failed("folder");
+            return;
+        };
+        (
+            if book { books } else { other },
+            Arc::clone(&s.client),
+            l.cert.clone(),
+        )
+    };
+    if std::fs::create_dir_all(&dir).is_err() {
+        return t.failed("folder");
+    }
+    if free_bytes(&dir).is_none_or(|f| f.saturating_sub(KEEP_FREE) < payload.size) {
+        return t.failed("space");
+    }
+    let Ok(Ok(stream)) = tokio::time::timeout(
+        HANDSHAKE,
+        TcpStream::connect(SocketAddr::new(addr, payload.port)),
+    )
+    .await
+    else {
+        return t.failed("network");
+    };
+    let connector = tokio_rustls::TlsConnector::from(client);
+    let Ok(name) = ServerName::try_from("kdeconnect") else {
+        return;
+    }; // text-check: not for people (a TLS name)
+    let Ok(Ok(mut tls)) = tokio::time::timeout(HANDSHAKE, connector.connect(name, stream)).await
+    else {
+        return t.failed("network");
+    };
+    if !same_cert(tls.get_ref().1.peer_certificates(), &cert) {
+        return t.failed("network");
+    }
+    let part = dir.join(format!(".{file}.part")); // text-check: not for people (a hidden file name)
+    let Ok(mut out) = tokio::fs::File::create(&part).await else {
+        return t.failed("folder");
+    };
+    let mut buf = vec![0u8; 64 * 1024];
+    let ok = loop {
+        use tokio::io::AsyncReadExt as _;
+        let Ok(Ok(n)) = tokio::time::timeout(STALLED, tls.read(&mut buf)).await else {
+            break false;
+        };
+        if n == 0 {
+            break t.done == payload.size;
+        }
+        // More than was offered is refused, so a file never grows past the room checked.
+        if t.done + n as u64 > payload.size {
+            break false;
+        }
+        let Some(chunk) = buf.get(..n) else {
+            break false;
+        };
+        if out.write_all(chunk).await.is_err() {
+            break false;
+        }
+        t.moved(n);
+        if t.done == payload.size {
+            break true;
+        }
+    };
+    let synced = ok && out.sync_all().await.is_ok();
+    drop(out);
+    if !synced {
+        let _ = tokio::fs::remove_file(&part).await;
+        return t.failed("network");
+    }
+    let to = koreink_connect::free_name(&dir, &file);
+    if tokio::fs::rename(&part, &to).await.is_err() {
+        let _ = tokio::fs::remove_file(&part).await;
+        return t.failed("folder");
+    }
+    t.tell(
+        "received",
+        json!({"path": to.to_string_lossy(), "book": book}),
+    );
+}
+
+/// Offer a file to a paired device: listen on a file port, send the request, and give the file
+/// to that device alone, over TLS as the server, once it connects.
+async fn offer(st: Shared, id: String, path: PathBuf) {
+    let Some((addr, cert, server)) = ({
+        let s = st.borrow();
+        s.links
+            .get(&id)
+            .filter(|l| l.paired)
+            .map(|l| (l.addr, l.cert.clone(), Arc::clone(&s.server)))
+    }) else {
+        return;
+    };
+    let Some(file) = path
+        .file_name()
+        .and_then(|n| koreink_connect::safe_file_name(&n.to_string_lossy()))
+    else {
+        return;
+    };
+    let size = std::fs::metadata(&path).map_or(0, |m| m.len());
+    let mut t = Transfer::new(&st, &id, &file, size, "sending");
+    let Ok(mut input) = tokio::fs::File::open(&path).await else {
+        return t.failed("folder");
+    };
+    let mut listener = None;
+    for port in koreink_connect::PAYLOAD_PORTS {
+        if let Ok(l) = TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).await {
+            listener = Some((l, port));
+            break;
+        }
+    }
+    let Some((listener, port)) = listener else {
+        return t.failed("network");
+    };
+    send(&st, &id, koreink_connect::share_file(&file, size, port));
+    let wait = tokio::time::sleep(Duration::from_secs(koreink_connect::PAYLOAD_WAIT_SECS));
+    tokio::pin!(wait);
+    let stream = loop {
+        tokio::select! {
+            () = &mut wait => return t.failed("no-answer"),
+            got = listener.accept() => match got {
+                // Only the device it was offered to.
+                Ok((s, from)) if from.ip() == addr => break s,
+                _ => {}
+            },
+        }
+    };
+    drop(listener);
+    let acceptor = tokio_rustls::TlsAcceptor::from(server);
+    let Ok(Ok(mut tls)) = tokio::time::timeout(HANDSHAKE, acceptor.accept(stream)).await else {
+        return t.failed("network");
+    };
+    if !same_cert(tls.get_ref().1.peer_certificates(), &cert) {
+        return t.failed("network");
+    }
+    let mut buf = vec![0u8; 64 * 1024];
+    let ok = loop {
+        use tokio::io::AsyncReadExt as _;
+        let Ok(n) = input.read(&mut buf).await else {
+            break false;
+        };
+        if n == 0 {
+            break t.done == size;
+        }
+        let Some(chunk) = buf.get(..n) else {
+            break false;
+        };
+        if !matches!(
+            tokio::time::timeout(STALLED, tls.write_all(chunk)).await,
+            Ok(Ok(()))
+        ) {
+            break false;
+        }
+        t.moved(n);
+    };
+    let _ = tls.shutdown().await;
+    if ok {
+        t.tell("sent", json!({}));
+    } else {
+        t.failed("network");
     }
 }
 
@@ -456,6 +719,39 @@ fn on_packet(st: &Shared, id: &str, p: Packet) {
                 devices(st);
             }
         }
+        kind::SHARE if st.borrow().locked => {
+            // Reading mode takes no files, links or text (docs/22, as files by cable).
+            tell(
+                st,
+                json!({"event": "share-refused-locked", "id": id, "name": name}),
+            );
+        }
+        kind::SHARE => match koreink_connect::share_from(&p) {
+            Some(Share::Url(url)) => tell(
+                st,
+                json!({"event": "share-url", "id": id, "name": name, "url": url}),
+            ),
+            Some(Share::Text(text)) => tell(
+                st,
+                json!({"event": "share-text", "id": id, "name": name, "text": text}),
+            ),
+            Some(Share::File {
+                name: file,
+                payload,
+            }) => {
+                let addr = st.borrow().links.get(id).map(|l| l.addr);
+                if let Some(addr) = addr {
+                    tokio::task::spawn_local(receive(
+                        Rc::clone(st),
+                        id.to_owned(),
+                        addr,
+                        file,
+                        payload,
+                    ));
+                }
+            }
+            None => {}
+        },
         kind::BATTERY_REQUEST => {
             let mine = st.borrow().battery;
             if let Some((c, ch)) = mine {
@@ -472,6 +768,7 @@ async fn run_link<S: AsyncRead + AsyncWrite + Unpin + 'static>(
     stream: S,
     cert: Vec<u8>,
     outside: Identity,
+    addr: IpAddr,
 ) {
     let (r, mut w) = tokio::io::split(stream);
     let mut r = BufReader::new(r);
@@ -501,6 +798,7 @@ async fn run_link<S: AsyncRead + AsyncWrite + Unpin + 'static>(
         id.clone(),
         Link {
             ident,
+            addr,
             cert,
             paired: is_paired,
             pairing: Pairing::None,
@@ -561,8 +859,7 @@ async fn accepted(st: Shared, stream: TcpStream, addr: SocketAddr) {
     else {
         return;
     };
-    let _ = addr;
-    run_link(st, tls, cert, ident).await;
+    run_link(st, tls, cert, ident, addr.ip()).await;
 }
 
 /// We heard them: connect, send our identity in the clear, and start TLS as the server.
@@ -591,7 +888,7 @@ async fn connect_to(st: Shared, ident: Identity, addr: SocketAddr) {
     else {
         return;
     };
-    run_link(st, tls, cert, ident).await;
+    run_link(st, tls, cert, ident, addr.ip()).await;
 }
 
 /// Tell everyone nearby that this device is here.
@@ -742,6 +1039,26 @@ async fn command(st: &Shared, v: &Value) {
             devices(st);
         }
         "ping" => send(st, &id, Packet::new(kind::PING, json!({}))),
+        "folders" => {
+            let (books, other) = (PathBuf::from(text("books")), PathBuf::from(text("other")));
+            if books.is_absolute() && other.is_absolute() {
+                st.borrow_mut().folders = Some((books, other));
+            }
+        }
+        "send-file" if !st.borrow().locked => {
+            let path = PathBuf::from(text("path"));
+            if path.is_absolute() {
+                tokio::task::spawn_local(offer(Rc::clone(st), id, path));
+            }
+        }
+        "send-url" | "send-text" if !st.borrow().locked && paired_link(st, &id) => {
+            let body = if text("cmd") == "send-url" {
+                json!({"url": text("url")})
+            } else {
+                json!({"text": text("text")})
+            };
+            send(st, &id, Packet::new(kind::SHARE, body));
+        }
         _ => {}
     }
 }
@@ -890,6 +1207,8 @@ async fn run(
         battery: koreink_connect::battery(Path::new("/sys/class/power_supply")), // text-check: not for people (a path)
         addresses: Vec::new(),
         udp: udp.as_ref().map(|(u, _)| Rc::clone(u)),
+        folders: None,
+        transfers: 0,
         server: Arc::new(server),
         client: Arc::new(client),
     }));
