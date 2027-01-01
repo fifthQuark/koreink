@@ -1,3 +1,70 @@
+koreink (0.1.0+r22) unstable; urgency=medium
+
+  * Version 1.5 testing release.
+  * The first frame of a scroll or pen stroke is redrawn in full quality
+    once things settle, so gray areas no longer stay rough on the panel.
+
+ -- Kore Ink <koreink@invalid>  Fri, 01 Jan 2027 18:20:00 +0200
+
+koreink (0.1.0+r21) unstable; urgency=medium
+
+  * Version 1.5 testing release, the same code as 0.1.0+r19 under a higher
+    number, so devices with a newer build than r19 take it.
+
+ -- Kore Ink <koreink@invalid>  Fri, 01 Jan 2027 15:45:00 +0200
+
+koreink (0.1.0+r19) unstable; urgency=medium
+
+  * Version 1.5 testing release.
+  * Apps draw with the GPU where the device has one, and Cairo is used only
+    without it, so Rnote's strokes show again (D105).
+  * Only what really changed is drawn (D106).
+  * Pen strokes are drawn first and at full speed (D107).
+  * Faster Pen, More Battery Use: a switch under Pen Drawing in the Screen
+    panel (D108).
+  * A check at each start decides whether apps use the GPU, with a switch for
+    each app in the Screen panel (D109).
+  * The Screen panel's settings are kept through updates and restarts (D114).
+
+ -- Kore Ink <koreink@invalid>  Fri, 01 Jan 2027 12:00:00 +0200
+
+koreink (0.1.0+r18) unstable; urgency=medium
+
+  * Version 1.5 testing release.
+  * Pen Drawing sends epdd's own draw fields (D102).
+  * App Size waits for the app to take its new size, so touch and pen
+    switch with its picture, and goes up to 300% (D104).
+
+ -- Kore Ink <koreink@invalid>  Thu, 31 Dec 2026 10:50:00 +0200
+
+koreink (0.1.0+r17) unstable; urgency=medium
+
+  * Version 1.5 testing release.
+  * Start Again after an update restarts the device, and says why when it
+    cannot (D100).
+  * The Apps page follows apps being installed and removed (D101).
+  * Pen Drawing and App Size in the Screen panel (D102).
+  * Apps start faster: the Cairo renderer for the session, and the display
+    shared with D-Bus (D103).
+
+ -- Kore Ink <koreink@invalid>  Wed, 30 Dec 2026 22:20:00 +0200
+
+koreink (0.1.0+r16) unstable; urgency=medium
+
+  * Version 1.5 testing release.
+  * The mouse cursor moves the way pen strokes are drawn, which should stop
+    it jittering on the Boox (D96).
+
+ -- Kore Ink <koreink@invalid>  Tue, 29 Dec 2026 23:26:00 +0200
+
+koreink (0.1.0+r15) unstable; urgency=medium
+
+  * Version 1.5 testing release.
+  * The mouse cursor moves with the fastest refresh the panel has, in every
+    mode (D96).
+
+ -- Kore Ink <koreink@invalid>  Tue, 29 Dec 2026 23:05:00 +0200
+
 koreink (0.1.0+r14) unstable; urgency=medium
 
   * Version 1.5 testing release.

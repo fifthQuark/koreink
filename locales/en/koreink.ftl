@@ -18,6 +18,9 @@ ctl-help =
       set-color auto|off                Use color, or treat the panel as grayscale
       set-mode auto|quality|fast|fastest [--app ID]
       set-tone natural|vivid|gray [--strength N] [--contrast N] [--app ID]
+      set-pen on|off [--app ID]          Ready the screen for pen drawing from the start
+      set-pen-boost on|off              Faster ink while the pen is near, for more battery
+      set-app-size ID PERCENT           Draw one app larger or smaller, 50 to 300
       focus [ID]                        Bring an app to the front
       close [ID]                        Ask an app to close
       home                              Show Home
@@ -27,6 +30,7 @@ ctl-help =
       cover open|closed                 Pretend the cover opened or closed
       key DEVICE CODE                   Pretend a key was pressed on an input device
       touch down|move X Y, touch up     Pretend a finger, in panel pixels, for tests
+      pen near|down|move|up|away X Y    Pretend a pen, in panel pixels, for tests
       mouse move X Y, mouse move-by DX DY, mouse press|release [left|right|middle], mouse scroll N
                                         Pretend a mouse, for tests
       reload-buttons                    Read the page buttons' files again
@@ -51,14 +55,19 @@ ctl-unknown-command = Unknown command: { $command }. Run “koreinkctl --help”
 
 # Shown by "koreink-adapter-epdd --help".
 adapter-epdd-help =
-    Usage: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean]
+    Usage: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean] [--draw FIELDS]
 
     Tells the epdd panel daemon which mode the app in front uses, through its
-    FIFO (/run/epd/app unless --fifo is given). With --clean, page turns, app
-    changes and waking also ask epdd to clean the screen.
+    FIFO (/run/epd/app unless --fifo is given). An app set for pen drawing gets
+    epdd's draw mode; --draw gives other fields for it, such as "motion=off".
+    With --clean, page turns, app changes and waking also ask epdd to clean the
+    screen.
 
 # Shown for an option koreink-adapter-epdd does not know. { $option } is what was typed.
 adapter-epdd-unknown-option = Unknown option: { $option }. Run “koreink-adapter-epdd --help” to see the options.
+
+# Shown when --draw is given fields epdd could not take. { $fields } is what was typed.
+adapter-epdd-bad-fields = These fields can't be sent to epdd: { $fields }. Use words of letters, numbers and = . _ - with one space between them.
 
 # Shown when an option needs a value. { $option } is the option, such as --app.
 ctl-needs-value = { $option } needs a value.
@@ -186,6 +195,13 @@ compositor-buttons-skipped = Kore Ink skipped the page button file { $path }, wh
 
 # Shown on start, for people running koreink by hand. { $socket } is a name such as wayland-1.
 compositor-running = Kore Ink is running. Apps can connect with WAYLAND_DISPLAY={ $socket }.
+
+# Logged at the start, after measuring whether apps gain from drawing with the GPU, the graphics processor. { $details } is technical, and can be empty.
+compositor-gpu-fast = Drawing with the GPU is worth it here: { $details }
+# Logged at the start instead, when the GPU works but the main processor is quicker. { $details } is technical.
+compositor-gpu-slow = The GPU works but is slow here, so only apps that need it use it: { $details }
+# Logged at the start instead, when the GPU does not work. { $details } is technical, and can be empty.
+compositor-gpu-unusable = Apps draw without the GPU: the check failed. { $details }
 
 # Shown when the command given to koreink cannot be started. { $command } is the program, { $reason } a technical detail.
 compositor-cannot-run = Cannot start { $command }: { $reason }
@@ -1347,9 +1363,15 @@ shell-update-charge-first = Charge First
 # Update page: while installing.
 shell-update-installing = Installing the update. Keep the device on and plugged in. This page changes when it is done.
 # Update page: after installing. { $version } is the version.
-shell-update-done = Kore Ink is updated to { $version }. Start Kore Ink again to use it. Some parts change only the next time the device starts.
-# Update page: the button that starts Kore Ink's pages again after an update.
+shell-update-done = Kore Ink is updated to { $version }. Start the device again to use it.
+# Update page: the button that restarts the device after an update.
 shell-update-start-again = Start Again
+# Update page: after Start Again was tapped, while the device restarts.
+shell-update-restarting = The device is starting again.
+# Update page: the device could not be restarted. { $reason } is why, as the system said it, often in English.
+shell-update-restart-failed = The device could not start again: { $reason }. Turn it off and on with its power button to use the update.
+# Update page: the device was asked to restart, but is still on half a minute later.
+shell-update-restart-late = The device has not started again. Turn it off and on with its power button to use the update.
 # Update page: after installing stopped before anything was replaced.
 shell-update-nothing-changed = Nothing on the device was changed.
 # Update page: after installing stopped while packages were being replaced.
@@ -1680,6 +1702,14 @@ shell-screen-gray-about = No color
 shell-screen-contrast = Contrast
 # Screen panel sliders.
 shell-screen-strength = Color Strength
+# Screen panel switch: the screen is ready for pen drawing as soon as the app is in front, instead of switching at each pen stroke.
+shell-screen-pen = Pen Drawing
+# Screen panel switch: Kore Ink runs faster while the pen is near, so ink follows the pen more closely, but the battery empties sooner.
+shell-screen-pen-boost = Faster Pen, More Battery Use
+# Screen panel row: how large the app in front is drawn, compared with everything else. Its value is a percentage.
+shell-screen-app-size = App Size
+# Screen panel switch: the app in front draws with the GPU, the graphics processor. It takes effect when the app is closed and opened again.
+shell-screen-gpu = Use the GPU When Next Opened
 # Screen panel row: a full clean of the screen every few page turns in readers.
 shell-screen-clean-every = Full Clean Every
 # Its value. { $count } is a number of page turns.

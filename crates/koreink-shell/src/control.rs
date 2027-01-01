@@ -86,6 +86,14 @@ pub struct State {
     pub app_mode: Option<String>,
     /// The app in front's own colors (mode, strength, contrast), when it has them.
     pub app_tone: Option<(String, u8, u8)>,
+    /// Pen drawing from the start, for all apps (D102).
+    pub pen: bool,
+    /// The app in front's own choice of pen drawing, when it has one (D102).
+    pub app_pen: Option<bool>,
+    /// Extra speed while the pen is near, for more battery (D108).
+    pub pen_boost: bool,
+    /// How much larger the app in front is drawn than everything else: 1 is the same (D102).
+    pub app_size: f64,
 }
 
 /// One window.
@@ -323,6 +331,14 @@ impl State {
                     percent(t.get("contrast"), 50),
                 ))
             }),
+            pen: v.get("pen").and_then(Value::as_bool).unwrap_or(false),
+            app_pen: own.and_then(|a| a.get("pen")).and_then(Value::as_bool),
+            pen_boost: v.get("pen_boost").and_then(Value::as_bool).unwrap_or(true),
+            app_size: own
+                .and_then(|a| a.get("size"))
+                .and_then(Value::as_f64)
+                .filter(|k| k.is_finite() && (0.5..=3.0).contains(k))
+                .unwrap_or(1.0),
         }
     }
 }

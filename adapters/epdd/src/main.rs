@@ -9,6 +9,11 @@
 //! - A mode message becomes `profile app=ID reset …` with the fields of the matching epdd mode,
 //!   so it replaces `epdd-appwatch`. `sat=1.0` is always sent: inkmap already fits the colors,
 //!   and a second boost would overdo them.
+//! - An app set for pen drawing in Kore Ink (`"pen": true` on the mode message, D102) gets the
+//!   fields of epdd's `draw` mode instead: its pen path stays on and its scroll mode off, so no
+//!   clean-up after a stroke holds back the next one. `--draw FIELDS` replaces those fields.
+//! - `"pen_boost": false` on the mode message (D108) adds `boost=off`: epdd then spends no extra
+//!   battery while the pen is near. An epdd that does not know the word ignores it.
 //! - With `--clean`, a `full` hint for a natural break becomes `clean`. epdd does not take that
 //!   line yet; the port has to add it (docs/plans/m3.md).
 //!
@@ -31,6 +36,7 @@ struct Options {
     fifo: PathBuf,
     socket: Option<PathBuf>,
     clean: bool,
+    draw: String,
 }
 
 fn main() -> ExitCode {
@@ -49,6 +55,7 @@ fn options(text: &Text) -> Result<Option<Options>, String> {
         fifo: PathBuf::from(FIFO),
         socket: None,
         clean: false,
+        draw: DRAW.to_owned(),
     };
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
@@ -64,6 +71,13 @@ fn options(text: &Text) -> Result<Option<Options>, String> {
             "--fifo" => o.fifo = PathBuf::from(value("--fifo")?),
             "--socket" => o.socket = Some(PathBuf::from(value("--socket")?)),
             "--clean" => o.clean = true,
+            "--draw" => {
+                let f = value("--draw")?;
+                if !fields_ok(&f) {
+                    return Err(tr!(text, "adapter-epdd-bad-fields", fields = f));
+                }
+                o.draw = f;
+            }
             other => return Err(tr!(text, "adapter-epdd-unknown-option", option = other)),
         }
     }
@@ -89,6 +103,25 @@ fn fields(mode: &str) -> &'static str {
     }
 }
 
+/// The fields sent for an app set for pen drawing (D102), the same as epdd's own `draw` mode.
+/// epdd's pen path starts at each pen-down by itself. `motion=always` works against it: after
+/// each stroke it redraws the page in two levels and then cleans the whole of it, and new ink
+/// can wait behind that clean for up to 0.3 s. `--draw` gives other fields.
+const DRAW: &str = "motion=off pen=on";
+
+/// Fields as epdd takes them: words of letters, digits and `=._-`, on one line.
+fn fields_ok(f: &str) -> bool {
+    if f.is_empty() {
+        return true;
+    }
+    f.len() <= 200
+        && f.split(' ').all(|w| {
+            !w.is_empty()
+                && w.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '=' | '.' | '_' | '-'))
+        })
+}
+
 /// An app id as epdd takes it: one word with no spaces or control characters.
 fn app_word(app: &str) -> Option<&str> {
     (!app.is_empty()
@@ -98,8 +131,9 @@ fn app_word(app: &str) -> Option<&str> {
 }
 
 /// Turn one message from Kore Ink into the answer and the FIFO lines.
-fn translate(v: &Value, clean: bool) -> Reply {
+fn translate(v: &Value, clean: bool, draw: &str) -> Reply {
     if let Some(mode) = v.get("mode").and_then(Value::as_str) {
+        let pen = v.get("pen").and_then(Value::as_bool).unwrap_or(false);
         let app = v.get("app").and_then(Value::as_str).and_then(app_word);
         let mut line = String::from("profile");
         if let Some(a) = app {
@@ -107,12 +141,16 @@ fn translate(v: &Value, clean: bool) -> Reply {
             line.push_str(a);
         }
         line.push_str(" reset");
-        let f = fields(mode);
+        let f = if pen { draw } else { fields(mode) };
         if !f.is_empty() {
             line.push(' ');
             line.push_str(f);
         }
         line.push_str(" sat=1.0");
+        // `reset` turns it on again.
+        if v.get("pen_boost").and_then(Value::as_bool) == Some(false) {
+            line.push_str(" boost=off");
+        }
         return Reply::Answer(None, vec![line]);
     }
     let Some(id) = v.get("id").and_then(Value::as_u64) else {
@@ -189,7 +227,7 @@ fn run(text: &Text) -> Result<(), String> {
             continue;
         }
         let v: Value = serde_json::from_slice(&line).unwrap_or(Value::Null);
-        let Reply::Answer(answer, lines) = translate(&v, o.clean);
+        let Reply::Answer(answer, lines) = translate(&v, o.clean, &o.draw);
         if let Err(e) = write_fifo(&o.fifo, &lines) {
             eprintln!("epdd fifo {}: {e}", o.fifo.display()); // text-check: not for people
         }
@@ -217,7 +255,7 @@ mod tests {
     use super::*;
 
     fn lines(v: Value, clean: bool) -> Vec<String> {
-        let Reply::Answer(_, l) = translate(&v, clean);
+        let Reply::Answer(_, l) = translate(&v, clean, DRAW);
         l
     }
 
@@ -256,9 +294,44 @@ mod tests {
     }
 
     #[test]
+    fn apps_for_pen_drawing_get_the_draw_fields() {
+        let msg = json!({"mode": "quality", "app": "com.github.flxzt.rnote", "pen": true});
+        assert_eq!(
+            lines(msg.clone(), false),
+            vec!["profile app=com.github.flxzt.rnote reset motion=off pen=on sat=1.0"]
+        );
+        let Reply::Answer(_, l) = translate(&msg, false, "motion=auto gray=gc16");
+        assert_eq!(
+            l,
+            vec!["profile app=com.github.flxzt.rnote reset motion=auto gray=gc16 sat=1.0"]
+        );
+        // Without pen drawing, or from an older compositor, the mode's own fields.
+        assert_eq!(
+            lines(json!({"mode": "quality", "app": "a", "pen": false}), false),
+            vec!["profile app=a reset motion=off sat=1.0"]
+        );
+        // Saving battery with the pen (D108) goes with any mode; on is epdd's own default.
+        for (boost, end) in [(false, " boost=off"), (true, "")] {
+            assert_eq!(
+                lines(
+                    json!({"mode": "auto", "app": "a", "pen": true, "pen_boost": boost}),
+                    false
+                ),
+                vec![format!(
+                    "profile app=a reset motion=off pen=on sat=1.0{end}"
+                )]
+            );
+        }
+        assert!(fields_ok("motion=always sat=1.0"));
+        assert!(fields_ok(""));
+        assert!(!fields_ok("motion=always\nclean"));
+        assert!(!fields_ok("a  b"));
+    }
+
+    #[test]
     fn hints_are_answered_and_natural_breaks_clean_when_asked() {
         let hint = json!({"id": 7, "class": "full", "why": "page", "color": true, "rects": []});
-        let Reply::Answer(answer, l) = translate(&hint, true);
+        let Reply::Answer(answer, l) = translate(&hint, true, DRAW);
         assert_eq!(answer, Some(json!({"id": 7, "ok": true})));
         assert_eq!(l, vec!["clean"]);
         assert!(
@@ -275,7 +348,7 @@ mod tests {
         }
         // Garbage is ignored.
         assert_eq!(
-            translate(&json!(null), true),
+            translate(&json!(null), true, DRAW),
             Reply::Answer(None, Vec::new())
         );
     }

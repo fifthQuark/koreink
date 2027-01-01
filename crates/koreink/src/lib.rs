@@ -7,10 +7,12 @@
 #![deny(clippy::indexing_slicing)]
 #![deny(clippy::undocumented_unsafe_blocks)]
 
+pub mod app_window;
 pub mod buttons;
 pub mod control;
 pub mod draw;
 pub mod gesture;
+pub mod gpu;
 pub mod input;
 pub mod ipc;
 pub mod keep;

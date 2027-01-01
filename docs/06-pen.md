@@ -79,6 +79,9 @@ after 15 seconds unless confirmed with the pen.
 - Pen drawing uses the `fast` refresh class, limited to the area around the stroke, and skips the
   normal collecting delay.
 - Do not schedule settle or `full` refreshes while the pen is in proximity.
+- An app can be set for pen drawing in the Screen panel (D102), so a driver that picks its own waveforms is ready
+  for the pen as soon as the app is in front, instead of switching at each pen-down.
+- Anything that spends battery to make the pen faster obeys Faster Pen in the Screen panel (D108).
 - Do not draw a cursor for the pen, except a small dot for apps that do not draw their own ink.
 - Vendor systems often draw ink straight in the display driver. Going through an app and the
   compositor will feel slower. Measure it before promising a good writing experience.

@@ -186,6 +186,22 @@ fn build(text: &Text, command: &str, rest: &[String]) -> Result<Option<Value>, E
                 )));
             }
         },
+        "pen" => match free.as_slice() {
+            [phase, x, y] if matches!(*phase, "near" | "down" | "move" | "up" | "away") => {
+                let n = |v: &str| {
+                    v.parse::<u32>()
+                        .map_err(|_| Exit::Usage(tr!(text, "ctl-bad-arguments", command = command)))
+                };
+                json!({"cmd": command, "phase": phase, "x": n(x)?, "y": n(y)?})
+            }
+            _ => {
+                return Err(Exit::Usage(tr!(
+                    text,
+                    "ctl-bad-arguments",
+                    command = command
+                )));
+            }
+        },
         "mouse" => {
             let bad = || Exit::Usage(tr!(text, "ctl-bad-arguments", command = command));
             let n = |v: &str| v.parse::<i64>().map_err(|_| bad());
@@ -234,6 +250,34 @@ fn build(text: &Text, command: &str, rest: &[String]) -> Result<Option<Value>, E
             "value": one(&["auto", "quality", "fast", "fastest"])?,
             "app_id": app,
         }),
+        "set-pen" => json!({
+            "cmd": command,
+            "value": one(&["on", "off"])? == "on",
+            "app_id": app,
+        }),
+        "set-pen-boost" => json!({
+            "cmd": command,
+            "value": one(&["on", "off"])? == "on",
+        }),
+        "set-app-size" => match free.as_slice() {
+            [id, percent] => {
+                let p: u32 = percent
+                    .parse()
+                    .ok()
+                    .filter(|p| (50..=300).contains(p))
+                    .ok_or_else(|| {
+                        Exit::Usage(tr!(text, "ctl-bad-arguments", command = command))
+                    })?;
+                json!({"cmd": command, "app_id": id, "scale": f64::from(p) / 100.0})
+            }
+            _ => {
+                return Err(Exit::Usage(tr!(
+                    text,
+                    "ctl-bad-arguments",
+                    command = command
+                )));
+            }
+        },
         "set-tone" => json!({
             "cmd": command,
             "value": one(&["natural", "vivid", "gray"])?,

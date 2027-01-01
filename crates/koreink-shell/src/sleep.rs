@@ -779,27 +779,62 @@ impl Power {
 
 /// True when logind can do `what` for this session without asking for a password.
 pub fn can(what: Power) -> bool {
-    gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE)
-        .ok()
-        .is_some_and(|c| answer_is_yes(&c, what.method().0))
+    logind_bus().is_ok_and(|c| answer_is_yes(&c, what.method().0))
 }
 
-/// Ask logind to do `what`. Nothing is saved first: settings are saved as they change.
+/// Ask logind to do `what`. Nothing is saved first: settings are saved as they change. A refusal
+/// goes to the log only, since quick settings has closed by then; Start Again uses [`restart`].
 pub fn power(what: Power) {
-    if let Ok(c) = gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE) {
-        c.call(
-            Some(LOGIND),
-            LOGIND_PATH,
-            MANAGER,
-            what.method().1,
-            Some(&(false,).to_variant()),
-            None,
-            gio::DBusCallFlags::NONE,
-            -1,
-            gio::Cancellable::NONE,
-            |_| {},
-        );
-    }
+    ask_logind(what, |got| {
+        if let Err(reason) = got {
+            eprintln!("logind: {reason}"); // text-check: not for people (the log)
+        }
+    });
+}
+
+/// Restart the device through logind, as Start Again does after an update (D100). `done` gets
+/// why it could not be asked, or nothing once logind has taken it; the device then goes down, so
+/// a caller still showing a page a while later should say that it did not.
+pub fn restart(done: impl FnOnce(Result<(), String>) + 'static) {
+    ask_logind(Power::Restart, done);
+}
+
+fn ask_logind(what: Power, done: impl FnOnce(Result<(), String>) + 'static) {
+    let c = match logind_bus() {
+        Ok(c) => c,
+        Err(e) => return done(Err(reason(e.message()))),
+    };
+    c.call(
+        Some(LOGIND),
+        LOGIND_PATH,
+        MANAGER,
+        what.method().1,
+        Some(&(false,).to_variant()),
+        None,
+        gio::DBusCallFlags::NONE,
+        -1,
+        gio::Cancellable::NONE,
+        move |got| done(got.map(|_| ()).map_err(|e| reason(e.message()))),
+    );
+}
+
+/// The system bus, where logind is; `KOREINK_LOGIND_BUS=session` uses the session bus instead,
+/// for a pretend logind in the simulator.
+fn logind_bus() -> Result<gio::DBusConnection, glib::Error> {
+    let bus = match std::env::var("KOREINK_LOGIND_BUS").as_deref() {
+        Ok("session") => gio::BusType::Session,
+        _ => gio::BusType::System,
+    };
+    gio::bus_get_sync(bus, gio::Cancellable::NONE)
+}
+
+/// A D-Bus error's own words, without GDBus's `GDBus.Error:name: ` in front.
+fn reason(message: &str) -> String {
+    message
+        .strip_prefix("GDBus.Error:") // text-check: not for people (GDBus's prefix)
+        .and_then(|rest| rest.split_once(": "))
+        .map_or(message, |(_, words)| words)
+        .to_owned()
 }
 
 fn can_suspend(c: &gio::DBusConnection) -> bool {
@@ -882,6 +917,20 @@ fn suspend(c: &gio::DBusConnection) {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn a_refusal_is_told_in_logind_s_own_words() {
+        assert_eq!(
+            reason(
+                "GDBus.Error:org.freedesktop.DBus.Error.InteractiveAuthorizationRequired: Interactive authentication required."
+            ),
+            "Interactive authentication required."
+        );
+        assert_eq!(
+            reason("Could not connect: No such file or directory"),
+            "Could not connect: No such file or directory"
+        );
+    }
 
     #[test]
     fn sleep_settings_are_kept() {

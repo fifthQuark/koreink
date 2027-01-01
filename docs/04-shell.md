@@ -94,8 +94,9 @@ Kore Ink adds what an e-ink screen needs (D96):
   when a finger or the pen touches the screen or the last one is unplugged. Without a mouse or touchpad there is never a
   cursor, whatever else sends pointer events. It is drawn by the compositor, above everything, from the system's cursor theme, without
   animation, about 4 mm tall, and larger with Size of everything.
-- **Moving the cursor costs little.** When only the cursor changed, the change is refreshed `fast` and what it passed
-  over is redrawn in full quality once the mouse rests.
+- **The cursor moves the way pen strokes are drawn.** When only the cursor changed, it takes the stylus's path: drawn at
+  once, `fast` with reason `pen`, in every mode, so drivers give it their pen fast path; what it passed over is redrawn in
+  full quality once the mouse rests.
 - **Edges.** Pushing the pointer on past the top edge (about 10 mm more, within a second) does what `edge-top` does, and past
   the bottom edge what `edge-bottom` does. Clicking the bar opens quick settings, as a tap does.
 - **In Kore Ink's own pages** the wheel turns the page, one page per notch, and never scrolls. A right click does what
@@ -220,6 +221,7 @@ history and totals are kept for Reading stats (D91).
 - During installing: a full page with plain words and a percentage, no sleep, and "Keep it plugged in". It is drawn before anything is replaced.
 - Reader app updates do not need this, except when they come with the system.
 - **Now (D82, D90):** updates from koreink.org, read when the page opens, or from a file the person picks, both signed with a trusted key and installed through `koreink-update`. The site's update is downloaded and checked against the site's signed list first.
+- **After installing (D100):** Start Again restarts the device through logind, so the compositor, the adapter and the shell all run the new version. If logind refuses, or the device is still on 30 seconds later, the page says so and asks to turn it off and on with the power button.
 - **Update channel (D97):** Settings > Update Kore Ink (a row of its own, no longer under About) > Update Channel, Normal or Testing. Testing also reads koreink.org/testing and offers the newest of both, with a warning that testing versions can have mistakes. Going back to Normal never installs an older version: the testing version stays until a newer normal one comes out.
 - **Until recovery exists (`docs/05`), a failed update may need a computer to repair.** Say so in the release notes, and test an update by cutting the power at each stage before offering updates on a real device.
 

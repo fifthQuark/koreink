@@ -36,6 +36,25 @@ pub enum Request {
         /// One app, or all.
         app_id: Option<String>,
     },
+    /// Pen drawing from the start, for one app or all (D102).
+    SetPen {
+        /// On or off.
+        on: bool,
+        /// One app, or all.
+        app_id: Option<String>,
+    },
+    /// Extra speed while the pen is near, for more battery (D108).
+    SetPenBoost {
+        /// On or off.
+        on: bool,
+    },
+    /// How much larger or smaller one app is drawn than everything else (D102). 1 is the same.
+    SetAppSize {
+        /// The app.
+        app_id: String,
+        /// The factor, 0.5 to 3 (D104).
+        scale: crate::size::Scale,
+    },
     /// A mode remembered for one app.
     SetAppMode {
         /// The app.
@@ -72,6 +91,16 @@ pub enum Request {
     Touch {
         /// `down`, `move` or `up`.
         phase: TouchPhase,
+        /// Where, in panel pixels.
+        x: u32,
+        /// Where, in panel pixels.
+        y: u32,
+    },
+    /// A pretend pen, for the simulator and tests: near the panel, down, moved, up or away, at a
+    /// point of the panel, in pixels. It goes through the pen's path like a real one (D102).
+    Pen {
+        /// What the pen does.
+        phase: PenPhase,
         /// Where, in panel pixels.
         x: u32,
         /// Where, in panel pixels.
@@ -124,6 +153,21 @@ pub enum MouseDo {
     Button(u32, bool),
     /// Turn the wheel by this many notches; down is positive.
     Scroll(i32),
+}
+
+/// What a pretend pen does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PenPhase {
+    /// Came near the panel.
+    Near,
+    /// The tip touched.
+    Down,
+    /// Moved.
+    Move,
+    /// The tip lifted.
+    Up,
+    /// Went away.
+    Away,
 }
 
 /// What a pretend finger does.
@@ -306,6 +350,27 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                 app_id: app_id()?,
             }
         }
+        "set-pen" => Request::SetPen {
+            on: obj
+                .get("value")
+                .and_then(Value::as_bool)
+                .ok_or(ErrorCode::BadValue)?,
+            app_id: app_id()?,
+        },
+        "set-pen-boost" => Request::SetPenBoost {
+            on: obj
+                .get("value")
+                .and_then(Value::as_bool)
+                .ok_or(ErrorCode::BadValue)?,
+        },
+        "set-app-size" => Request::SetAppSize {
+            app_id: app_id()?.ok_or(ErrorCode::BadValue)?,
+            scale: obj
+                .get("scale")
+                .and_then(Value::as_f64)
+                .and_then(crate::size::Scale::app)
+                .ok_or(ErrorCode::BadValue)?,
+        },
         "set-app-mode" => Request::SetAppMode {
             app_id: app_id()?.ok_or(ErrorCode::BadValue)?,
             mode: mode(text("value"))?,
@@ -394,6 +459,28 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                 (coord("x")?, coord("y")?)
             };
             Request::Touch { phase, x, y }
+        }
+        "pen" => {
+            let coord = |k: &str| {
+                obj.get(k)
+                    .and_then(Value::as_u64)
+                    .filter(|v| *v <= 100_000)
+                    .and_then(|v| u32::try_from(v).ok())
+                    .ok_or(ErrorCode::BadValue)
+            };
+            let phase = match text("phase") {
+                Some("near") => PenPhase::Near,
+                Some("down") => PenPhase::Down,
+                Some("move") => PenPhase::Move,
+                Some("up") => PenPhase::Up,
+                Some("away") => PenPhase::Away,
+                _ => return Err(ErrorCode::BadValue),
+            };
+            Request::Pen {
+                phase,
+                x: coord("x")?,
+                y: coord("y")?,
+            }
         }
         "mouse" => {
             let coord = |k: &str| {

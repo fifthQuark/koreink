@@ -13,9 +13,11 @@
 
 mod common;
 
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::Once;
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{Receiver, channel};
 use std::time::Duration;
 
 use common::{Client, Cmd, compositor, connect, run_for};
@@ -290,4 +292,91 @@ fn no_cursor_without_a_mouse_or_touchpad() {
     c.state.pointer_device_added("USB Mouse".into(), false);
     run_for(&mut c, Duration::from_millis(500));
     assert!(!c.state.mouse.shown);
+}
+
+/// A fake refresh adapter that answers every hint and passes on what it is sent.
+fn fake_adapter() -> (koreink::refresh::Link, Receiver<serde_json::Value>) {
+    let (ours, theirs) = UnixStream::pair().unwrap();
+    let (tx, rx) = channel();
+    std::thread::spawn(move || {
+        let mut out = theirs.try_clone().unwrap();
+        out.write_all(
+            b"{\"hello\":1,\"driver\":\"test\",\"classes\":[\"fast\",\"text\",\"quality\",\"full\"]}\n",
+        )
+        .unwrap();
+        for line in BufReader::new(theirs).lines() {
+            let Ok(line) = line else { return };
+            let v: serde_json::Value = serde_json::from_str(&line).unwrap_or_default();
+            if let Some(id) = v.get("id").and_then(serde_json::Value::as_u64) {
+                let _ = out.write_all(format!("{{\"id\":{id},\"ok\":true}}\n").as_bytes());
+            }
+            if tx.send(v).is_err() {
+                return;
+            }
+        }
+    });
+    let link = koreink::refresh::Link::handshake(ours, Duration::from_secs(2)).unwrap();
+    (link, rx)
+}
+
+fn hints(rx: &Receiver<serde_json::Value>) -> Vec<serde_json::Value> {
+    let mut out = Vec::new();
+    while let Ok(v) = rx.recv_timeout(Duration::from_millis(200)) {
+        if v.get("id").is_some() {
+            out.push(v);
+        }
+    }
+    out
+}
+
+#[test]
+fn the_cursor_moves_as_pen_strokes_do_in_every_mode_and_on_the_boox() {
+    setup();
+    for (panel, mode) in [
+        ("generic-mono16", None),
+        ("generic-mono16", Some(koreink::policy::Mode::Quality)),
+        // epdd chooses waveforms itself there (`policy = driver`).
+        ("onyx-gocolor7-gen2", None),
+    ] {
+        let mut c = compositor(panel, W, H);
+        c.state.pointer_device_added("USB Mouse".into(), false);
+        let _client = connect(&mut c);
+        if let Some(m) = mode {
+            c.state.settings.mode = m;
+            c.state.mode_changed();
+        }
+        run_for(&mut c, Duration::from_secs(2));
+        let (link, rx) = fake_adapter();
+        c.state.adapter_connected(link);
+        let t = time(&c);
+        c.state.pointer_moved_to((100.0, 100.0).into(), t);
+        c.state.pointer_used();
+        run_for(&mut c, Duration::from_millis(50));
+        let before = c.state.commits.total;
+        let t = time(&c);
+        c.state.pointer_moved_by((40.0, 0.0).into(), t);
+        // Drawn at once, without waiting for the usual collect interval.
+        run_for(&mut c, Duration::from_millis(20));
+        assert!(
+            c.state.commits.total > before,
+            "{panel} {mode:?}: drawn at once"
+        );
+        let got = hints(&rx);
+        // The same hints as a pen stroke: reason `pen`, `fast`, or under epdd's own policy
+        // what a pen stroke gets there.
+        let class = if panel == "onyx-gocolor7-gen2" {
+            "text"
+        } else {
+            "fast"
+        };
+        let moved: Vec<_> = got.iter().filter(|h| h["why"] == "pen").collect();
+        assert!(!moved.is_empty(), "{panel} {mode:?}: {got:?}");
+        assert!(
+            moved.iter().all(|h| h["class"] == class),
+            "{panel} {mode:?}: {got:?}"
+        );
+        // What the cursor passed over is redrawn in full quality once the mouse rests.
+        run_for(&mut c, Duration::from_secs(2));
+        assert!(!c.state.policy.fast_pending(), "{panel} {mode:?}");
+    }
 }

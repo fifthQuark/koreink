@@ -12,6 +12,9 @@ ctl-help =
       set-color auto|off                שימוש בצבע, או התייחסות ללוח כאל גווני אפור
       set-mode auto|quality|fast|fastest [--app ID]
       set-tone natural|vivid|gray [--strength N] [--contrast N] [--app ID]
+      set-pen on|off [--app ID]          הכנת המסך לציור בעט מההתחלה
+      set-pen-boost on|off              דיו מהיר יותר כשהעט קרוב, תמורת יותר סוללה
+      set-app-size ID PERCENT           ציור אפליקציה אחת גדולה או קטנה יותר, 50 עד 300
       focus [ID]                        הבאת אפליקציה לקדמת המסך
       close [ID]                        בקשה מאפליקציה להיסגר
       home                              הצגת הבית
@@ -21,6 +24,7 @@ ctl-help =
       cover open|closed                 הדמיה של פתיחת הכיסוי או סגירתו
       key DEVICE CODE                   הדמיה של לחיצה על מקש בהתקן קלט
       touch down|move X Y, touch up     אצבע מדומה, בפיקסלים של המסך, לבדיקות
+      pen near|down|move|up|away X Y    עט מדומה, בפיקסלים של המסך, לבדיקות
       mouse move X Y, mouse move-by DX DY, mouse press|release [left|right|middle], mouse scroll N
                                         עכבר מדומה, לבדיקות
       reload-buttons                    קריאה מחדש של קובצי לחצני הדפדוף
@@ -37,12 +41,14 @@ ctl-version = koreinkctl { $version }
 ctl-no-command = לא ניתנה פקודה. מה אפשר לעשות מופיע ב־“koreinkctl --help”.
 ctl-unknown-command = פקודה לא מוכרת: { $command }. מה אפשר לעשות מופיע ב־“koreinkctl --help”.
 adapter-epdd-help =
-    שימוש: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean]
+    שימוש: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean] [--draw FIELDS]
 
     מוסר לשירות הלוח epdd באיזה מצב משתמשת האפליקציה שבחזית, דרך ה־FIFO שלו
-    (‎/run/epd/app אלא אם ניתן --fifo). עם --clean, גם הפיכת דף, מעבר בין אפליקציות
-    ויקיצה מבקשים מ־epdd לנקות את המסך.
+    (‎/run/epd/app אלא אם ניתן --fifo). אפליקציה שהוגדרה לציור בעט מקבלת את מצב
+    הציור של epdd; ‏--draw נותן לו שדות אחרים, כמו "motion=off". עם --clean, גם
+    הפיכת דף, מעבר בין אפליקציות ויקיצה מבקשים מ־epdd לנקות את המסך.
 adapter-epdd-unknown-option = אפשרות לא מוכרת: { $option }. האפשרויות מופיעות ב־“koreink-adapter-epdd --help”.
+adapter-epdd-bad-fields = אי אפשר לשלוח ל־epdd את השדות האלה: { $fields }. יש להשתמש במילים של אותיות, ספרות ו־= . _ - עם רווח אחד ביניהן.
 ctl-needs-value = { $option } צריך ערך.
 ctl-bad-number = { $option } צריך מספר שלם בין 0 ל־100.
 ctl-unknown-option = אפשרות לא מוכרת: { $option }. האפשרויות מופיעות ב־“koreinkctl --help”.
@@ -95,6 +101,9 @@ compositor-control-in-use = Kore Ink לא הצליח להשתמש ב־{ $path }.
 compositor-gestures-skipped = Kore Ink דילג על "{ $key }" ב־{ $path }, שאותו לא הבין.
 compositor-buttons-skipped = Kore Ink דילג על קובץ כפתורי הדפים { $path }, שאותו לא הבין.
 compositor-running = Kore Ink פועל. אפליקציות יכולות להתחבר עם WAYLAND_DISPLAY={ $socket }.
+compositor-gpu-fast = כדאי לצייר כאן עם ה-GPU: { $details }
+compositor-gpu-slow = ה-GPU פועל אבל איטי כאן, ולכן רק אפליקציות שזקוקות לו משתמשות בו: { $details }
+compositor-gpu-unusable = אפליקציות מציירות בלי ה-GPU: הבדיקה נכשלה. { $details }
 compositor-cannot-run = אי אפשר להפעיל את { $command }: { $reason }
 compositor-stopped = Kore Ink נעצר: { $reason }
 compositor-kept-ended = { $program } נעצר אחרי { $seconds } שניות. הוא יופעל שוב בעוד { $wait } שניות.
@@ -537,8 +546,11 @@ shell-update-install = התקנה
 shell-update-charge-words = צריך לטעון את הסוללה לפני ההתקנה: נדרשים { $needs }%, או { $charging }% כשהמטען מחובר. עכשיו היא ב־{ $now }%.
 shell-update-charge-first = קודם לטעון
 shell-update-installing = מתקינים את העדכון. נא להשאיר את המכשיר דלוק ומחובר למטען. הדף הזה ישתנה כשההתקנה תסתיים.
-shell-update-done = ‏Kore Ink עודכן ל־{ $version }. כדי להשתמש בו צריך להפעיל את Kore Ink מחדש. חלקים מסוימים ישתנו רק בהפעלה הבאה של המכשיר.
+shell-update-done = ‏Kore Ink עודכן ל־{ $version }. כדי להשתמש בו צריך להפעיל את המכשיר מחדש.
 shell-update-start-again = הפעלה מחדש
+shell-update-restarting = המכשיר מופעל מחדש.
+shell-update-restart-failed = לא היה אפשר להפעיל את המכשיר מחדש: { $reason }. כדי להשתמש בעדכון, יש לכבות ולהדליק אותו בכפתור ההפעלה.
+shell-update-restart-late = המכשיר לא הופעל מחדש. כדי להשתמש בעדכון, יש לכבות ולהדליק אותו בכפתור ההפעלה.
 shell-update-nothing-changed = שום דבר במכשיר לא השתנה.
 shell-update-stopped-halfway = ההתקנה נעצרה בזמן החלפת קבצים, כך שחלקים מסוימים אולי עודכנו ואחרים לא. כדאי להתקין את העדכון שוב.
 shell-update-try-again = לנסות שוב
@@ -792,6 +804,10 @@ shell-screen-vivid-about = חזק יותר, פחות מדויק
 shell-screen-gray-about = בלי צבע
 shell-screen-contrast = ניגודיות
 shell-screen-strength = עוצמת הצבע
+shell-screen-pen = ציור בעט
+shell-screen-pen-boost = עט מהיר יותר, צריכת סוללה גבוהה יותר
+shell-screen-app-size = גודל האפליקציה
+shell-screen-gpu = שימוש ב-GPU בפתיחה הבאה
 shell-screen-clean-every = ניקוי מלא כל
 shell-screen-pages = { $count ->
     [one] עמוד אחד

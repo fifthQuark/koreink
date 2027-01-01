@@ -22,6 +22,11 @@ use crate::update_site::{self, Channel, Failed, Progress};
 /// Battery needed to install: 40%, or 20% while charging (docs/04).
 const NEEDS: u8 = 40;
 const NEEDS_CHARGING: u8 = 20;
+/// Start Again: time for the panel to show that the device is restarting (D100).
+const RESTART_AFTER: std::time::Duration = std::time::Duration::from_millis(1500);
+/// Start Again: when the device is still up this long after logind took the request, the page
+/// says so (D100).
+const RESTART_LATE: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Where updating stands.
 #[derive(Debug, Clone, Default)]
@@ -224,6 +229,44 @@ impl SettingsTab {
         });
     }
 
+    /// Start Again after an update: restart the device through logind (D100). The page says so
+    /// first, so the panel shows it before the device goes down; a refusal, or a device still up
+    /// after [`RESTART_LATE`], is shown on the page instead of nothing happening.
+    fn restart_device(self: &Rc<Self>) {
+        if self.restarting.replace(true) {
+            return;
+        }
+        self.note
+            .replace(Some(tr!(self.text, "shell-update-restarting")));
+        self.redraw();
+        let me = Rc::clone(self);
+        gtk4::glib::timeout_add_local_once(RESTART_AFTER, move || {
+            let after = Rc::clone(&me);
+            crate::sleep::restart(move |got| match got {
+                Err(reason) => after.restart_stopped(tr!(
+                    after.text,
+                    "shell-update-restart-failed",
+                    reason = reason
+                )),
+                Ok(()) => {
+                    let late = Rc::clone(&after);
+                    gtk4::glib::timeout_add_local_once(RESTART_LATE, move || {
+                        late.restart_stopped(tr!(late.text, "shell-update-restart-late"));
+                    });
+                }
+            });
+        });
+    }
+
+    /// The device did not restart: say why, and let Start Again be tapped again.
+    fn restart_stopped(&self, words: String) {
+        self.restarting.set(false);
+        if self.showing(Screen::Update) && matches!(*self.update.borrow(), State::Done(_, false)) {
+            self.note.replace(Some(words));
+            self.redraw();
+        }
+    }
+
     pub(super) fn update_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
         let t = &self.text;
         let title = self.title_row(ui, &tr!(t, "shell-update-title"));
@@ -282,17 +325,12 @@ impl SettingsTab {
             }
             State::Done(v, false) => {
                 page.append(&self.para(ui, &tr!(t, "shell-update-done", version = v)));
+                // Start Again restarts the device, so the compositor, the adapter and the shell
+                // all start in the new version (D100).
                 let again = ui.button(&tr!(t, "shell-update-start-again"), true);
+                again.set_sensitive(!self.restarting.get());
                 let me = Rc::clone(self);
-                again.connect_clicked(move |_| {
-                    let e = crate::shell::start_again();
-                    me.note.replace(Some(tr!(
-                        me.text,
-                        "shell-not-saved",
-                        reason = e.to_string()
-                    )));
-                    me.redraw();
-                });
+                again.connect_clicked(move |_| me.restart_device());
                 page.append(&again);
             }
             State::Failed(p, problem, replacing) => {

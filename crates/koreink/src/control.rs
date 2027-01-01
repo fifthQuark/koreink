@@ -250,6 +250,33 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             state.mode_changed();
             Ok(none)
         }
+        Request::SetPen { on, app_id } => {
+            match app_id {
+                Some(app) => {
+                    state.settings.app_pen.insert(app, on);
+                }
+                None => state.settings.pen = on,
+            }
+            state.mode_changed();
+            Ok(none)
+        }
+        Request::SetPenBoost { on } => {
+            state.set_pen_boost(on);
+            Ok(none)
+        }
+        Request::SetAppSize { app_id, scale } => {
+            if (scale.scale() - 1.0).abs() < 1e-9 {
+                state.settings.app_sizes.remove(&app_id);
+            } else if state.settings.app_sizes.len() < 256
+                || state.settings.app_sizes.contains_key(&app_id)
+            {
+                state.settings.app_sizes.insert(app_id.clone(), scale);
+            } else {
+                return Err(ErrorCode::Failed);
+            }
+            state.app_size_changed(&app_id);
+            Ok(none)
+        }
         Request::SetAppMode { app_id, mode } => {
             state.settings.app_modes.insert(app_id, mode);
             state.mode_changed();
@@ -316,6 +343,46 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
                 crate::ipc::TouchPhase::Up => state.touch_up(PRETEND_SLOT, time),
             }
             state.touch_frame();
+            Ok(none)
+        }
+        Request::Pen { phase, x, y } => {
+            use crate::ipc::PenPhase;
+            use smithay::backend::input::{
+                TabletToolCapabilities, TabletToolDescriptor, TabletToolType,
+            };
+            let p = (f64::from(x), f64::from(y));
+            let time = u32::try_from(state.now().as_millis()).unwrap_or(u32::MAX);
+            let tablet = smithay::wayland::tablet_manager::TabletDescriptor {
+                name: PRETEND_PEN.into(),
+                usb_id: None,
+                syspath: None,
+            };
+            let tool = TabletToolDescriptor {
+                tool_type: TabletToolType::Pen,
+                hardware_serial: 1,
+                hardware_id_wacom: 0,
+                capabilities: TabletToolCapabilities::PRESSURE,
+            };
+            let pressure = |v: f64| crate::state::PenAxes {
+                pressure: Some(v),
+                ..Default::default()
+            };
+            match phase {
+                PenPhase::Near => {
+                    state.pen_proximity(&tablet, &tool, p, true, time);
+                    state.pen_motion(&tablet, &tool, p, pressure(0.0), time);
+                }
+                PenPhase::Down => {
+                    state.pen_motion(&tablet, &tool, p, pressure(0.5), time);
+                    state.pen_tip(&tablet, &tool, p, true, time);
+                }
+                PenPhase::Move => state.pen_motion(&tablet, &tool, p, pressure(0.5), time),
+                PenPhase::Up => {
+                    state.pen_tip(&tablet, &tool, p, false, time);
+                    state.pen_motion(&tablet, &tool, p, pressure(0.0), time);
+                }
+                PenPhase::Away => state.pen_proximity(&tablet, &tool, p, false, time),
+            }
             Ok(none)
         }
         Request::Mouse(what) => {
@@ -425,6 +492,9 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
 
 /// The device name of the pretend mouse.
 const PRETEND_MOUSE: &str = "koreink-pretend-mouse";
+
+/// The device name of the pretend pen.
+const PRETEND_PEN: &str = "koreink-pretend-pen";
 
 /// The touch slot of a pretend finger, apart from real ones.
 const PRETEND_SLOT: i32 = 9;
