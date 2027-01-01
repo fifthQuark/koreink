@@ -765,8 +765,8 @@ impl Shell {
             tiles.attach(&tile, i % columns, i / columns, 1, 1);
         }
         col.append(&tiles);
-        let actions = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
-        actions.set_homogeneous(true);
+        // The action buttons, laid out in rows below so none is pushed off a narrow screen.
+        let mut actions: Vec<gtk4::Button> = Vec::new();
         // Clean closes quick settings first, so what is cleaned is the page under it.
         let b = ui.action("broom", &tr!(t, "shell-action-clean"));
         let weak = Rc::downgrade(self);
@@ -779,11 +779,11 @@ impl Shell {
                 });
             }
         });
-        actions.append(&b);
+        actions.push(b);
         let b = ui.action("device-rotate", &tr!(t, "shell-action-rotate"));
         let text = self.text.clone();
         b.connect_clicked(move |_| send(&text, &control::command("rotate")));
-        actions.append(&b);
+        actions.push(b);
         // Screen opens the Screen panel (docs/10, "Quick settings panel").
         let b = ui.action("faders", &tr!(t, "shell-action-screen"));
         let weak = Rc::downgrade(self);
@@ -793,7 +793,7 @@ impl Shell {
                 s.screen.toggle();
             }
         });
-        actions.append(&b);
+        actions.push(b);
         // Screenshot closes quick settings first, so the picture is of the page under it.
         let b = ui.action("camera", &tr!(t, "shell-action-screenshot"));
         let weak = Rc::downgrade(self);
@@ -805,7 +805,7 @@ impl Shell {
                 });
             }
         });
-        actions.append(&b);
+        actions.push(b);
         // Sync, when an account is signed in and sync is on (Settings > Accounts).
         let syncer = crate::sync_run::syncer();
         if koreink_sync::Account::load().active() {
@@ -823,7 +823,7 @@ impl Shell {
                     crate::sync_run::syncer().run(None);
                 }
             });
-            actions.append(&b);
+            actions.push(b);
         }
         // Power, where logind lets this session restart or turn off: it asks first, with
         // Restart and Turn Off, so a stray tap does nothing (the owner, 2026-12-25).
@@ -838,9 +838,11 @@ impl Shell {
                     s.draw_quick();
                 }
             });
-            actions.append(&b);
+            actions.push(b);
         }
-        col.append(&actions);
+        for row in action_rows(actions) {
+            col.append(&row);
+        }
         if self.sync_asked.get()
             && !syncer.running()
             && let Some(o) = syncer.last()
@@ -1163,3 +1165,24 @@ fn layer_window(app: &gtk4::Application, title: &str, namespace: &str) -> gtk4::
     }
     w
 }
+
+/// Quick settings' action buttons in even rows of at most [`ACTIONS_PER_ROW`], so that six
+/// buttons on a narrow screen make two rows of three instead of running off its edge.
+fn action_rows(buttons: Vec<gtk4::Button>) -> Vec<gtk4::Box> {
+    let n = buttons.len().max(1);
+    let rows = n.div_ceil(ACTIONS_PER_ROW);
+    let per_row = n.div_ceil(rows);
+    let mut out = Vec::new();
+    for chunk in buttons.chunks(per_row) {
+        let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+        row.set_homogeneous(true);
+        for b in chunk {
+            row.append(b);
+        }
+        out.push(row);
+    }
+    out
+}
+
+/// The most action buttons in one row of quick settings.
+const ACTIONS_PER_ROW: usize = 4;
