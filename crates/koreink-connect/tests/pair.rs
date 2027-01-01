@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Two copies of koreink-connect on this machine find each other by address, show the same code,
-//! pair, Ping, send a low battery, files, links and text, unpair, refuse while locked, and survive junk (docs/22, D115).
+//! pair, Ping, send a low battery, files, links and text, a notification, unpair, refuse while locked, and survive junk (docs/22, D115).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::io::{BufRead, BufReader, Write};
@@ -161,6 +161,14 @@ fn two_copies_pair() {
     });
     b.send(json!({"cmd": "send-text", "id": a_id, "text": "hello"}));
     a.wait("text", |v| is(v, "share-text") && v["text"] == "hello");
+    // This device's notifications go to a paired device as its own (docs/22, part 3).
+    b.send(
+        json!({"cmd": "send-note", "id": a_id, "key": "k1", "app": "Kore Ink",
+                  "title": "Battery low", "text": "12% left"}),
+    );
+    let n = a.wait("note", |v| is(v, "phone-note"));
+    assert_eq!(n["title"], "Battery low");
+    assert_eq!(n["key"], "k1");
     a.send(json!({"cmd": "locked", "value": true}));
     b.send(json!({"cmd": "send-text", "id": a_id, "text": "while locked"}));
     a.wait("refused", |v| is(v, "share-refused-locked"));

@@ -28,6 +28,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use koreink_connect::phone::{self, CallEvent};
 use koreink_connect::{Identity, Known, Packet, Pair, Payload, Share, Store, kind};
 use rustls::DigitallySignedStruct;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -252,6 +253,9 @@ struct State {
     folders: Option<(PathBuf, PathBuf)>,
     /// Numbers for transfers, so the shell can tell them apart.
     transfers: u64,
+    /// Each phone's contacts, once read, and the change times it last sent.
+    books: HashMap<String, phone::Book>,
+    contact_times: HashMap<String, std::collections::BTreeMap<String, i64>>,
     server: Arc<rustls::ServerConfig>,
     client: Arc<rustls::ClientConfig>,
 }
@@ -619,6 +623,116 @@ fn hello(st: &Shared, id: &str) {
         id,
         Packet::new(kind::BATTERY_REQUEST, json!({"request": true})),
     );
+    // The phone's notifications shown now, and its contacts, to name callers (docs/22, part 3).
+    send(st, id, phone::ask_notices());
+    send(st, id, phone::ask_contact_times());
+}
+
+/// A phone's contacts, read from disk the first time.
+fn with_book<T>(st: &Shared, id: &str, f: impl FnOnce(&mut phone::Book) -> T) -> T {
+    let dir = st.borrow().store.dir.clone();
+    let mut s = st.borrow_mut();
+    let book = s
+        .books
+        .entry(id.to_owned())
+        .or_insert_with(|| phone::Book::load(&dir, id));
+    f(book)
+}
+
+/// The contact's name for `number` on phone `id`, else the number.
+fn who(st: &Shared, id: &str, number: &str) -> String {
+    with_book(st, id, |b| b.name_for(number).map(str::to_owned))
+        .unwrap_or_else(|| number.to_owned())
+}
+
+fn phone_packet(st: &Shared, id: &str, name: &str, p: &Packet) {
+    match p.kind.as_str() {
+        kind::NOTIFICATION => {
+            let Some(n) = phone::notice_from(p) else {
+                return;
+            };
+            if n.gone {
+                tell(
+                    st,
+                    json!({"event": "phone-note-gone", "id": id, "key": n.key}),
+                );
+            } else {
+                tell(
+                    st,
+                    json!({"event": "phone-note", "id": id, "name": name, "key": n.key,
+                           "app": n.app, "title": n.title, "text": n.text, "actions": n.actions,
+                           "reply": n.reply, "silent": n.silent, "clearable": n.clearable}),
+                );
+            }
+        }
+        kind::TELEPHONY => {
+            let Some(c) = phone::call_from(p) else { return };
+            let contact = if c.contact.is_empty() {
+                who(st, id, &c.number)
+            } else {
+                c.contact
+            };
+            let event = match c.event {
+                CallEvent::Ringing => "ringing",
+                CallEvent::Talking => "talking",
+                CallEvent::Missed => "missed",
+                CallEvent::Ended => "ended",
+            };
+            tell(
+                st,
+                json!({"event": "call", "id": id, "name": name, "call": event,
+                       "contact": contact, "number": c.number}),
+            );
+        }
+        kind::SMS_MESSAGES => {
+            let list: Vec<Value> = phone::messages_from(p)
+                .into_iter()
+                .map(|m| {
+                    let names: Vec<String> = m.addresses.iter().map(|a| who(st, id, a)).collect();
+                    json!({"thread": m.thread, "id": m.id, "addresses": m.addresses,
+                           "names": names, "body": m.body, "date": m.date, "sent": m.sent,
+                           "read": m.read, "attachments": m.attachments})
+                })
+                .collect();
+            tell(
+                st,
+                json!({"event": "messages", "id": id, "name": name, "messages": list}),
+            );
+        }
+        kind::CONTACTS_TIMES => {
+            let Some(times) = phone::contact_times(p) else {
+                return;
+            };
+            let wanted = with_book(st, id, |b| b.changed(&times));
+            st.borrow_mut().contact_times.insert(id.to_owned(), times);
+            for chunk in wanted.chunks(100) {
+                send(st, id, phone::ask_cards(chunk));
+            }
+            let dir = st.borrow().store.dir.clone();
+            with_book(st, id, |b| {
+                let _ = b.save(&dir, id);
+            });
+        }
+        kind::CONTACTS_CARDS => {
+            let times = st
+                .borrow()
+                .contact_times
+                .get(id)
+                .cloned()
+                .unwrap_or_default();
+            let dir = st.borrow().store.dir.clone();
+            with_book(st, id, |b| {
+                for (uid, mut person) in phone::cards(p) {
+                    // Only contacts the phone listed, so a phone cannot fill the disk.
+                    let Some(t) = times.get(&uid) else { continue };
+                    person.changed = *t;
+                    b.people.insert(uid, person);
+                }
+                let _ = b.save(&dir, id);
+            });
+        }
+        _ => {}
+    }
 }
 
 fn on_packet(st: &Shared, id: &str, p: Packet) {
@@ -752,6 +866,11 @@ fn on_packet(st: &Shared, id: &str, p: Packet) {
             }
             None => {}
         },
+        kind::NOTIFICATION
+        | kind::TELEPHONY
+        | kind::SMS_MESSAGES
+        | kind::CONTACTS_TIMES
+        | kind::CONTACTS_CARDS => phone_packet(st, id, &name, &p),
         kind::BATTERY_REQUEST => {
             let mine = st.borrow().battery;
             if let Some((c, ch)) = mine {
@@ -1032,6 +1151,9 @@ async fn command(st: &Shared, v: &Value) {
         "decline" | "unpair" => {
             send(st, &id, Packet::new(kind::PAIR, json!({"pair": false})));
             st.borrow().store.forget(&id);
+            let dir = st.borrow().store.dir.clone();
+            phone::forget_book(&dir, &id);
+            st.borrow_mut().books.remove(&id);
             if let Some(l) = st.borrow_mut().links.get_mut(&id) {
                 l.paired = false;
                 l.pairing = Pairing::None;
@@ -1039,6 +1161,47 @@ async fn command(st: &Shared, v: &Value) {
             devices(st);
         }
         "ping" => send(st, &id, Packet::new(kind::PING, json!({}))),
+        "note-dismiss" => send(st, &id, phone::dismiss(&text("key"))),
+        "note-action" if !st.borrow().locked => {
+            send(st, &id, phone::action(&text("key"), &text("action")));
+        }
+        "note-reply" if !st.borrow().locked => {
+            send(st, &id, phone::reply(&text("reply"), &text("text")));
+        }
+        "send-note" if paired_link(st, &id) => send(
+            st,
+            &id,
+            phone::notice_packet(
+                &text("key"),
+                &text("app"),
+                &text("title"),
+                &text("text"),
+                now_ms(),
+            ),
+        ),
+        "mute" => send(st, &id, phone::mute()),
+        "conversations" if !st.borrow().locked => send(st, &id, phone::ask_conversations()),
+        "conversation" if !st.borrow().locked => {
+            if let Some(thread) = v.get("thread").and_then(Value::as_i64) {
+                send(st, &id, phone::ask_conversation(thread, 50));
+            }
+        }
+        "send-sms" if !st.borrow().locked && paired_link(st, &id) => {
+            let to: Vec<String> = v
+                .get("addresses")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let body = text("text");
+            if !to.is_empty() && !body.trim().is_empty() {
+                send(st, &id, phone::send_message(&to, &body));
+            }
+        }
         "folders" => {
             let (books, other) = (PathBuf::from(text("books")), PathBuf::from(text("other")));
             if books.is_absolute() && other.is_absolute() {
@@ -1209,6 +1372,8 @@ async fn run(
         udp: udp.as_ref().map(|(u, _)| Rc::clone(u)),
         folders: None,
         transfers: 0,
+        books: HashMap::new(),
+        contact_times: HashMap::new(),
         server: Arc::new(server),
         client: Arc::new(client),
     }));
