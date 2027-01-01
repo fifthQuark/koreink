@@ -1,3 +1,10 @@
+koreink (0.1.0+r21) unstable; urgency=medium
+
+  * Version 1.5 testing release, the same code as 0.1.0+r19 under a higher
+    number, so devices with a newer build than r19 take it.
+
+ -- Kore Ink <koreink@invalid>  Fri, 01 Jan 2027 15:45:00 +0200
+
 koreink (0.1.0+r19) unstable; urgency=medium
 
   * Version 1.5 testing release.
