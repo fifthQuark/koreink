@@ -56,6 +56,8 @@ pub enum Urgency {
     Normal,
     /// The same, since only battery warnings show while reading (the owner).
     Critical,
+    /// A phone ringing: shown even while reading (docs/22, "Calls"). Only Kore Ink's own.
+    Call,
 }
 
 impl Urgency {
@@ -121,6 +123,7 @@ impl Store {
         note.id = id;
         let show = match note.urgency {
             Urgency::Low => Show::List,
+            Urgency::Call => Show::Banner,
             _ if reading => {
                 self.held += 1;
                 Show::List
@@ -271,7 +274,16 @@ pub struct Notifications {
     open_list: RefCell<Option<Rc<dyn Fn()>>>,
     /// Kore Ink's own notifications with buttons: what each does, by id.
     own_actions: RefCell<std::collections::HashMap<u32, OwnAction>>,
+    /// A phone's notifications: what to do when the person dismisses one here, by id.
+    on_dismiss: RefCell<std::collections::HashMap<u32, Rc<dyn Fn()>>>,
+    /// Told of every notification that is not a phone's, to pass on to phones (docs/22).
+    on_added: RefCell<Option<Added>>,
+    /// A phone's notification is being added, so it is not passed back.
+    adding_device: Cell<bool>,
 }
+
+/// Told of a new notification that is not a phone's.
+pub type Added = Rc<dyn Fn(&Note)>;
 
 /// What one of Kore Ink's own notification buttons does, given the button's key.
 pub type OwnAction = Rc<dyn Fn(&str)>;
@@ -304,6 +316,53 @@ pub fn own(title: &str, body: &str) {
             },
             0,
         );
+    }
+}
+
+/// A notification from a paired phone or computer (docs/22). `then` gets the button pressed;
+/// `dismissed` runs when the person takes it away here. Returns its id.
+pub fn device(
+    note: (&str, &str, &str),
+    buttons: Vec<(String, String)>,
+    urgency: Urgency,
+    replaces: u32,
+    then: OwnAction,
+    dismissed: Rc<dyn Fn()>,
+) -> Option<u32> {
+    let n = SERVER.with(|s| s.borrow().upgrade())?;
+    let (app, title, body) = note;
+    n.adding_device.set(true);
+    let id = n.add(
+        Note {
+            id: 0,
+            app: app.to_owned(),
+            icon: String::new(),
+            title: title.to_owned(),
+            body: body.to_owned(),
+            actions: buttons,
+            urgency,
+            at: glib::real_time() / 1_000_000,
+        },
+        replaces,
+    );
+    n.adding_device.set(false);
+    n.own_actions.borrow_mut().insert(id, then);
+    n.on_dismiss.borrow_mut().insert(id, dismissed);
+    Some(id)
+}
+
+/// Take away a notification that its phone took away.
+pub fn remove(id: u32) {
+    if let Some(n) = SERVER.with(|s| s.borrow().upgrade()) {
+        n.on_dismiss.borrow_mut().remove(&id);
+        n.close(id, 3);
+    }
+}
+
+/// Be told of every notification but a phone's, to pass on to phones.
+pub fn on_added(f: Added) {
+    if let Some(n) = SERVER.with(|s| s.borrow().upgrade()) {
+        n.on_added.replace(Some(f));
     }
 }
 
@@ -362,6 +421,9 @@ impl Notifications {
             unlock: RefCell::new(None),
             open_list: RefCell::new(None),
             own_actions: RefCell::new(std::collections::HashMap::new()),
+            on_dismiss: RefCell::new(std::collections::HashMap::new()),
+            on_added: RefCell::new(None),
+            adding_device: Cell::new(false),
         });
         SERVER.with(|s| *s.borrow_mut() = Rc::downgrade(&n));
         n.serve();
@@ -489,6 +551,12 @@ impl Notifications {
     }
 
     fn add(self: &Rc<Self>, note: Note, replaces: u32) -> u32 {
+        if !self.adding_device.get() {
+            let f = self.on_added.borrow().clone();
+            if let Some(f) = f {
+                f(&note);
+            }
+        }
         let (id, show) = self
             .store
             .borrow_mut()
@@ -503,6 +571,11 @@ impl Notifications {
     /// Take a notification away; `reason` as the spec counts: 2 by the person, 3 by the app.
     pub fn close(self: &Rc<Self>, id: u32, reason: u32) {
         self.own_actions.borrow_mut().remove(&id);
+        // A phone's notification dismissed here is dismissed on the phone too (docs/22).
+        let dismissed = self.on_dismiss.borrow_mut().remove(&id);
+        if let (Some(f), 2) = (dismissed, reason) {
+            f();
+        }
         if self.store.borrow_mut().close(id) {
             self.signal("NotificationClosed", &(id, reason).to_variant());
         }

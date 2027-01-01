@@ -4024,7 +4024,7 @@ shell-connect-sending = Sending { $file }
 # A paired device's page: a switch.
 shell-connect-open-books = Open Books When They Arrive
 # A paired device's page, at the bottom.
-shell-connect-send-how = To send a book, open its details in the Library. Notifications, the clipboard and the rest come in later updates.
+shell-connect-send-how = To send a book, open its details in the Library. The clipboard and the rest come in later updates.
 # Notification: a file arrived. $file is its name.
 shell-connect-received = Received { $file }
 # Under it, for a book. $name is the device's name.
@@ -4059,3 +4059,46 @@ shell-connect-share-locked-text = Files, links and text are not taken while Read
 shell-library-send-to = Send to { $name }
 # Notification after that tap. $title is the book's title; $name is in quotes already.
 shell-library-sending = Sending { $title } to { $name }
+
+## Phones and Computers: notifications, calls and messages (docs/22, part 3)
+
+# A paired device's page: a switch, on at first.
+shell-connect-notes-here = Its Notifications Here
+# A switch, off at first: this device's notifications go to the phone or computer.
+shell-connect-notes-there = This Device’s Notifications There
+# A switch, on at first: calls to the phone show here, even while reading.
+shell-connect-calls = Its Calls Here
+# A paired phone's page: the button, and the Messages page's title.
+shell-connect-messages = Messages
+# Messages: under the title. $name is in quotes already.
+shell-connect-through = Through { $name }
+# Messages: while none have come from the phone yet.
+shell-connect-messages-none = Asking the phone for its messages. They show here in a moment.
+# A message that is a picture or another file.
+shell-connect-picture = Picture
+# A conversation's row, for screen readers. $who is who it is with, $last its newest message.
+shell-connect-conversation-with = { $who }: { $last }
+# A conversation: the field.
+shell-connect-message = Message
+# A conversation: the button.
+shell-connect-send = Send
+# A conversation: after Send.
+shell-connect-message-sent = Sent through the phone.
+# The notification list: which device a notification came from. $name is its name.
+shell-connect-note-app = “{ $name }”
+# A phone's notification's title: the app, then the notification's own title.
+shell-connect-note-title = { $app }: { $title }
+# A phone's notification while Reading mode is locked: only that there is one.
+shell-connect-note-locked = Notification on “{ $name }”
+# A call. $caller is a name or a number.
+shell-connect-call-ringing = Call from { $caller }
+# A call while Reading mode is locked, or from a hidden number.
+shell-connect-call-ringing-unknown = Call on “{ $name }”
+# Under a call.
+shell-connect-call-on = On “{ $name }”
+# The button on a call: silences the phone.
+shell-connect-mute = Mute Ringer
+# A missed call.
+shell-connect-call-missed = Missed Call from { $caller }
+# A missed call while Reading mode is locked, or from a hidden number.
+shell-connect-call-missed-unknown = Missed Call on “{ $name }”

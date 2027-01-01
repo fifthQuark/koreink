@@ -1180,6 +1180,12 @@ async fn command(st: &Shared, v: &Value) {
             ),
         ),
         "mute" => send(st, &id, phone::mute()),
+        // Tests and pictures only: send any packet, so a copy can stand in for a phone.
+        #[cfg(debug_assertions)]
+        "raw" if paired_link(st, &id) => {
+            let body = v.get("body").cloned().unwrap_or_else(|| json!({}));
+            send(st, &id, Packet::new(&text("type"), body));
+        }
         "conversations" if !st.borrow().locked => send(st, &id, phone::ask_conversations()),
         "conversation" if !st.borrow().locked => {
             if let Some(thread) = v.get("thread").and_then(Value::as_i64) {

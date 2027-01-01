@@ -206,7 +206,7 @@ Each line is useful alone, so step 12 can stop after any of them.
 
 1. The program, discovery, pairing with the code and PIN, Ping, battery, and the Phones and Computers page. **Built: D115.** mDNS and Bluetooth are left for later.
 2. Sending and receiving files, links and text. This covers "books by cable" from step 11 without a cable. **Built: D116.** Sending from the file picker and the reader, and OPDS links to Catalog, are left for later.
-3. Notifications both ways, calls and Messages with contacts, once step 11 has notifications.
+3. Notifications both ways, calls and Messages with contacts, once step 11 has notifications. **Built: D117.** Reply, pictures in messages and new conversations are left for later.
 4. Clipboard, run commands, lock, find this device, find my phone, connectivity.
 5. Input both ways, shared keyboard and mouse, presenter, once the pointer cursor (D96) is in version 2.
 6. Drawing tablet, once the pen (D95) is in version 2.

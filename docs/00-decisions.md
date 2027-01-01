@@ -246,6 +246,15 @@ See `docs/07`.
 - **Off at first,** with no timers, and nothing while asleep (`docs/08`). Each person has their own identity and paired devices.
 - **The rule on adding.** `docs/20` says adding to a version means moving something out, and steps 5 to 13 may move to a 2.1. The owner added it; which step, if any, moves out is still the owner's choice.
 
+**D117. KDE Connect, third part: notifications, calls and messages, 2027-01-01.** Built from `docs/22` ("Order of work", line 3) on the branch `kde-connect-notify`, at the owner's word "Work on KDE connect part 3". Details chosen without the owner, so they can be changed:
+- **The phone's notifications** join Kore Ink's own list, under the phone's name, with its buttons. Dismissing one here dismisses it on the phone, and one the phone takes away goes here too. A silent one goes only to the list. While reading they wait like any other; in Reading mode only "Notification on "Phone"" shows, with no text or buttons. Reply is left for later.
+- **This device's notifications** go to a phone only where its switch is on, off at first as in KDE, and never while Reading mode is locked.
+- **Calls:** a ringing call shows even while reading (a new urgency, `Call`, only for Kore Ink's own), with Mute Ringer; it goes when the call is answered or ends. A missed call stays in the list. In Reading mode the caller is not named.
+- **Contacts** are fetched only to name callers and conversations: a name and up to 10 numbers each, kept in `~/.local/share/koreink/connect/contacts/<device>.json` (readable only by the person), and deleted when the phone is unpaired. Numbers match on their last 9 digits.
+- **Messages:** a phone's page has Messages, with its conversations newest first and one conversation's newest messages, drawn once. Answering goes through the phone to everyone in the conversation. Not in Reading mode. Pictures in messages show as "Picture"; opening them, and starting a new conversation, are left for later.
+- **Switches** on each device's page: its notifications here, this device's notifications there, its calls here, kept as `connect_notes_off`, `connect_send_notes` and `connect_calls_off` in `shell.toml`.
+- **Tests and pictures** use a copy of `koreink-connect` as the phone, through a `raw` command that only debug builds have. Not tried with a real phone yet.
+
 **D116. KDE Connect, second part: files, links and text, 2027-01-01.** Built from `docs/22` ("Order of work", line 2) on the branch `kde-connect-files`, after the owner merged the first part. Details chosen without the owner, so they can be changed:
 - **Receiving:** a file comes on its own TLS connection to the port the sender names (1739 to 1764), with Kore Ink as the TLS client, from the paired device's address only, and only if its certificate is the paired one. It is written under a hidden name and renamed when all of it is there; a name already taken gets "(2)". Books (EPUB, PDF, comics and other files a reader opens) go to the main book folder, the rest to Downloads. A file bigger than the free room, less 64 MB, is refused, and so is anything past the size offered.
 - **Links** open in the default browser, only `http` and `https`; **text** goes to the clipboard. Each shows a notification naming the device. An OPDS link offered to Catalog is left for later.
@@ -905,6 +914,7 @@ Reader does it. Kore Ink offers only the general `opens` hook and the default-re
 | Settings > USB (D113) | `koreink-usb` with configfs, umtprd for MTP, NetworkManager's shared mode, a HID pen report and the compositor's `pen-out` | **New, medium** |
 | Phones and computers (D115) | `koreink-connect`: the KDE Connect protocol with Tokio, rustls (ring) and rcgen; `kdeconnect-proto` checked and not used | **New, medium.** Talks to other devices on the network, needs outside review |
 | Files, links and text from phones and computers (D116) | `koreink-connect` with its own file connections, Book details' Send to | **New, small** |
+| Notifications, calls and messages from phones (D117) | `koreink-connect` and the shell's own notification list; contacts only to name people | **New, small** |
 | Who an app is shown to | `koreink-app-scope`, through polkit | **New, small** |
 | Checking a PIN | `koreink-pin`, called by Linux's `pam_exec`; Argon2id from the `argon2` crate | **New, small.** Security-sensitive, needs outside review |
 | Choosing what opens at start, and the one tap | `koreink-start`, through pkexec; greetd keeps the choice in its own file | **New, small.** Root helper, needs outside review |
