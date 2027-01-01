@@ -16,10 +16,11 @@ use std::os::unix::net::UnixStream;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
-use common::{Cmd, compositor, connect, run_for, send};
+use common::{Client, Cmd, compositor, connect, run_for, send};
 use inkmap::Rect;
 use koreink::policy::{Input, Refresh, RefreshClass, Why};
 use koreink::refresh::{HINT_WAIT, Link, MAX_TIMEOUTS};
+use koreink::run::Compositor;
 use serde_json::Value;
 
 const W: usize = 320;
@@ -61,6 +62,23 @@ fn fake_adapter(b: Behaves) -> (Link, Receiver<Value>) {
     });
     let link = Link::handshake(ours, Duration::from_secs(2)).unwrap();
     (link, rx)
+}
+
+/// Send `cmd` without [`send`]'s half-second pause: wait for the client with the clock standing
+/// still, so how fast its thread runs cannot change the times the policy sees, then let 20 ms
+/// pass.
+fn push(c: &mut Compositor, client: &Client, cmd: Cmd) {
+    client.tx.send(cmd).unwrap();
+    let mut answered = false;
+    for _ in 0..100_000 {
+        c.dispatch(Some(Duration::from_millis(2))).unwrap();
+        if client.done.try_recv().is_ok() {
+            answered = true;
+            break;
+        }
+    }
+    assert!(answered, "client did not answer");
+    run_for(c, Duration::from_millis(20));
 }
 
 fn messages(rx: &Receiver<Value>) -> Vec<Value> {
@@ -178,21 +196,18 @@ fn scrolling_switches_to_two_levels_then_settles_to_full_quality() {
     let _ = messages(&rx);
     // A finger drags while the app moves a large gray band down, frame after frame.
     c.state.note_input(Input::TouchDown);
-    // Without send()'s half-second pause: one frame every 80 ms or so, as when scrolling.
-    let push = |c: &mut koreink::run::Compositor, cmd: Cmd| {
-        client.tx.send(cmd).unwrap();
-        for _ in 0..10_000 {
-            c.set_time(c.now() + Duration::from_millis(10));
-            c.dispatch(Some(Duration::from_millis(2))).unwrap();
-            if client.done.try_recv().is_ok() {
-                return;
-            }
-        }
-        panic!("client did not answer");
-    };
+    // One frame every 80 ms, as when scrolling.
     for i in 0..8 {
-        push(&mut c, Cmd::Fill(Rect::new(0, 0, W, H), 0x00ff_ffff));
-        push(&mut c, Cmd::Fill(Rect::new(0, 20 * i, W, 60), 0x0080_8080));
+        push(
+            &mut c,
+            &client,
+            Cmd::Fill(Rect::new(0, 0, W, H), 0x00ff_ffff),
+        );
+        push(
+            &mut c,
+            &client,
+            Cmd::Fill(Rect::new(0, 20 * i, W, 60), 0x0080_8080),
+        );
         run_for(&mut c, Duration::from_millis(40));
     }
     c.state.note_input(Input::TouchUp);
@@ -234,4 +249,39 @@ fn scrolling_switches_to_two_levels_then_settles_to_full_quality() {
         c.state.screen.shown() == want.as_slice(),
         "settled screen is full quality"
     );
+}
+
+#[test]
+fn a_fast_draw_in_full_quality_still_settles() {
+    let mut c = compositor("generic-mono16", W, H);
+    let client = connect(&mut c);
+    let (link, rx) = fake_adapter(Behaves::Answers);
+    c.state.adapter_connected(link);
+    run_for(&mut c, Duration::from_secs(1));
+    let _ = messages(&rx);
+    // Three large changes in a row, then nothing: motion starts with the last one, which was
+    // mapped in full quality before motion was known, yet is hinted `fast`.
+    c.state.note_input(Input::TouchDown);
+    for color in [0x0080_8080, 0x0040_4040, 0x00a0_a0a0] {
+        push(&mut c, &client, Cmd::Fill(Rect::new(0, 0, W, H / 2), color));
+        run_for(&mut c, Duration::from_millis(130));
+    }
+    c.state.note_input(Input::TouchUp);
+    run_for(&mut c, Duration::from_secs(3));
+    let hints = messages(&rx);
+    let last_fast = hints
+        .iter()
+        .rposition(|v| v["class"] == "fast")
+        .expect("the last change is drawn fast");
+    let settle = hints
+        .iter()
+        .rposition(|v| v["why"] == "settle")
+        .expect("and the panel is redrawn in full quality afterwards");
+    assert!(settle > last_fast, "{hints:?}");
+    assert_eq!(hints[settle]["class"], "quality");
+    assert_eq!(
+        hints[settle]["rects"], hints[last_fast]["rects"],
+        "the settle covers what was drawn fast"
+    );
+    client.tx.send(Cmd::Quit).unwrap();
 }
