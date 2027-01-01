@@ -31,7 +31,12 @@ impl SettingsTab {
     pub fn connect_changed(&self) {
         if matches!(
             self.stack.borrow().last(),
-            Some(Screen::Phones | Screen::ConnectDevice(_))
+            Some(
+                Screen::Phones
+                    | Screen::ConnectDevice(_)
+                    | Screen::Messages(_)
+                    | Screen::Conversation(..)
+            )
         ) {
             self.redraw();
         }
@@ -225,6 +230,35 @@ impl SettingsTab {
             let value = tr!(t, "shell-connect-battery-left", percent = m.percent());
             rows.push(ui.row(&name, &value, false).upcast());
         }
+        // What it may do (`KdeDeviceMore`): the phone's notifications and calls here, at first on;
+        // this device's notifications on it, at first off, as in KDE.
+        for (key, on_at_first, words) in [
+            (
+                crate::connect::NOTES_OFF,
+                true,
+                tr!(t, "shell-connect-notes-here"),
+            ),
+            (
+                crate::connect::SEND_NOTES,
+                false,
+                tr!(t, "shell-connect-notes-there"),
+            ),
+            (
+                crate::connect::CALLS_OFF,
+                true,
+                tr!(t, "shell-connect-calls"),
+            ),
+        ] {
+            let listed = crate::connect::in_list(key, &d.id);
+            let row = ui.switch_row(&words, listed != on_at_first);
+            if let Some(sw) = row.last_child().and_downcast::<gtk4::ToggleButton>() {
+                let id = d.id.clone();
+                sw.connect_toggled(move |b| {
+                    crate::connect::set_in_list(key, &id, b.is_active() != on_at_first);
+                });
+            }
+            rows.push(row.upcast());
+        }
         let open = ui.switch_row(
             &tr!(t, "shell-connect-open-books"),
             crate::connect::open_books(&d.id),
@@ -261,6 +295,12 @@ impl SettingsTab {
             }
             me.back();
         });
+        if d.kind == "phone" {
+            let messages = ui.button(&tr!(t, "shell-connect-messages"), false);
+            messages.set_sensitive(d.connected && !crate::people::locked());
+            self.opens(&messages, Screen::Messages(d.id.clone()));
+            buttons.append(&messages);
+        }
         buttons.append(&ping);
         buttons.append(&unpair);
         page.append(&buttons);
@@ -293,5 +333,171 @@ impl SettingsTab {
         add.connect_clicked(move |_| g());
         field.connect_activate(move |_| go());
         page.append(&add);
+    }
+}
+
+/// When a message came: the time today, else the date.
+fn when(t: &koreink_text::Text, ms: i64) -> String {
+    let Ok(then) = gtk4::glib::DateTime::from_unix_local(ms / 1000) else {
+        return String::new();
+    };
+    let today = gtk4::glib::DateTime::now_local().is_ok_and(|n| n.ymd() == then.ymd());
+    if today {
+        tr!(
+            t,
+            "shell-clock",
+            hours = format!("{:02}", then.hour()),
+            minutes = format!("{:02}", then.minute())
+        )
+    } else {
+        then.format("%x").map(|s| s.to_string()).unwrap_or_default() // text-check: not for people (a date format)
+    }
+}
+
+impl SettingsTab {
+    /// Messages through a phone (`KdeMessages`): the conversations, newest first.
+    pub(super) fn messages_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, id: &str) {
+        let t = &self.text;
+        page.append(&self.title_row(ui, &tr!(t, "shell-connect-messages")));
+        let Some(c) = crate::connect::get() else {
+            return;
+        };
+        let phone = c.devices().into_iter().find(|d| d.id == id);
+        let name = phone
+            .as_ref()
+            .map(|d| quoted(t, &d.name))
+            .unwrap_or_default();
+        page.append(&self.para(ui, &tr!(t, "shell-connect-through", name = name)));
+        let list = c.conversations(id);
+        if list.is_empty() {
+            // Asked each time the page opens; the phone answers with its newest of each.
+            c.ask_messages(id, None);
+            page.append(&self.para(ui, &tr!(t, "shell-connect-messages-none")));
+            return;
+        }
+        let rows: Vec<gtk4::Widget> = list
+            .iter()
+            .take(8)
+            .map(|m| {
+                let preview = if m.body.is_empty() && m.attachments > 0 {
+                    tr!(t, "shell-connect-picture")
+                } else {
+                    m.body.lines().next().unwrap_or_default().to_owned()
+                };
+                let b = ui.row(&m.who(), &when(t, m.date), true);
+                ui.named(
+                    &b,
+                    &tr!(
+                        t,
+                        "shell-connect-conversation-with",
+                        who = m.who(),
+                        last = preview.clone()
+                    ),
+                );
+                if let Some(inner) = b.child().and_downcast::<gtk4::Box>()
+                    && let Some(first) = inner.first_child().and_downcast::<gtk4::Label>()
+                {
+                    // The last message under the name, as drawn.
+                    first.set_text(&format!("{}\n{preview}", m.who())); // text-check: not for people (two lines)
+                    if !m.read {
+                        first.add_css_class("ki-unread");
+                    }
+                }
+                self.opens(&b, Screen::Conversation(id.to_owned(), m.thread));
+                b.upcast()
+            })
+            .collect();
+        page.append(&ui.list(vec![Group {
+            heading: None,
+            rows,
+        }]));
+        let refresh = ui.button(&tr!(t, "shell-connect-refresh"), false);
+        let (c2, i2) = (Rc::clone(&c), id.to_owned());
+        refresh.connect_clicked(move |_| c2.ask_messages(&i2, None));
+        page.append(&refresh);
+    }
+
+    /// One conversation (`KdeConversation`): the newest messages, and a field to answer.
+    pub(super) fn conversation_page(
+        self: &Rc<Self>,
+        ui: &Ui,
+        page: &gtk4::Box,
+        id: &str,
+        thread: i64,
+    ) {
+        let t = &self.text;
+        let Some(c) = crate::connect::get() else {
+            return;
+        };
+        let all = c.conversation(id, thread);
+        let who = all.last().map(crate::connect::Sms::who).unwrap_or_default();
+        page.append(&self.title_row(ui, &who));
+        if all.len() < 2 {
+            c.ask_messages(id, Some(thread));
+        }
+        let list = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32 * 2);
+        // The newest that fit a page; drawn once, never scrolled or animated (docs/22).
+        let start = all.len().saturating_sub(6);
+        for m in all.iter().skip(start) {
+            let body = if m.body.is_empty() && m.attachments > 0 {
+                tr!(t, "shell-connect-picture")
+            } else {
+                m.body.clone()
+            };
+            let bubble = gtk4::Label::new(Some(&body));
+            bubble.set_wrap(true);
+            bubble.set_wrap_mode(gtk4::pango::WrapMode::WordChar);
+            bubble.set_max_width_chars(28);
+            bubble.set_xalign(0.0);
+            bubble.add_css_class("ki-bubble");
+            let time = gtk4::Label::new(Some(&when(t, m.date)));
+            time.add_css_class("ki-bubble-time");
+            let one = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32 / 2);
+            let side = if m.sent {
+                bubble.add_css_class("ki-bubble-mine");
+                gtk4::Align::End
+            } else {
+                gtk4::Align::Start
+            };
+            one.set_halign(side);
+            bubble.set_halign(side);
+            time.set_halign(side);
+            one.append(&bubble);
+            one.append(&time);
+            list.append(&one);
+        }
+        // The newest sit just above the field, as in a chat.
+        let room = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        room.set_vexpand(true);
+        page.append(&room);
+        page.append(&list);
+        let Some(last) = all.last() else { return };
+        let addresses = last.addresses.clone();
+        let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32 * 2);
+        let field = ui.field();
+        let words = tr!(t, "shell-connect-message");
+        ui.named(&field, &words);
+        field.set_placeholder_text(Some(&words));
+        field.set_hexpand(true);
+        let sendb = ui.button(&tr!(t, "shell-connect-send"), true);
+        let me = Rc::clone(self);
+        let (f2, i2) = (field.clone(), id.to_owned());
+        let go = Rc::new(move || {
+            let text = f2.text().to_string();
+            if text.trim().is_empty() {
+                return;
+            }
+            c.send_sms(&i2, &addresses, &text);
+            f2.set_text("");
+            me.note
+                .replace(Some(tr!(&me.text, "shell-connect-message-sent")));
+            me.redraw();
+        });
+        let g = Rc::clone(&go);
+        sendb.connect_clicked(move |_| g());
+        field.connect_activate(move |_| go());
+        row.append(&field);
+        row.append(&sendb);
+        page.append(&row);
     }
 }

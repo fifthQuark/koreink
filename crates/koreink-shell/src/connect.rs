@@ -42,6 +42,66 @@ impl Moving {
     }
 }
 
+/// A text message through a phone (docs/22, "Text messages").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sms {
+    pub thread: i64,
+    pub id: i64,
+    pub addresses: Vec<String>,
+    /// The contacts' names for `addresses`, or the numbers.
+    pub names: Vec<String>,
+    pub body: String,
+    /// Milliseconds since 1970.
+    pub date: i64,
+    pub sent: bool,
+    pub read: bool,
+    pub attachments: usize,
+}
+
+impl Sms {
+    fn from(v: &Value) -> Option<Sms> {
+        let strings = |k: &str| -> Vec<String> {
+            v.get(k)
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        Some(Sms {
+            thread: v.get("thread")?.as_i64()?,
+            id: v.get("id").and_then(Value::as_i64).unwrap_or(0),
+            addresses: strings("addresses"),
+            names: strings("names"),
+            body: v
+                .get("body")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            date: v.get("date").and_then(Value::as_i64).unwrap_or(0),
+            sent: v.get("sent").and_then(Value::as_bool).unwrap_or(false),
+            read: v.get("read").and_then(Value::as_bool).unwrap_or(true),
+            attachments: v
+                .get("attachments")
+                .and_then(Value::as_u64)
+                .and_then(|n| usize::try_from(n).ok())
+                .unwrap_or(0),
+        })
+    }
+
+    /// Who the conversation is with, as shown: names joined.
+    pub fn who(&self) -> String {
+        if self.names.is_empty() {
+            self.addresses.join(", ")
+        } else {
+            self.names.join(", ")
+        }
+    }
+}
+
 /// A device the program knows: paired, or in reach.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dev {
@@ -141,20 +201,31 @@ fn open_file(path: &std::path::Path) {
 
 /// Devices whose books open when they arrive, space-separated IDs in the settings file.
 const OPEN_BOOKS: &str = "connect_open_books";
+/// Devices whose notifications are not shown here (shown at first).
+pub const NOTES_OFF: &str = "connect_notes_off";
+/// Devices that get this device's notifications (off at first, as in KDE).
+pub const SEND_NOTES: &str = "connect_send_notes";
+/// Devices whose calls are not shown here (shown at first).
+pub const CALLS_OFF: &str = "connect_calls_off";
 
-/// Books from `id` open when they arrive ("Open books when they arrive", off at first).
-pub fn open_books(id: &str) -> bool {
+/// Whether `id` is in the space-separated list kept as `key` in the settings file.
+pub fn in_list(key: &str, id: &str) -> bool {
     crate::settings::path()
-        .and_then(|p| crate::settings::text_value(&p, OPEN_BOOKS))
+        .and_then(|p| crate::settings::text_value(&p, key))
         .is_some_and(|v| v.split_whitespace().any(|x| x == id))
 }
 
-/// Turn "Open books when they arrive" on or off for `id`.
-pub fn set_open_books(id: &str, on: bool) {
+/// For the lists of devices a thing is off for: true unless `id` is listed.
+pub fn in_list_default_on(key: &str, id: &str) -> bool {
+    !in_list(key, id)
+}
+
+/// Put `id` in the list kept as `key`, or take it out.
+pub fn set_in_list(key: &str, id: &str, on: bool) {
     let Some(p) = crate::settings::path() else {
         return;
     };
-    let mut ids: Vec<String> = crate::settings::text_value(&p, OPEN_BOOKS)
+    let mut ids: Vec<String> = crate::settings::text_value(&p, key)
         .map(|v| {
             v.split_whitespace()
                 .filter(|x| *x != id)
@@ -165,7 +236,17 @@ pub fn set_open_books(id: &str, on: bool) {
     if on {
         ids.push(id.to_owned());
     }
-    let _ = crate::settings::save_text_value(&p, OPEN_BOOKS, &ids.join(" "));
+    let _ = crate::settings::save_text_value(&p, key, &ids.join(" "));
+}
+
+/// Books from `id` open when they arrive ("Open books when they arrive", off at first).
+pub fn open_books(id: &str) -> bool {
+    in_list(OPEN_BOOKS, id)
+}
+
+/// Turn "Open books when they arrive" on or off for `id`.
+pub fn set_open_books(id: &str, on: bool) {
+    set_in_list(OPEN_BOOKS, id, on);
 }
 
 /// Addresses added by hand, space-separated in the settings file: announced to each time.
@@ -239,6 +320,14 @@ pub struct Connect {
     changed: RefCell<Option<Callback>>,
     /// Files moving now.
     moving: RefCell<Vec<Moving>>,
+    /// A phone's notifications shown here: (device, the phone's key) to our id.
+    notes: RefCell<std::collections::HashMap<(String, String), u32>>,
+    /// The ringing call's notification, by device.
+    ringing: RefCell<std::collections::HashMap<String, u32>>,
+    /// Text messages by device, then by conversation, oldest first.
+    sms: RefCell<std::collections::HashMap<String, std::collections::BTreeMap<i64, Vec<Sms>>>>,
+    /// Numbers for this device's notifications sent to phones.
+    sent_notes: Cell<u32>,
     /// Bumped at each start, so an old connection's reads stop.
     generation: Cell<u32>,
 }
@@ -282,6 +371,10 @@ impl Connect {
             locked: Cell::new(false),
             changed: RefCell::new(None),
             moving: RefCell::new(Vec::new()),
+            notes: RefCell::new(std::collections::HashMap::new()),
+            ringing: RefCell::new(std::collections::HashMap::new()),
+            sms: RefCell::new(std::collections::HashMap::new()),
+            sent_notes: Cell::new(0),
             generation: Cell::new(0),
         });
         CONNECT.with_borrow_mut(|x| *x = Some(Rc::clone(&c)));
@@ -339,6 +432,13 @@ impl Connect {
         if !enabled() || self.running() {
             return;
         }
+        // This device's notifications go to phones where the person turned that on (docs/22).
+        let weak = Rc::downgrade(self);
+        crate::notify::on_added(Rc::new(move |n: &crate::notify::Note| {
+            if let Some(me) = weak.upgrade() {
+                me.pass_on(n);
+            }
+        }));
         let bin = program();
         let name = device_name();
         let argv = [bin.as_os_str(), "--name".as_ref(), name.as_ref()]; // text-check: not for people (an argument)
@@ -442,7 +542,208 @@ impl Connect {
 
     pub fn unpair(&self, id: &str) {
         set_open_books(id, false);
+        for key in [NOTES_OFF, SEND_NOTES, CALLS_OFF] {
+            set_in_list(key, id, false);
+        }
+        self.sms.borrow_mut().remove(id);
         self.send(&json!({"cmd": "unpair", "id": id}));
+    }
+
+    /// Send one of this device's notifications to each paired device that takes them. Nothing
+    /// goes while Reading mode is locked.
+    fn pass_on(&self, n: &crate::notify::Note) {
+        if self.locked.get() {
+            return;
+        }
+        for d in self.reachable() {
+            if in_list(SEND_NOTES, &d.id) {
+                let k = self.sent_notes.get().wrapping_add(1);
+                self.sent_notes.set(k);
+                let key = format!("koreink-{k}"); // text-check: not for people (a key)
+                self.send(&json!({"cmd": "send-note", "id": d.id, "key": key,
+                                  "app": n.app, "title": n.title, "text": n.body}));
+            }
+        }
+    }
+
+    /// The conversations through phone `id`: the newest message of each, newest first.
+    pub fn conversations(&self, id: &str) -> Vec<Sms> {
+        let mut out: Vec<Sms> = self
+            .sms
+            .borrow()
+            .get(id)
+            .map(|c| c.values().filter_map(|m| m.last().cloned()).collect())
+            .unwrap_or_default();
+        out.sort_by_key(|m| std::cmp::Reverse(m.date));
+        out
+    }
+
+    /// One conversation's messages, oldest first.
+    pub fn conversation(&self, id: &str, thread: i64) -> Vec<Sms> {
+        self.sms
+            .borrow()
+            .get(id)
+            .and_then(|c| c.get(&thread).cloned())
+            .unwrap_or_default()
+    }
+
+    /// Ask the phone for its conversations, or for one of them.
+    pub fn ask_messages(&self, id: &str, thread: Option<i64>) {
+        match thread {
+            Some(t) => self.send(&json!({"cmd": "conversation", "id": id, "thread": t})),
+            None => self.send(&json!({"cmd": "conversations", "id": id})),
+        }
+    }
+
+    /// Send a text message through phone `id` to everyone in a conversation.
+    pub fn send_sms(&self, id: &str, addresses: &[String], text: &str) {
+        self.send(&json!({"cmd": "send-sms", "id": id, "addresses": addresses, "text": text}));
+    }
+
+    fn phone_note(self: &Rc<Self>, v: &Value) {
+        let text = |k: &str| {
+            v.get(k)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        };
+        let (id, key) = (text("id"), text("key"));
+        if !in_list_default_on(NOTES_OFF, &id) {
+            return;
+        }
+        let t = &self.text;
+        let from = isolated(&text("name"));
+        // In Reading mode only that there is one (docs/22).
+        let (title, body, buttons) = if self.locked.get() {
+            (
+                tr!(t, "shell-connect-note-locked", name = from.clone()),
+                String::new(),
+                Vec::new(),
+            )
+        } else {
+            let app = text("app");
+            let title = text("title");
+            let head = if app.is_empty() || app == title {
+                title
+            } else {
+                tr!(
+                    t,
+                    "shell-connect-note-title",
+                    app = isolated(&app),
+                    title = isolated(&title)
+                )
+            };
+            let buttons: Vec<(String, String)> = v
+                .get("actions")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(|n| (n.to_owned(), n.to_owned()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            (head, text("text"), buttons)
+        };
+        let urgency = if v.get("silent").and_then(Value::as_bool).unwrap_or(false) {
+            crate::notify::Urgency::Low
+        } else {
+            crate::notify::Urgency::Normal
+        };
+        let replaces = self
+            .notes
+            .borrow()
+            .get(&(id.clone(), key.clone()))
+            .copied()
+            .unwrap_or(0);
+        let weak = Rc::downgrade(self);
+        let (i2, k2) = (id.clone(), key.clone());
+        let pressed: crate::notify::OwnAction = Rc::new(move |action: &str| {
+            if let Some(me) = weak.upgrade() {
+                me.send(&json!({"cmd": "note-action", "id": i2, "key": k2, "action": action}));
+            }
+        });
+        let weak = Rc::downgrade(self);
+        let (i3, k3) = (id.clone(), key.clone());
+        let dismissed: Rc<dyn Fn()> = Rc::new(move || {
+            if let Some(me) = weak.upgrade() {
+                me.notes.borrow_mut().remove(&(i3.clone(), k3.clone()));
+                me.send(&json!({"cmd": "note-dismiss", "id": i3, "key": k3}));
+            }
+        });
+        let app = tr!(t, "shell-connect-note-app", name = from);
+        if let Some(n) = crate::notify::device(
+            (&app, &title, &body),
+            buttons,
+            urgency,
+            replaces,
+            pressed,
+            dismissed,
+        ) {
+            self.notes.borrow_mut().insert((id, key), n);
+        }
+    }
+
+    fn call(self: &Rc<Self>, v: &Value) {
+        let text = |k: &str| {
+            v.get(k)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        };
+        let id = text("id");
+        if !in_list_default_on(CALLS_OFF, &id) {
+            return;
+        }
+        let t = &self.text;
+        let from = isolated(&text("name"));
+        let caller = if self.locked.get() {
+            String::new()
+        } else {
+            let c = text("contact");
+            if c.is_empty() { text("number") } else { c }
+        };
+        let old = self.ringing.borrow_mut().remove(&id);
+        if let Some(n) = old {
+            crate::notify::remove(n);
+        }
+        let on = tr!(t, "shell-connect-call-on", name = from.clone());
+        match text("call").as_str() {
+            "ringing" => {
+                let title = if caller.is_empty() {
+                    tr!(t, "shell-connect-call-ringing-unknown", name = from.clone())
+                } else {
+                    tr!(t, "shell-connect-call-ringing", caller = isolated(&caller))
+                };
+                let weak = Rc::downgrade(self);
+                let i2 = id.clone();
+                let pressed: crate::notify::OwnAction = Rc::new(move |key: &str| {
+                    if let (Some(me), "mute") = (weak.upgrade(), key) {
+                        me.send(&json!({"cmd": "mute", "id": i2}));
+                    }
+                });
+                let app = tr!(t, "shell-connect-note-app", name = from);
+                if let Some(n) = crate::notify::device(
+                    (&app, &title, &on),
+                    vec![("mute".to_owned(), tr!(t, "shell-connect-mute"))],
+                    crate::notify::Urgency::Call,
+                    0,
+                    pressed,
+                    Rc::new(|| {}),
+                ) {
+                    self.ringing.borrow_mut().insert(id, n);
+                }
+            }
+            "missed" => {
+                let title = if caller.is_empty() {
+                    tr!(t, "shell-connect-call-missed-unknown", name = from)
+                } else {
+                    tr!(t, "shell-connect-call-missed", caller = isolated(&caller))
+                };
+                crate::notify::own(&title, &on);
+            }
+            _ => {}
+        }
     }
 
     /// Files moving to or from `id` now.
@@ -659,6 +960,35 @@ impl Connect {
                     };
                     crate::notify::own(&title, &why);
                 }
+            }
+            "phone-note" => self.phone_note(v),
+            "phone-note-gone" => {
+                let n = self.notes.borrow_mut().remove(&(text("id"), text("key")));
+                if let Some(n) = n {
+                    crate::notify::remove(n);
+                }
+            }
+            "call" => self.call(v),
+            "messages" => {
+                let id = text("id");
+                let list: Vec<Sms> = v
+                    .get("messages")
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().filter_map(Sms::from).collect())
+                    .unwrap_or_default();
+                let mut all = self.sms.borrow_mut();
+                let threads = all.entry(id).or_default();
+                for m in list {
+                    let thread = threads.entry(m.thread).or_default();
+                    thread.retain(|x| x.id != m.id || m.id == 0);
+                    thread.push(m);
+                    thread.sort_by_key(|x| x.date);
+                    // Only the newest 200 of a conversation are kept here.
+                    let extra = thread.len().saturating_sub(200);
+                    thread.drain(..extra);
+                }
+                drop(all);
+                self.tell_changed();
             }
             "share-url" => {
                 // A link opens in the default browser (docs/22); the notice says where it came from.
