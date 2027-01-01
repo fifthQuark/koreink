@@ -275,6 +275,10 @@ pub struct Koreink {
     pub policy: Policy,
     /// Areas drawn `fast`, redrawn in full quality when the policy settles.
     fast_rects: Vec<Rect>,
+    /// Areas committed with a `fast` hint though mapped in full quality (the draw that starts
+    /// motion, pen strokes). Their pixels already match a full-quality map, so the settle pass
+    /// commits them again as they are: the panel drew them with a fast waveform.
+    fast_again: Vec<Rect>,
     /// App id of the window with keyboard focus.
     focused_app: Option<String>,
     /// How far the picture is turned.
@@ -485,6 +489,7 @@ impl Koreink {
             clock,
             policy,
             fast_rects: Vec::new(),
+            fast_again: Vec::new(),
             focused_app: None,
             rotation: Rotation::R0,
             size: crate::size::Scale::default(),
@@ -656,7 +661,10 @@ impl Koreink {
     fn settle(&mut self, now: Duration) {
         let refresh = self.policy.settled(now);
         let rects = std::mem::take(&mut self.fast_rects);
-        let update = self.screen.update_measured(&rects, Quality::Full);
+        let mut update = self.screen.update_measured(&rects, Quality::Full);
+        for r in std::mem::take(&mut self.fast_again) {
+            crate::screen::add_rect(&mut update.rects, r);
+        }
         self.commit(now, &update.rects, refresh);
     }
 
@@ -808,6 +816,7 @@ impl Koreink {
             refresh.class = RefreshClass::Full;
             self.policy.full_done();
             self.fast_rects.clear();
+            self.fast_again.clear();
         } else if refresh.class == RefreshClass::Fast && self.policy.fast_pending() {
             // Mapped at two levels: everything mapped, not only what changed, needs its settle
             // pass, since a pixel whose two-level value matched the screen was not committed.
@@ -821,6 +830,14 @@ impl Koreink {
             }
             if self.fast_rects.len() > 64 {
                 self.fast_rects = vec![self.screen.full()];
+            }
+            if quality != Quality::Fast1Bit {
+                for &r in &update.rects {
+                    crate::screen::add_rect(&mut self.fast_again, r);
+                }
+                if self.fast_again.len() > 64 {
+                    self.fast_again = vec![self.screen.full()];
+                }
             }
         }
         self.commit(now, &update.rects, refresh);
