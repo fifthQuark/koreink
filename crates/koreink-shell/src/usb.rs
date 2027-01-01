@@ -73,6 +73,27 @@ pub fn choices(pen: bool) -> Vec<Function> {
     out
 }
 
+/// The standard choices this port cannot make now, with why, shown greyed below the others so
+/// every mode is in view (Erez, 2.0.1).
+pub fn unavailable(text: &Text) -> Vec<(Function, String)> {
+    if fake().is_some() || !shown() {
+        return Vec::new();
+    }
+    let can = koreink_usb::port().can;
+    let has = |n: &str| can.iter().any(|c| c == n);
+    let mut out = Vec::new();
+    if !has("mtp") {
+        out.push((Function::Mtp, tr!(text, "shell-usb-needs-umtprd")));
+    }
+    if !has("mass-storage") {
+        out.push((Function::MassStorage, tr!(text, "shell-usb-needs-books")));
+    }
+    if !has("network") {
+        out.push((Function::Network, tr!(text, "shell-usb-cannot-here")));
+    }
+    out
+}
+
 /// The choice kept in `shell.toml`; MTP where the port has it, else Charge Only.
 pub fn chosen() -> Function {
     let saved = crate::settings::path()
@@ -85,6 +106,15 @@ pub fn chosen() -> Function {
             Function::Charge
         }
     })
+}
+
+/// What the port does now: read from the kernel's gadget, or in debug pictures the saved choice.
+pub fn in_effect() -> Function {
+    if fake().is_some() {
+        chosen()
+    } else {
+        koreink_usb::in_effect()
+    }
 }
 
 /// A choice's name.

@@ -1853,6 +1853,10 @@ shell-usb-no-computer = אין מחשב מחובר.
 shell-usb-reading = במצב קריאה המכשיר רק נטען, עד שפותחים אותו.
 # Settings > USB, when this device cannot do the choice.
 shell-usb-cannot-here = המכשיר הזה לא יכול לעשות את זה.
+# Settings > USB, under MTP greyed out: why it cannot be chosen.
+shell-usb-needs-umtprd = דורש את החבילה umtprd, שאינה מותקנת.
+# Settings > USB, under USB Mass Storage greyed out: why it cannot be chosen.
+shell-usb-needs-books = דורש מחיצת ספרים, והמכשיר הזה לא מגדיר כזו.
 # Settings > USB, when the choice was refused.
 shell-usb-not-allowed = לשם כך צריך מנהל.
 # Settings > USB, when setting the port up did not work.

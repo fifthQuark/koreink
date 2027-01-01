@@ -3894,6 +3894,10 @@ shell-usb-no-computer = No computer is connected.
 shell-usb-reading = In Reading mode the device only charges, until it is unlocked.
 # Settings > USB, when this device cannot do the choice.
 shell-usb-cannot-here = This device cannot do that.
+# Settings > USB, under MTP greyed out: why it cannot be chosen.
+shell-usb-needs-umtprd = Needs the umtprd package, which is not installed.
+# Settings > USB, under USB Mass Storage greyed out: why it cannot be chosen.
+shell-usb-needs-books = Needs a books partition, and this device names none.
 # Settings > USB, when the choice was refused.
 shell-usb-not-allowed = That needs an administrator.
 # Settings > USB, when setting the port up did not work.

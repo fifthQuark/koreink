@@ -1946,8 +1946,20 @@ impl Koreink {
         location: Point<f64, Logical>,
     ) -> Option<(WlSurface, Point<f64, Logical>)> {
         let layers = layer_map_for_output(&self.output);
-        // The permission dialog takes every touch while it is up (docs/18).
+        // The permission dialog takes every touch while it is up (docs/18), except those on the
+        // on-screen keyboard the compositor started, which types into the dialog.
         if let Some(d) = layers.layers().find(|l| crate::lock::is_dialog(l)) {
+            let keyboard = layers
+                .layers()
+                .filter(|l| crate::lock::types_into_dialog(l))
+                .find_map(|l| {
+                    let loc = layers.layer_geometry(l)?.loc;
+                    l.surface_under(location - loc.to_f64(), WindowSurfaceType::ALL)
+                        .map(|(s, p)| (s, (p + loc).to_f64()))
+                });
+            if keyboard.is_some() {
+                return keyboard;
+            }
             let loc = layers.layer_geometry(d)?.loc;
             return d
                 .surface_under(location - loc.to_f64(), WindowSurfaceType::ALL)

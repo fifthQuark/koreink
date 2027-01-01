@@ -145,7 +145,29 @@ pub fn port() -> Port {
         .filter(|p| p.extension().is_some_and(|e| e == "toml"))
         .filter_map(|p| std::fs::read_to_string(p).ok())
         .find_map(|t| parse_port(&t, &machine))
-        .unwrap_or_default()
+        .unwrap_or_else(|| {
+            from_kernel(
+                controller().is_some(),
+                ["/usr/sbin/umtprd", "/usr/bin/umtprd"] // text-check: not for people (paths)
+                    .iter()
+                    .any(|p| Path::new(p).exists()),
+            )
+        })
+}
+
+/// A port no data file describes: what its controller can do with what is installed. MTP needs
+/// umtprd; USB Network needs only the kernel. USB Mass Storage needs a books partition, which only
+/// a data file names.
+pub fn from_kernel(controller: bool, umtprd: bool) -> Port {
+    if !controller {
+        return Port::default();
+    }
+    let mut can = Vec::new();
+    if umtprd {
+        can.push("mtp".to_owned()); // text-check: not for people (a name)
+    }
+    can.push("network".to_owned()); // text-check: not for people (a name)
+    Port { can, books: None }
 }
 
 /// The first USB device controller, which the gadget is bound to.
@@ -165,6 +187,45 @@ pub fn controller_state() -> Option<String> {
     std::fs::read_to_string(Path::new(UDC_CLASS).join(udc).join("state"))
         .ok()
         .map(|s| s.trim().to_owned())
+}
+
+/// What the port does now, read from the gadget the helper made under [`GADGETS`]: Settings shows
+/// this, not only what was last chosen, so a choice that did not take is never shown as on.
+pub fn in_effect() -> Function {
+    in_effect_at(&Path::new(GADGETS).join(GADGET_NAME), &others())
+}
+
+/// [`in_effect`] for the gadget folder `gadget`. No gadget, or one bound to no controller, is
+/// Charge Only.
+pub fn in_effect_at(gadget: &Path, others: &[Other]) -> Function {
+    let bound = std::fs::read_to_string(gadget.join("UDC"))
+        .is_ok_and(|udc| !udc.trim().is_empty());
+    if !bound {
+        return Function::Charge;
+    }
+    let Ok(entries) = std::fs::read_dir(gadget.join("configs/c.1")) else {
+        return Function::Charge;
+    };
+    // The helper links one function into the configuration; its folder name says which.
+    let linked: Vec<String> = entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_symlink()))
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    let found = linked.iter().find_map(|name| {
+        Some(match name.as_str() {
+            "hid.koreink" => Function::Tablet, // text-check: not for people (kernel names)
+            "ffs.koreink" => Function::Mtp,    // text-check: not for people (kernel names)
+            "mass_storage.usb0" => Function::MassStorage, // text-check: not for people (kernel names)
+            "ncm.usb0" => Function::Network, // text-check: not for people (kernel names)
+            other => {
+                let kind = other.strip_suffix(".koreink")?;
+                let o = others.iter().find(|o| o.function == kind)?;
+                Function::Other(o.id.clone())
+            }
+        })
+    });
+    found.unwrap_or(Function::Charge)
 }
 
 /// A choice in Settings > USB > Other, from a root-owned file in [`OTHER_DIR`].
@@ -511,6 +572,47 @@ pub fn tablet_point(x: f64, y: f64, page_ratio: f64, ratio: f64) -> Option<(f64,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_port_with_no_data_file_offers_what_it_can() {
+        assert_eq!(from_kernel(false, true), Port::default(), "no controller: no USB");
+        assert_eq!(from_kernel(true, true).can, ["mtp", "network"]);
+        assert_eq!(from_kernel(true, false).can, ["network"], "MTP needs umtprd");
+        assert_eq!(from_kernel(true, true).books, None);
+    }
+
+    #[test]
+    fn what_is_on_comes_from_the_gadget() {
+        let dir = std::env::temp_dir().join(format!("koreink-usb-on-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let config = dir.join("configs/c.1");
+        std::fs::create_dir_all(&config).unwrap();
+        let other = Other {
+            id: "serial".into(),
+            names: Vec::new(),
+            function: "acm".into(),
+            program: PathBuf::from("/bin/true"),
+        };
+        // No controller bound: only charging, whatever is linked.
+        assert_eq!(in_effect_at(&dir, &[]), Function::Charge);
+        std::fs::write(dir.join("UDC"), "\n").unwrap();
+        assert_eq!(in_effect_at(&dir, &[]), Function::Charge);
+        std::fs::write(dir.join("UDC"), "fe800000.usb\n").unwrap();
+        assert_eq!(in_effect_at(&dir, &[]), Function::Charge, "nothing linked");
+        for (name, f) in [
+            ("hid.koreink", Function::Tablet),
+            ("ffs.koreink", Function::Mtp),
+            ("mass_storage.usb0", Function::MassStorage),
+            ("ncm.usb0", Function::Network),
+            ("acm.koreink", Function::Other("serial".into())),
+        ] {
+            let link = config.join(name);
+            std::os::unix::fs::symlink(&dir, &link).unwrap();
+            assert_eq!(in_effect_at(&dir, std::slice::from_ref(&other)), f, "{name}");
+            std::fs::remove_file(&link).unwrap();
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn functions_read_back() {
