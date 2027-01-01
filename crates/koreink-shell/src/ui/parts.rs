@@ -217,6 +217,8 @@ impl Ui {
         let row = hbox(0);
         row.add_css_class("ki-title-row");
         row.set_homogeneous(true);
+        // The selected tab's underline and the pressed shade stay inside the rounded corners.
+        row.set_overflow(gtk4::Overflow::Hidden);
         let named: Vec<(Tab, &str, String)> = shown
             .iter()
             .map(|&tab| {
@@ -321,6 +323,7 @@ impl Ui {
     pub fn title_row(&self, title: &str) -> gtk4::Box {
         let row = hbox(self.tokens.gap as i32);
         row.add_css_class("ki-title-row");
+        row.set_overflow(gtk4::Overflow::Hidden);
         let back = self.icon_button("caret-left", &tr!(self.text, "shell-back"));
         back.remove_css_class("ki-icon-button");
         back.add_css_class("ki-action");

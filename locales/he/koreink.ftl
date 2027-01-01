@@ -2129,5 +2129,5 @@ shell-topbar-hours = שעות
 shell-topbar-24 = 24 שעות
 # With AM and PM.
 shell-topbar-12 = 12 שעות
-# Top Bar: the battery drawn with the number inside it.
-shell-topbar-icon-percent = סמל ואחוזים
+# Top Bar: the battery drawn with the number inside it, beside Percent and Icon, so both in one.
+shell-topbar-icon-percent = שניהם

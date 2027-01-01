@@ -4175,5 +4175,5 @@ shell-topbar-hours = Hours
 shell-topbar-24 = 24-Hour
 # With AM and PM.
 shell-topbar-12 = 12-Hour
-# Top Bar: the battery drawn with the number inside it.
-shell-topbar-icon-percent = Icon and Percent
+# Top Bar: the battery drawn with the number inside it, beside Percent and Icon, so both in one.
+shell-topbar-icon-percent = Both
