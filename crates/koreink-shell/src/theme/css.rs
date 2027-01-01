@@ -190,6 +190,10 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
 .ki-message {{ border: {sheet_line}px solid {line}; border-radius: {big_radius}px; padding: {margin}px; background-color: {bg}; box-shadow: {shadow}; }}
 .ki-message-title {{ font-size: {title}px; font-weight: 700; }}
 .ki-code-box {{ border: {border}px solid {fg}; border-radius: {radius}px; min-width: {radio}px; padding: {gap}px; font-size: {title}px; font-weight: 700; }}
+.ki-bubble {{ border: {border}px solid {fg}; border-radius: {radius}px; padding: {gap}px; }}
+.ki-bubble-mine {{ background-color: {fg}; color: {bg}; }}
+.ki-bubble-time {{ font-size: smaller; }}
+.ki-unread {{ font-weight: 700; }}
 .ki-tablet-area {{ border: {sheet_line}px dashed {line}; background-color: {bg}; }}
 .ki-tablet-label {{ background-color: {bg}; padding: {gap}px; margin: {margin}px; border-radius: {radius}px; }}
 .ki-radio {{ min-width: {radio}px; min-height: {radio}px; border: {border}px solid {fg}; border-radius: 50%; background-color: {bg}; }}

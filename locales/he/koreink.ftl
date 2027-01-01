@@ -1978,7 +1978,7 @@ shell-connect-sending = שולח את { $file }
 # A paired device's page: a switch.
 shell-connect-open-books = לפתוח ספרים כשהם מגיעים
 # A paired device's page, at the bottom.
-shell-connect-send-how = כדי לשלוח ספר, יש לפתוח את הפרטים שלו בספרייה. התראות, לוח ההעתקה ושאר האפשרויות יגיעו בעדכונים הבאים.
+shell-connect-send-how = כדי לשלוח ספר, יש לפתוח את הפרטים שלו בספרייה. לוח ההעתקה ושאר האפשרויות יגיעו בעדכונים הבאים.
 # Notification: a file arrived. $file is its name.
 shell-connect-received = { $file } התקבל
 # Under it, for a book. $name is the device's name.
@@ -2013,3 +2013,46 @@ shell-connect-share-locked-text = קבצים, קישורים וטקסט לא מ�
 shell-library-send-to = שליחה אל { $name }
 # Notification after that tap. $title is the book's title; $name is in quotes already.
 shell-library-sending = שולח את { $title } אל { $name }
+
+## Phones and Computers: notifications, calls and messages (docs/22, part 3)
+
+# A paired device's page: a switch, on at first.
+shell-connect-notes-here = ההתראות שלו כאן
+# A switch, off at first: this device's notifications go to the phone or computer.
+shell-connect-notes-there = ההתראות של המכשיר הזה שם
+# A switch, on at first: calls to the phone show here, even while reading.
+shell-connect-calls = השיחות שלו כאן
+# A paired phone's page: the button, and the Messages page's title.
+shell-connect-messages = הודעות
+# Messages: under the title. $name is in quotes already.
+shell-connect-through = דרך { $name }
+# Messages: while none have come from the phone yet.
+shell-connect-messages-none = מבקש מהטלפון את ההודעות שלו. הן יופיעו כאן בעוד רגע.
+# A message that is a picture or another file.
+shell-connect-picture = תמונה
+# A conversation's row, for screen readers. $who is who it is with, $last its newest message.
+shell-connect-conversation-with = { $who }: { $last }
+# A conversation: the field.
+shell-connect-message = הודעה
+# A conversation: the button.
+shell-connect-send = שליחה
+# A conversation: after Send.
+shell-connect-message-sent = נשלחה דרך הטלפון.
+# The notification list: which device a notification came from. $name is its name.
+shell-connect-note-app = ‏„{ $name }”
+# A phone's notification's title: the app, then the notification's own title.
+shell-connect-note-title = { $app }: { $title }
+# A phone's notification while Reading mode is locked: only that there is one.
+shell-connect-note-locked = התראה ב„{ $name }”
+# A call. $caller is a name or a number.
+shell-connect-call-ringing = שיחה מ{ $caller }
+# A call while Reading mode is locked, or from a hidden number.
+shell-connect-call-ringing-unknown = שיחה ב„{ $name }”
+# Under a call.
+shell-connect-call-on = ב„{ $name }”
+# The button on a call: silences the phone.
+shell-connect-mute = השתקת הצלצול
+# A missed call.
+shell-connect-call-missed = שיחה שלא נענתה מ{ $caller }
+# A missed call while Reading mode is locked, or from a hidden number.
+shell-connect-call-missed-unknown = שיחה שלא נענתה ב„{ $name }”

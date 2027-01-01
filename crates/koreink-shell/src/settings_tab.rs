@@ -223,6 +223,10 @@ enum Screen {
     ConnectDevice(String),
     /// Add a phone or computer by its address.
     ConnectAddress,
+    /// Text messages through a phone, by the phone's ID.
+    Messages(String),
+    /// One conversation: the phone's ID and the conversation's number.
+    Conversation(String, i64),
     /// The sleep picture.
     SleepPicture,
     /// The themes, each drawn small (docs/11).
@@ -734,6 +738,10 @@ impl SettingsTab {
             Some(Screen::Phones) => self.phones_page(ui, &page),
             Some(Screen::ConnectDevice(id)) => self.connect_device_page(ui, &page, &id),
             Some(Screen::ConnectAddress) => self.connect_address_page(ui, &page),
+            Some(Screen::Messages(id)) => self.messages_page(ui, &page, &id),
+            Some(Screen::Conversation(id, thread)) => {
+                self.conversation_page(ui, &page, &id, thread);
+            }
             Some(Screen::SleepPicture) => self.sleep_screen_page(ui, &page, height),
             Some(Screen::Theme) => self.theme_page(ui, &page, height),
             Some(Screen::ThemeEdit) => self.theme_edit_page(ui, &page, height),

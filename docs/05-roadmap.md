@@ -210,7 +210,7 @@ Not scheduled, and nothing in M0 to M10 waits for these. Write a design document
 | **Backup and moving to another device** | Books, notes, details, collections, settings and sources in one file or folder. What is left out, such as passwords. Designed in `docs/24` (D110) |
 | **Notifications** | Which ones deserve a redraw on e-ink, where they wait, and quiet while reading. Built: `docs/25` (D136) |
 | **Books by cable** | Depends on each device: whether its USB port can act as a drive or as MTP. Never let a computer and Kore Ink write to the same storage at once. Built as Settings > USB: `docs/25` (D113) |
-| **KDE Connect** | Phones and computers pair with the device and everything KDE Connect does works where the hardware allows (R55, D130). Its design is written: `docs/22`, and the section below. Pages drawn and approved; first part built: D115; files, links and text: D116 |
+| **KDE Connect** | Phones and computers pair with the device and everything KDE Connect does works where the hardware allows (R55, D130). Its design is written: `docs/22`, and the section below. Pages drawn and approved; first part built: D115; files, links and text: D116; notifications, calls and messages: D117 |
 | **Screenshots** | How to take one, where it goes, and whether it keeps the panel's look or the original colors. Built: `docs/25` (D112) |
 | **Screen reader** | Orca or another reader, speech output, and gestures for it. The labels are already there |
 | **Page Turn Buttons page shaped by each device** | The owner's request (2026-12-24), for after v1: a table in the device's buttons data file (`docs/04`) says which parts of Settings > Page Turn Buttons show and in what order, and the device's size for its picture, so each device gets the page that suits its buttons. Parts that a later version adds, such as holding a button, the volume keys or waking with a button, are passed over by older versions. With no table, every part shows |
@@ -249,7 +249,7 @@ exception for one that is playing sound.
 - [x] `koreink-connect`: discovery by broadcast and address, TLS, pairing with the code and PIN, Ping, battery, Phones and Computers page (D115)
 - [ ] Discovery by mDNS, and the Bluetooth link
 - [x] Files, links and text both ways; books land in the book folder and show in Books (D116)
-- [ ] Notifications both ways, calls, Messages and contacts (after step 11's notifications)
+- [x] Notifications both ways, calls, Messages and contacts (after step 11's notifications) (D117)
 - [ ] Clipboard, run commands with Kore Ink's actions, lock, find this device and find my phone, connectivity
 - [ ] Phone as touchpad and keyboard, this device as touchpad and keyboard, shared keyboard and mouse, presenter (after the pointer cursor, D96, is in version 2)
 - [ ] Drawing tablet both ways (after the pen, D95, is in version 2)

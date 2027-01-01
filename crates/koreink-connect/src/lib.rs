@@ -7,6 +7,8 @@
 
 use std::path::{Path, PathBuf};
 
+pub mod phone;
+
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
@@ -32,6 +34,20 @@ pub mod kind {
     pub const BATTERY_REQUEST: &str = "kdeconnect.battery.request";
     pub const SHARE: &str = "kdeconnect.share.request";
     pub const SHARE_UPDATE: &str = "kdeconnect.share.request.update";
+    pub const NOTIFICATION: &str = "kdeconnect.notification";
+    pub const NOTIFICATION_REQUEST: &str = "kdeconnect.notification.request";
+    pub const NOTIFICATION_ACTION: &str = "kdeconnect.notification.action";
+    pub const NOTIFICATION_REPLY: &str = "kdeconnect.notification.reply";
+    pub const TELEPHONY: &str = "kdeconnect.telephony";
+    pub const TELEPHONY_MUTE: &str = "kdeconnect.telephony.request_mute";
+    pub const SMS_MESSAGES: &str = "kdeconnect.sms.messages";
+    pub const SMS_REQUEST: &str = "kdeconnect.sms.request";
+    pub const SMS_REQUEST_CONVERSATIONS: &str = "kdeconnect.sms.request_conversations";
+    pub const SMS_REQUEST_CONVERSATION: &str = "kdeconnect.sms.request_conversation";
+    pub const CONTACTS_REQUEST_TIMES: &str = "kdeconnect.contacts.request_all_uids_timestamps";
+    pub const CONTACTS_REQUEST_CARDS: &str = "kdeconnect.contacts.request_vcards_by_uid";
+    pub const CONTACTS_TIMES: &str = "kdeconnect.contacts.response_uids_timestamps";
+    pub const CONTACTS_CARDS: &str = "kdeconnect.contacts.response_vcards";
 }
 
 /// What Kore Ink takes (docs/22 "Order of work", 1 and 2).
