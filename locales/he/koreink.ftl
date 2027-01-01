@@ -2117,3 +2117,17 @@ shell-connect-here-big = אני כאן
 shell-connect-here-who = ‏„{ $name }” מחפש את המכשיר הזה.
 # At the bottom.
 shell-connect-here-stop = נגיעה בכל מקום עוצרת
+# The clock with 12 hours. $hours is 1 to 12, $minutes two digits, $ampm the next message.
+shell-clock-12 = ⁦{ $hours }:{ $minutes }⁩ { $ampm }
+# Before noon, with 12 hours.
+shell-clock-am = לפנה״צ
+# From noon, with 12 hours.
+shell-clock-pm = אחה״צ
+# Settings > Screen > Top Bar: the row that chooses 24 or 12 hours.
+shell-topbar-hours = שעות
+# Its choices.
+shell-topbar-24 = 24 שעות
+# With AM and PM.
+shell-topbar-12 = 12 שעות
+# Top Bar: the battery drawn with the number inside it.
+shell-topbar-icon-percent = סמל ואחוזים

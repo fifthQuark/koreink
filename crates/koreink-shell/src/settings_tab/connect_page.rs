@@ -445,12 +445,7 @@ fn when(t: &koreink_text::Text, ms: i64) -> String {
     };
     let today = gtk4::glib::DateTime::now_local().is_ok_and(|n| n.ymd() == then.ymd());
     if today {
-        tr!(
-            t,
-            "shell-clock",
-            hours = format!("{:02}", then.hour()),
-            minutes = format!("{:02}", then.minute())
-        )
+        crate::topbar::clock_now(t, then.hour(), then.minute())
     } else {
         then.format("%x").map(|s| s.to_string()).unwrap_or_default() // text-check: not for people (a date format)
     }

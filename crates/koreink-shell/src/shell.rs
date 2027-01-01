@@ -612,14 +612,10 @@ impl Shell {
             .as_deref()
             .map(crate::topbar::Choices::load)
             .unwrap_or_default();
-        let time = crate::timezone::now().ok().filter(|_| bar.clock).map(|n| {
-            tr!(
-                self.text,
-                "shell-clock",
-                hours = format!("{:02}", n.hour()),
-                minutes = format!("{:02}", n.minute())
-            )
-        });
+        let time = crate::timezone::now()
+            .ok()
+            .filter(|_| bar.clock)
+            .map(|n| crate::topbar::clock_text(&self.text, n.hour(), n.minute(), bar.clock_24));
         let battery = power::battery(&power::supply_dir()).map(|b| b.percent);
         // What shows follows Settings > Screen > Top Bar (docs/10, D134). Wi-Fi counts as on
         // while connected.
@@ -630,10 +626,11 @@ impl Shell {
         if self.notify.waiting() > 0 {
             icons.insert(0, "bell");
         }
-        let button = ui.bar(
+        let button = ui.bar_with(
             time.as_deref(),
             &icons,
             bar.percent(battery),
+            bar.badge(battery),
             self.open.get(),
         );
         let weak = Rc::downgrade(self);

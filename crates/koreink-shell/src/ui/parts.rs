@@ -1011,6 +1011,19 @@ impl Ui {
         battery: Option<u8>,
         open: bool,
     ) -> gtk4::Button {
+        self.bar_with(time, icons, battery, None, open)
+    }
+
+    /// The top bar, with `badge` drawn as a battery with the number inside (Top Bar's Icon and
+    /// Percent).
+    pub fn bar_with(
+        &self,
+        time: Option<&str>,
+        icons: &[&str],
+        battery: Option<u8>,
+        badge: Option<u8>,
+        open: bool,
+    ) -> gtk4::Button {
         let b = gtk4::Button::new();
         b.add_css_class("ki-bar");
         let row = gtk4::CenterBox::new();
@@ -1026,6 +1039,21 @@ impl Ui {
                 &tr!(self.text, "shell-percent", value = battery),
                 &[],
             ));
+        }
+        if let Some(charge) = badge {
+            // A battery shape drawn with lines, the charge written inside, and its tip.
+            let shape = hbox(0);
+            shape.set_valign(gtk4::Align::Center);
+            let body = label(&charge.to_string(), &["ki-battery-badge"]);
+            let tip = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+            tip.add_css_class("ki-battery-tip");
+            tip.set_valign(gtk4::Align::Center);
+            shape.append(&body);
+            shape.append(&tip);
+            // Drawn the same way in either direction, as battery icons are.
+            shape.set_direction(gtk4::TextDirection::Ltr);
+            self.named(&shape, &tr!(self.text, "shell-percent", value = charge));
+            end.append(&shape);
         }
         end.append(&self.icon(if open { "caret-up" } else { "caret-down" }, 4.0));
         row.set_end_widget(Some(&end));

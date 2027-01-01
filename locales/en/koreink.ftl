@@ -4163,3 +4163,17 @@ shell-connect-here-big = Here I Am
 shell-connect-here-who = “{ $name }” is looking for this device.
 # At the bottom.
 shell-connect-here-stop = Touch anywhere to stop
+# The clock with 12 hours. $hours is 1 to 12, $minutes two digits, $ampm the next message.
+shell-clock-12 = { $hours }:{ $minutes } { $ampm }
+# Before noon, with 12 hours.
+shell-clock-am = AM
+# From noon, with 12 hours.
+shell-clock-pm = PM
+# Settings > Screen > Top Bar: the row that chooses 24 or 12 hours.
+shell-topbar-hours = Hours
+# Its choices.
+shell-topbar-24 = 24-Hour
+# With AM and PM.
+shell-topbar-12 = 12-Hour
+# Top Bar: the battery drawn with the number inside it.
+shell-topbar-icon-percent = Icon and Percent

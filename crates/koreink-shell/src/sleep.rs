@@ -731,12 +731,7 @@ pub fn picture(
             && s.when
             && let Some(now) = crate::timezone::now().ok()
         {
-            let time = tr!(
-                text,
-                "shell-clock",
-                hours = format!("{:02}", now.hour()),
-                minutes = format!("{:02}", now.minute())
-            );
+            let time = crate::topbar::clock_now(text, now.hour(), now.minute());
             lines.push((tr!(text, "shell-sleep-since", time = time), false));
         }
         if !lines.is_empty() {
