@@ -313,7 +313,14 @@ impl SettingsTab {
                 page.append(&self.para(ui, &tr!(t, "shell-update-installing")));
             }
             State::Done(v, true) => {
-                page.append(&self.para(ui, &tr!(t, "shell-update-done-reader", version = v)));
+                page.append(&self.para(
+                    ui,
+                    &tr!(
+                        t,
+                        "shell-update-done-reader",
+                        version = koreink_update::for_people(&v)
+                    ),
+                ));
                 let more = ui.button(&tr!(t, "shell-update-look-for-more"), true);
                 let me = Rc::clone(self);
                 more.connect_clicked(move |_| {
@@ -324,7 +331,14 @@ impl SettingsTab {
                 page.append(&more);
             }
             State::Done(v, false) => {
-                page.append(&self.para(ui, &tr!(t, "shell-update-done", version = v)));
+                page.append(&self.para(
+                    ui,
+                    &tr!(
+                        t,
+                        "shell-update-done",
+                        version = koreink_update::for_people(&v)
+                    ),
+                ));
                 // Start Again restarts the device, so the compositor, the adapter and the shell
                 // all start in the new version (D100).
                 let again = ui.button(&tr!(t, "shell-update-start-again"), true);
@@ -448,8 +462,8 @@ impl SettingsTab {
                                     t,
                                     "shell-update-ahead",
                                     name = product_name(t, &name),
-                                    installed = installed,
-                                    newest = newest,
+                                    installed = koreink_update::for_people(&installed),
+                                    newest = koreink_update::for_people(&newest),
                                     site = site.clone()
                                 ),
                             ));
@@ -517,7 +531,10 @@ impl SettingsTab {
             |label: &str, value: &str| -> gtk4::Widget { ui.row(label, value, false).upcast() };
         let rows = match offer {
             Offer::Current(now) | Offer::Ahead { installed: now, .. } => vec![
-                row(&tr!(t, "shell-update-installed"), now),
+                row(
+                    &tr!(t, "shell-update-installed"),
+                    koreink_update::for_people(now),
+                ),
                 row(
                     &tr!(t, "shell-update-new-version"),
                     &tr!(t, "shell-update-none-newer"),
@@ -528,9 +545,15 @@ impl SettingsTab {
                 let mb = release.size.div_ceil(1024 * 1024).max(1);
                 let mut rows = Vec::new();
                 if !installed.is_empty() {
-                    rows.push(row(&tr!(t, "shell-update-installed"), installed));
+                    rows.push(row(
+                        &tr!(t, "shell-update-installed"),
+                        koreink_update::for_people(installed),
+                    ));
                 }
-                rows.push(row(&tr!(t, "shell-update-new-version"), &release.version));
+                rows.push(row(
+                    &tr!(t, "shell-update-new-version"),
+                    koreink_update::for_people(&release.version),
+                ));
                 rows.push(row(
                     &tr!(t, "shell-update-size"),
                     &tr!(t, "shell-settings-mb", size = mb),
@@ -591,8 +614,12 @@ impl SettingsTab {
     fn plan_list(&self, ui: &Ui, plan: &Plan) -> gtk4::Widget {
         let t = &self.text;
         let mut rows: Vec<gtk4::Widget> = vec![
-            ui.row(&tr!(t, "shell-update-version"), &plan.version, false)
-                .upcast(),
+            ui.row(
+                &tr!(t, "shell-update-version"),
+                koreink_update::for_people(&plan.version),
+                false,
+            )
+            .upcast(),
         ];
         for s in &plan.steps {
             rows.push(
@@ -601,8 +628,8 @@ impl SettingsTab {
                     &tr!(
                         t,
                         "shell-update-from-to",
-                        from = s.from.clone(),
-                        to = s.to.clone()
+                        from = koreink_update::for_people(&s.from),
+                        to = koreink_update::for_people(&s.to)
                     ),
                     false,
                 )

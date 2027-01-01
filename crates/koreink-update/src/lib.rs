@@ -68,6 +68,13 @@ pub const KEY_DIRS: [&str; 2] = ["/etc/koreink/update-keys", "/usr/share/koreink
 /// The keys apk trusts, also trusted on Alpine.
 pub const APK_KEY_DIR: &str = "/etc/apk/keys"; // text-check: not for people (a path)
 
+/// A package version as people see it. Version 2 is numbered 2.0.N and never has a release
+/// suffix of its own (D139), but Alpine writes `-r0` after every version without one: that is
+/// left out, as in 2.0.1 for `2.0.1-r0`. Version 1.5's `-rN` stays, since it is the number.
+pub fn for_people(version: &str) -> &str {
+    version.strip_suffix("-r0").unwrap_or(version) // text-check: not for people (a version part)
+}
+
 /// The largest update file read.
 pub const MAX_ARCHIVE: u64 = 1 << 30;
 pub(crate) const MAX_MANIFEST: u64 = 64 * 1024;
@@ -970,6 +977,14 @@ pub fn run_with(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn versions_for_people_leave_out_only_alpines_r0() {
+        assert_eq!(super::for_people("2.0.1-r0"), "2.0.1");
+        assert_eq!(super::for_people("2.0.1"), "2.0.1");
+        assert_eq!(super::for_people("0.1.0-r22"), "0.1.0-r22");
+        assert_eq!(super::for_people("0.1.0-r20"), "0.1.0-r20");
+    }
+
     use super::*;
 
     #[test]
