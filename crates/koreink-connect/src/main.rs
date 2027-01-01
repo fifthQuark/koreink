@@ -233,6 +233,8 @@ struct Link {
     paired: bool,
     pairing: Pairing,
     battery: Option<(u8, bool)>,
+    /// The phone's mobile signal: its kind, such as "4G", and strength 0 to 4.
+    signal: Option<(String, u8)>,
     tx: UnboundedSender<Packet>,
 }
 
@@ -253,6 +255,8 @@ struct State {
     folders: Option<(PathBuf, PathBuf)>,
     /// Numbers for transfers, so the shell can tell them apart.
     transfers: u64,
+    /// Kore Ink's actions a paired device may run, as the shell lists them: key and name.
+    commands: Vec<(String, String)>,
     /// Each phone's contacts, once read, and the change times it last sent.
     books: HashMap<String, phone::Book>,
     contact_times: HashMap<String, std::collections::BTreeMap<String, i64>>,
@@ -280,6 +284,7 @@ fn devices(st: &Shared) {
                 "id": k.id, "name": link.map_or(k.name.clone(), |l| l.ident.name.clone()),
                 "type": k.device_type, "paired": true, "connected": link.is_some(),
                 "battery": link.and_then(|l| l.battery).map(|(c, ch)| json!({"charge": c, "charging": ch})),
+                "signal": link.and_then(|l| l.signal.clone()).map(|(k, n)| json!({"kind": k, "strength": n})),
             }));
         }
         let mut others: Vec<&Link> = s.links.values().filter(|l| !l.paired).collect();
@@ -645,6 +650,20 @@ fn who(st: &Shared, id: &str, number: &str) -> String {
         .unwrap_or_else(|| number.to_owned())
 }
 
+/// Kore Ink's actions a device may run, in KDE's form: a JSON text of key to name and command.
+fn command_list(st: &Shared) -> Packet {
+    let list: serde_json::Map<String, Value> = st
+        .borrow()
+        .commands
+        .iter()
+        .map(|(k, n)| (k.clone(), json!({"name": n, "command": k})))
+        .collect();
+    Packet::new(
+        kind::RUNCOMMAND,
+        json!({"commandList": Value::Object(list).to_string(), "canAddCommand": false}),
+    )
+}
+
 fn phone_packet(st: &Shared, id: &str, name: &str, p: &Packet) {
     match p.kind.as_str() {
         kind::NOTIFICATION => {
@@ -866,6 +885,56 @@ fn on_packet(st: &Shared, id: &str, p: Packet) {
             }
             None => {}
         },
+        kind::CLIPBOARD | kind::CLIPBOARD_CONNECT => {
+            let content = p
+                .body
+                .get("content")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            // Text only, at most 1 MiB, never while Reading mode is locked (docs/22).
+            if !content.is_empty() && content.len() <= 1 << 20 && !st.borrow().locked {
+                tell(
+                    st,
+                    json!({"event": "clipboard", "id": id, "name": name, "text": content}),
+                );
+            }
+        }
+        kind::RUNCOMMAND_REQUEST => {
+            if p.body.get("requestCommandList").and_then(Value::as_bool) == Some(true) {
+                send(st, id, command_list(st));
+            } else if let Some(key) = p.body.get("key").and_then(Value::as_str)
+                && st.borrow().commands.iter().any(|(k, _)| k == key)
+            {
+                tell(
+                    st,
+                    json!({"event": "run-command", "id": id, "name": name, "key": key}),
+                );
+            }
+        }
+        kind::RUNCOMMAND => {
+            let list = koreink_connect::commands_from(&p);
+            tell(
+                st,
+                json!({"event": "their-commands", "id": id, "commands": list}),
+            );
+        }
+        kind::LOCK_REQUEST => {
+            // "lock" locks to Reading mode; unlocking is always refused (docs/18, docs/22).
+            if p.body.get("setLocked").and_then(Value::as_bool) == Some(true) {
+                tell(st, json!({"event": "lock", "id": id, "name": name}));
+            }
+            let locked = st.borrow().locked;
+            send(st, id, Packet::new(kind::LOCK, json!({"isLocked": locked})));
+        }
+        kind::FIND => tell(st, json!({"event": "find-me", "id": id, "name": name})),
+        kind::CONNECTIVITY => {
+            if let Some(sig) = koreink_connect::signal_from(&p) {
+                if let Some(l) = st.borrow_mut().links.get_mut(id) {
+                    l.signal = Some(sig);
+                }
+                devices(st);
+            }
+        }
         kind::NOTIFICATION
         | kind::TELEPHONY
         | kind::SMS_MESSAGES
@@ -922,6 +991,7 @@ async fn run_link<S: AsyncRead + AsyncWrite + Unpin + 'static>(
             paired: is_paired,
             pairing: Pairing::None,
             battery: None,
+            signal: None,
             tx,
         },
     );
@@ -1084,8 +1154,79 @@ async fn command(st: &Shared, v: &Value) {
         }
         "locked" => {
             let locked = v.get("value").and_then(Value::as_bool).unwrap_or(true);
-            st.borrow_mut().locked = locked;
+            let was = std::mem::replace(&mut st.borrow_mut().locked, locked);
+            // Paired devices are told, so their Lock button shows the state.
+            if was != locked {
+                let ids: Vec<String> = st
+                    .borrow()
+                    .links
+                    .values()
+                    .filter(|l| l.paired)
+                    .map(|l| l.ident.id.clone())
+                    .collect();
+                for i in ids {
+                    send(st, &i, Packet::new(kind::LOCK, json!({"isLocked": locked})));
+                }
+            }
         }
+        "commands" => {
+            let list: Vec<(String, String)> = v
+                .get("list")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|c| {
+                            Some((
+                                c.get("key")?.as_str()?.to_owned(),
+                                c.get("name")?.as_str()?.to_owned(),
+                            ))
+                        })
+                        .take(32)
+                        .collect()
+                })
+                .unwrap_or_default();
+            st.borrow_mut().commands = list;
+            let ids: Vec<String> = st
+                .borrow()
+                .links
+                .values()
+                .filter(|l| l.paired)
+                .map(|l| l.ident.id.clone())
+                .collect();
+            for i in ids {
+                send(st, &i, command_list(st));
+            }
+        }
+        "clipboard" if !st.borrow().locked && paired_link(st, &id) => {
+            send(
+                st,
+                &id,
+                Packet::new(kind::CLIPBOARD, json!({"content": text("text")})),
+            );
+        }
+        "find" if paired_link(st, &id) => send(st, &id, Packet::new(kind::FIND, json!({}))),
+        "lock-them" if paired_link(st, &id) => {
+            send(
+                st,
+                &id,
+                Packet::new(kind::LOCK_REQUEST, json!({"setLocked": true})),
+            );
+        }
+        "run-theirs" if !st.borrow().locked && paired_link(st, &id) => {
+            send(
+                st,
+                &id,
+                Packet::new(kind::RUNCOMMAND_REQUEST, json!({"key": text("key")})),
+            );
+        }
+        "ask-theirs" if paired_link(st, &id) => send(
+            st,
+            &id,
+            Packet::new(
+                kind::RUNCOMMAND_REQUEST,
+                json!({"requestCommandList": true}),
+            ),
+        ),
         "battery" => {
             let charge = v
                 .get("charge")
@@ -1378,6 +1519,7 @@ async fn run(
         udp: udp.as_ref().map(|(u, _)| Rc::clone(u)),
         folders: None,
         transfers: 0,
+        commands: Vec::new(),
         books: HashMap::new(),
         contact_times: HashMap::new(),
         server: Arc::new(server),

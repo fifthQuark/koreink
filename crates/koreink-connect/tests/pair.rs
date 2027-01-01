@@ -195,6 +195,19 @@ fn two_copies_pair() {
     let m = a.wait("messages", |v| is(v, "messages"));
     assert_eq!(m["messages"][0]["names"][0], "Dana");
     assert_eq!(m["id"], b_id);
+    // Part 4: the clipboard, Kore Ink's commands, lock and finding (docs/22).
+    b.send(json!({"cmd": "clipboard", "id": a_id, "text": "copied"}));
+    a.wait("clipboard", |v| is(v, "clipboard") && v["text"] == "copied");
+    a.send(json!({"cmd": "commands", "list": [{"key": "next-page", "name": "Next Page"}]}));
+    b.send(json!({"cmd": "ask-theirs", "id": a_id}));
+    let list = b.wait("their commands", |v| is(v, "their-commands"));
+    assert_eq!(list["commands"][0][0], "next-page");
+    b.send(json!({"cmd": "run-theirs", "id": a_id, "key": "next-page"}));
+    a.wait("run", |v| is(v, "run-command") && v["key"] == "next-page");
+    b.send(json!({"cmd": "lock-them", "id": a_id}));
+    a.wait("lock", |v| is(v, "lock"));
+    b.send(json!({"cmd": "find", "id": a_id}));
+    a.wait("find", |v| is(v, "find-me"));
     a.send(json!({"cmd": "locked", "value": true}));
     b.send(json!({"cmd": "send-text", "id": a_id, "text": "while locked"}));
     a.wait("refused", |v| is(v, "share-refused-locked"));
