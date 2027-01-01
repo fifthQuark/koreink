@@ -21,3 +21,8 @@ etc/pam.d/koreink-unlock
 etc/pam.d/koreink-greeter
 usr/libexec/koreink/koreink-recovery
 usr/share/polkit-1/actions/org.koreink.recovery.policy
+etc/geoclue/conf.d/koreink.conf
+usr/libexec/koreink/koreink-usb
+usr/share/polkit-1/actions/org.koreink.usb.policy
+usr/share/koreink/devices
+usr/share/koreink/usb

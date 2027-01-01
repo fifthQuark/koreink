@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "koreink-usb"
+description = "Sets what the USB port does with a computer: MTP, mass storage, a network, a drawing tablet (docs/25)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "koreink-usb"
+path = "src/main.rs"
+
+[dependencies]
+toml_edit = { workspace = true }
+rustix = { workspace = true, features = ["process", "fs"] }
+
+[lints]
+workspace = true

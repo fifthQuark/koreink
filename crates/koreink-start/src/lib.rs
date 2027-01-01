@@ -123,10 +123,56 @@ pub fn valid_user(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-')
 }
 
+/// Where the time zones are.
+pub const ZONEINFO: &str = "/usr/share/zoneinfo"; // text-check: not for people (a path)
+/// The system's time zone, a link into [`ZONEINFO`].
+pub const LOCALTIME: &str = "/etc/localtime"; // text-check: not for people (a path)
+
+/// A time zone name that can only name a file inside [`ZONEINFO`]: parts of letters, digits,
+/// `_`, `-` and `+`, joined by `/`, none of them empty or starting with a dot, such as
+/// `Europe/Lisbon` or `America/Argentina/Buenos_Aires`.
+pub fn valid_zone(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && name.split('/').all(|part| {
+            !part.is_empty()
+                && !part.starts_with('.')
+                && !part.starts_with('-')
+                && part
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '+'))
+        })
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
+
+    #[test]
+    fn zone_names_stay_inside_zoneinfo() {
+        for good in [
+            "Europe/Lisbon",
+            "America/Argentina/Buenos_Aires",
+            "Etc/GMT+3",
+            "UTC",
+        ] {
+            assert!(valid_zone(good), "{good}");
+        }
+        for bad in [
+            "",
+            "../etc/shadow",
+            "Europe/../../etc",
+            "/etc/passwd",
+            "Europe//Lisbon",
+            "Europe/.hidden",
+            "Europe/Lis bon",
+            "-rf",
+            "Europe/Lisbon\n",
+        ] {
+            assert!(!valid_zone(bad), "{bad}");
+        }
+    }
 
     const DEBIAN: &str = "[terminal]\nvt = 7\n\n# The greeter.\n[default_session]\ncommand = \"koreink-session\"\nuser = \"_greetd\"\n";
 

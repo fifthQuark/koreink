@@ -115,7 +115,7 @@ impl Greeter {
 
     /// The clock moves on the minute; only its words change, not the page.
     fn tick(g: &Rc<Greeter>) {
-        let now = glib::DateTime::now_local().ok();
+        let now = crate::timezone::now().ok();
         let wait = now.map_or(60, |n| 60 - n.second().clamp(0, 59));
         let weak = Rc::downgrade(g);
         glib::timeout_add_seconds_local_once(u32::try_from(wait).unwrap_or(60), move || {
@@ -130,16 +130,14 @@ impl Greeter {
 
     fn time(&self) -> String {
         let t = self.text.borrow();
-        glib::DateTime::now_local()
-            .ok()
-            .map_or_else(String::new, |n| {
-                tr!(
-                    t,
-                    "shell-clock",
-                    hours = format!("{:02}", n.hour()),
-                    minutes = format!("{:02}", n.minute())
-                )
-            })
+        crate::timezone::now().ok().map_or_else(String::new, |n| {
+            tr!(
+                t,
+                "shell-clock",
+                hours = format!("{:02}", n.hour()),
+                minutes = format!("{:02}", n.minute())
+            )
+        })
     }
 
     fn draw(self: &Rc<Self>) {

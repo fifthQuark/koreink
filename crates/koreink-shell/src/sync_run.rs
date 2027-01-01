@@ -198,7 +198,7 @@ fn now() -> i64 {
 
 /// The local time's distance from UTC, in minutes.
 pub fn local_utc_offset_minutes() -> i32 {
-    glib::DateTime::now_local()
+    crate::timezone::now()
         .ok()
         .and_then(|d| i32::try_from(d.utc_offset().0 / 60_000_000).ok())
         .unwrap_or(0)

@@ -444,6 +444,18 @@ impl Home {
     }
 
     /// Show the PIN pad, as After Sleep's Ask does (docs/18).
+    /// The book folders changed outside Settings, such as a card coming or going.
+    pub fn folders_changed(&self) {
+        self.books.folders_changed();
+        self.library.folders_changed();
+        self.settings.cards_changed();
+    }
+
+    /// True while the PIN pad shows, so no screenshot is taken of it.
+    pub fn unlock_showing(&self) -> bool {
+        self.tab.get() == Tab::Unlock && self.window.is_visible()
+    }
+
     /// Show the Unlock page, and do `then` once unlocked.
     pub fn unlock_then(self: &Rc<Self>, then: Box<dyn FnOnce()>) {
         self.after_unlock.replace(Some(Then(then)));

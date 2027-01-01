@@ -63,6 +63,16 @@ pub struct Shell {
     low: Rc<crate::battery::LowBattery>,
     /// Wi-Fi with a sign-in page (docs/18).
     portal: Rc<crate::portal::SignIn>,
+    /// Settings > USB: the port and its pages (docs/25).
+    usb: Rc<crate::usb::Usb>,
+    /// Notifications (docs/25).
+    notify: Rc<crate::notify::Notifications>,
+    /// SD cards (docs/25).
+    cards: Rc<crate::cards::Cards>,
+    /// Wi-Fi changes, for Set Automatically's time zone (docs/25).
+    zone_watch: RefCell<Option<gio::SignalSubscription>>,
+    /// The network the zone was last looked up for, and when.
+    zone_checked: RefCell<Option<(String, i64)>>,
     /// The permission dialog (docs/18).
     permission: Rc<crate::permission::Permission>,
     /// The light's level before the light gesture turned it off.
@@ -146,6 +156,9 @@ impl Shell {
         let sleep = crate::sleep::Sleep::new(app, text.clone(), ui.clone());
         let low = crate::battery::LowBattery::new(app, text.clone(), ui.clone());
         let portal = crate::portal::SignIn::new(app, text.clone(), ui.clone());
+        let usb = crate::usb::Usb::new(app, text.clone(), ui.clone());
+        let notify = crate::notify::Notifications::new(app, text.clone(), ui.clone());
+        let cards = crate::cards::Cards::new();
         // The permission dialog, and the shell as polkit's agent for the session (docs/18).
         let permission = crate::permission::Permission::new(app, text.clone(), ui.clone());
         permission.start_agent();
@@ -164,6 +177,11 @@ impl Shell {
             sleep,
             low,
             portal,
+            usb,
+            notify,
+            cards,
+            zone_watch: RefCell::new(None),
+            zone_checked: RefCell::new(None),
             permission,
             light_before: Cell::new(40),
             keyboard: crate::keyboards::Runner::new(),
@@ -194,6 +212,70 @@ impl Shell {
             if let Some(s) = weak.upgrade() {
                 s.set_open(false);
                 s.home.unlock_then(then);
+            }
+        }));
+        let weak = Rc::downgrade(&shell);
+        shell.notify.on_unlock(Rc::new(move |then| {
+            if let Some(s) = weak.upgrade() {
+                s.set_open(false);
+                s.home.unlock_then(then);
+            }
+        }));
+        let weak = Rc::downgrade(&shell);
+        shell.notify.on_open_list(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                s.set_open(true);
+            }
+        }));
+        let weak = Rc::downgrade(&shell);
+        shell.notify.on_changed(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                s.draw_bar();
+                if s.open.get() {
+                    s.draw_quick();
+                }
+            }
+        }));
+        if let Some(w) = crate::wifi::Wifi::find() {
+            let weak = Rc::downgrade(&shell);
+            let sub = w.watch(move || {
+                if let Some(s) = weak.upgrade() {
+                    s.check_zone();
+                }
+            });
+            shell.zone_watch.replace(Some(sub));
+        }
+        let weak = Rc::downgrade(&shell);
+        shell.usb.on_changed(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                s.home.settings().usb_changed();
+            }
+        }));
+        let weak = Rc::downgrade(&shell);
+        shell.usb.on_books_back(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                s.home.folders_changed();
+            }
+        }));
+        shell.usb.start();
+        let weak = Rc::downgrade(&shell);
+        shell.cards.on_changed(Rc::new(move |ch| {
+            let Some(s) = weak.upgrade() else { return };
+            s.home.folders_changed();
+            let t = &s.text;
+            for c in &ch.added {
+                let free = crate::cards::free(c).map(|b| crate::settings_tab::size_words(t, b));
+                let body = match free {
+                    Some(f) => tr!(t, "shell-card-added-free", free = f),
+                    None => String::new(),
+                };
+                crate::notify::own(&tr!(t, "shell-card-added"), &body);
+            }
+            if !ch.pulled.is_empty() {
+                crate::notify::own(
+                    &tr!(t, "shell-card-pulled"),
+                    &tr!(t, "shell-card-pulled-text"),
+                );
             }
         }));
         let weak = Rc::downgrade(&shell);
@@ -382,7 +464,7 @@ impl Shell {
 
     /// Redraw the clock on the next minute, then every minute after.
     fn tick(shell: &Rc<Shell>) {
-        let now = glib::DateTime::now_local().ok();
+        let now = crate::timezone::now().ok();
         let wait = now.map_or(60, |n| 60 - n.second().clamp(0, 59));
         let weak = Rc::downgrade(shell);
         glib::timeout_add_seconds_local_once(u32::try_from(wait).unwrap_or(60), move || {
@@ -399,6 +481,10 @@ impl Shell {
             Event::State(s) => {
                 let s = *s;
                 crate::reading::state(s.focused_app.as_deref(), s.idle);
+                if self.state.borrow().focused_app != s.focused_app {
+                    self.notify.front_changed();
+                }
+                self.notify.set_reading(crate::reading::reading_now());
                 self.sleep.note_state(s.cover, s.cleaning);
                 let cover_was = self.state.borrow().cover;
                 if let Some(closed) = s.cover
@@ -420,6 +506,7 @@ impl Shell {
                 self.home.settings().set_page_buttons(&s.buttons);
                 self.home.settings().set_pen(&s.pen);
                 self.home.set_lock(s.lock);
+                self.usb.set_locked(s.lock.locked);
                 self.keyboard
                     .set_devices(&s.buttons.devices, &s.buttons.built_in);
                 let changed = *self.state.borrow() != s;
@@ -457,6 +544,7 @@ impl Shell {
                 "light" => self.toggle_light(),
                 "dark" => self.flip(Control::Dark, self.settings.get().dark),
                 "home" => self.go_home(),
+                "screenshot" => self.screenshot(),
                 "sleep" => self.sleep.power(),
                 "idle-sleep" => self.sleep.idle(),
                 _ => {}
@@ -486,6 +574,8 @@ impl Shell {
         self.sleep.set_ui(ui.clone());
         self.low.set_ui(ui.clone());
         self.portal.set_ui(ui.clone());
+        self.usb.set_ui(ui.clone());
+        self.notify.set_ui(ui.clone());
         self.permission.set_ui(ui.clone());
         self.screen.set_ui(ui.clone());
         self.recents.set_ui(ui.clone());
@@ -499,23 +589,24 @@ impl Shell {
             .as_deref()
             .map(crate::topbar::Choices::load)
             .unwrap_or_default();
-        let time = glib::DateTime::now_local()
-            .ok()
-            .filter(|_| bar.clock)
-            .map(|n| {
-                tr!(
-                    self.text,
-                    "shell-clock",
-                    hours = format!("{:02}", n.hour()),
-                    minutes = format!("{:02}", n.minute())
-                )
-            });
+        let time = crate::timezone::now().ok().filter(|_| bar.clock).map(|n| {
+            tr!(
+                self.text,
+                "shell-clock",
+                hours = format!("{:02}", n.hour()),
+                minutes = format!("{:02}", n.minute())
+            )
+        });
         let battery = power::battery(&power::supply_dir()).map(|b| b.percent);
         // What shows follows Settings > Screen > Top Bar (docs/10, D105). Wi-Fi counts as on
         // while connected.
         let wifi = crate::wifi::Wifi::find().map(|w| w.connected().is_some());
         let light = self.light.as_ref().map(|_| self.level.get().light > 0);
-        let icons = bar.icons(wifi, light, battery);
+        let mut icons = bar.icons(wifi, light, battery);
+        // Notifications waiting in quick settings (docs/25).
+        if self.notify.waiting() > 0 {
+            icons.insert(0, "bell");
+        }
         let button = ui.bar(
             time.as_deref(),
             &icons,
@@ -531,6 +622,82 @@ impl Shell {
         self.bar.set_child(Some(&button));
     }
 
+    /// Set Automatically (docs/25): when Wi-Fi joins a network not looked up in the last day,
+    /// ask GeoClue where the device is, and offer the nearest zone if it is not the zone now.
+    fn check_zone(self: &Rc<Self>) {
+        const DAY: i64 = 24 * 60 * 60;
+        let on = self
+            .settings_path
+            .as_deref()
+            .is_some_and(|p| crate::settings::flag(p, "zone_auto"));
+        let Some(net) = crate::wifi::Wifi::find().and_then(|w| w.connected()) else {
+            return;
+        };
+        if !on {
+            return;
+        }
+        let now = glib::real_time() / 1_000_000;
+        let fresh = self
+            .zone_checked
+            .borrow()
+            .as_ref()
+            .is_some_and(|(n, at)| *n == net && now - at < DAY);
+        if fresh {
+            return;
+        }
+        self.zone_checked.replace(Some((net, now)));
+        let text = self.text.clone();
+        crate::geo::locate(move |at| {
+            let Some((lat, lon)) = at else { return };
+            let zones = crate::timezone::zones();
+            let Some(z) = crate::timezone::nearest(&zones, lat, lon) else {
+                return;
+            };
+            let now = crate::timezone::current();
+            if z.id == now {
+                return;
+            }
+            let city = z.city();
+            let id = z.id.clone();
+            let now_city = now.rsplit('/').next().unwrap_or(&now).replace('_', " ");
+            crate::notify::own_ask(
+                &tr!(text, "shell-zone-ask", city = city.as_str()),
+                &tr!(
+                    text,
+                    "shell-zone-ask-text",
+                    city = city.as_str(),
+                    now = now_city
+                ),
+                vec![
+                    ("not-now".to_owned(), tr!(text, "shell-zone-not-now")), // text-check: not for people (a key)
+                    ("change".to_owned(), tr!(text, "shell-zone-change")), // text-check: not for people (a key)
+                ],
+                Rc::new(move |key| {
+                    if key == "change" {
+                        // text-check: not for people (a key)
+                        let city = id.rsplit('/').next().unwrap_or(&id).replace('_', " ");
+                        let text = text.clone();
+                        crate::timezone::set(&id, move |ok| {
+                            if ok {
+                                crate::notify::own(
+                                    &tr!(text, "shell-zone-set", city = city.as_str()),
+                                    "",
+                                );
+                            }
+                        });
+                    }
+                }),
+            );
+        });
+    }
+
+    /// Save the screen (docs/25), as Settings > Screen > Screenshots says.
+    fn screenshot(self: &Rc<Self>) {
+        let eink = crate::screenshot::eink();
+        let blocked = self.permission.showing() || self.home.unlock_showing();
+        crate::screenshot::take(&self.text, eink, blocked);
+    }
+
     /// Show Home over the apps, and close quick settings.
     fn go_home(self: &Rc<Self>) {
         self.set_open(false);
@@ -543,6 +710,8 @@ impl Shell {
         if self.open.replace(open) == open {
             return;
         }
+        // While the list is open, the banner's notification and new ones are in it.
+        self.notify.set_list_open(open);
         if open {
             self.draw_quick();
             self.quick.present();
@@ -600,8 +769,8 @@ impl Shell {
             tiles.attach(&tile, i % columns, i / columns, 1, 1);
         }
         col.append(&tiles);
-        let actions = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
-        actions.set_homogeneous(true);
+        // The action buttons, laid out in rows below so none is pushed off a narrow screen.
+        let mut actions: Vec<gtk4::Button> = Vec::new();
         // Clean closes quick settings first, so what is cleaned is the page under it.
         let b = ui.action("broom", &tr!(t, "shell-action-clean"));
         let weak = Rc::downgrade(self);
@@ -614,11 +783,11 @@ impl Shell {
                 });
             }
         });
-        actions.append(&b);
+        actions.push(b);
         let b = ui.action("device-rotate", &tr!(t, "shell-action-rotate"));
         let text = self.text.clone();
         b.connect_clicked(move |_| send(&text, &control::command("rotate")));
-        actions.append(&b);
+        actions.push(b);
         // Screen opens the Screen panel (docs/10, "Quick settings panel").
         let b = ui.action("faders", &tr!(t, "shell-action-screen"));
         let weak = Rc::downgrade(self);
@@ -628,7 +797,19 @@ impl Shell {
                 s.screen.toggle();
             }
         });
-        actions.append(&b);
+        actions.push(b);
+        // Screenshot closes quick settings first, so the picture is of the page under it.
+        let b = ui.action("camera", &tr!(t, "shell-action-screenshot"));
+        let weak = Rc::downgrade(self);
+        b.connect_clicked(move |_| {
+            if let Some(s) = weak.upgrade() {
+                s.set_open(false);
+                glib::timeout_add_local_once(std::time::Duration::from_secs(1), move || {
+                    s.screenshot();
+                });
+            }
+        });
+        actions.push(b);
         // Sync, when an account is signed in and sync is on (Settings > Accounts).
         let syncer = crate::sync_run::syncer();
         if koreink_sync::Account::load().active() {
@@ -646,7 +827,7 @@ impl Shell {
                     crate::sync_run::syncer().run(None);
                 }
             });
-            actions.append(&b);
+            actions.push(b);
         }
         // Power, where logind lets this session restart or turn off: it asks first, with
         // Restart and Turn Off, so a stray tap does nothing (the owner, 2026-12-25).
@@ -661,9 +842,11 @@ impl Shell {
                     s.draw_quick();
                 }
             });
-            actions.append(&b);
+            actions.push(b);
         }
-        col.append(&actions);
+        for row in action_rows(actions) {
+            col.append(&row);
+        }
         if self.sync_asked.get()
             && !syncer.running()
             && let Some(o) = syncer.last()
@@ -699,6 +882,10 @@ impl Shell {
                 row.append(&b);
             }
             col.append(&row);
+        }
+        // Notifications, newest first (docs/25).
+        if let Some(list) = self.notify.list(&ui, 3) {
+            col.append(&list);
         }
         if let Some(lights) = &self.light {
             // At the bottom, near the thumb (docs/10, "Quick settings panel").
@@ -982,3 +1169,24 @@ fn layer_window(app: &gtk4::Application, title: &str, namespace: &str) -> gtk4::
     }
     w
 }
+
+/// Quick settings' action buttons in even rows of at most [`ACTIONS_PER_ROW`], so that six
+/// buttons on a narrow screen make two rows of three instead of running off its edge.
+fn action_rows(buttons: Vec<gtk4::Button>) -> Vec<gtk4::Box> {
+    let n = buttons.len().max(1);
+    let rows = n.div_ceil(ACTIONS_PER_ROW);
+    let per_row = n.div_ceil(rows);
+    let mut out = Vec::new();
+    for chunk in buttons.chunks(per_row) {
+        let row = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+        row.set_homogeneous(true);
+        for b in chunk {
+            row.append(b);
+        }
+        out.push(row);
+    }
+    out
+}
+
+/// The most action buttons in one row of quick settings.
+const ACTIONS_PER_ROW: usize = 4;

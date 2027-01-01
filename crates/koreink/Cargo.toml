@@ -24,6 +24,7 @@ kms = [
 [dependencies]
 inkmap.workspace = true
 koreink-text.workspace = true
+koreink-usb = { path = "../koreink-usb" }
 png.workspace = true
 rustix.workspace = true
 serde_json.workspace = true

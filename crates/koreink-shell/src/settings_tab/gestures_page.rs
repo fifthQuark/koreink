@@ -42,7 +42,7 @@ pub(super) const GESTURES: [(&str, &str); 9] = [
 ]; // text-check: not for people (file names)
 
 /// The actions offered, in the order of `GestureAction.png`. An app comes last, as `app:<id>`.
-const ACTIONS: [&str; 12] = [
+const ACTIONS: [&str; 13] = [
     "none",
     "home",
     "back",
@@ -55,6 +55,7 @@ const ACTIONS: [&str; 12] = [
     "dark",
     "rotate",
     "sleep",
+    "screenshot",
 ]; // text-check: not for people (file values)
 
 /// Actions only a slide can have: they follow the finger.
@@ -199,6 +200,7 @@ impl SettingsTab {
             "dark" => tr!(t, "shell-gesture-do-dark"),
             "rotate" => tr!(t, "shell-gesture-do-rotate"),
             "sleep" => tr!(t, "shell-gesture-do-sleep"),
+            "screenshot" => tr!(t, "shell-gesture-do-screenshot"),
             "light-level" => tr!(t, "shell-gesture-do-light-level"),
             "warmth-level" => tr!(t, "shell-gesture-do-warmth-level"),
             "reading-mode" => tr!(t, "shell-gesture-do-reading-mode"),

@@ -160,6 +160,11 @@ impl Permission {
         self.window.present();
     }
 
+    /// True while the dialog shows, so no screenshot is taken of it (docs/25).
+    pub fn showing(&self) -> bool {
+        self.window.is_visible()
+    }
+
     /// Close the dialog.
     pub fn close(&self) {
         self.ask.replace(None);

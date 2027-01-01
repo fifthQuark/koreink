@@ -6,4 +6,4 @@ icons and copied code.
 
 | Component | Version | Used for | License | Source |
 |---|---|---|---|---|
-| Phosphor icons | 2.1.1 (`@phosphor-icons/core`) | Icons in the shell, 68 files in `crates/koreink-shell/icons/`, packed into the program | MIT, Copyright (c) 2023 Phosphor Icons | <https://github.com/phosphor-icons/core> |
+| Phosphor icons | 2.1.1 (`@phosphor-icons/core`) | Icons in the shell, 71 files in `crates/koreink-shell/icons/`, packed into the program | MIT, Copyright (c) 2023 Phosphor Icons | <https://github.com/phosphor-icons/core> |

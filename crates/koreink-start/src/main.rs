@@ -6,6 +6,7 @@
 //! koreink-start when-started reading|ask|everything   # administrators: what opens at start
 //! koreink-start one-tap on|off                         # the person's own one tap at the greeter
 //! koreink-start setup USER reading|ask|everything      # end of first start on a new device
+//! koreink-start set-zone AREA/CITY                     # the time zone, where timedated is not
 //! ```
 //!
 //! `setup` is only for the temporary account first start runs as on a ready-made image
@@ -18,6 +19,9 @@
 //! `one-tap` puts the caller in `koreink-nopass`, or takes them out; members open at the greeter
 //! without a PIN and their session always starts locked in Reading mode.
 //!
+//! `set-zone` points `/etc/localtime` at a zone that tzdata has, for systems without
+//! `systemd-timedated`, such as Alpine (docs/25, D109). It also writes `/etc/timezone`.
+//!
 //! Exit status: 0 done, 2 misuse, 7 not allowed, 8 cannot read or write, 9 no greetd.
 
 #![forbid(unsafe_code)]
@@ -25,7 +29,9 @@
 use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
 
-use koreink_start::{GREETD_CONFIG, ONE_TAP_GROUP, SETUP_PENDING, SETUP_USER, Start};
+use koreink_start::{
+    GREETD_CONFIG, LOCALTIME, ONE_TAP_GROUP, SETUP_PENDING, SETUP_USER, Start, ZONEINFO,
+};
 
 /// The longest settings file handed over.
 const MAX_SETTINGS: u64 = 256 * 1024;
@@ -225,6 +231,31 @@ fn in_group(user: &str) -> bool {
         .is_some_and(|m| m.split(',').any(|u| u == user))
 }
 
+/// Point the system's time zone at `zone`, which must be a file tzdata has.
+fn set_zone(zone: &str) -> ExitCode {
+    let file = Path::new(ZONEINFO).join(zone);
+    // A name check, then the file itself: a real file, and still inside zoneinfo once links
+    // are followed.
+    let inside = std::fs::canonicalize(&file)
+        .ok()
+        .zip(std::fs::canonicalize(ZONEINFO).ok())
+        .is_some_and(|(f, root)| f.starts_with(root) && f.is_file());
+    if !inside {
+        return code(2);
+    }
+    // Made beside it, then moved over it, so the system always has a zone.
+    let tmp = format!("{LOCALTIME}.koreink"); // text-check: not for people (a path)
+    let _ = std::fs::remove_file(&tmp);
+    let linked =
+        std::os::unix::fs::symlink(&file, &tmp).and_then(|()| std::fs::rename(&tmp, LOCALTIME));
+    if linked.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+        return code(8);
+    }
+    let _ = std::fs::write("/etc/timezone", format!("{zone}\n")); // text-check: not for people (a path)
+    ExitCode::SUCCESS
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -236,6 +267,7 @@ fn main() -> ExitCode {
             Some(s) => when_started(&user, s),
             None => code(2),
         },
+        ["set-zone", zone] if koreink_start::valid_zone(zone) => set_zone(zone),
         ["one-tap", "on"] => one_tap(&user, true),
         ["one-tap", "off"] => one_tap(&user, false),
         ["setup", person, what] if koreink_start::valid_user(person) => {

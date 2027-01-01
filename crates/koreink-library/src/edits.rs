@@ -294,7 +294,9 @@ impl Library {
                 originals.push(b);
             }
         }
-        let tx = self.db.transaction()?;
+        let tx = self
+            .db
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         for own in &originals {
             let mut these = cleaned.clone();
             if sort_too

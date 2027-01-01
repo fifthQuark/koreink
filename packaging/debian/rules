@@ -14,10 +14,10 @@ override_dh_auto_build:
 	# The compositor without the nested window, which needs GL (D42).
 	cargo build --release --locked -p koreink --no-default-features --features kms
 	cargo build --release --locked -p koreink-shell -p koreink-opds -p koreink-adapter-epdd \
-		-p koreink-update -p koreink-pin -p koreink-auth -p koreink-start -p koreink-backup -p koreink-recovery
+		-p koreink-update -p koreink-pin -p koreink-auth -p koreink-start -p koreink-backup -p koreink-recovery -p koreink-usb
 
 override_dh_auto_test:
-	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library -p koreink-sync -p koreink-update -p koreink-pin -p koreink-start -p koreink-backup -p koreink-recovery
+	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library -p koreink-sync -p koreink-update -p koreink-pin -p koreink-start -p koreink-backup -p koreink-recovery -p koreink-usb
 
 override_dh_auto_install:
 	PAM_FLAVOR=debian sh scripts/install.sh $(CURDIR)/debian/tmp /usr target/release

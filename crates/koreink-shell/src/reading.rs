@@ -109,6 +109,14 @@ pub fn cut() {
     }
 }
 
+/// True while a book's reader is in front, the person is there and the device is awake: what
+/// Reading stats counts as reading, and when notifications wait (docs/25).
+pub fn reading_now() -> bool {
+    TRACKER.with_borrow(|t| {
+        !t.idle && !t.asleep && t.focused.as_ref().is_some_and(|f| t.books.contains_key(f))
+    })
+}
+
 /// The compositor's state: the app in front and whether the person is away.
 pub fn state(focused: Option<&str>, idle: bool) {
     if let Some(s) = TRACKER.with_borrow_mut(|t| t.state(focused, idle, now())) {

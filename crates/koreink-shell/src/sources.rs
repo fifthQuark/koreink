@@ -79,7 +79,8 @@ pub fn book_folder() -> Option<PathBuf> {
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Books")))
 }
 
-/// Every book folder: the main one, then those added in Settings (docs/10).
+/// Every book folder: the main one, then those added in Settings (docs/10), then each card
+/// that is in, whole (docs/25).
 pub fn book_folders() -> Vec<PathBuf> {
     let mut all: Vec<PathBuf> = book_folder().into_iter().collect();
     if let Some(p) = crate::settings::path() {
@@ -89,7 +90,24 @@ pub fn book_folders() -> Vec<PathBuf> {
             }
         }
     }
+    for card in crate::cards::mounted() {
+        // A folder already added on the card stays as it is; the rest of the card joins too.
+        if !all.contains(&card) {
+            all.push(card);
+        }
+    }
     all
+}
+
+/// Where a downloaded book goes: the first card's Books folder when Settings > Book Folders says
+/// so and a card is in, else the main folder (docs/25).
+pub fn download_folder() -> Option<PathBuf> {
+    let to_card =
+        crate::settings::path().is_some_and(|p| crate::settings::flag(&p, "downloads_to_card"));
+    if to_card && let Some(card) = crate::cards::mounted().into_iter().next() {
+        return Some(card.join("Books"));
+    }
+    book_folder()
 }
 
 /// The first plugin with id `id` in [`plugin_dirs`], with its folder.

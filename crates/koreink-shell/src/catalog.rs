@@ -1073,7 +1073,7 @@ impl Catalog {
                     .replace(Some(tr!(me.text, "shell-catalog-not-book")));
                 return;
             }
-            let Some(folder) = sources::book_folder() else {
+            let Some(folder) = sources::download_folder() else {
                 return;
             };
             match sources::take_into(&dir.join(&file), &folder, &file) {

@@ -20,6 +20,11 @@ pub fn context(app: &gio::AppInfo) -> gio::AppLaunchContext {
     if let Some(id) = app.id() {
         ctx.setenv("SDL_APP_ID", app_id(id.as_str()));
     }
+    // A time zone chosen since the shell started, which the system has but this session's
+    // programs read only at their start (docs/25).
+    if let Some(zone) = crate::timezone::chosen() {
+        ctx.setenv("TZ", zone);
+    }
     ctx
 }
 

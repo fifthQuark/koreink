@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Settings > Screen > Screenshots (docs/25, D112): Original Colors or E-ink Look.
+
+use std::rc::Rc;
+
+use koreink_text::tr;
+
+use super::SettingsTab;
+use crate::ui::{Choice, Ui};
+
+impl SettingsTab {
+    /// The row's words: the choice now.
+    pub(super) fn screenshot_words(&self) -> String {
+        if crate::screenshot::eink() {
+            tr!(&self.text, "shell-shot-eink")
+        } else {
+            tr!(&self.text, "shell-shot-original")
+        }
+    }
+
+    pub(super) fn screenshot_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
+        use gtk4::prelude::*;
+        let t = &self.text;
+        let now = crate::screenshot::eink();
+        page.append(&self.title_row(ui, &tr!(t, "shell-shot-title")));
+        let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        panel.add_css_class("ki-group");
+        let mut first: Option<gtk4::CheckButton> = None;
+        for (eink, name, note) in [
+            (
+                false,
+                tr!(t, "shell-shot-original"),
+                tr!(t, "shell-shot-original-note"),
+            ),
+            (
+                true,
+                tr!(t, "shell-shot-eink"),
+                tr!(t, "shell-shot-eink-note"),
+            ),
+        ] {
+            let chosen = eink == now;
+            let b = ui.choice(&Choice { name, note }, chosen, first.as_ref());
+            b.add_css_class("ki-row");
+            first.get_or_insert_with(|| b.clone());
+            b.connect_toggled(move |b| {
+                if b.is_active()
+                    && !chosen
+                    && let Some(path) = crate::settings::path()
+                {
+                    let _ = crate::settings::save_flag(&path, crate::screenshot::EINK_KEY, eink);
+                }
+            });
+            panel.append(&b);
+        }
+        page.append(&panel);
+        page.append(&self.para(ui, &tr!(t, "shell-shot-where")));
+    }
+}

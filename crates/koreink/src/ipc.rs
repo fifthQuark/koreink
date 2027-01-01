@@ -134,6 +134,14 @@ pub enum Request {
         /// Which kind.
         role: StartRole,
     },
+    /// Send the pen to the computer through the USB drawing tablet at `path` (`/dev/hidgN`),
+    /// whose screen is `ratio` wide for each unit of height; without a path, stop (docs/25).
+    PenOut {
+        /// The HID gadget device, or none to stop.
+        path: Option<PathBuf>,
+        /// The computer's screen shape, in thousandths: 1778 for 16:9.
+        ratio_milli: u32,
+    },
     /// Save a PNG of the screen at `path`, which must be absolute.
     Shot {
         /// Where to write.
@@ -590,6 +598,21 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                 .map(crate::size::Scale::from)
                 .ok_or(ErrorCode::BadValue)?,
         }),
+        "pen-out" => {
+            let path = text("path").map(PathBuf::from);
+            let ratio = obj
+                .get("ratio")
+                .and_then(Value::as_f64)
+                .unwrap_or(16.0 / 9.0);
+            if path.as_ref().is_some_and(|p| !p.is_absolute())
+                || !(ratio.is_finite() && (0.1..=10.0).contains(&ratio))
+            {
+                return Err(ErrorCode::BadValue);
+            }
+            // In range by the check above, so the cast keeps the value.
+            let ratio_milli = (ratio * 1000.0).round() as u32;
+            Request::PenOut { path, ratio_milli }
+        }
         "shot" => {
             let path = PathBuf::from(text("path").ok_or(ErrorCode::BadValue)?);
             if !path.is_absolute() {
@@ -712,6 +735,28 @@ mod tests {
         );
         assert_eq!(
             parse(br#"{"cmd":"shot","path":"rel.png"}"#),
+            Err(ErrorCode::BadValue)
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"pen-out","path":"/dev/hidg0","ratio":1.6}"#),
+            Ok(Request::PenOut {
+                path: Some(PathBuf::from("/dev/hidg0")),
+                ratio_milli: 1600
+            })
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"pen-out"}"#),
+            Ok(Request::PenOut {
+                path: None,
+                ratio_milli: 1778
+            })
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"pen-out","path":"hidg0"}"#),
+            Err(ErrorCode::BadValue)
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"pen-out","ratio":0}"#),
             Err(ErrorCode::BadValue)
         );
         assert_eq!(

@@ -25,7 +25,7 @@ Package: koreink
 Architecture: linux-any
 Depends: ${shlibs:Depends}, ${misc:Depends}, koreink-shell (= ${binary:Version}),
          dbus-daemon, polkitd, pkexec, openssl, libpam-runtime, accountsservice
-Recommends: koreink-reader | koreader, squeekboard | wvkbd, greetd
+Recommends: koreink-reader | koreader, squeekboard | wvkbd, greetd, umtp-responder
 Description: Wayland session for e-ink devices: compositor
  Kore Ink is a Wayland compositor and shell for e-ink tablets and readers. It
  maps colors and refreshes the panel for e-ink, and runs ordinary Linux apps.

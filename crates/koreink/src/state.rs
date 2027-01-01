@@ -326,6 +326,8 @@ pub struct Koreink {
     pen_at: Option<Point<f64, Logical>>,
     /// The pen tip is on the panel.
     pen_down: bool,
+    /// Settings > USB > Drawing Tablet: the pen goes to the computer (docs/25).
+    pub pen_out: Option<crate::pen_out::PenOut>,
     /// Reading mode's lock (docs/18).
     pub lock: crate::lock::Lock,
 }
@@ -486,6 +488,7 @@ impl Koreink {
             erasing: false,
             pen_at: None,
             pen_down: false,
+            pen_out: None,
             lock: crate::lock::Lock::new(),
         })
     }
@@ -1264,6 +1267,25 @@ impl Koreink {
         )
     }
 
+    /// Where panel point `p` is on the page as the person sees it, 0 to 1 each way, and the
+    /// page's width for each unit of height: for the drawing tablet.
+    fn page_point(&self, p: (f64, f64)) -> ((f64, f64), f64) {
+        let at = self.panel_to_logical(p);
+        let (w, h) = self.logical_size();
+        if w <= 0.0 || h <= 0.0 {
+            return ((0.0, 0.0), 1.0);
+        }
+        ((at.x / w, at.y / h), w / h)
+    }
+
+    /// Start or stop sending the pen to the computer.
+    pub fn set_pen_out(&mut self, out: Option<crate::pen_out::PenOut>) {
+        if let Some(old) = &mut self.pen_out {
+            old.leave();
+        }
+        self.pen_out = out;
+    }
+
     /// The pen came near the panel at panel point `p`, or left. While it is near, and for a
     /// moment after, touches are a resting hand (docs/06 "Palm rejection"), unless Ignore Hand
     /// While Writing is off.
@@ -1277,6 +1299,15 @@ impl Koreink {
     ) {
         let now = self.now();
         let p = self.pen_place(tablet, p);
+        if self.pen_out.is_some() {
+            let (at, ratio) = self.page_point(p);
+            if let Some(out) = &mut self.pen_out {
+                out.near(near, at, ratio);
+            }
+            self.policy
+                .input(now, if near { Input::PenIn } else { Input::PenOut });
+            return;
+        }
         let (t, handle) = self.pen_handles(tablet, tool);
         if near {
             self.policy.input(now, Input::PenIn);
@@ -1317,6 +1348,14 @@ impl Koreink {
         time: u32,
     ) {
         let p = self.pen_place(tablet, p);
+        if self.pen_out.is_some() {
+            let (at, ratio) = self.page_point(p);
+            let pressure = axes.pressure.map(|v| self.pens.settings.pressure.apply(v));
+            if let Some(out) = &mut self.pen_out {
+                out.moved(at, pressure, ratio);
+            }
+            return;
+        }
         let (t, handle) = self.pen_handles(tablet, tool);
         if let Some(v) = axes.pressure {
             handle.pressure(self.pens.settings.pressure.apply(v));
@@ -1346,6 +1385,16 @@ impl Koreink {
         time: u32,
     ) {
         let p = self.pen_place(tablet, p);
+        if self.pen_out.is_some() {
+            let (at, ratio) = self.page_point(p);
+            if let Some(out) = &mut self.pen_out {
+                out.moved(at, None, ratio);
+                out.tip(down, ratio);
+            }
+            let now = self.now();
+            self.policy.input(now, Input::PenIn);
+            return;
+        }
         let (_, handle) = self.pen_handles(tablet, tool);
         if down {
             if self.pens.capture {
@@ -1377,6 +1426,13 @@ impl Koreink {
         time: u32,
     ) {
         use crate::pen::SideButton;
+        if self.pen_out.is_some() {
+            let ratio = self.page_point((0.0, 0.0)).1;
+            if let Some(out) = &mut self.pen_out {
+                out.barrel(pressed, ratio);
+            }
+            return;
+        }
         let is_pen = tool.tool_type == TabletToolType::Pen;
         let button = match self.pens.settings.side_button {
             _ if !is_pen => button,

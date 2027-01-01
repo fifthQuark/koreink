@@ -729,7 +729,7 @@ pub fn picture(
         }
         if extra
             && s.when
-            && let Some(now) = glib::DateTime::now_local().ok()
+            && let Some(now) = crate::timezone::now().ok()
         {
             let time = tr!(
                 text,
@@ -782,6 +782,10 @@ impl Power {
 
 /// True when logind can do `what` for this session without asking for a password.
 pub fn can(what: Power) -> bool {
+    // For pictures in debug builds, where no logind runs.
+    if cfg!(debug_assertions) && std::env::var_os("KOREINK_FAKE_POWER").is_some() {
+        return true;
+    }
     gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE)
         .ok()
         .is_some_and(|c| answer_is_yes(&c, what.method().0))

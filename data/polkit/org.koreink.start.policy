@@ -4,7 +4,9 @@
      pkexec /usr/libexec/koreink/koreink-start when-started reading|ask|everything to choose what
      opens when the device starts, which needs an administrator, and
      one-tap on|off for the person's own one tap at the greeter, which needs their own password,
-     and setup USER START at the end of first start on a new device (50-koreink-setup.rules).
+     and setup USER START at the end of first start on a new device (50-koreink-setup.rules),
+     and set-zone AREA/CITY for the time zone where systemd-timedated is not, as on Alpine; like
+     timedated, the person at the device may change it.
      The helper only ever acts for the person who ran pkexec. -->
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD polkit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
@@ -49,5 +51,18 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-start</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">setup</annotate>
+  </action>
+  <action id="org.koreink.start.zone">
+    <description>Change the time zone</description>
+    <description xml:lang="he">שינוי אזור הזמן</description>
+    <message>Changing the time zone from outside the device needs an administrator's password.</message>
+    <message xml:lang="he">שינוי אזור הזמן שלא מהמכשיר עצמו דורש סיסמה של מנהל.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/koreink/koreink-start</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">set-zone</annotate>
   </action>
 </policyconfig>

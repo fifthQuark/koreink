@@ -3668,3 +3668,173 @@ shell-tour-note = Note
 
 # In the tour's picture of holding a word: look it up.
 shell-tour-dictionary = Dictionary
+## Notifications (docs/25)
+
+# Window title of a notification banner, for screen readers.
+shell-notify-window = Notification
+# Notification banner and list in Reading mode, in place of its text.
+shell-notify-locked = Unlock to read
+# Banner after reading, such as "3 notifications while you read".
+shell-notify-held = { $count ->
+    [one] 1 notification while you read
+   *[other] { $count } notifications while you read
+}
+# Banner after reading: under the title.
+shell-notify-held-open = Tap to see them.
+# Name of a notification for screen readers, such as "Notification: New mail".
+shell-notify-named = Notification: { $title }
+# Quick settings: heading of the notification list, with how many.
+shell-notify-heading = { $count ->
+    [one] 1 Notification
+   *[other] { $count } Notifications
+}
+# Quick settings: removes every notification.
+shell-notify-clear = Clear All
+# Quick settings, under the notification list, such as "and 4 more".
+shell-notify-more = and { $count } more
+
+## SD cards (docs/25)
+
+# Notification when an SD card goes in.
+shell-card-added = Card Added
+# Under it, and on the Storage page: free space, such as "12 GB free".
+shell-card-added-free = { $free } free
+# Notification when a card was taken out without Eject.
+shell-card-pulled = The card was taken out while in use
+# Under it.
+shell-card-pulled-text = Use Eject next time, so no book is damaged.
+# Settings > Storage and Time: heading of the cards.
+shell-card-heading = Cards
+# A card without a name of its own.
+shell-card-name = SD Card
+# Settings > Storage and Time, under a card, such as "12 GB free of 32 GB".
+shell-card-space = { $free } free of { $size }
+# Settings > Storage and Time: makes a card safe to take out.
+shell-card-eject = Eject
+# Its name for screen readers, such as "Eject TRAVEL".
+shell-card-eject-named = Eject { $card }
+# After Eject worked.
+shell-card-ejected = The card can be taken out now.
+# When Eject could not, because a file on it is open.
+shell-card-busy = A book from the card is still open. Close it, then tap Eject again.
+# When Eject did not work for another reason.
+shell-card-eject-failed = The card could not be ejected. Wait a moment and try again.
+# Settings > Book Folders, under a card's folder.
+shell-settings-folder-card = On a card, while it is in
+# Settings > Book Folders: downloaded books go to the card.
+shell-settings-downloads-card = Save Downloads to the Card
+
+## Time zone (docs/25)
+
+# Time Zone page: a city with its country, such as "Lisbon, Portugal".
+shell-zone-city-country = { $city }, { $country }
+# After the time zone changed, such as "The time zone is now Lisbon."
+shell-zone-set = The time zone is now { $city }.
+# When the time zone could not be changed.
+shell-zone-not-set = The time zone could not be changed.
+# Time Zone page: change the zone when traveling.
+shell-zone-auto = Set Automatically
+# Time Zone page, under Set Automatically.
+shell-zone-auto-note = When Wi-Fi joins a new network, the names of nearby networks are sent to a location service, BeaconDB, to find the city. You are asked before the zone changes.
+# Time Zone page: the search field.
+shell-zone-search = Search Cities and Countries
+# Time Zone page, when nothing matches the search.
+shell-zone-none = No city or country has that name.
+# Notification when the device seems to be in another zone, such as "You seem to be in Lisbon".
+shell-zone-ask = You seem to be in { $city }
+# Under it.
+shell-zone-ask-text = Use { $city } time? The clock shows { $now } time now.
+# Its button: changes the time zone.
+shell-zone-change = Change
+# Its button: leaves the time zone as it is.
+shell-zone-not-now = Not Now
+
+## Screenshots (docs/25, D112)
+
+# Quick settings button that saves a picture of the screen.
+shell-action-screenshot = Screenshot
+# Gesture action: saves a picture of the screen.
+shell-gesture-do-screenshot = Screenshot
+# Settings > Screen: the row and page title for how screenshots are saved.
+shell-shot-title = Screenshots
+# Screenshots page: save the colors apps drew.
+shell-shot-original = Original Colors
+# Screenshots page, under Original Colors.
+shell-shot-original-note = As the app drew it, for sharing
+# Screenshots page: save what the e-ink panel shows.
+shell-shot-eink = E-ink Look
+# Screenshots page, under E-ink Look.
+shell-shot-eink-note = As this screen shows it
+# Screenshots page: where they are kept.
+shell-shot-where = Screenshots are kept in Pictures, in the Screenshots folder.
+# A screenshot's file name, without .png. Keep the date and time as they are.
+shell-shot-file = Screenshot { $date } { $time }
+# Notification after a screenshot is saved; the file name is under it.
+shell-shot-saved = Screenshot Saved
+# Button on that notification: opens the picture.
+shell-shot-open = Open
+# Notification when a screenshot was not taken because of what is on the screen.
+shell-shot-off = No Screenshot
+# Under it.
+shell-shot-off-text = Screenshots are not taken in Reading mode or while a PIN is asked for.
+# Notification when saving a screenshot did not work.
+shell-shot-failed = The Screenshot Could Not Be Saved
+
+## Settings > USB (docs/25, D113)
+
+# Settings > This Device: the row, and the page's title. Also the name of the window that shows while a computer has the books.
+shell-usb-title = USB
+# Settings > USB, at the top.
+shell-usb-intro = What this device does when a cable to a computer is in. A charger never changes anything.
+# Settings > USB: a choice. MTP is the name computers show; keep it.
+shell-usb-mtp = MTP
+# Under MTP.
+shell-usb-mtp-note = The computer sees your books and cards, and you can keep reading
+# Settings > USB: a choice.
+shell-usb-mass-storage = USB Mass Storage
+# Under USB Mass Storage.
+shell-usb-mass-storage-note = Faster and more reliable; your books are away while the cable is in
+# Settings > USB: a choice.
+shell-usb-network = USB Network
+# Under USB Network.
+shell-usb-network-note = A small network over the cable, and the computer's internet if it shares it
+# Settings > USB: a choice, only on a device with a pen.
+shell-usb-tablet = Drawing Tablet
+# Under Drawing Tablet.
+shell-usb-tablet-note = The pen draws in the computer's apps
+# Under a choice an installed app or plugin added.
+shell-usb-other-note = Added by an installed app
+# Settings > USB: a choice.
+shell-usb-charge = Charge Only
+# Under Charge Only.
+shell-usb-charge-note = The computer only charges this device
+# Settings > USB, while USB Network is on. $address is like 10.55.0.1.
+shell-usb-network-address = This device is { $address } on the cable's network.
+# Settings > USB, while a computer is connected.
+shell-usb-computer = A computer is connected.
+# Settings > USB, while nothing is connected.
+shell-usb-no-computer = No computer is connected.
+# Settings > USB, at the bottom.
+shell-usb-reading = In Reading mode the device only charges, until it is unlocked.
+# Settings > USB, when this device cannot do the choice.
+shell-usb-cannot-here = This device cannot do that.
+# Settings > USB, when the choice was refused.
+shell-usb-not-allowed = That needs an administrator.
+# Settings > USB, when setting the port up did not work.
+shell-usb-failed = That did not work. Try again, or choose another.
+# The page while a computer has the books (USB Mass Storage).
+shell-usb-books-title = Your Books Are on the Computer
+# Under it.
+shell-usb-books-text = When you are done, eject the device on the computer, or tap Done. Your books come back here.
+# Button that ends USB Mass Storage or the drawing tablet.
+shell-usb-done = Done
+# Notification when the books could not be given to the computer.
+shell-usb-books-busy = The Books Are in Use
+# Under it.
+shell-usb-books-busy-text = Close the book you are reading, then plug the cable in again.
+# The drawing tablet's page, at the top.
+shell-usb-tablet-drawing = The pen draws on the computer. The marked area is its screen.
+# The drawing tablet's page: before the screen shapes.
+shell-usb-tablet-shape = Screen
+# A screen shape, such as 16:9.
+shell-usb-tablet-ratio = { $width }:{ $height }
