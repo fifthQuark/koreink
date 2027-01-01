@@ -36,6 +36,7 @@ impl SettingsTab {
                     | Screen::ConnectDevice(_)
                     | Screen::Messages(_)
                     | Screen::Conversation(..)
+                    | Screen::TheirCommands(_)
             )
         ) {
             self.redraw();
@@ -188,6 +189,24 @@ impl SettingsTab {
             buttons.append(&add);
             buttons.append(&refresh);
             parts.push(buttons.upcast());
+            let on = crate::connect::actions(t)
+                .iter()
+                .filter(|(k, _)| crate::connect::in_list(crate::connect::COMMANDS, k))
+                .count();
+            let value = if on == 0 {
+                tr!(t, "shell-connect-commands-none")
+            } else {
+                tr!(t, "shell-connect-commands-some", count = on as u32)
+            };
+            let row = ui.row(&tr!(t, "shell-connect-commands"), &value, true);
+            self.opens(&row, Screen::ConnectCommands);
+            parts.push(
+                ui.list(vec![Group {
+                    heading: None,
+                    rows: vec![row.upcast()],
+                }])
+                .upcast(),
+            );
         }
         for p in parts {
             page.append(&p);
@@ -230,6 +249,18 @@ impl SettingsTab {
                     .upcast(),
             );
         }
+        if let Some((kind, strength)) = &d.signal {
+            let words = tr!(
+                t,
+                "shell-connect-signal-value",
+                kind = kind.clone(),
+                bars = u32::from(*strength)
+            );
+            rows.push(
+                ui.row(&tr!(t, "shell-connect-signal"), &words, false)
+                    .upcast(),
+            );
+        }
         // Files on their way, updated at most every 2 seconds (docs/22).
         for m in crate::connect::get()
             .map(|c| c.moving(&d.id))
@@ -268,6 +299,11 @@ impl SettingsTab {
                 crate::connect::CALLS_OFF,
                 true,
                 tr!(t, "shell-connect-calls"),
+            ),
+            (
+                crate::connect::CLIPBOARD_AUTO,
+                false,
+                tr!(t, "shell-connect-clipboard-auto"),
             ),
         ] {
             let listed = crate::connect::in_list(key, &d.id);
@@ -325,6 +361,51 @@ impl SettingsTab {
         buttons.append(&ping);
         buttons.append(&unpair);
         page.append(&buttons);
+        // Ring it, send the clipboard, and for a computer lock it or run its commands.
+        let more = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32 * 2);
+        more.set_homogeneous(true);
+        let find = ui.button(&tr!(t, "shell-connect-ring"), false);
+        let clip = ui.button(&tr!(t, "shell-connect-send-clipboard"), false);
+        for b in [&find, &clip] {
+            b.set_sensitive(d.connected && !crate::people::locked());
+        }
+        let (i1, i2) = (d.id.clone(), d.id.clone());
+        let me = Rc::clone(self);
+        find.connect_clicked(move |_| {
+            if let Some(c) = crate::connect::get() {
+                c.find(&i1);
+            }
+            me.note
+                .replace(Some(tr!(&me.text, "shell-connect-ringing")));
+            me.redraw();
+        });
+        let me = Rc::clone(self);
+        clip.connect_clicked(move |_| {
+            if let Some(c) = crate::connect::get() {
+                c.send_clipboard(&i2);
+            }
+            me.note
+                .replace(Some(tr!(&me.text, "shell-connect-clipboard-sent")));
+            me.redraw();
+        });
+        more.append(&find);
+        more.append(&clip);
+        if d.kind != "phone" {
+            let lock = ui.button(&tr!(t, "shell-connect-lock-it"), false);
+            lock.set_sensitive(d.connected);
+            let i3 = d.id.clone();
+            lock.connect_clicked(move |_| {
+                if let Some(c) = crate::connect::get() {
+                    c.lock_them(&i3);
+                }
+            });
+            let cmds = ui.button(&tr!(t, "shell-connect-their-commands"), false);
+            cmds.set_sensitive(d.connected && !crate::people::locked());
+            self.opens(&cmds, Screen::TheirCommands(d.id.clone()));
+            more.append(&lock);
+            more.append(&cmds);
+        }
+        page.append(&more);
         page.append(&self.para(ui, &tr!(t, "shell-connect-send-how")));
     }
 
@@ -520,5 +601,71 @@ impl SettingsTab {
         row.append(&field);
         row.append(&sendb);
         page.append(&row);
+    }
+}
+
+impl SettingsTab {
+    /// Which of Kore Ink's actions paired phones and computers may run (docs/22), none at first.
+    pub(super) fn connect_commands_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
+        let t = &self.text;
+        page.append(&self.title_row(ui, &tr!(t, "shell-connect-commands")));
+        page.append(&self.para(ui, &tr!(t, "shell-connect-commands-about")));
+        let rows: Vec<gtk4::Widget> = crate::connect::actions(t)
+            .into_iter()
+            .map(|(key, name)| {
+                let row = ui.switch_row(
+                    &name,
+                    crate::connect::in_list(crate::connect::COMMANDS, &key),
+                );
+                if let Some(sw) = row.last_child().and_downcast::<gtk4::ToggleButton>() {
+                    sw.connect_toggled(move |b| {
+                        crate::connect::set_in_list(crate::connect::COMMANDS, &key, b.is_active());
+                        if let Some(c) = crate::connect::get() {
+                            c.send_commands();
+                        }
+                    });
+                }
+                row.upcast()
+            })
+            .collect();
+        page.append(&ui.list(vec![Group {
+            heading: None,
+            rows,
+        }]));
+    }
+
+    /// A computer's own commands, as it lists them; a tap runs one there.
+    pub(super) fn their_commands_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, id: &str) {
+        let t = &self.text;
+        page.append(&self.title_row(ui, &tr!(t, "shell-connect-their-commands")));
+        let Some(c) = crate::connect::get() else {
+            return;
+        };
+        let list = c.their_commands(id);
+        if list.is_empty() {
+            c.ask_theirs(id);
+            page.append(&self.para(ui, &tr!(t, "shell-connect-their-commands-none")));
+            return;
+        }
+        let rows: Vec<gtk4::Widget> = list
+            .into_iter()
+            .take(10)
+            .map(|(key, name)| {
+                let row = ui.row(&name, "", false);
+                let (c2, i2) = (Rc::clone(&c), id.to_owned());
+                let me = Rc::clone(self);
+                row.connect_clicked(move |_| {
+                    c2.run_theirs(&i2, &key);
+                    me.note
+                        .replace(Some(tr!(&me.text, "shell-connect-command-sent")));
+                    me.redraw();
+                });
+                row.upcast()
+            })
+            .collect();
+        page.append(&ui.list(vec![Group {
+            heading: None,
+            rows,
+        }]));
     }
 }

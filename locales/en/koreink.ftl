@@ -4107,3 +4107,59 @@ shell-connect-call-missed-unknown = Missed Call on “{ $name }”
 shell-connect-name-saved = Name saved. Phones and computers see it now.
 # When the name typed is empty or only punctuation.
 shell-connect-name-empty = Type a name for this device.
+
+## Phones and Computers: clipboard, commands, lock and finding (docs/22, part 4)
+
+# Phones and Computers: the row that opens which actions phones may run.
+shell-connect-commands = Commands for Phones
+# Its value when none is on.
+shell-connect-commands-none = None
+# Its value otherwise. $count is a number.
+shell-connect-commands-some = { $count ->
+    [one] 1 On
+   *[other] { $count } On
+}
+# Commands for Phones, at the top.
+shell-connect-commands-about = A paired phone or computer can run the actions turned on here. In Reading mode only page turns work.
+# The actions.
+shell-connect-action-next = Next Page
+# An action: turn to the previous page.
+shell-connect-action-previous = Previous Page
+# An action: clean the e-ink screen.
+shell-connect-action-clean = Clean the Screen
+# An action: lock to Reading mode.
+shell-connect-action-lock = Lock to Reading Mode
+# An action: sleep.
+shell-connect-action-sleep = Sleep
+# A paired phone's page: its mobile signal.
+shell-connect-signal = Signal
+# Its value. $kind is such as 4G, $bars 0 to 4.
+shell-connect-signal-value = { $kind }, { $bars } of 4
+# A switch, off at first: the device's clipboard is taken by itself.
+shell-connect-clipboard-auto = Take Its Clipboard by Itself
+# Buttons on a paired device's page.
+shell-connect-ring = Find It
+# Button: send this device's clipboard.
+shell-connect-send-clipboard = Send Clipboard
+# Button, for a computer: lock it.
+shell-connect-lock-it = Lock It
+# Button and page title, for a computer: the commands it offers.
+shell-connect-their-commands = Its Commands
+# After Find It.
+shell-connect-ringing = Asked it to ring.
+# After Send Clipboard.
+shell-connect-clipboard-sent = Clipboard sent.
+# Its Commands, while none have come.
+shell-connect-their-commands-none = Asking for its commands. Add commands in KDE Connect on the computer.
+# After a tap on one of its commands.
+shell-connect-command-sent = Sent. It runs on the computer.
+# Notification: a paired device locked this one.
+shell-connect-locked-by = “{ $name }” Locked This Device
+# Here I am: the window's name.
+shell-connect-here-title = Here I Am
+# Here I am: the big words.
+shell-connect-here-big = Here I Am
+# Under them.
+shell-connect-here-who = “{ $name }” is looking for this device.
+# At the bottom.
+shell-connect-here-stop = Touch anywhere to stop

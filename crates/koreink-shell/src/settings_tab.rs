@@ -227,6 +227,10 @@ enum Screen {
     Messages(String),
     /// One conversation: the phone's ID and the conversation's number.
     Conversation(String, i64),
+    /// Which of Kore Ink's actions paired devices may run.
+    ConnectCommands,
+    /// A computer's own commands, by its ID.
+    TheirCommands(String),
     /// The sleep picture.
     SleepPicture,
     /// The themes, each drawn small (docs/11).
@@ -739,6 +743,8 @@ impl SettingsTab {
             Some(Screen::ConnectDevice(id)) => self.connect_device_page(ui, &page, &id),
             Some(Screen::ConnectAddress) => self.connect_address_page(ui, &page),
             Some(Screen::Messages(id)) => self.messages_page(ui, &page, &id),
+            Some(Screen::ConnectCommands) => self.connect_commands_page(ui, &page),
+            Some(Screen::TheirCommands(id)) => self.their_commands_page(ui, &page, &id),
             Some(Screen::Conversation(id, thread)) => {
                 self.conversation_page(ui, &page, &id, thread);
             }

@@ -48,22 +48,59 @@ pub mod kind {
     pub const CONTACTS_REQUEST_CARDS: &str = "kdeconnect.contacts.request_vcards_by_uid";
     pub const CONTACTS_TIMES: &str = "kdeconnect.contacts.response_uids_timestamps";
     pub const CONTACTS_CARDS: &str = "kdeconnect.contacts.response_vcards";
+    pub const CLIPBOARD: &str = "kdeconnect.clipboard";
+    pub const CLIPBOARD_CONNECT: &str = "kdeconnect.clipboard.connect";
+    pub const RUNCOMMAND: &str = "kdeconnect.runcommand";
+    pub const RUNCOMMAND_REQUEST: &str = "kdeconnect.runcommand.request";
+    pub const LOCK: &str = "kdeconnect.lock";
+    pub const LOCK_REQUEST: &str = "kdeconnect.lock.request";
+    pub const FIND: &str = "kdeconnect.findmyphone.request";
+    pub const CONNECTIVITY: &str = "kdeconnect.connectivity_report";
 }
 
-/// What Kore Ink takes (docs/22 "Order of work", 1 and 2).
-pub const INCOMING: [&str; 5] = [
+/// What Kore Ink takes (docs/22 "Order of work", 1 to 4). A phone sends only what is listed.
+pub const INCOMING: [&str; 18] = [
     kind::PING,
     kind::BATTERY,
     kind::BATTERY_REQUEST,
     kind::SHARE,
     kind::SHARE_UPDATE,
+    kind::NOTIFICATION,
+    kind::NOTIFICATION_REQUEST,
+    kind::TELEPHONY,
+    kind::SMS_MESSAGES,
+    kind::CONTACTS_TIMES,
+    kind::CONTACTS_CARDS,
+    kind::CLIPBOARD,
+    kind::CLIPBOARD_CONNECT,
+    kind::RUNCOMMAND,
+    kind::RUNCOMMAND_REQUEST,
+    kind::LOCK_REQUEST,
+    kind::FIND,
+    kind::CONNECTIVITY,
 ];
 /// What Kore Ink sends.
-pub const OUTGOING: [&str; 4] = [
+pub const OUTGOING: [&str; 20] = [
     kind::PING,
     kind::BATTERY,
     kind::BATTERY_REQUEST,
     kind::SHARE,
+    kind::NOTIFICATION,
+    kind::NOTIFICATION_REQUEST,
+    kind::NOTIFICATION_ACTION,
+    kind::NOTIFICATION_REPLY,
+    kind::TELEPHONY_MUTE,
+    kind::SMS_REQUEST,
+    kind::SMS_REQUEST_CONVERSATIONS,
+    kind::SMS_REQUEST_CONVERSATION,
+    kind::CONTACTS_REQUEST_TIMES,
+    kind::CONTACTS_REQUEST_CARDS,
+    kind::CLIPBOARD,
+    kind::RUNCOMMAND,
+    kind::RUNCOMMAND_REQUEST,
+    kind::LOCK,
+    kind::LOCK_REQUEST,
+    kind::FIND,
 ];
 
 /// Ports a file is offered on, one connection each (docs/22).
@@ -266,6 +303,36 @@ pub fn free_name(dir: &Path, name: &str) -> PathBuf {
         .map(|n| dir.join(format!("{stem} ({n}){ext}"))) // text-check: not for people
         .find(|p| !p.exists())
         .unwrap_or(first)
+}
+
+/// A computer's commands from a `kdeconnect.runcommand` packet: key and name, at most 32.
+pub fn commands_from(p: &Packet) -> Vec<(String, String)> {
+    let Some(text) = p.body.get("commandList").and_then(Value::as_str) else {
+        return Vec::new();
+    };
+    let Ok(Value::Object(list)) = serde_json::from_str::<Value>(text) else {
+        return Vec::new();
+    };
+    list.iter()
+        .filter_map(|(k, v)| {
+            let name = v.get("name")?.as_str()?;
+            Some((phone::clean(k, 64), phone::clean(name, 60)))
+        })
+        .filter(|(k, n)| !k.is_empty() && !n.is_empty())
+        .take(32)
+        .collect()
+}
+
+/// The strongest mobile signal in a connectivity report: its kind and strength, 0 to 4.
+pub fn signal_from(p: &Packet) -> Option<(String, u8)> {
+    let all = p.body.get("signalStrengths")?.as_object()?;
+    all.values()
+        .filter_map(|s| {
+            let kind = phone::clean(s.get("networkType")?.as_str()?, 16);
+            let n = s.get("signalStrength")?.as_u64()?.min(4);
+            Some((kind, u8::try_from(n).ok()?))
+        })
+        .max_by_key(|(_, n)| *n)
 }
 
 /// The kinds of device KDE knows.
@@ -629,6 +696,51 @@ mod tests {
         assert_eq!(free_name(&dir, "a.epub"), dir.join("a (2).epub"));
         assert_eq!(free_name(&dir, "b.epub"), dir.join("b.epub"));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn commands_and_signal() {
+        let p = Packet::new(
+            kind::RUNCOMMAND,
+            json!({"commandList": "{\"a1\":{\"name\":\"Lock Screen\",\"command\":\"loginctl lock-session\"}}"}),
+        );
+        assert_eq!(
+            commands_from(&p),
+            vec![("a1".to_owned(), "Lock Screen".to_owned())]
+        );
+        let bad = Packet::new(kind::RUNCOMMAND, json!({"commandList": "not json"}));
+        assert!(commands_from(&bad).is_empty());
+        let s = Packet::new(
+            kind::CONNECTIVITY,
+            json!({"signalStrengths": {"1": {"networkType": "4G", "signalStrength": 3},
+                                        "2": {"networkType": "3G", "signalStrength": 9}}}),
+        );
+        assert_eq!(signal_from(&s), Some(("3G".to_owned(), 4)));
+    }
+
+    #[test]
+    fn capabilities_cover_what_is_handled() {
+        for k in [
+            kind::NOTIFICATION,
+            kind::TELEPHONY,
+            kind::SMS_MESSAGES,
+            kind::CONTACTS_CARDS,
+            kind::SHARE,
+            kind::CLIPBOARD,
+            kind::RUNCOMMAND_REQUEST,
+            kind::LOCK_REQUEST,
+            kind::FIND,
+        ] {
+            assert!(INCOMING.contains(&k), "{k}");
+        }
+        for k in [
+            kind::SMS_REQUEST,
+            kind::CONTACTS_REQUEST_TIMES,
+            kind::TELEPHONY_MUTE,
+            kind::FIND,
+        ] {
+            assert!(OUTGOING.contains(&k), "{k}");
+        }
     }
 
     #[test]
