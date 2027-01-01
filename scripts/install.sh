@@ -28,6 +28,9 @@ install -D -m 644 "$root/data/polkit/org.koreink.update.policy" \
     "$share/polkit-1/actions/org.koreink.update.policy"
 install -D -m 644 "$root/data/polkit/50-koreink-update.rules" \
     "$share/polkit-1/rules.d/50-koreink-update.rules"
+# Restart and turn off with no password for the person at the device (D140).
+install -D -m 644 "$root/data/polkit/50-koreink-power.rules" \
+    "$share/polkit-1/rules.d/50-koreink-power.rules"
 # The public keys that sign updates on Kore Ink's web site (D90), trusted by the update helper.
 install -d "$share/koreink/update-keys"
 for f in "$root"/data/update-keys/*.pub; do

@@ -25,6 +25,7 @@ The first user is an administrator. Others are standard unless chosen otherwise.
 - polkit asks through a dialog drawn by the shell. It says what will happen in plain words, who may allow it, and takes the password. It is drawn by the compositor's own shell on top of everything, with the app behind
   it blocked, so an app cannot imitate or press it.
 - **Installing, updating, users and PIN always need the password**, even for an administrator. Saved for 5 minutes, for the same kind of action only.
+- **Where Android asks for no PIN or password, neither does Kore Ink** (D140): restarting, turning off, the USB port and the time zone, for the person at the device. What still asks, and what waits on the owner's answer, is listed in D140.
 - **Pairing a phone or computer over KDE Connect asks for the PIN** when the person has one, since a paired device can send files and type (`docs/22`).
 - Use the distribution's own polkit rules unchanged.
 - **Going to Reading mode forgets every saved password answer**, so nothing can be installed from there without asking again.
