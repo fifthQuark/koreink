@@ -1,3 +1,11 @@
+koreink (0.1.0+r22) unstable; urgency=medium
+
+  * Version 1.5 testing release.
+  * The first frame of a scroll or pen stroke is redrawn in full quality
+    once things settle, so gray areas no longer stay rough on the panel.
+
+ -- Kore Ink <koreink@invalid>  Fri, 01 Jan 2027 18:20:00 +0200
+
 koreink (0.1.0+r21) unstable; urgency=medium
 
   * Version 1.5 testing release, the same code as 0.1.0+r19 under a higher
