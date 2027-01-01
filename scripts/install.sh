@@ -48,6 +48,7 @@ install -D -m 644 "$root/data/greetd/config.toml" "$share/koreink/greetd/config.
 install -D -m 644 "$root/data/polkit/50-koreink-setup.rules" "$share/koreink/greetd/50-koreink-setup.rules"
 # What the USB port does with a computer (docs/25, D113).
 install -D -m 755 "$build/koreink-usb" "$dest$prefix/libexec/koreink/koreink-usb"
+install -D -m 755 "$build/koreink-connect" "$dest$prefix/libexec/koreink/koreink-connect"
 install -D -m 644 "$root/data/polkit/org.koreink.usb.policy" \
     "$share/polkit-1/actions/org.koreink.usb.policy"
 install -d "$share/koreink/devices" "$share/koreink/usb"

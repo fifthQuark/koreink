@@ -1,0 +1,903 @@
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! `koreink-connect`: phones and computers over the KDE Connect protocol (docs/22), one per
+//! person, started by the shell while Settings > Phones and Computers is on. It has no window:
+//! the shell draws every page and talks to it over `$XDG_RUNTIME_DIR/koreink-connect.sock`, one
+//! JSON object per line.
+//!
+//! ```text
+//! koreink-connect --name NAME [--data DIR] [--socket PATH]
+//! ```
+//!
+//! From the shell: `refresh`, `pair`, `accept`, `decline`, `unpair`, `ping` (with `id`),
+//! `locked` and `battery` (with their values), `add` (with `address`). To the shell: `devices`,
+//! `pair-request`, `pair-waiting`, `pair-ended`, `ping` and `battery-low`.
+//!
+//! It stops when the shell's connection closes. No timers: it announces itself when it starts and on `refresh`, and otherwise waits for a
+//! packet. It never acts for a device that is not paired, apart from pairing.
+
+#![forbid(unsafe_code)]
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+
+use koreink_connect::{Identity, Known, Packet, Pair, Store, kind};
+use rustls::DigitallySignedStruct;
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::crypto::CryptoProvider;
+use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime};
+use rustls::server::danger::{ClientCertVerified, ClientCertVerifier};
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+use tokio::net::{TcpListener, TcpStream, UdpSocket, UnixListener};
+use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
+
+/// How long a handshake may take.
+const HANDSHAKE: Duration = Duration::from_secs(10);
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+}
+
+/// Read one line of at most `MAX_LINE` bytes; `None` at the end or past the limit.
+async fn read_line<R: AsyncBufRead + Unpin>(r: &mut R) -> Option<Vec<u8>> {
+    let mut buf = Vec::new();
+    loop {
+        let chunk = r.fill_buf().await.ok()?;
+        if chunk.is_empty() {
+            return None;
+        }
+        if let Some(i) = chunk.iter().position(|&b| b == b'\n') {
+            buf.extend_from_slice(&chunk[..i]);
+            r.consume(i + 1);
+            return Some(buf);
+        }
+        let n = chunk.len();
+        buf.extend_from_slice(chunk);
+        r.consume(n);
+        if buf.len() > koreink_connect::MAX_LINE {
+            return None;
+        }
+    }
+}
+
+/// Accepts any certificate: a paired device is known by its certificate, which is compared
+/// after the handshake (docs/22 "Keys"). Signatures are still checked, so the other side holds
+/// the certificate's key.
+#[derive(Debug)]
+struct AnyCert(Arc<CryptoProvider>);
+
+impl ServerCertVerifier for AnyCert {
+    fn verify_server_cert(
+        &self,
+        _end: &CertificateDer<'_>,
+        _intermediates: &[CertificateDer<'_>],
+        _name: &ServerName<'_>,
+        _ocsp: &[u8],
+        _now: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        Ok(ServerCertVerified::assertion())
+    }
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls12_signature(
+            message,
+            cert,
+            dss,
+            &self.0.signature_verification_algorithms,
+        )
+    }
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls13_signature(
+            message,
+            cert,
+            dss,
+            &self.0.signature_verification_algorithms,
+        )
+    }
+    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+        self.0.signature_verification_algorithms.supported_schemes()
+    }
+}
+
+impl ClientCertVerifier for AnyCert {
+    fn root_hint_subjects(&self) -> &[rustls::DistinguishedName] {
+        &[]
+    }
+    fn verify_client_cert(
+        &self,
+        _end: &CertificateDer<'_>,
+        _intermediates: &[CertificateDer<'_>],
+        _now: UnixTime,
+    ) -> Result<ClientCertVerified, rustls::Error> {
+        Ok(ClientCertVerified::assertion())
+    }
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        ServerCertVerifier::verify_tls12_signature(self, message, cert, dss)
+    }
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        ServerCertVerifier::verify_tls13_signature(self, message, cert, dss)
+    }
+    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+        ServerCertVerifier::supported_verify_schemes(self)
+    }
+}
+
+/// This device: its ID, certificate and key, made the first time.
+struct Me {
+    id: String,
+    name: String,
+    /// "tablet", or what `--type` says, for tests.
+    device_type: String,
+    cert: Vec<u8>,
+    key: Vec<u8>,
+}
+
+fn load_or_make(dir: &Path, name: &str, device_type: &str) -> Option<Me> {
+    use std::os::unix::fs::PermissionsExt as _;
+    std::fs::create_dir_all(dir).ok()?;
+    let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700));
+    let (id_p, cert_p, key_p) = (dir.join("id"), dir.join("cert.der"), dir.join("key.der"));
+    if let (Ok(id), Ok(cert), Ok(key)) = (
+        std::fs::read_to_string(&id_p),
+        std::fs::read(&cert_p),
+        std::fs::read(&key_p),
+    ) && koreink_connect::valid_device_id(id.trim())
+    {
+        return Some(Me {
+            id: id.trim().to_owned(),
+            name: name.to_owned(),
+            device_type: device_type.to_owned(),
+            cert,
+            key,
+        });
+    }
+    let mut raw = [0u8; 16];
+    rustix::rand::getrandom(&mut raw, rustix::rand::GetRandomFlags::empty()).ok()?;
+    let id: String = raw.iter().map(|b| format!("{b:02x}")).collect(); // text-check: not for people (hex)
+    let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P384_SHA384).ok()?;
+    let mut params = rcgen::CertificateParams::default();
+    let mut dn = rcgen::DistinguishedName::new();
+    dn.push(rcgen::DnType::CommonName, id.clone());
+    dn.push(rcgen::DnType::OrganizationName, "KDE"); // text-check: not for people (as KDE names it)
+    dn.push(rcgen::DnType::OrganizationalUnitName, "KDE Connect"); // text-check: not for people (as KDE names it)
+    params.distinguished_name = dn;
+    let cert = params.self_signed(&key).ok()?;
+    let write = |p: &Path, b: &[u8]| -> Option<()> {
+        std::fs::write(p, b).ok()?;
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o600)).ok()
+    };
+    write(&key_p, &key.serialize_der())?;
+    write(&cert_p, cert.der())?;
+    write(&id_p, id.as_bytes())?;
+    Some(Me {
+        id,
+        name: name.to_owned(),
+        device_type: device_type.to_owned(),
+        cert: cert.der().to_vec(),
+        key: key.serialize_der(),
+    })
+}
+
+/// Where a pairing stands with one device.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Pairing {
+    None,
+    /// They asked, at this time; the person has not answered.
+    TheyAsked(u64),
+    /// We asked, at this time.
+    WeAsked(u64),
+}
+
+/// A device connected now.
+struct Link {
+    ident: Identity,
+    cert: Vec<u8>,
+    paired: bool,
+    pairing: Pairing,
+    battery: Option<(u8, bool)>,
+    tx: UnboundedSender<Packet>,
+}
+
+struct State {
+    me: Me,
+    store: Store,
+    tcp_port: u16,
+    links: HashMap<String, Link>,
+    shell: Vec<UnboundedSender<String>>,
+    /// Shell connections open now.
+    clients: usize,
+    locked: bool,
+    battery: Option<(u8, bool)>,
+    /// Addresses and names added by hand, announced to with the broadcast.
+    addresses: Vec<String>,
+    udp: Option<Rc<UdpSocket>>,
+    server: Arc<rustls::ServerConfig>,
+    client: Arc<rustls::ClientConfig>,
+}
+
+type Shared = Rc<RefCell<State>>;
+
+fn tell(st: &Shared, v: Value) {
+    let line = v.to_string();
+    st.borrow_mut()
+        .shell
+        .retain(|tx| tx.send(line.clone()).is_ok());
+}
+
+/// The devices the shell lists: paired ones, whether in reach or not, then others in reach.
+fn devices(st: &Shared) {
+    let list = {
+        let s = st.borrow();
+        let mut out = Vec::new();
+        for k in s.store.paired() {
+            let link = s.links.get(&k.id).filter(|l| l.paired);
+            out.push(json!({
+                "id": k.id, "name": link.map_or(k.name.clone(), |l| l.ident.name.clone()),
+                "type": k.device_type, "paired": true, "connected": link.is_some(),
+                "battery": link.and_then(|l| l.battery).map(|(c, ch)| json!({"charge": c, "charging": ch})),
+            }));
+        }
+        let mut others: Vec<&Link> = s.links.values().filter(|l| !l.paired).collect();
+        others.sort_by(|a, b| a.ident.name.cmp(&b.ident.name));
+        for l in others {
+            out.push(json!({
+                "id": l.ident.id, "name": l.ident.name, "type": l.ident.device_type,
+                "paired": false, "connected": true, "battery": null,
+                "asking": l.pairing != Pairing::None,
+            }));
+        }
+        out
+    };
+    tell(st, json!({"event": "devices", "devices": list}));
+}
+
+fn send(st: &Shared, id: &str, p: Packet) {
+    if let Some(l) = st.borrow().links.get(id) {
+        let _ = l.tx.send(p);
+    }
+}
+
+fn code_for(st: &Shared, id: &str, ts: u64) -> Option<String> {
+    let s = st.borrow();
+    let l = s.links.get(id)?;
+    let mine = koreink_connect::public_key_of(&s.me.cert)?;
+    let theirs = koreink_connect::public_key_of(&l.cert)?;
+    Some(koreink_connect::pair_code(mine, theirs, ts))
+}
+
+fn set_pairing(st: &Shared, id: &str, p: Pairing) {
+    if let Some(l) = st.borrow_mut().links.get_mut(id) {
+        l.pairing = p;
+    }
+}
+
+/// The request from or to `id` at `ts` ends unanswered after 30 seconds.
+fn pair_timeout(st: &Shared, id: String, ts: u64) {
+    let st = Rc::clone(st);
+    tokio::task::spawn_local(async move {
+        tokio::time::sleep(Duration::from_secs(koreink_connect::PAIR_WAIT_SECS)).await;
+        let still = st.borrow().links.get(&id).map(|l| l.pairing.clone());
+        match still {
+            Some(Pairing::TheyAsked(t)) if t == ts => {
+                send(&st, &id, Packet::new(kind::PAIR, json!({"pair": false})));
+            }
+            Some(Pairing::WeAsked(t)) if t == ts => {}
+            _ => return,
+        }
+        set_pairing(&st, &id, Pairing::None);
+        tell(
+            &st,
+            json!({"event": "pair-ended", "id": id, "paired": false}),
+        );
+        devices(&st);
+    });
+}
+
+/// Now paired with `id`: keep its certificate, and say hello.
+fn paired(st: &Shared, id: &str) {
+    let known = {
+        let mut s = st.borrow_mut();
+        let Some(l) = s.links.get_mut(id) else { return };
+        l.paired = true;
+        l.pairing = Pairing::None;
+        Known {
+            id: l.ident.id.clone(),
+            name: l.ident.name.clone(),
+            device_type: l.ident.device_type.clone(),
+            cert: l.cert.clone(),
+        }
+    };
+    let _ = st.borrow().store.trust(&known);
+    tell(st, json!({"event": "pair-ended", "id": id, "paired": true}));
+    hello(st, id);
+    devices(st);
+}
+
+/// What a paired device gets on connecting: this device's battery, and a request for its own.
+fn hello(st: &Shared, id: &str) {
+    let mine = st.borrow().battery;
+    if let Some((c, ch)) = mine {
+        send(st, id, koreink_connect::battery_packet(c, ch));
+    }
+    send(
+        st,
+        id,
+        Packet::new(kind::BATTERY_REQUEST, json!({"request": true})),
+    );
+}
+
+fn on_packet(st: &Shared, id: &str, p: Packet) {
+    let is_paired = st.borrow().links.get(id).is_some_and(|l| l.paired);
+    if let Some(pair) = koreink_connect::pair_from(&p) {
+        let pairing = st
+            .borrow()
+            .links
+            .get(id)
+            .map_or(Pairing::None, |l| l.pairing.clone());
+        match (pair, pairing, is_paired) {
+            (Pair::Yes(_), Pairing::WeAsked(_), _) => paired(st, id),
+            (Pair::Yes(_), _, true) => {}
+            (Pair::Yes(ts), _, false) => {
+                let now = now_secs();
+                let Some(ts) = ts.filter(|t| koreink_connect::pair_time_ok(*t, now)) else {
+                    send(st, id, Packet::new(kind::PAIR, json!({"pair": false})));
+                    return;
+                };
+                if st.borrow().locked {
+                    // Pairing needs the person, and the person out of Reading mode.
+                    send(st, id, Packet::new(kind::PAIR, json!({"pair": false})));
+                    let name = st.borrow().links.get(id).map(|l| l.ident.name.clone());
+                    tell(
+                        st,
+                        json!({"event": "pair-refused-locked", "id": id, "name": name}),
+                    );
+                    return;
+                }
+                let Some(code) = code_for(st, id, ts) else {
+                    return;
+                };
+                set_pairing(st, id, Pairing::TheyAsked(ts));
+                let (name, t) = st
+                    .borrow()
+                    .links
+                    .get(id)
+                    .map(|l| (l.ident.name.clone(), l.ident.device_type.clone()))
+                    .unwrap_or_default();
+                tell(
+                    st,
+                    json!({"event": "pair-request", "id": id, "name": name, "type": t, "code": code,
+                           "seconds": koreink_connect::PAIR_WAIT_SECS}),
+                );
+                pair_timeout(st, id.to_owned(), ts);
+                devices(st);
+            }
+            (Pair::No, _, _) => {
+                if is_paired {
+                    st.borrow().store.forget(id);
+                }
+                if let Some(l) = st.borrow_mut().links.get_mut(id) {
+                    l.paired = false;
+                    l.pairing = Pairing::None;
+                }
+                tell(
+                    st,
+                    json!({"event": "pair-ended", "id": id, "paired": false}),
+                );
+                devices(st);
+            }
+        }
+        return;
+    }
+    if !is_paired {
+        return;
+    }
+    let name = st
+        .borrow()
+        .links
+        .get(id)
+        .map(|l| l.ident.name.clone())
+        .unwrap_or_default();
+    match p.kind.as_str() {
+        kind::PING => {
+            let message = p.body.get("message").and_then(Value::as_str).map(|m| {
+                m.chars()
+                    .filter(|c| !c.is_control())
+                    .take(200)
+                    .collect::<String>()
+            });
+            tell(
+                st,
+                json!({"event": "ping", "id": id, "name": name, "message": message}),
+            );
+        }
+        kind::BATTERY => {
+            if let Some((c, ch, low)) = koreink_connect::battery_from(&p) {
+                if let Some(l) = st.borrow_mut().links.get_mut(id) {
+                    l.battery = Some((c, ch));
+                }
+                if low {
+                    tell(
+                        st,
+                        json!({"event": "battery-low", "id": id, "name": name, "charge": c}),
+                    );
+                }
+                devices(st);
+            }
+        }
+        kind::BATTERY_REQUEST => {
+            let mine = st.borrow().battery;
+            if let Some((c, ch)) = mine {
+                send(st, id, koreink_connect::battery_packet(c, ch));
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Run one connection, after TLS: identities again, then packets both ways.
+async fn run_link<S: AsyncRead + AsyncWrite + Unpin + 'static>(
+    st: Shared,
+    stream: S,
+    cert: Vec<u8>,
+    outside: Identity,
+) {
+    let (r, mut w) = tokio::io::split(stream);
+    let mut r = BufReader::new(r);
+    let mine = {
+        let s = st.borrow();
+        koreink_connect::identity(&s.me.id, &s.me.name, &s.me.device_type, Some(s.tcp_port))
+    };
+    if w.write_all(&mine.line(now_ms())).await.is_err() {
+        return;
+    }
+    let inside = match tokio::time::timeout(HANDSHAKE, read_line(&mut r)).await {
+        Ok(Some(line)) => Packet::parse(&line).and_then(|p| koreink_connect::identity_from(&p)),
+        _ => None,
+    };
+    let Some(ident) = inside.filter(|i| i.id == outside.id) else {
+        return;
+    };
+    let id = ident.id.clone();
+    if st.borrow().links.contains_key(&id) || id == st.borrow().me.id {
+        return;
+    }
+    let known = st.borrow().store.get(&id);
+    // A paired device is known by its certificate; a changed one is a new, unpaired device.
+    let is_paired = known.is_some_and(|k| k.cert == cert);
+    let (tx, mut rx) = unbounded_channel::<Packet>();
+    st.borrow_mut().links.insert(
+        id.clone(),
+        Link {
+            ident,
+            cert,
+            paired: is_paired,
+            pairing: Pairing::None,
+            battery: None,
+            tx,
+        },
+    );
+    let writer = tokio::task::spawn_local(async move {
+        while let Some(p) = rx.recv().await {
+            if w.write_all(&p.line(now_ms())).await.is_err() {
+                break;
+            }
+        }
+        let _ = w.shutdown().await;
+    });
+    if is_paired {
+        hello(&st, &id);
+    }
+    devices(&st);
+    while let Some(line) = read_line(&mut r).await {
+        if let Some(p) = Packet::parse(&line) {
+            on_packet(&st, &id, p);
+        }
+    }
+    writer.abort();
+    st.borrow_mut().links.remove(&id);
+    devices(&st);
+}
+
+/// They heard us: they connected, sent their identity in the clear, and we start TLS as the
+/// client (docs/22).
+async fn accepted(st: Shared, stream: TcpStream, addr: SocketAddr) {
+    let mut r = BufReader::new(stream);
+    let Ok(Some(line)) = tokio::time::timeout(HANDSHAKE, read_line(&mut r)).await else {
+        return;
+    };
+    let Some(ident) = Packet::parse(&line).and_then(|p| koreink_connect::identity_from(&p)) else {
+        return;
+    };
+    if st.borrow().links.contains_key(&ident.id) || ident.id == st.borrow().me.id {
+        return;
+    }
+    let stream = r.into_inner();
+    let config = Arc::clone(&st.borrow().client);
+    let connector = tokio_rustls::TlsConnector::from(config);
+    let Ok(name) = ServerName::try_from("kdeconnect") else {
+        return;
+    }; // text-check: not for people (a TLS name)
+    let Ok(Ok(tls)) = tokio::time::timeout(HANDSHAKE, connector.connect(name, stream)).await else {
+        return;
+    };
+    let Some(cert) = tls
+        .get_ref()
+        .1
+        .peer_certificates()
+        .and_then(|c| c.first())
+        .map(|c| c.to_vec())
+    else {
+        return;
+    };
+    let _ = addr;
+    run_link(st, tls, cert, ident).await;
+}
+
+/// We heard them: connect, send our identity in the clear, and start TLS as the server.
+async fn connect_to(st: Shared, ident: Identity, addr: SocketAddr) {
+    let Ok(Ok(mut stream)) = tokio::time::timeout(HANDSHAKE, TcpStream::connect(addr)).await else {
+        return;
+    };
+    let mine = {
+        let s = st.borrow();
+        koreink_connect::identity(&s.me.id, &s.me.name, &s.me.device_type, Some(s.tcp_port))
+    };
+    if stream.write_all(&mine.line(now_ms())).await.is_err() {
+        return;
+    }
+    let config = Arc::clone(&st.borrow().server);
+    let acceptor = tokio_rustls::TlsAcceptor::from(config);
+    let Ok(Ok(tls)) = tokio::time::timeout(HANDSHAKE, acceptor.accept(stream)).await else {
+        return;
+    };
+    let Some(cert) = tls
+        .get_ref()
+        .1
+        .peer_certificates()
+        .and_then(|c| c.first())
+        .map(|c| c.to_vec())
+    else {
+        return;
+    };
+    run_link(st, tls, cert, ident).await;
+}
+
+/// Tell everyone nearby that this device is here.
+async fn announce(st: &Shared) {
+    let (udp, line, targets) = {
+        let s = st.borrow();
+        let Some(udp) = s.udp.clone() else { return };
+        let p =
+            koreink_connect::identity(&s.me.id, &s.me.name, &s.me.device_type, Some(s.tcp_port));
+        (udp, p.line(now_ms()), s.addresses.clone())
+    };
+    let _ = udp
+        .send_to(
+            &line,
+            SocketAddr::new(IpAddr::V4(Ipv4Addr::BROADCAST), koreink_connect::UDP_PORT),
+        )
+        .await;
+    for name in targets {
+        // A name is looked up each time, so a laptop that moves to a new address is still found.
+        let Ok(found) = tokio::net::lookup_host((name.as_str(), koreink_connect::UDP_PORT)).await
+        else {
+            continue;
+        };
+        for to in found.take(4) {
+            let _ = udp.send_to(&line, to).await;
+        }
+    }
+}
+
+async fn udp_loop(st: Shared, udp: Rc<UdpSocket>) {
+    let mut buf = vec![0u8; 8192];
+    loop {
+        let Ok((n, from)) = udp.recv_from(&mut buf).await else {
+            continue;
+        };
+        let Some(ident) = buf
+            .get(..n)
+            .and_then(|b| Packet::parse(b.strip_suffix(b"\n").unwrap_or(b)))
+            .and_then(|p| koreink_connect::identity_from(&p))
+        else {
+            continue;
+        };
+        let Some(port) = ident.tcp_port else { continue };
+        if ident.id == st.borrow().me.id || st.borrow().links.contains_key(&ident.id) {
+            continue;
+        }
+        let st2 = Rc::clone(&st);
+        tokio::task::spawn_local(connect_to(st2, ident, SocketAddr::new(from.ip(), port)));
+    }
+}
+
+async fn tcp_loop(st: Shared, listener: TcpListener) {
+    loop {
+        let Ok((stream, addr)) = listener.accept().await else {
+            continue;
+        };
+        tokio::task::spawn_local(accepted(Rc::clone(&st), stream, addr));
+    }
+}
+
+/// One command from the shell.
+async fn command(st: &Shared, v: &Value) {
+    let text = |k: &str| {
+        v.get(k)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let id = text("id");
+    match text("cmd").as_str() {
+        "refresh" => {
+            announce(st).await;
+            devices(st);
+        }
+        "locked" => {
+            let locked = v.get("value").and_then(Value::as_bool).unwrap_or(true);
+            st.borrow_mut().locked = locked;
+        }
+        "battery" => {
+            let charge = v
+                .get("charge")
+                .and_then(Value::as_u64)
+                .and_then(|c| u8::try_from(c.min(100)).ok());
+            let charging = v.get("charging").and_then(Value::as_bool).unwrap_or(false);
+            if let Some(c) = charge {
+                st.borrow_mut().battery = Some((c, charging));
+                let ids: Vec<String> = st
+                    .borrow()
+                    .links
+                    .values()
+                    .filter(|l| l.paired)
+                    .map(|l| l.ident.id.clone())
+                    .collect();
+                for i in ids {
+                    send(st, &i, koreink_connect::battery_packet(c, charging));
+                }
+            }
+        }
+        "add" => {
+            let a = text("address").trim().to_owned();
+            if koreink_connect::valid_address(&a) {
+                let mut s = st.borrow_mut();
+                if !s.addresses.contains(&a) && s.addresses.len() < 32 {
+                    s.addresses.push(a);
+                }
+            }
+            announce(st).await;
+        }
+        "pair" => {
+            if st.borrow().locked {
+                return;
+            }
+            let ts = now_secs();
+            let Some(code) = code_for(st, &id, ts) else {
+                return;
+            };
+            set_pairing(st, &id, Pairing::WeAsked(ts));
+            send(
+                st,
+                &id,
+                Packet::new(kind::PAIR, json!({"pair": true, "timestamp": ts})),
+            );
+            tell(
+                st,
+                json!({"event": "pair-waiting", "id": id, "code": code, "seconds": koreink_connect::PAIR_WAIT_SECS}),
+            );
+            pair_timeout(st, id, ts);
+            devices(st);
+        }
+        "accept" => {
+            let asked = st
+                .borrow()
+                .links
+                .get(&id)
+                .is_some_and(|l| matches!(l.pairing, Pairing::TheyAsked(_)));
+            if asked && !st.borrow().locked {
+                send(st, &id, Packet::new(kind::PAIR, json!({"pair": true})));
+                paired(st, &id);
+            }
+        }
+        "decline" | "unpair" => {
+            send(st, &id, Packet::new(kind::PAIR, json!({"pair": false})));
+            st.borrow().store.forget(&id);
+            if let Some(l) = st.borrow_mut().links.get_mut(&id) {
+                l.paired = false;
+                l.pairing = Pairing::None;
+            }
+            devices(st);
+        }
+        "ping" => send(st, &id, Packet::new(kind::PING, json!({}))),
+        _ => {}
+    }
+}
+
+async fn shell_loop(st: Shared, listener: UnixListener) {
+    loop {
+        let Ok((stream, _)) = listener.accept().await else {
+            continue;
+        };
+        let st = Rc::clone(&st);
+        tokio::task::spawn_local(async move {
+            let (r, mut w) = stream.into_split();
+            let (tx, mut rx) = unbounded_channel::<String>();
+            st.borrow_mut().shell.push(tx);
+            st.borrow_mut().clients += 1;
+            tokio::task::spawn_local(async move {
+                while let Some(mut line) = rx.recv().await {
+                    line.push('\n');
+                    if w.write_all(line.as_bytes()).await.is_err() {
+                        break;
+                    }
+                }
+            });
+            devices(&st);
+            let mut r = BufReader::new(r);
+            while let Some(line) = read_line(&mut r).await {
+                if let Ok(v) = serde_json::from_slice::<Value>(&line) {
+                    command(&st, &v).await;
+                }
+            }
+            // The shell went away: nothing is left to show what arrives, so stop, and every
+            // connection and port closes with this program (docs/22).
+            st.borrow_mut().clients -= 1;
+            if st.borrow().clients == 0 {
+                std::process::exit(0);
+            }
+        });
+    }
+}
+
+fn arg(name: &str) -> Option<String> {
+    let args: Vec<String> = std::env::args().collect();
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1).cloned())
+}
+
+fn main() -> std::process::ExitCode {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let data = arg("--data").map(PathBuf::from).or_else(|| {
+        std::env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .or_else(|| home.as_ref().map(|h| h.join(".local/share")))
+            .map(|d| d.join("koreink/connect"))
+    });
+    let socket = arg("--socket").map(PathBuf::from).or_else(|| {
+        std::env::var_os("XDG_RUNTIME_DIR").map(|d| PathBuf::from(d).join("koreink-connect.sock"))
+    });
+    let name = arg("--name").unwrap_or_else(|| "Kore Ink".into()); // text-check: not for people (a default device name)
+    // Only for tests and pictures: another kind of device (a phone, a laptop).
+    let device_type = arg("--type").unwrap_or_else(|| "tablet".into()); // text-check: not for people
+    let (Some(data), Some(socket)) = (data, socket) else {
+        return std::process::ExitCode::from(2);
+    };
+    let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    else {
+        return std::process::ExitCode::from(1);
+    };
+    let local = tokio::task::LocalSet::new();
+    local.block_on(&rt, run(data, socket, name, device_type))
+}
+
+async fn run(
+    data: PathBuf,
+    socket: PathBuf,
+    name: String,
+    device_type: String,
+) -> std::process::ExitCode {
+    use std::os::unix::fs::PermissionsExt as _;
+    let Some(me) = load_or_make(&data, &name, &device_type) else {
+        return std::process::ExitCode::from(8);
+    };
+    // ring, not aws-lc-rs, so nothing needs a C toolchain beyond ring's own on any
+    // distribution. KDE Connect's peers use classical key exchange, so ring's lack of
+    // post-quantum key exchange changes nothing here.
+    #[allow(deprecated)]
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let verifier = Arc::new(AnyCert(Arc::clone(&provider)));
+    let cert = CertificateDer::from(me.cert.clone());
+    let key = || PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(me.key.clone()));
+    let Ok(server) = rustls::ServerConfig::builder_with_provider(Arc::clone(&provider))
+        .with_safe_default_protocol_versions()
+        .map(|b| b.with_client_cert_verifier(verifier.clone()))
+        .and_then(|b| b.with_single_cert(vec![cert.clone()], key()))
+    else {
+        return std::process::ExitCode::from(8);
+    };
+    let Ok(client) = rustls::ClientConfig::builder_with_provider(Arc::clone(&provider))
+        .with_safe_default_protocol_versions()
+        .map(|b| {
+            b.dangerous()
+                .with_custom_certificate_verifier(verifier.clone())
+        })
+        .and_then(|b| b.with_client_auth_cert(vec![cert], key()))
+    else {
+        return std::process::ExitCode::from(8);
+    };
+    // The packet connection: the first free port from 1716.
+    let mut listener = None;
+    for port in koreink_connect::TCP_PORTS {
+        if let Ok(l) = TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).await {
+            listener = Some((l, port));
+            break;
+        }
+    }
+    let Some((listener, tcp_port)) = listener else {
+        return std::process::ExitCode::from(9);
+    };
+    // Discovery. Another KDE Connect may hold 1716; then this device only announces.
+    let udp = match UdpSocket::bind((Ipv4Addr::UNSPECIFIED, koreink_connect::UDP_PORT)).await {
+        Ok(u) => Some((u, true)),
+        Err(_) => UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0))
+            .await
+            .ok()
+            .map(|u| (u, false)),
+    };
+    let udp = udp.map(|(u, listen)| {
+        let _ = u.set_broadcast(true);
+        (Rc::new(u), listen)
+    });
+    let _ = std::fs::remove_file(&socket);
+    let Ok(shell) = UnixListener::bind(&socket) else {
+        return std::process::ExitCode::from(8);
+    };
+    let _ = std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o600));
+    let st: Shared = Rc::new(RefCell::new(State {
+        me,
+        store: Store::new(&data),
+        tcp_port,
+        links: HashMap::new(),
+        shell: Vec::new(),
+        clients: 0,
+        locked: true,
+        battery: koreink_connect::battery(Path::new("/sys/class/power_supply")), // text-check: not for people (a path)
+        addresses: Vec::new(),
+        udp: udp.as_ref().map(|(u, _)| Rc::clone(u)),
+        server: Arc::new(server),
+        client: Arc::new(client),
+    }));
+    tokio::task::spawn_local(tcp_loop(Rc::clone(&st), listener));
+    if let Some((u, true)) = &udp {
+        tokio::task::spawn_local(udp_loop(Rc::clone(&st), Rc::clone(u)));
+    }
+    announce(&st).await;
+    shell_loop(st, shell).await;
+    std::process::ExitCode::SUCCESS
+}

@@ -3838,3 +3838,92 @@ shell-usb-tablet-drawing = The pen draws on the computer. The marked area is its
 shell-usb-tablet-shape = Screen
 # A screen shape, such as 16:9.
 shell-usb-tablet-ratio = { $width }:{ $height }
+
+## Phones and Computers, over KDE Connect (docs/22, D114)
+
+# Settings > Connections: the row, the page's title and its switch.
+shell-connect-title = Phones and Computers
+# The row's value while it is off.
+shell-connect-off = Off
+# The row's value while it is on and nothing is connected.
+shell-connect-on = On
+# A device's name as shown: always in quotes, as KDE Connect asks. Use your language's quotes.
+shell-connect-quoted = “{ $name }”
+# Phones and Computers: this device's name on the network.
+shell-connect-this-device = This Device
+# Under the switch.
+shell-connect-about = Works with KDE Connect, GSConnect and Valent. Phones and computers can reach this device while it is awake.
+# Heading over paired devices.
+shell-connect-paired-heading = Paired
+# Heading over devices in reach that are not paired.
+shell-connect-available = Available
+# When no device is paired or in reach.
+shell-connect-none = No phone or computer is in reach. Open KDE Connect on it, on the same Wi-Fi, then tap Refresh.
+# A paired device that is connected now.
+shell-connect-connected = Connected
+# A paired device that is not in reach now.
+shell-connect-away = Not in Reach
+# Beside a device while it is asked to pair. $code is 8 letters and digits.
+shell-connect-waiting-code = Waiting, code { $code }
+# Button beside an available device.
+shell-connect-pair = Pair
+# The same button, for screen readers.
+shell-connect-pair-with = Pair with { $name }
+# Button: add a device by its address.
+shell-connect-add = Add by Address
+# Button: look for devices again.
+shell-connect-refresh = Refresh
+# Add by Address, at the top.
+shell-connect-add-about = For networks where devices cannot find each other. On the phone or computer, KDE Connect shows its address. This device remembers it.
+# Add by Address: the field.
+shell-connect-address = Address or name, such as 192.168.1.20
+# Add by Address: the button.
+shell-connect-add-button = Add
+# Add by Address: what was typed is not an address.
+shell-connect-address-bad = That is not an address. Type four numbers with dots between them, or the computer’s name.
+# A paired device's page: whether it is connected.
+shell-connect-state = Now
+# A paired device's page: its battery.
+shell-connect-battery = Battery
+# Its charge. $percent is a number.
+shell-connect-battery-left = { $percent }%
+# Its charge while charging.
+shell-connect-battery-charging = { $percent }%, charging
+# A paired device's page: makes the other device show a notice.
+shell-connect-ping-button = Ping
+# After Ping.
+shell-connect-ping-sent = Ping sent.
+# A paired device's page: forget it.
+shell-connect-unpair = Unpair
+# A paired device's page, at the bottom, for now.
+shell-connect-more-soon = Sending books, notifications and the rest come in later updates.
+# When a paired device's page opens for a device no longer known.
+shell-connect-gone = This device is no longer paired.
+# The pairing dialog's title.
+shell-connect-pair-title = Pair with { $name }?
+# The pairing dialog.
+shell-connect-pair-check = Check that the other device shows the same code.
+# The pairing dialog.
+shell-connect-pair-why = A paired device can send files, type and run commands. Accepting asks for your PIN.
+# The pairing dialog, at the bottom.
+shell-connect-pair-after = Declined by itself after 30 seconds
+# Button: refuse pairing.
+shell-connect-decline = Decline
+# Button: accept pairing.
+shell-connect-accept = Accept
+# The code, for screen readers: its characters one by one.
+shell-connect-code = Code { $code }
+# The PIN pad after Accept.
+shell-connect-pin-why = Type your PIN to pair with { $name }.
+# Notification: paired.
+shell-connect-paired = Paired with “{ $name }”
+# Notification: our request was declined or not answered.
+shell-connect-not-paired = “{ $name }” Did Not Pair
+# Notification: a device asked to pair while Reading mode was locked.
+shell-connect-unlock-first = “{ $name }” Asked to Pair
+# Under it.
+shell-connect-unlock-first-text = Unlock this device, then pair again from the other device.
+# Notification: a ping.
+shell-connect-ping = Ping from “{ $name }”
+# Notification: a paired device's battery is low.
+shell-connect-battery-low = “{ $name }” Is Low on Battery

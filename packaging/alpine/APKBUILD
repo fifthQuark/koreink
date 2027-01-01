@@ -52,12 +52,12 @@ build() {
 	# The compositor without the nested window, which needs GL (D42).
 	cargo build --release --locked -p koreink --no-default-features --features kms
 	cargo build --release --locked -p koreink-shell -p koreink-opds -p koreink-adapter-epdd \
-		-p koreink-update -p koreink-pin -p koreink-auth -p koreink-start -p koreink-backup -p koreink-recovery -p koreink-usb
+		-p koreink-update -p koreink-pin -p koreink-auth -p koreink-start -p koreink-backup -p koreink-recovery -p koreink-usb -p koreink-connect
 }
 
 check() {
 	cd "$builddir"
-	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library -p koreink-sync -p koreink-update -p koreink-pin -p koreink-start -p koreink-backup -p koreink-recovery -p koreink-usb
+	cargo test --release --locked -p inkmap -p koreink-text -p koreink-library -p koreink-sync -p koreink-update -p koreink-pin -p koreink-start -p koreink-backup -p koreink-recovery -p koreink-usb -p koreink-connect
 }
 
 package() {

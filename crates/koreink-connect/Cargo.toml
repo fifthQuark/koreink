@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+[package]
+name = "koreink-connect"
+description = "Phones and computers over the KDE Connect protocol, for Kore Ink's shell (docs/22)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "koreink-connect"
+path = "src/main.rs"
+
+[dependencies]
+serde_json.workspace = true
+sha2.workspace = true
+toml_edit = { workspace = true, features = ["display"] }
+rustix = { workspace = true, features = ["fs", "rand"] }
+tokio = { version = "=1.55.0", default-features = false, features = ["rt", "net", "time", "io-util", "macros", "sync"] }
+rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
+rcgen = { version = "=0.14.12", default-features = false, features = ["ring", "pem"] }
+
+[lints]
+workspace = true

@@ -1833,3 +1833,93 @@ shell-usb-tablet-drawing = העט מצייר במחשב. האזור המסומן
 shell-usb-tablet-shape = מסך
 # A screen shape, such as 16:9.
 shell-usb-tablet-ratio = { $width }:{ $height }
+
+## Phones and Computers, over KDE Connect (docs/22, D114)
+
+# Settings > Connections: the row, the page's title and its switch.
+shell-connect-title = טלפונים ומחשבים
+# The row's value while it is off.
+shell-connect-off = כבוי
+# The row's value while it is on and nothing is connected.
+shell-connect-on = פועל
+# A device's name as shown: always in quotes, as KDE Connect asks. Use your language's quotes.
+# It starts with a right-to-left mark, so a Latin name keeps its Hebrew quotes on the right sides.
+shell-connect-quoted = ‏„{ $name }”
+# Phones and Computers: this device's name on the network.
+shell-connect-this-device = המכשיר הזה
+# Under the switch.
+shell-connect-about = עובד עם KDE Connect, ‏GSConnect ו־Valent. טלפונים ומחשבים יכולים להגיע למכשיר כשהוא ער.
+# Heading over paired devices.
+shell-connect-paired-heading = מצומדים
+# Heading over devices in reach that are not paired.
+shell-connect-available = זמינים
+# When no device is paired or in reach.
+shell-connect-none = אין טלפון או מחשב בטווח. אפשר לפתוח בו את KDE Connect, באותה רשת Wi-Fi, וללחוץ על „רענון”.
+# A paired device that is connected now.
+shell-connect-connected = מחובר
+# A paired device that is not in reach now.
+shell-connect-away = לא בטווח
+# Beside a device while it is asked to pair. $code is 8 letters and digits.
+shell-connect-waiting-code = ממתין, קוד { $code }
+# Button beside an available device.
+shell-connect-pair = צימוד
+# The same button, for screen readers.
+shell-connect-pair-with = צימוד עם { $name }
+# Button: add a device by its address.
+shell-connect-add = הוספה לפי כתובת
+# Button: look for devices again.
+shell-connect-refresh = רענון
+# Add by Address, at the top.
+shell-connect-add-about = לרשתות שבהן מכשירים לא מוצאים זה את זה. ב־KDE Connect שבטלפון או במחשב מופיעה הכתובת שלו. המכשיר הזה יזכור אותה.
+# Add by Address: the field.
+shell-connect-address = כתובת או שם, למשל 192.168.1.20
+# Add by Address: the button.
+shell-connect-add-button = הוספה
+# Add by Address: what was typed is not an address.
+shell-connect-address-bad = זו לא כתובת. יש להקליד ארבעה מספרים עם נקודות ביניהם, או את שם המחשב.
+# A paired device's page: whether it is connected.
+shell-connect-state = עכשיו
+# A paired device's page: its battery.
+shell-connect-battery = סוללה
+# Its charge. $percent is a number.
+shell-connect-battery-left = %{ $percent }
+# Its charge while charging.
+shell-connect-battery-charging = %{ $percent }, בטעינה
+# A paired device's page: makes the other device show a notice.
+shell-connect-ping-button = פינג
+# After Ping.
+shell-connect-ping-sent = הפינג נשלח.
+# A paired device's page: forget it.
+shell-connect-unpair = ביטול צימוד
+# A paired device's page, at the bottom, for now.
+shell-connect-more-soon = שליחת ספרים, התראות ושאר האפשרויות יגיעו בעדכונים הבאים.
+# When a paired device's page opens for a device no longer known.
+shell-connect-gone = המכשיר הזה כבר לא מצומד.
+# The pairing dialog's title.
+shell-connect-pair-title = לצמד עם { $name }?
+# The pairing dialog.
+shell-connect-pair-check = יש לבדוק שהמכשיר השני מציג את אותו קוד.
+# The pairing dialog.
+shell-connect-pair-why = מכשיר מצומד יכול לשלוח קבצים, להקליד ולהריץ פקודות. אישור יבקש את קוד ה־PIN שלך.
+# The pairing dialog, at the bottom.
+shell-connect-pair-after = יידחה מעצמו אחרי 30 שניות
+# Button: refuse pairing.
+shell-connect-decline = דחייה
+# Button: accept pairing.
+shell-connect-accept = אישור
+# The code, for screen readers: its characters one by one.
+shell-connect-code = קוד { $code }
+# The PIN pad after Accept.
+shell-connect-pin-why = יש להקליד את קוד ה־PIN כדי לצמד עם { $name }.
+# Notification: paired.
+shell-connect-paired = הצימוד עם „{ $name }” הושלם
+# Notification: our request was declined or not answered.
+shell-connect-not-paired = הצימוד עם „{ $name }” לא הושלם
+# Notification: a device asked to pair while Reading mode was locked.
+shell-connect-unlock-first = „{ $name }” ביקש להתצמד
+# Under it.
+shell-connect-unlock-first-text = יש לפתוח את המכשיר הזה, ואז לבקש צימוד שוב מהמכשיר השני.
+# Notification: a ping.
+shell-connect-ping = פינג מ„{ $name }”
+# Notification: a paired device's battery is low.
+shell-connect-battery-low = הסוללה של „{ $name }” חלשה

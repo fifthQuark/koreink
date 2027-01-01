@@ -7,6 +7,7 @@ pub mod battery;
 pub mod books;
 pub mod cards;
 pub mod catalog;
+pub mod connect;
 pub mod control;
 pub mod dict_download;
 pub mod dictionaries;
