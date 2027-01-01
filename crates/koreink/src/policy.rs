@@ -91,6 +91,8 @@ pub enum Input {
     PenIn,
     /// The pen went away.
     PenOut,
+    /// A mouse or touchpad moved the cursor.
+    Pointer,
 }
 
 /// Natural breaks, where a flashing clean refresh does not disturb anyone.
@@ -115,6 +117,8 @@ pub struct Change {
     pub two_level: bool,
     /// Some changed pixel is colored.
     pub color: bool,
+    /// Only the cursor moved (D96).
+    pub pointer: bool,
 }
 
 /// How a draw's changes are to be refreshed.
@@ -187,6 +191,8 @@ impl Default for Config {
 const TYPING: Duration = Duration::from_millis(1000);
 /// Touches are ignored this long after the pen leaves (docs/06), and no settle starts.
 const PEN_AFTER: Duration = Duration::from_millis(200);
+/// How long after the cursor last moved it counts as moving, as [`PEN_AFTER`] for the pen (D96).
+const POINTER_AFTER: Duration = PEN_AFTER;
 
 /// The policy's state.
 #[derive(Debug, Clone)]
@@ -203,11 +209,15 @@ pub struct Policy {
     touching: bool,
     /// Areas drawn fast wait for a settle redraw.
     fast_pending: bool,
+    /// The cursor moved until about then.
+    pointer_until: Option<Duration>,
     area_sum: f64,
     pages: u32,
     full_wanted: bool,
     /// The reason for the next draw, from a natural break.
     next_why: Option<Why>,
+    /// The app in front is for pen drawing (D102): its strokes are `fast` in every mode.
+    pen_app: bool,
 }
 
 impl Policy {
@@ -225,10 +235,12 @@ impl Policy {
             pen_until: None,
             touching: false,
             fast_pending: false,
+            pointer_until: None,
             area_sum: 0.0,
             pages: 0,
             full_wanted: false,
             next_why: None,
+            pen_app: false,
         }
     }
 
@@ -259,8 +271,18 @@ impl Policy {
         changed
     }
 
+    /// Whether the app in front is for pen drawing (D102).
+    pub fn set_pen_app(&mut self, on: bool) {
+        self.pen_app = on;
+    }
+
     fn pen_active(&self, now: Duration) -> bool {
         self.pen || self.pen_until.is_some_and(|t| now < t)
+    }
+
+    /// The cursor is moving, or moved a moment ago.
+    fn pointing(&self, now: Duration) -> bool {
+        self.pointer_until.is_some_and(|t| now < t)
     }
 
     fn typing(&self, now: Duration) -> bool {
@@ -296,6 +318,7 @@ impl Policy {
                 self.pen = false;
                 self.pen_until = Some(now + PEN_AFTER);
             }
+            Input::Pointer => self.pointer_until = Some(now + POINTER_AFTER),
         }
     }
 
@@ -327,10 +350,10 @@ impl Policy {
         self.large.clear();
     }
 
-    /// When changes collected by `now` should be drawn: at once after an idle period or while
-    /// the pen writes, otherwise `min_interval` after the last draw.
+    /// When changes collected by `now` should be drawn: at once after an idle period, while
+    /// the pen writes or while the cursor moves, otherwise `min_interval` after the last draw.
     pub fn due(&self, now: Duration) -> Duration {
-        if self.pen_active(now) {
+        if self.pen_active(now) || self.pointing(now) {
             return now;
         }
         match self.last_draw {
@@ -352,7 +375,11 @@ impl Policy {
         if !self.fast_pending || self.cfg.driver || self.mode == Mode::Fastest {
             return None;
         }
-        let at = self.last_change.unwrap_or(now) + self.settle_wait();
+        let mut at = self.last_change.unwrap_or(now) + self.settle_wait();
+        // Not while the cursor moves either: as for the pen, after it rests.
+        if let Some(t) = self.pointer_until {
+            at = at.max(t + self.settle_wait());
+        }
         if self.pen {
             return Some(now.max(at) + self.settle_wait());
         }
@@ -362,12 +389,15 @@ impl Policy {
         })
     }
 
-    /// How to map the next draw: two levels while in motion or in Fastest mode.
+    /// How to map the next draw: two levels while in motion or in Fastest mode. Never while the
+    /// pen writes or the cursor moves, whose strokes and steps keep their grays.
     pub fn quality(&self, now: Duration) -> Quality {
         if self.cfg.driver || self.mode == Mode::Quality {
             return Quality::Full;
         }
-        if self.mode == Mode::Fastest || (self.motion && !self.pen_active(now)) {
+        if self.mode == Mode::Fastest
+            || (self.motion && !self.pen_active(now) && !self.pointing(now))
+        {
             Quality::Fast1Bit
         } else {
             Quality::Full
@@ -386,7 +416,7 @@ impl Policy {
         }
         let pen = self.pen_active(now);
         let typing = self.typing(now);
-        if !self.cfg.driver && c.area >= self.cfg.motion_area && !pen && !typing {
+        if !self.cfg.driver && c.area >= self.cfg.motion_area && !pen && !typing && !c.pointer {
             self.large.push_back(now);
             while self
                 .large
@@ -405,6 +435,22 @@ impl Policy {
             }
         }
         let break_why = self.next_why.take();
+        // Only the cursor moved: the stylus's own path, so adapters and drivers give the cursor
+        // what they give pen strokes: reason `pen`, drawn at once, `fast` (in every mode), and
+        // under a driver's own policy what the pen gets there (D96).
+        if c.pointer {
+            let class = if self.cfg.driver {
+                RefreshClass::Text
+            } else {
+                self.fast_pending = true;
+                RefreshClass::Fast
+            };
+            return Refresh {
+                class,
+                why: Some(Why::Pen),
+                color: c.color,
+            };
+        }
         let why = if pen {
             Some(Why::Pen)
         } else if typing {
@@ -428,7 +474,10 @@ impl Policy {
 
     fn class_for(&mut self, c: Change, pen: bool) -> RefreshClass {
         let crisp = self.mode == Mode::Quality;
-        if self.mode == Mode::Fastest {
+        if self.mode == Mode::Fastest || (pen && self.pen_app) {
+            if pen {
+                self.fast_pending = true;
+            }
             return RefreshClass::Fast;
         }
         if (pen || self.motion) && !crisp {
@@ -527,6 +576,7 @@ mod tests {
             area: 0.002,
             two_level: true,
             color: false,
+            pointer: false,
         }
     }
 
@@ -535,6 +585,7 @@ mod tests {
             area: 0.6,
             two_level: false,
             color: false,
+            pointer: false,
         }
     }
 
@@ -647,6 +698,7 @@ mod tests {
             area: 0.9,
             two_level: false,
             color: false,
+            pointer: false,
         };
         let mut log = Vec::new();
         for i in 0..6u64 {
@@ -681,6 +733,7 @@ mod tests {
             area: 0.5,
             two_level: false,
             color: false,
+            pointer: false,
         };
         for i in 0..4u64 {
             p.classify(ms(1000 + i * 1000), big);
@@ -704,6 +757,7 @@ mod tests {
             area: 0.2,
             two_level: false,
             color: true,
+            pointer: false,
         };
         let log: Vec<_> = (0..50u64)
             .map(|i| (1000 + i * 40, Ev::Draw(frame)))
@@ -732,6 +786,7 @@ mod tests {
             area: 0.001,
             two_level: false,
             color: false,
+            pointer: false,
         };
         p.classify(ms(990), stroke);
         p.input(ms(1000), Input::PenIn);
@@ -750,6 +805,27 @@ mod tests {
     }
 
     #[test]
+    fn an_app_for_pen_drawing_draws_strokes_fast_even_in_crisp() {
+        let stroke = Change {
+            area: 0.001,
+            two_level: false,
+            color: false,
+            pointer: false,
+        };
+        let mut p = Policy::new(Config::default());
+        p.set_mode(Mode::Quality);
+        p.input(ms(1000), Input::PenIn);
+        assert_eq!(p.classify(ms(1000), stroke).class, RefreshClass::Text);
+        p.set_pen_app(true);
+        let r = p.classify(ms(1010), stroke);
+        assert_eq!((r.class, r.why), (RefreshClass::Fast, Some(Why::Pen)));
+        assert!(p.fast_pending(), "settled in full quality afterwards");
+        // Without the pen, Crisp is Crisp.
+        p.input(ms(1100), Input::PenOut);
+        assert_eq!(p.classify(ms(2000), stroke).class, RefreshClass::Text);
+    }
+
+    #[test]
     fn driver_policy_only_hints() {
         let mut p = Policy::new(Config {
             driver: true,
@@ -765,5 +841,70 @@ mod tests {
         }
         assert_eq!(p.settle_due(ms(5000)), None);
         assert!(p.natural_break(ms(6000), Break::Wake));
+    }
+
+    #[test]
+    fn a_moving_cursor_takes_the_pens_path() {
+        let cursor = Change {
+            area: 0.001,
+            two_level: false,
+            color: false,
+            pointer: true,
+        };
+        let pen = |p: &mut Policy, at: u64| {
+            p.input(ms(at), Input::PenIn);
+            let r = p.classify(ms(at), cursor);
+            p.input(ms(at), Input::PenOut);
+            r
+        };
+        for mode in [Mode::Auto, Mode::Quality, Mode::Fast] {
+            let mut p = Policy::new(Config::default());
+            p.set_mode(mode);
+            p.input(ms(0), Input::Pointer);
+            assert_eq!(
+                p.quality(ms(0)),
+                Quality::Full,
+                "{mode:?}: grays kept, as for the pen"
+            );
+            let r = p.classify(ms(0), cursor);
+            assert_eq!(
+                (r.class, r.why),
+                (RefreshClass::Fast, Some(Why::Pen)),
+                "{mode:?}"
+            );
+            assert!(p.fast_pending());
+            assert!(!p.in_motion(), "the rest of the screen keeps its own rules");
+            // Settles only after the mouse rests.
+            assert!(p.settle_due(ms(10)).unwrap() >= ms(200) + Config::default().settle);
+        }
+        // The same hint a pen stroke gets.
+        let mut a = Policy::new(Config::default());
+        let mut b = Policy::new(Config::default());
+        a.input(ms(0), Input::Pointer);
+        let r = a.classify(ms(0), cursor);
+        let s = pen(&mut b, 0);
+        assert_eq!((r.class, r.why), (s.class, s.why));
+        // Drawn at once while the mouse moves, as while the pen writes.
+        let mut p = Policy::new(Config::default());
+        p.classify(ms(0), small_text());
+        assert_eq!(p.due(ms(20)), ms(120));
+        p.input(ms(20), Input::Pointer);
+        assert_eq!(p.due(ms(20)), ms(20));
+        assert_eq!(p.due(ms(300)), ms(300));
+        // Under a driver's own policy: what the pen gets there, and no settle pass of ours.
+        let mut d = Policy::new(Config {
+            driver: true,
+            ..Config::default()
+        });
+        let mut e = Policy::new(Config {
+            driver: true,
+            ..Config::default()
+        });
+        d.input(ms(0), Input::Pointer);
+        let r = d.classify(ms(0), cursor);
+        let s = pen(&mut e, 0);
+        assert_eq!((r.class, r.why), (s.class, s.why));
+        assert_eq!(r.why, Some(Why::Pen));
+        assert!(d.settle_due(ms(10)).is_none());
     }
 }

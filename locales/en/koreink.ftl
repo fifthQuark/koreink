@@ -18,6 +18,9 @@ ctl-help =
       set-color auto|off                Use color, or treat the panel as grayscale
       set-mode auto|quality|fast|fastest [--app ID]
       set-tone natural|vivid|gray [--strength N] [--contrast N] [--app ID]
+      set-pen on|off [--app ID]          Ready the screen for pen drawing from the start
+      set-pen-boost on|off              Faster ink while the pen is near, for more battery
+      set-app-size ID PERCENT           Draw one app larger or smaller, 50 to 300
       focus [ID]                        Bring an app to the front
       close [ID]                        Ask an app to close
       home                              Show Home
@@ -27,7 +30,11 @@ ctl-help =
       cover open|closed                 Pretend the cover opened or closed
       key DEVICE CODE                   Pretend a key was pressed on an input device
       touch down|move X Y, touch up     Pretend a finger, in panel pixels, for tests
+      pen near|down|move|up|away X Y    Pretend a pen, in panel pixels, for tests
+      mouse move X Y, mouse move-by DX DY, mouse press|release [left|right|middle], mouse scroll N
+                                        Pretend a mouse, for tests
       reload-buttons                    Read the page buttons' files again
+      reload-mouse                      Read the mouse and touchpad settings again
       set-sleep-after MINUTES           Sleep after this long without a touch; 0 never
       rotate [0|90|180|270]             Turn the picture clockwise, or a further quarter turn
       shot FILE [--source|--simulated]  Save the screen as a PNG picture
@@ -48,14 +55,19 @@ ctl-unknown-command = Unknown command: { $command }. Run “koreinkctl --help”
 
 # Shown by "koreink-adapter-epdd --help".
 adapter-epdd-help =
-    Usage: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean]
+    Usage: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean] [--draw FIELDS]
 
     Tells the epdd panel daemon which mode the app in front uses, through its
-    FIFO (/run/epd/app unless --fifo is given). With --clean, page turns, app
-    changes and waking also ask epdd to clean the screen.
+    FIFO (/run/epd/app unless --fifo is given). An app set for pen drawing gets
+    epdd's draw mode; --draw gives other fields for it, such as "motion=off".
+    With --clean, page turns, app changes and waking also ask epdd to clean the
+    screen.
 
 # Shown for an option koreink-adapter-epdd does not know. { $option } is what was typed.
 adapter-epdd-unknown-option = Unknown option: { $option }. Run “koreink-adapter-epdd --help” to see the options.
+
+# Shown when --draw is given fields epdd could not take. { $fields } is what was typed.
+adapter-epdd-bad-fields = These fields can't be sent to epdd: { $fields }. Use words of letters, numbers and = . _ - with one space between them.
 
 # Shown when an option needs a value. { $option } is the option, such as --app.
 ctl-needs-value = { $option } needs a value.
@@ -183,6 +195,13 @@ compositor-buttons-skipped = Kore Ink skipped the page button file { $path }, wh
 
 # Shown on start, for people running koreink by hand. { $socket } is a name such as wayland-1.
 compositor-running = Kore Ink is running. Apps can connect with WAYLAND_DISPLAY={ $socket }.
+
+# Logged at the start, after measuring whether apps gain from drawing with the GPU, the graphics processor. { $details } is technical, and can be empty.
+compositor-gpu-fast = Drawing with the GPU is worth it here: { $details }
+# Logged at the start instead, when the GPU works but the main processor is quicker. { $details } is technical.
+compositor-gpu-slow = The GPU works but is slow here, so only apps that need it use it: { $details }
+# Logged at the start instead, when the GPU does not work. { $details } is technical, and can be empty.
+compositor-gpu-unusable = Apps draw without the GPU: the check failed. { $details }
 
 # Shown when the command given to koreink cannot be started. { $command } is the program, { $reason } a technical detail.
 compositor-cannot-run = Cannot start { $command }: { $reason }
@@ -1258,7 +1277,7 @@ shell-fonts-note-languages = Most languages
 shell-settings-storage = Storage and Time
 # Settings row and page title: the Kore Ink version.
 shell-settings-about = About
-# Settings > About: the version, as in "Version 0.1.0". { $version } is the version.
+# Settings > About: the version, as in "Version 1.5". { $version } is the version.
 shell-settings-version = Version { $version }
 # Settings > Default reader: a segment for EPUB books.
 shell-settings-format-epub = EPUB
@@ -1310,10 +1329,12 @@ shell-settings-gb-tenths = { $whole }.{ $tenths } GB
 shell-settings-mb = { $size } MB
 # Settings > About: the first row, Kore Ink's name; its value is the version.
 shell-settings-about-name = Kore Ink
+# Settings > About (D98): the row under Kore Ink's version with the installed packages' own version, such as 0.1.0-r13.
+shell-settings-about-build = Build
 
 ## Updates from a file (D82, docs/04 "System updates")
 
-# Settings > About row, and the title of its page.
+# Settings row in This Device (D97; under About before), and the title of its page. Its value is the update channel.
 shell-update-title = Update Kore Ink
 # Update page: the words before a file is chosen.
 shell-update-words = Kore Ink can install an update from a file on this device or a memory card. An update file's name starts with koreink-update and ends in .tar or .zip.
@@ -1342,9 +1363,15 @@ shell-update-charge-first = Charge First
 # Update page: while installing.
 shell-update-installing = Installing the update. Keep the device on and plugged in. This page changes when it is done.
 # Update page: after installing. { $version } is the version.
-shell-update-done = Kore Ink is updated to { $version }. Start Kore Ink again to use it. Some parts change only the next time the device starts.
-# Update page: the button that starts Kore Ink's pages again after an update.
+shell-update-done = Kore Ink is updated to { $version }. Start the device again to use it.
+# Update page: the button that restarts the device after an update.
 shell-update-start-again = Start Again
+# Update page: after Start Again was tapped, while the device restarts.
+shell-update-restarting = The device is starting again.
+# Update page: the device could not be restarted. { $reason } is why, as the system said it, often in English.
+shell-update-restart-failed = The device could not start again: { $reason }. Turn it off and on with its power button to use the update.
+# Update page: the device was asked to restart, but is still on half a minute later.
+shell-update-restart-late = The device has not started again. Turn it off and on with its power button to use the update.
 # Update page: after installing stopped before anything was replaced.
 shell-update-nothing-changed = Nothing on the device was changed.
 # Update page: after installing stopped while packages were being replaced.
@@ -1427,6 +1454,22 @@ shell-update-done-reader = Kore Ink Reader is updated to { $version }. It uses t
 shell-update-look-for-more = Look for Other Updates
 # Settings > About: the row with Kore Ink Reader's version, shown when it is installed.
 shell-settings-about-reader = Kore Ink Reader
+# Update page (D97): the row at its top that chooses which updates it offers, and that row's page title.
+shell-update-channel = Update Channel
+# Update Channel: released versions. Also the row's value.
+shell-update-channel-normal = Normal
+# Update Channel: early versions, to try what comes next. Also the row's value.
+shell-update-channel-testing = Testing
+# Update Channel: the line under Normal.
+shell-update-channel-normal-note = Ready for everyone
+# Update Channel: the line under Testing.
+shell-update-channel-testing-note = Not ready yet
+# Update Channel: the warning under the choices, shown whichever is chosen, and what going back to Normal does.
+shell-update-channel-warning = Testing versions come before they are ready. Their mistakes can lose settings, or keep the device from starting until it is repaired with a computer. Going back to Normal does not install an older version: a testing version stays until a newer normal one comes out.
+# Update page: under the site's heading while Testing is chosen.
+shell-update-testing-on = This device gets testing versions too, which can have mistakes.
+# Update page: the installed version is newer than any on the site, as after going back to Normal from Testing. { $name } is Kore Ink or Kore Ink Reader, { $installed } and { $newest } are versions, { $site } is the site's name.
+shell-update-ahead = { $name } { $installed } is newer than the newest version on { $site }, { $newest }, as after a testing version. It stays installed, and the next version newer than it will be offered here.
 
 ## Licenses and credits (docs/14, Licenses.png, LicenseText.png)
 
@@ -1659,6 +1702,14 @@ shell-screen-gray-about = No color
 shell-screen-contrast = Contrast
 # Screen panel sliders.
 shell-screen-strength = Color Strength
+# Screen panel switch: the screen is ready for pen drawing as soon as the app is in front, instead of switching at each pen stroke.
+shell-screen-pen = Pen Drawing
+# Screen panel switch: Kore Ink runs faster while the pen is near, so ink follows the pen more closely, but the battery empties sooner.
+shell-screen-pen-boost = Faster Pen, More Battery Use
+# Screen panel row: how large the app in front is drawn, compared with everything else. Its value is a percentage.
+shell-screen-app-size = App Size
+# Screen panel switch: the app in front draws with the GPU, the graphics processor. It takes effect when the app is closed and opened again.
+shell-screen-gpu = Use the GPU When Next Opened
 # Screen panel row: a full clean of the screen every few page turns in readers.
 shell-screen-clean-every = Full Clean Every
 # Its value. { $count } is a number of page turns.
@@ -1924,6 +1975,31 @@ shell-pen-not-kept = Save was not tapped with the pen within 15 seconds, so noth
 shell-pen-cannot-title = The pen cannot be calibrated now
 # Calibration could not start or finish: what to do.
 shell-pen-cannot = Try again later, or restart the device.
+
+# Settings row and page title, shown while a mouse or touchpad is connected.
+shell-mouse-title = Mouse and Touchpad
+# Mouse and Touchpad: the heading over the speed choices.
+shell-mouse-speed = Pointer Speed
+# Mouse and Touchpad: a pointer speed.
+shell-mouse-slow = Slow
+# Mouse and Touchpad: a pointer speed.
+shell-mouse-normal = Normal
+# Mouse and Touchpad: a pointer speed.
+shell-mouse-fast = Fast
+# Mouse and Touchpad: the heading over which button is the main one.
+shell-mouse-main-button = Main Button
+# Mouse and Touchpad: the left button is the main one.
+shell-mouse-left = Left
+# Mouse and Touchpad: the right button is the main one.
+shell-mouse-right = Right
+# Mouse and Touchpad switch: content moves the way the fingers or the wheel move.
+shell-mouse-natural = Natural Scrolling
+# Mouse and Touchpad switch, shown with a touchpad: a tap is a click.
+shell-mouse-tap = Tap to Click
+# Mouse and Touchpad: how a mouse reaches what edge swipes do.
+shell-mouse-edges = Push the pointer on past the top or bottom edge to do what a swipe from that edge does.
+# Mouse and Touchpad: what the wheel does in Kore Ink's own pages.
+shell-mouse-wheel = In Kore Ink's pages the wheel turns the page, and a right click does what press and hold does.
 # Settings row and page title.
 shell-keyboard-title = Keyboard
 # Keyboard page heading.
@@ -2128,11 +2204,11 @@ shell-plugins-installed = Installed
 # Button: choose a plugin file to install.
 shell-plugins-install = Install a Plugin
 # Words under the list.
-shell-plugins-about = A plugin adds to Kore Ink, such as a source of books. To install one, copy its file, ending in .tar or .tar.xz, to this device first, for example into your Books folder.
+shell-plugins-about = A plugin adds to Kore Ink, such as a source of books. To install one, copy its file, ending in .tar, .tar.xz or .zip, to this device first, for example into your Books folder.
 # Title of the file picker, and a button to choose another file.
 shell-plugins-choose = Choose a Plugin File
 # The picker found no plugin files in this folder.
-shell-plugins-none-here = No plugin files here. Plugin files end in .tar or .tar.xz.
+shell-plugins-none-here = No plugin files here. Plugin files end in .tar, .tar.xz or .zip.
 # The plugin's page when it was removed meanwhile.
 shell-plugins-gone = This plugin is no longer installed.
 # Button and confirmation: remove a plugin.
@@ -2176,15 +2252,15 @@ shell-plugins-sources-about = A plugin source is a web address of a list of plug
 # Button: add a plugin source; also the page's title.
 shell-plugins-source-add = Add a Source
 # Field: the address of a plugin source.
-shell-plugins-source-address = Address of the List
+shell-plugins-source-address = Address of the Source
 # Add a Source page: under the field.
-shell-plugins-source-add-about = The address of a plugins.json file, starting with https://. Addresses on your own network may start with http://.
+shell-plugins-source-add-about = For example, plugins.example.org, or the address of a public GitHub repository of plugin folders. An address on your own network may start with http://.
 # Button on the Add a Source page.
 shell-plugins-source-add-button = Add
 # While a source's list is read.
 shell-plugins-source-reading = Reading the list…
 # The address typed cannot be used.
-shell-plugins-source-bad-address = Type an address starting with https://, or http:// on your own network.
+shell-plugins-source-bad-address = Type an address such as plugins.example.org. Only addresses on your own network may start with http://.
 # The source could not be reached.
 shell-plugins-source-offline = Could not reach the source. Check Wi-Fi and the address.
 # The source answered with something that is not a list of plugins.
@@ -2400,3 +2476,16 @@ shell-theme-yellow = Yellow
 shell-theme-gray = Gray
 # Theme editor: the name of a color offered for a control.
 shell-theme-white = White
+
+# Settings > Plugins: a plugin's page, the row with its own version, such as 1.2.
+shell-plugins-version = Version
+# Settings > Plugins: a plugin's page, the button that installs a newer copy from a file or folder.
+shell-plugins-update-from-file = Update from a File
+# Install a Plugin: the file is a newer or other version of a plugin installed before. { $old } and { $new } are versions such as 1.0 and 1.1.
+shell-plugins-updates = It updates version { $old } to { $new }.
+# A plugin source's list: the version of that plugin installed on this device, such as 1.0.
+shell-plugins-installed-version = Installed: { $version }
+# A plugin source's list: the button that downloads a different version of an installed plugin.
+shell-plugins-update-button = Update
+# Choose a Plugin File: the button that installs the folder shown, when it is a plugin's folder.
+shell-plugins-use-folder = Use This Plugin Folder

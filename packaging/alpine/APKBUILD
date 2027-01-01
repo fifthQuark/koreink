@@ -4,7 +4,7 @@
 # with a vendored CARGO_HOME, so nothing is fetched during the build.
 pkgname=koreink
 pkgver=0.1.0
-pkgrel=12
+pkgrel=22
 pkgdesc="Wayland session for e-ink devices: compositor"
 url="https://github.com/fifthQuark/koreink"
 arch="all"
@@ -13,8 +13,9 @@ license="MIT OR Apache-2.0"
 # subpackage only when the name matches exactly, so "=$pkgver-r$pkgrel" makes it
 # queue koreink-shell as a separate build and fail with a cyclical dependency.
 # polkit and openssl: Settings > About installs updates through pkexec, and checks their
-# signature with openssl (D82).
-depends="koreink-shell polkit openssl"
+# signature with openssl (D82). adwaita-icon-theme: the cursor's pictures for a mouse or
+# touchpad (D96); Alpine's GTK does not bring a cursor theme.
+depends="koreink-shell polkit openssl adwaita-icon-theme"
 makedepends="
 	cargo
 	rust
@@ -24,6 +25,7 @@ makedepends="
 	libinput-dev
 	eudev-dev
 	libseat-dev
+	mesa-dev
 	gtk4.0-dev
 	gtk4-layer-shell-dev
 	curl-dev
@@ -49,6 +51,8 @@ build() {
 	cargo build --release --locked -p koreink --no-default-features --features kms
 	cargo build --release --locked -p koreink-shell -p koreink-opds -p koreink-adapter-epdd \
 		-p koreink-update
+	# On its own, so that nothing else gets OpenGL built in (D109).
+	cargo build --release --locked -p koreink-gpu-check
 }
 
 check() {

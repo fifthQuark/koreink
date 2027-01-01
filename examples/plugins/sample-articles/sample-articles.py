@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT OR Apache-2.0
-"""Tide Tables, an example Kore Ink plugin (docs/21-writing-plugins.md).
+"""Sample Articles, an example Kore Ink plugin (docs/21-writing-plugins.md).
 
 Kore Ink starts this program, writes one JSON request per line to its standard input and reads
 one JSON reply per line from its standard output. Standard error goes to Kore Ink's log.
@@ -33,7 +33,7 @@ def item(key):
 def answer(msg):
     method = msg.get("method")
     if method == "hello":
-        return {"name": "Tide Tables", "version": "1.0"}
+        return {"name": "Sample Articles", "version": "1.0"}
     if method == "setup":
         return {}  # nothing to ask: no fields means set up
     if method == "list":

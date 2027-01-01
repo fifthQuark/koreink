@@ -37,12 +37,15 @@ The compositor listens on `$XDG_RUNTIME_DIR/koreink-refresh.sock` (mode 0600), J
     koreink   -> {"id":7,"class":"text","why":"typing","color":false,"rects":[[0,120,1404,60]]}
     adapter -> {"id":7,"ok":true}
 
-- `why` (optional) says what caused the refresh: `typing`, `motion`, `pen`, `menu`, `page`, `settle`,
+- `why` (optional) says what caused the refresh: `typing`, `motion`, `pen` (also the mouse cursor moving, D96), `menu`, `page`, `settle`,
   `wake` or `switch`. `color` (optional) says whether the changed area has color. Adapters use them to
   choose between waveforms of one class, such as DU or A2 for `fast` and GL16 or GCC16 for `text`
   (D46). Adapters ignore fields they do not know.
-- `{"mode":"auto","app":"org.example.App"}` (no reply) is sent when the mode in use or the app in front changes,
-  for drivers that keep settings per app.
+- `{"mode":"auto","app":"org.example.App","pen":false,"pen_boost":true}` (no reply) is sent when the mode in use or the app in front
+  changes, for drivers that keep settings per app. `pen` is true for an app set for pen drawing in the Screen panel
+  (D102): the driver should be ready for the pen from the start, rather than switching at each pen-down.
+  `pen_boost` is false when the owner turned off extra speed for the pen (D108): the driver should then not keep the
+  processor or the panel's power ready while the pen is only near.
 
 - Send the hint **before** the matching commit and wait up to 5 ms for the reply. On timeout,
   commit anyway. After 3 timeouts in a row, stop waiting until the adapter reconnects.
@@ -100,7 +103,9 @@ clean_hold_ms = 0          ; how long each plain screen stays; 0 is settle_ms, a
 
 1. **Collect.** Gather changes for `min_interval_ms`. After an idle period, draw at once so
    that taps feel immediate.
-2. **Classify.** Only two-level changes: `fast`. Motion detected: `fast`, mapped with
+2. **Classify.** Only the mouse cursor moved: the pen's path, `why` `pen`, drawn at once and `fast`
+   (in every mode), settled after the mouse rests; under `policy = driver`, what a pen stroke gets there (D96).
+   Only two-level changes: `fast`. Motion detected: `fast`, mapped with
    `Quality::Fast1Bit`. Large multi-level area: `quality`. Otherwise: `text`.
 3. **Settle.** After `settle_ms` with no change, redraw fast areas in full quality.
 4. **Clear ghosts.** Add up the changed area. Past `full_after_area`, request one `full`
@@ -110,7 +115,7 @@ clean_hold_ms = 0          ; how long each plain screen stays; 0 is settle_ms, a
 
    | Name on screen | `set-mode` | Behavior |
    |---|---|---|
-   | Crisp | `quality` | Never uses `fast` |
+   | Crisp | `quality` | Never uses `fast`, except where only the mouse cursor moved |
    | Balanced (default) | `auto` | Rules 1 to 4 |
    | Fast | `fast` | Motion rules start at once and settling waits longer |
    | Fastest | `fastest` | Always two levels, never settles by itself |

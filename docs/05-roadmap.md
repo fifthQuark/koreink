@@ -46,6 +46,8 @@ The riskiest original part, and it needs no compositor.
 ## M3 Input and refresh policy
 
 - [x] Touch, pointer, keyboard, on-screen keyboard, rotation
+- [x] Mouse and touchpad (version 1.5, D96): a cursor only while one is used, drawn `fast`; edge push; the wheel turns
+      Kore Ink's pages; right click as press and hold; Settings > Mouse and Touchpad
 - [x] text-input-v3 and input-method-v2 tested with fcitx5, including its candidate window
 - [x] Squeekboard running, with the six checks in `docs/15` (results in `docs/plans/m3.md`). **Report the results to the owner before building the layout editor**
 - [x] Page turn buttons (`docs/04`): data files, set up by pressing, rotation, hold, remotes. Tested with recorded key events from the table there.
@@ -138,6 +140,7 @@ In its own repository. It can run beside M5 and later, because KOReader covers r
 - [ ] Low battery notices, and turning off at 3% without losing the place
 - [ ] **v2** System updates with the minimum charge, tried by cutting the power at each stage
 - [ ] Updates from koreink.org (D90): the Release workflow run with the owner's keys, the site published, `install.sh` on the device, and an update found and installed from Settings
+- [ ] Testing updates (D97): a testing version published to koreink.org/testing without touching the normal site, found and installed by a device set to Testing, and the same device back on Normal keeping it until a newer normal version
 - [ ] **v2** Rnote and Xournal++ compared on a pen device (`docs/06`)
 - [ ] Page turn buttons: data file, all four rotations, and no page turns while asleep
 - [ ] Adapter for that driver, if it has refresh controls
@@ -207,7 +210,7 @@ Not scheduled, and nothing in M0 to M10 waits for these. Write a design document
 | **Backup and moving to another device** | Books, notes, details, collections, settings and sources in one file or folder. What is left out, such as passwords |
 | **Notifications** | Which ones deserve a redraw on e-ink, where they wait, and quiet while reading. Until then, only Kore Ink's own messages are shown |
 | **Books by cable** | Depends on each device: whether its USB port can act as a drive or as MTP. Never let a computer and Kore Ink write to the same storage at once |
-| **KDE Connect** | Phones and computers pair with the device and everything KDE Connect does works where the hardware allows (R55, D98). Its design is written: `docs/22`, and the section below. Show it to the owner and draw its pages first |
+| **KDE Connect** | Phones and computers pair with the device and everything KDE Connect does works where the hardware allows (R55, D130). Its design is written: `docs/22`, and the section below. Show it to the owner and draw its pages first |
 | **Screenshots** | How to take one, where it goes, and whether it keeps the panel's look or the original colors |
 | **Screen reader** | Orca or another reader, speech output, and gestures for it. The labels are already there |
 | **Page Turn Buttons page shaped by each device** | The owner's request (2026-12-24), for after v1: a table in the device's buttons data file (`docs/04`) says which parts of Settings > Page Turn Buttons show and in what order, and the device's size for its picture, so each device gets the page that suits its buttons. Parts that a later version adds, such as holding a button, the volume keys or waking with a button, are passed over by older versions. With no table, every part shows |
@@ -240,7 +243,7 @@ exception for one that is playing sound.
 ### KDE Connect
 
 **Goal:** a phone or computer with KDE Connect, GSConnect or Valent pairs with the device by touch, and every KDE Connect feature works where the hardware allows
-(`docs/22`, version 2 step 12, D98). In the order of `docs/22`, each item useful alone:
+(`docs/22`, version 2 step 12, D130). In the order of `docs/22`, each item useful alone:
 
 - [ ] Check `kdeconnect-proto` (protocol 8, the pairing code, Bluetooth, memory, `cargo deny`) and record the choice in `docs/00`
 - [ ] `koreink-connect`: discovery by broadcast, mDNS and address, TLS, pairing with the code and PIN, Ping, battery, Phones and Computers page

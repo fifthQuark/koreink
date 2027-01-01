@@ -9,6 +9,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
 lzma-rs.workspace = true
 serde_json.workspace = true
 tar.workspace = true

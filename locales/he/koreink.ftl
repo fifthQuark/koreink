@@ -12,6 +12,9 @@ ctl-help =
       set-color auto|off                שימוש בצבע, או התייחסות ללוח כאל גווני אפור
       set-mode auto|quality|fast|fastest [--app ID]
       set-tone natural|vivid|gray [--strength N] [--contrast N] [--app ID]
+      set-pen on|off [--app ID]          הכנת המסך לציור בעט מההתחלה
+      set-pen-boost on|off              דיו מהיר יותר כשהעט קרוב, תמורת יותר סוללה
+      set-app-size ID PERCENT           ציור אפליקציה אחת גדולה או קטנה יותר, 50 עד 300
       focus [ID]                        הבאת אפליקציה לקדמת המסך
       close [ID]                        בקשה מאפליקציה להיסגר
       home                              הצגת הבית
@@ -21,7 +24,11 @@ ctl-help =
       cover open|closed                 הדמיה של פתיחת הכיסוי או סגירתו
       key DEVICE CODE                   הדמיה של לחיצה על מקש בהתקן קלט
       touch down|move X Y, touch up     אצבע מדומה, בפיקסלים של המסך, לבדיקות
+      pen near|down|move|up|away X Y    עט מדומה, בפיקסלים של המסך, לבדיקות
+      mouse move X Y, mouse move-by DX DY, mouse press|release [left|right|middle], mouse scroll N
+                                        עכבר מדומה, לבדיקות
       reload-buttons                    קריאה מחדש של קובצי לחצני הדפדוף
+      reload-mouse                      קריאה מחדש של הגדרות העכבר ומשטח המגע
       set-sleep-after MINUTES           שינה אחרי זמן כזה בלי מגע; 0 אף פעם
       rotate [0|90|180|270]             סיבוב התמונה עם כיוון השעון, או ברבע סיבוב נוסף
       shot FILE [--source|--simulated]  שמירת המסך כתמונת PNG
@@ -34,12 +41,14 @@ ctl-version = koreinkctl { $version }
 ctl-no-command = לא ניתנה פקודה. מה אפשר לעשות מופיע ב־“koreinkctl --help”.
 ctl-unknown-command = פקודה לא מוכרת: { $command }. מה אפשר לעשות מופיע ב־“koreinkctl --help”.
 adapter-epdd-help =
-    שימוש: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean]
+    שימוש: koreink-adapter-epdd [--fifo PATH] [--socket PATH] [--clean] [--draw FIELDS]
 
     מוסר לשירות הלוח epdd באיזה מצב משתמשת האפליקציה שבחזית, דרך ה־FIFO שלו
-    (‎/run/epd/app אלא אם ניתן --fifo). עם --clean, גם הפיכת דף, מעבר בין אפליקציות
-    ויקיצה מבקשים מ־epdd לנקות את המסך.
+    (‎/run/epd/app אלא אם ניתן --fifo). אפליקציה שהוגדרה לציור בעט מקבלת את מצב
+    הציור של epdd; ‏--draw נותן לו שדות אחרים, כמו "motion=off". עם --clean, גם
+    הפיכת דף, מעבר בין אפליקציות ויקיצה מבקשים מ־epdd לנקות את המסך.
 adapter-epdd-unknown-option = אפשרות לא מוכרת: { $option }. האפשרויות מופיעות ב־“koreink-adapter-epdd --help”.
+adapter-epdd-bad-fields = אי אפשר לשלוח ל־epdd את השדות האלה: { $fields }. יש להשתמש במילים של אותיות, ספרות ו־= . _ - עם רווח אחד ביניהן.
 ctl-needs-value = { $option } צריך ערך.
 ctl-bad-number = { $option } צריך מספר שלם בין 0 ל־100.
 ctl-unknown-option = אפשרות לא מוכרת: { $option }. האפשרויות מופיעות ב־“koreinkctl --help”.
@@ -92,6 +101,9 @@ compositor-control-in-use = Kore Ink לא הצליח להשתמש ב־{ $path }.
 compositor-gestures-skipped = Kore Ink דילג על "{ $key }" ב־{ $path }, שאותו לא הבין.
 compositor-buttons-skipped = Kore Ink דילג על קובץ כפתורי הדפים { $path }, שאותו לא הבין.
 compositor-running = Kore Ink פועל. אפליקציות יכולות להתחבר עם WAYLAND_DISPLAY={ $socket }.
+compositor-gpu-fast = כדאי לצייר כאן עם ה-GPU: { $details }
+compositor-gpu-slow = ה-GPU פועל אבל איטי כאן, ולכן רק אפליקציות שזקוקות לו משתמשות בו: { $details }
+compositor-gpu-unusable = אפליקציות מציירות בלי ה-GPU: הבדיקה נכשלה. { $details }
 compositor-cannot-run = אי אפשר להפעיל את { $command }: { $reason }
 compositor-stopped = Kore Ink נעצר: { $reason }
 compositor-kept-ended = { $program } נעצר אחרי { $seconds } שניות. הוא יופעל שוב בעוד { $wait } שניות.
@@ -516,6 +528,7 @@ shell-settings-gb = { $size } GB
 shell-settings-gb-tenths = { $whole }.{ $tenths } GB
 shell-settings-mb = { $size } MB
 shell-settings-about-name = Kore Ink
+shell-settings-about-build = גרסת בנייה
 
 ## Updates from a file (D82, docs/04 "System updates")
 
@@ -533,8 +546,11 @@ shell-update-install = התקנה
 shell-update-charge-words = צריך לטעון את הסוללה לפני ההתקנה: נדרשים { $needs }%, או { $charging }% כשהמטען מחובר. עכשיו היא ב־{ $now }%.
 shell-update-charge-first = קודם לטעון
 shell-update-installing = מתקינים את העדכון. נא להשאיר את המכשיר דלוק ומחובר למטען. הדף הזה ישתנה כשההתקנה תסתיים.
-shell-update-done = ‏Kore Ink עודכן ל־{ $version }. כדי להשתמש בו צריך להפעיל את Kore Ink מחדש. חלקים מסוימים ישתנו רק בהפעלה הבאה של המכשיר.
+shell-update-done = ‏Kore Ink עודכן ל־{ $version }. כדי להשתמש בו צריך להפעיל את המכשיר מחדש.
 shell-update-start-again = הפעלה מחדש
+shell-update-restarting = המכשיר מופעל מחדש.
+shell-update-restart-failed = לא היה אפשר להפעיל את המכשיר מחדש: { $reason }. כדי להשתמש בעדכון, יש לכבות ולהדליק אותו בכפתור ההפעלה.
+shell-update-restart-late = המכשיר לא הופעל מחדש. כדי להשתמש בעדכון, יש לכבות ולהדליק אותו בכפתור ההפעלה.
 shell-update-nothing-changed = שום דבר במכשיר לא השתנה.
 shell-update-stopped-halfway = ההתקנה נעצרה בזמן החלפת קבצים, כך שחלקים מסוימים אולי עודכנו ואחרים לא. כדאי להתקין את העדכון שוב.
 shell-update-try-again = לנסות שוב
@@ -576,6 +592,14 @@ shell-update-all-current = הכול מעודכן. אין ב־{ $site } גרסה 
 shell-update-done-reader = ‏Kore Ink Reader עודכן ל־{ $version }. הגרסה החדשה תפעל בפעם הבאה שהוא ייפתח.
 shell-update-look-for-more = חיפוש עדכונים אחרים
 shell-settings-about-reader = Kore Ink Reader
+shell-update-channel = ערוץ עדכונים
+shell-update-channel-normal = רגיל
+shell-update-channel-testing = בדיקות
+shell-update-channel-normal-note = מוכנות לכולם
+shell-update-channel-testing-note = עוד לא מוכנות
+shell-update-channel-warning = גרסאות בדיקה מגיעות לפני שהן מוכנות. תקלות בהן עלולות למחוק הגדרות, או למנוע מהמכשיר לעלות עד שמתקנים אותו בעזרת מחשב. חזרה לרגיל לא מתקינה גרסה ישנה יותר: גרסת בדיקה נשארת עד שיוצאת גרסה רגילה חדשה ממנה.
+shell-update-testing-on = המכשיר הזה מקבל גם גרסאות בדיקה, שייתכנו בהן תקלות.
+shell-update-ahead = ‏{ $name } { $installed } חדשה מהגרסה החדשה ביותר ב־{ $site }, { $newest }, כמו אחרי גרסת בדיקה. היא נשארת מותקנת, והגרסה הבאה שחדשה ממנה תוצע כאן.
 shell-credits-title = רישיונות וקרדיטים
 shell-credits-intro = ‏Kore Ink היא תוכנה חופשית, ברישיון MIT או Apache 2.0. היא נשענת על העבודה של המיזמים האלה. תודה.
 shell-credits-save = שמירת הכול כקובץ
@@ -780,6 +804,10 @@ shell-screen-vivid-about = חזק יותר, פחות מדויק
 shell-screen-gray-about = בלי צבע
 shell-screen-contrast = ניגודיות
 shell-screen-strength = עוצמת הצבע
+shell-screen-pen = ציור בעט
+shell-screen-pen-boost = עט מהיר יותר, צריכת סוללה גבוהה יותר
+shell-screen-app-size = גודל האפליקציה
+shell-screen-gpu = שימוש ב-GPU בפתיחה הבאה
 shell-screen-clean-every = ניקוי מלא כל
 shell-screen-pages = { $count ->
     [one] עמוד אחד
@@ -915,6 +943,18 @@ shell-pen-not-kept-title = המיקום הקודם חזר
 shell-pen-not-kept = לא הקשתם על שמירה עם העט תוך 15 שניות, ולכן שום דבר לא השתנה.
 shell-pen-cannot-title = אי אפשר לכייל את העט עכשיו
 shell-pen-cannot = נסו שוב מאוחר יותר, או הפעילו מחדש את המכשיר.
+shell-mouse-title = עכבר ומשטח מגע
+shell-mouse-speed = מהירות הסמן
+shell-mouse-slow = איטית
+shell-mouse-normal = רגילה
+shell-mouse-fast = מהירה
+shell-mouse-main-button = הכפתור הראשי
+shell-mouse-left = שמאלי
+shell-mouse-right = ימני
+shell-mouse-natural = גלילה טבעית
+shell-mouse-tap = הקשה ללחיצה
+shell-mouse-edges = דחיפת הסמן אל מעבר לקצה העליון או התחתון עושה את מה שעושה החלקה מאותו קצה.
+shell-mouse-wheel = בדפים של Kore Ink הגלגלת מדפדפת, ולחיצה ימנית עושה את מה שעושה לחיצה ארוכה.
 shell-keyboard-title = מקלדת
 shell-keyboard-on-screen = מקלדת על המסך
 shell-keyboard-app = אפליקציית מקלדת
@@ -1022,9 +1062,9 @@ shell-plugins-yours = הותקן על ידך
 shell-plugins-built-in = מובנה
 shell-plugins-installed = מותקן
 shell-plugins-install = התקנת תוסף
-shell-plugins-about = תוסף מוסיף ל־Kore Ink, למשל מקור של ספרים. כדי להתקין תוסף, קודם מעתיקים את הקובץ שלו, שמסתיים ב־‎.tar או ב־‎.tar.xz, למכשיר הזה, למשל לתיקיית הספרים.
+shell-plugins-about = תוסף מוסיף ל־Kore Ink, למשל מקור של ספרים. כדי להתקין תוסף, קודם מעתיקים את הקובץ שלו, שמסתיים ב־‎.tar, ב־‎.tar.xz או ב־‎.zip, למכשיר הזה, למשל לתיקיית הספרים.
 shell-plugins-choose = בחירת קובץ תוסף
-shell-plugins-none-here = אין כאן קובצי תוספים. קובצי תוספים מסתיימים ב־‎.tar או ב־‎.tar.xz.
+shell-plugins-none-here = אין כאן קובצי תוספים. קובצי תוספים מסתיימים ב־‎.tar, ב־‎.tar.xz או ב־‎.zip.
 shell-plugins-gone = התוסף הזה כבר לא מותקן.
 shell-plugins-remove = הסרה
 shell-plugins-remove-title = להסיר את { $name }?
@@ -1048,11 +1088,11 @@ shell-plugins-sources-count = { $count ->
 shell-plugins-sources-none = עדיין אין מקורות תוספים.
 shell-plugins-sources-about = מקור תוספים הוא כתובת אינטרנט של רשימת תוספים להורדה. ב־Kore Ink אין מקור מובנה: כדאי להוסיף רק מקורות שסומכים עליהם.
 shell-plugins-source-add = הוספת מקור
-shell-plugins-source-address = כתובת הרשימה
-shell-plugins-source-add-about = הכתובת של קובץ plugins.json, שמתחילה ב־https://‎. כתובות ברשת שלך יכולות להתחיל ב־http://‎.
+shell-plugins-source-address = כתובת המקור
+shell-plugins-source-add-about = לדוגמה, plugins.example.org, או כתובת של מאגר GitHub ציבורי עם תיקיות תוספים. כתובת ברשת שלך יכולה להתחיל ב־http://‎.
 shell-plugins-source-add-button = הוספה
 shell-plugins-source-reading = קורא את הרשימה…
-shell-plugins-source-bad-address = יש להקליד כתובת שמתחילה ב־https://‎, או ב־http://‎ ברשת שלך.
+shell-plugins-source-bad-address = יש להקליד כתובת כמו plugins.example.org. רק כתובות ברשת שלך יכולות להתחיל ב־http://‎.
 shell-plugins-source-offline = לא ניתן להגיע למקור. כדאי לבדוק את ה־Wi-Fi ואת הכתובת.
 shell-plugins-source-not-a-list = אין רשימת תוספים בכתובת הזו.
 shell-plugins-source-not-the-file = ההורדה אינה הקובץ שהרשימה מתארת, ולכן לא נעשה בה שימוש.
@@ -1165,3 +1205,10 @@ shell-theme-orange = כתום
 shell-theme-yellow = צהוב
 shell-theme-gray = אפור
 shell-theme-white = לבן
+
+shell-plugins-version = גרסה
+shell-plugins-update-from-file = עדכון מקובץ
+shell-plugins-updates = הוא מעדכן את גרסה { $old } לגרסה { $new }.
+shell-plugins-installed-version = מותקנת: { $version }
+shell-plugins-update-button = עדכון
+shell-plugins-use-folder = שימוש בתיקיית התוסף הזאת

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Settings > About > Update Kore Ink (D82, docs/04 "System updates"): choose an update file,
+//! Settings > Update Kore Ink (D82, docs/04 "System updates"; under About until D97): choose an update file,
 //! see what it would replace, and install it through polkit and the root helper
 //! (`koreink-update`). The checks are in the `koreink_update` crate; this page shows them.
 //!
@@ -16,12 +16,17 @@ use koreink_text::{Text, tr};
 use koreink_update::{FileSource, Offer, Plan, Problem, Release, Said, Stage};
 
 use super::{PickFor, Screen, SettingsTab};
-use crate::ui::{Group, Ui};
-use crate::update_site::{self, Failed, Progress};
+use crate::ui::{Choice, Group, Ui};
+use crate::update_site::{self, Channel, Failed, Progress};
 
 /// Battery needed to install: 40%, or 20% while charging (docs/04).
 const NEEDS: u8 = 40;
 const NEEDS_CHARGING: u8 = 20;
+/// Start Again: time for the panel to show that the device is restarting (D100).
+const RESTART_AFTER: std::time::Duration = std::time::Duration::from_millis(1500);
+/// Start Again: when the device is still up this long after logind took the request, the page
+/// says so (D100).
+const RESTART_LATE: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// Where updating stands.
 #[derive(Debug, Clone, Default)]
@@ -51,8 +56,8 @@ pub(super) enum Online {
     NotLooked,
     /// Reading the list.
     Looking,
-    /// Read: what it offers for each package, and the list's address for the downloads.
-    Found(update_site::Offers, koreink_opds::url::Url),
+    /// Read: what it offers for each package, with the list each update is on.
+    Found(update_site::Offers),
     /// Downloading this update.
     Downloading(Release, Progress),
     /// The list or the download could not be had.
@@ -68,19 +73,17 @@ impl SettingsTab {
     }
 
     fn look_online(self: &Rc<Self>) {
-        let Some(url) = update_site::index_url() else {
-            self.online.replace(Online::Failed(Failed::NotAList));
-            return;
-        };
+        // Normal reads the site's list; Testing the testing list too (D97).
+        let urls = update_site::index_urls(update_site::channel());
         self.online.replace(Online::Looking);
         let me = Rc::clone(self);
         gtk4::glib::MainContext::default().spawn_local(async move {
-            let got = gio::spawn_blocking(move || update_site::look(&url, &runtime_dir()))
+            let got = gio::spawn_blocking(move || update_site::look(&urls, &runtime_dir()))
                 .await
                 .unwrap_or(Err(Failed::NotAList));
             if matches!(*me.online.borrow(), Online::Looking) {
                 me.online.replace(match got {
-                    Ok((offer, at)) => Online::Found(offer, at),
+                    Ok(offers) => Online::Found(offers),
                     Err(f) => Online::Failed(f),
                 });
                 me.redraw();
@@ -226,6 +229,44 @@ impl SettingsTab {
         });
     }
 
+    /// Start Again after an update: restart the device through logind (D100). The page says so
+    /// first, so the panel shows it before the device goes down; a refusal, or a device still up
+    /// after [`RESTART_LATE`], is shown on the page instead of nothing happening.
+    fn restart_device(self: &Rc<Self>) {
+        if self.restarting.replace(true) {
+            return;
+        }
+        self.note
+            .replace(Some(tr!(self.text, "shell-update-restarting")));
+        self.redraw();
+        let me = Rc::clone(self);
+        gtk4::glib::timeout_add_local_once(RESTART_AFTER, move || {
+            let after = Rc::clone(&me);
+            crate::sleep::restart(move |got| match got {
+                Err(reason) => after.restart_stopped(tr!(
+                    after.text,
+                    "shell-update-restart-failed",
+                    reason = reason
+                )),
+                Ok(()) => {
+                    let late = Rc::clone(&after);
+                    gtk4::glib::timeout_add_local_once(RESTART_LATE, move || {
+                        late.restart_stopped(tr!(late.text, "shell-update-restart-late"));
+                    });
+                }
+            });
+        });
+    }
+
+    /// The device did not restart: say why, and let Start Again be tapped again.
+    fn restart_stopped(&self, words: String) {
+        self.restarting.set(false);
+        if self.showing(Screen::Update) && matches!(*self.update.borrow(), State::Done(_, false)) {
+            self.note.replace(Some(words));
+            self.redraw();
+        }
+    }
+
     pub(super) fn update_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
         let t = &self.text;
         let title = self.title_row(ui, &tr!(t, "shell-update-title"));
@@ -239,6 +280,17 @@ impl SettingsTab {
         page.append(&title);
         match state {
             State::Idle => {
+                // Normal or Testing (D97), above what the site offers for it.
+                let channel = ui.row(
+                    &tr!(t, "shell-update-channel"),
+                    &channel_name(t, update_site::channel()),
+                    true,
+                );
+                self.opens(&channel, Screen::UpdateChannel);
+                page.append(&ui.list(vec![Group {
+                    heading: None,
+                    rows: vec![channel.upcast()],
+                }]));
                 let main_used = self.online_part(ui, page);
                 page.append(&ui.heading(&tr!(t, "shell-update-file-heading")));
                 page.append(&self.para(ui, &tr!(t, "shell-update-words")));
@@ -273,17 +325,12 @@ impl SettingsTab {
             }
             State::Done(v, false) => {
                 page.append(&self.para(ui, &tr!(t, "shell-update-done", version = v)));
+                // Start Again restarts the device, so the compositor, the adapter and the shell
+                // all start in the new version (D100).
                 let again = ui.button(&tr!(t, "shell-update-start-again"), true);
+                again.set_sensitive(!self.restarting.get());
                 let me = Rc::clone(self);
-                again.connect_clicked(move |_| {
-                    let e = crate::shell::start_again();
-                    me.note.replace(Some(tr!(
-                        me.text,
-                        "shell-not-saved",
-                        reason = e.to_string()
-                    )));
-                    me.redraw();
-                });
+                again.connect_clicked(move |_| me.restart_device());
                 page.append(&again);
             }
             State::Failed(p, problem, replacing) => {
@@ -307,6 +354,51 @@ impl SettingsTab {
         }
     }
 
+    /// Settings > Update Kore Ink > Update Channel (D97): Normal or Testing, with what Testing means.
+    pub(super) fn update_channel_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) {
+        let t = &self.text;
+        let now = update_site::channel();
+        page.append(&self.title_row(ui, &tr!(t, "shell-update-channel")));
+        let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        panel.add_css_class("ki-group");
+        let mut first: Option<gtk4::CheckButton> = None;
+        for c in Channel::ALL {
+            let chosen = c == now;
+            let note = match c {
+                Channel::Normal => tr!(t, "shell-update-channel-normal-note"),
+                Channel::Testing => tr!(t, "shell-update-channel-testing-note"),
+            };
+            let b = ui.choice(
+                &Choice {
+                    name: channel_name(t, c),
+                    note,
+                },
+                chosen,
+                first.as_ref(),
+            );
+            b.add_css_class("ki-row");
+            first.get_or_insert_with(|| b.clone());
+            let me = Rc::clone(self);
+            b.connect_toggled(move |b| {
+                if b.is_active() && !chosen {
+                    if let Err(e) = update_site::save_channel(c) {
+                        me.note.replace(Some(tr!(
+                            me.text,
+                            "shell-not-saved",
+                            reason = e.to_string()
+                        )));
+                    }
+                    // The Update page reads the lists again for the new channel.
+                    me.forget_online();
+                    me.redraw();
+                }
+            });
+            panel.append(&b);
+        }
+        page.append(&panel);
+        page.append(&self.para(ui, &tr!(t, "shell-update-channel-warning")));
+    }
+
     /// The part of the page about the web site. True when it shows the page's main button.
     fn online_part(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box) -> bool {
         let t = &self.text;
@@ -317,6 +409,9 @@ impl SettingsTab {
             .map(|u| update_site::site_name(&u))
             .unwrap_or_default();
         page.append(&ui.heading(&tr!(t, "shell-update-site-heading", site = site.clone())));
+        if update_site::channel() == update_site::Channel::Testing {
+            page.append(&self.para(ui, &tr!(t, "shell-update-testing-on")));
+        }
         let online = self.online.borrow().clone();
         let look_again = |main: bool| {
             let b = ui.button(&tr!(t, "shell-update-look-again"), main);
@@ -332,19 +427,35 @@ impl SettingsTab {
                 page.append(&ui.progress(&tr!(t, "shell-update-site-looking", site = site)));
                 false
             }
-            Online::Found(offers, _) if offers.is_empty() => {
+            Online::Found(offers) if offers.is_empty() => {
                 page.append(&self.para(ui, &tr!(t, "shell-update-site-none", site = site)));
                 page.append(&look_again(false));
                 false
             }
-            Online::Found(offers, at) => {
+            Online::Found(offers) => {
                 // Kore Ink and Kore Ink Reader are separate entries, each with its own Download.
                 let mut main_used = false;
                 let short = battery_short();
-                for (name, offer) in offers {
+                for update_site::Found { name, offer, at } in offers {
                     page.append(&self.offer_list(ui, &name, &offer));
-                    let Offer::Newer { release, .. } = offer else {
-                        continue;
+                    let release = match offer {
+                        Offer::Newer { release, .. } => release,
+                        // A testing version kept after going back to Normal (D97).
+                        Offer::Ahead { installed, newest } => {
+                            page.append(&self.para(
+                                ui,
+                                &tr!(
+                                    t,
+                                    "shell-update-ahead",
+                                    name = product_name(t, &name),
+                                    installed = installed,
+                                    newest = newest,
+                                    site = site.clone()
+                                ),
+                            ));
+                            continue;
+                        }
+                        Offer::Current(_) => continue,
                     };
                     let product = product_name(t, &name);
                     if let Some(now) = short {
@@ -360,7 +471,6 @@ impl SettingsTab {
                             !main_used,
                         );
                         let me = Rc::clone(self);
-                        let at = at.clone();
                         b.connect_clicked(move |_| me.download_update(release.clone(), at.clone()));
                         page.append(&b);
                     }
@@ -406,7 +516,7 @@ impl SettingsTab {
         let row =
             |label: &str, value: &str| -> gtk4::Widget { ui.row(label, value, false).upcast() };
         let rows = match offer {
-            Offer::Current(now) => vec![
+            Offer::Current(now) | Offer::Ahead { installed: now, .. } => vec![
                 row(&tr!(t, "shell-update-installed"), now),
                 row(
                     &tr!(t, "shell-update-new-version"),
@@ -564,6 +674,14 @@ fn runtime_dir() -> PathBuf {
 
 /// Kore Ink Reader's package, whose updates are their own entry (D90).
 const READER: &str = "koreink-reader"; // text-check: not for people (a package name)
+
+/// An update channel's name for people (D97).
+pub(super) fn channel_name(t: &Text, c: Channel) -> String {
+    match c {
+        Channel::Normal => tr!(t, "shell-update-channel-normal"),
+        Channel::Testing => tr!(t, "shell-update-channel-testing"),
+    }
+}
 
 /// A package's name for people: Kore Ink, Kore Ink Reader, or the package's own name.
 fn product_name(t: &Text, package: &str) -> String {

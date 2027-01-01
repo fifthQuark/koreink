@@ -18,7 +18,7 @@ use std::rc::Rc;
 
 use gtk4::prelude::*;
 use gtk4::{gdk, glib};
-use koreink_shell::{sample, settings, shell, theme, ui};
+use koreink_shell::{sample, session_env, settings, shell, theme, ui};
 use koreink_text::{Direction, Text, tr};
 
 #[derive(Debug, Default, Clone)]
@@ -121,6 +121,11 @@ fn main() -> ExitCode {
     {
         eprintln!("{}", tr!(text, "shell-unknown-page", page = page.as_str()));
         return ExitCode::FAILURE;
+    }
+    // Before GTK starts, which already asks the settings portal (D103). Sample pages and the
+    // label check are for checks and screenshots, and leave the bus alone.
+    if o.sample.is_none() && !o.check_labels {
+        session_env::share();
     }
     let app = gtk4::Application::builder()
         .application_id("org.koreink.Shell")

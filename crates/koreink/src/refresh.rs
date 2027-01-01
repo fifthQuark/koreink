@@ -243,9 +243,20 @@ impl Link {
         Value::Object(m)
     }
 
-    /// Tell the adapter which mode is in use and which app is in front. No reply is expected.
-    pub fn mode(&mut self, mode: Mode, app: Option<&str>) -> std::io::Result<()> {
-        self.send(&json!({"mode": mode.as_str(), "app": app}))
+    /// Tell the adapter which mode is in use, which app is in front and whether that app is
+    /// for pen drawing, so the panel can be ready for the pen from the start (D102). No reply is
+    /// expected. `boost` is false when the pen should save battery instead of being as fast as it
+    /// can (D108).
+    pub fn mode(
+        &mut self,
+        mode: Mode,
+        app: Option<&str>,
+        pen: bool,
+        boost: bool,
+    ) -> std::io::Result<()> {
+        self.send(&json!({
+            "mode": mode.as_str(), "app": app, "pen": pen, "pen_boost": boost,
+        }))
     }
 }
 

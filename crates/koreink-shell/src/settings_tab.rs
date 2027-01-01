@@ -19,6 +19,7 @@ mod dict_page;
 mod fonts_page;
 mod home_page;
 mod keyboard_page;
+mod mouse_page;
 mod pen_page;
 mod plugins_page;
 mod size_page;
@@ -168,6 +169,8 @@ enum Screen {
     Pen,
     /// Pen > Side Button.
     PenSideButton,
+    /// Mouse and touchpad (D96).
+    Mouse,
     /// Set up page turn buttons by pressing them.
     ButtonSetup,
     /// Choosing the language the download list shows dictionaries for.
@@ -224,6 +227,8 @@ enum Screen {
     About,
     /// Updating Kore Ink from a file (D82).
     Update,
+    /// Normal or testing updates (D97).
+    UpdateChannel,
     /// Licenses and credits, a page of them at a time.
     Licenses { page: u32 },
     /// One component's license, a page of its text at a time.
@@ -287,6 +292,8 @@ pub struct SettingsTab {
     /// Licenses and credits, read the first time they are shown.
     credits: RefCell<Option<Rc<Vec<Component>>>>,
     busy: Cell<bool>,
+    /// Start Again has asked logind to restart the device (D100).
+    restarting: Cell<bool>,
     /// The page's width, for wrapping text.
     width: Cell<i32>,
     /// The page of the list shown, from 1, when it takes more than one at larger sizes.
@@ -297,6 +304,8 @@ pub struct SettingsTab {
     dict_filter: RefCell<Option<Option<String>>>,
     /// Page turn buttons, as the compositor reports them.
     page_buttons: RefCell<crate::control::PageButtons>,
+    /// Mice and touchpads connected now (D96).
+    mouse: RefCell<crate::control::Mouse>,
     /// Where Set Up by Pressing is.
     setup: RefCell<buttons_page::Setup>,
     /// Pens, as the compositor reports them.
@@ -357,11 +366,13 @@ impl SettingsTab {
             languages: RefCell::new(None),
             credits: RefCell::new(None),
             busy: Cell::new(false),
+            restarting: Cell::new(false),
             width: Cell::new(0),
             list_page: Cell::new(1),
             sub_page: Cell::new(1),
             dict_filter: RefCell::new(None),
             page_buttons: RefCell::new(crate::control::PageButtons::default()),
+            mouse: RefCell::new(crate::control::Mouse::default()),
             setup: RefCell::new(buttons_page::Setup::default()),
             pen: RefCell::new(crate::control::PenState::default()),
             pen_test: Rc::new(pen_page::PenTest::default()),
@@ -559,6 +570,7 @@ impl SettingsTab {
             Some(Screen::PageButtons) => self.buttons_page(ui, &page),
             Some(Screen::Pen) => self.pen_page(ui, &page),
             Some(Screen::PenSideButton) => self.pen_side_button_page(ui, &page),
+            Some(Screen::Mouse) => self.mouse_page(ui, &page, height),
             Some(Screen::Keyboard) => self.keyboard_page(ui, &page, height),
             Some(Screen::KeyboardApp) => self.keyboard_app_page(ui, &page),
             Some(Screen::KeyboardLangAdd) => self.keyboard_lang_add_page(ui, &page),
@@ -593,6 +605,7 @@ impl SettingsTab {
             Some(Screen::Storage) => self.storage_page(ui, &page),
             Some(Screen::About) => self.about_page(ui, &page),
             Some(Screen::Update) => self.update_page(ui, &page),
+            Some(Screen::UpdateChannel) => self.update_channel_page(ui, &page),
             Some(Screen::Licenses { page: n }) => self.licenses_page(ui, &page, n, width, height),
             Some(Screen::License { index, page: n }) => {
                 self.license_page(ui, &page, index, n, width, height);
@@ -880,6 +893,11 @@ impl SettingsTab {
             self.opens(&b, Screen::PageButtons);
             rows.push(b.upcast());
         }
+        if self.has_mouse() {
+            let b = ui.row(&tr!(t, "shell-mouse-title"), &self.mouse_words(), true);
+            self.opens(&b, Screen::Mouse);
+            rows.push(b.upcast());
+        }
         let b = ui.row(
             &tr!(t, "shell-settings-sleep-battery"),
             &self.sleep_after_words(sleep.after),
@@ -893,13 +911,17 @@ impl SettingsTab {
         let b = ui.row(&tr!(t, "shell-settings-storage"), &free, true);
         self.opens(&b, Screen::Storage);
         rows.push(b.upcast());
+        // Updates are a row of their own, not under About (D97, the owner's ask).
+        let b = ui.row(
+            &tr!(t, "shell-update-title"),
+            &update_page::channel_name(t, crate::update_site::channel()),
+            true,
+        );
+        self.opens(&b, Screen::Update);
+        rows.push(b.upcast());
         let b = ui.row(
             &tr!(t, "shell-settings-about"),
-            &tr!(
-                t,
-                "shell-settings-version",
-                version = env!("CARGO_PKG_VERSION")
-            ),
+            &tr!(t, "shell-settings-version", version = crate::RELEASE),
             true,
         );
         self.opens(&b, Screen::About);
@@ -1106,6 +1128,13 @@ impl SettingsTab {
             page.append(&line);
             if purpose == PickFor::Dictionary {
                 page.append(&self.add_dict_button(ui, h));
+            } else if purpose == PickFor::Plugin && h.join("plugin.toml").is_file() {
+                // A plugin's own folder, not packed (D93).
+                let use_it = ui.button(&tr!(t, "shell-plugins-use-folder"), true);
+                let me = Rc::clone(self);
+                let chosen = h.clone();
+                use_it.connect_clicked(move |_| me.plugin_chosen(chosen.clone()));
+                page.append(&use_it);
             } else if purpose == PickFor::Folder {
                 let main = sources::book_folders();
                 let use_it = ui.button(&tr!(t, "shell-settings-folder-use"), true);
@@ -1396,16 +1425,20 @@ impl SettingsTab {
         // so an update shows here (D82).
         use koreink_update::System as _;
         let sys = koreink_update::Real::new();
-        let version = sys
+        let build = sys
             .installed("koreink") // text-check: not for people (a package name)
             .unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_owned());
+        // Kore Ink's version as people know it, such as 1.5, and the packages' own as the build
+        // (D98).
         let mut rows: Vec<gtk4::Widget> = vec![
             ui.row(
                 &tr!(t, "shell-settings-about-name"),
-                &tr!(t, "shell-settings-version", version = version),
+                &tr!(t, "shell-settings-version", version = crate::RELEASE),
                 false,
             )
             .upcast(),
+            ui.row(&tr!(t, "shell-settings-about-build"), &build, false)
+                .upcast(),
         ];
         // Kore Ink Reader is a separate package with its own version and updates (D90).
         // text-check: not for people (a package name)
@@ -1422,11 +1455,8 @@ impl SettingsTab {
         for r in &rows {
             r.set_can_target(false);
         }
-        let update = ui.row(&tr!(t, "shell-update-title"), "", true);
-        self.opens(&update, Screen::Update);
         let credits = ui.row(&tr!(t, "shell-credits-title"), "", true);
         self.opens(&credits, Screen::Licenses { page: 1 });
-        rows.push(update.upcast());
         rows.push(credits.upcast());
         page.append(&ui.list(vec![Group {
             heading: None,

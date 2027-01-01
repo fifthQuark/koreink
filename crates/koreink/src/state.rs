@@ -8,6 +8,8 @@ use std::time::Duration;
 use serde_json::{Map, Value, json};
 use smithay::backend::renderer::utils::on_commit_buffer_handler;
 use smithay::desktop::{PopupKind, PopupManager, Space, Window};
+
+use crate::app_window::AppWindow;
 use smithay::backend::input::KeyState;
 use smithay::input::keyboard::FilterResult;
 use smithay::input::pointer::CursorImageStatus;
@@ -57,6 +59,13 @@ use smithay::wayland::fractional_scale::{
 };
 use smithay::wayland::text_input::TextInputManagerState;
 use smithay::wayland::viewporter::ViewporterState;
+use smithay::wayland::cursor_shape::CursorShapeManagerState;
+use smithay::backend::allocator::dmabuf::Dmabuf;
+use smithay::reexports::calloop::{Interest, LoopHandle};
+use smithay::wayland::compositor::{BufferAssignment, SurfaceAttributes, add_blocker};
+use smithay::wayland::dmabuf::{
+    DmabufFeedbackBuilder, DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier, get_dmabuf,
+};
 use smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState;
 
 use inkmap::{ColorMode, Lut, Quality, Rect, Tone};
@@ -117,6 +126,14 @@ pub struct Settings {
     pub app_modes: HashMap<String, Mode>,
     /// Tones per app. Used from M3.
     pub app_tones: HashMap<String, Tone>,
+    /// `set-pen` for all apps: the panel is ready for pen drawing from the start (D102).
+    pub pen: bool,
+    /// Pen drawing per app (D102).
+    pub app_pen: HashMap<String, bool>,
+    /// `set-pen-boost` off: no extra speed, and so no extra battery, while the pen is near (D108).
+    pub pen_saves_battery: bool,
+    /// `set-app-size`: how much larger or smaller an app is drawn than everything else (D102).
+    pub app_sizes: HashMap<String, crate::size::Scale>,
 }
 
 impl Settings {
@@ -141,6 +158,19 @@ impl Settings {
         app.and_then(|a| self.app_modes.get(a))
             .copied()
             .unwrap_or(self.mode)
+    }
+
+    /// Pen drawing for the app in front: its own choice if it has one, else the one for all apps.
+    pub fn effective_pen(&self, app: Option<&str>) -> bool {
+        app.and_then(|a| self.app_pen.get(a))
+            .copied()
+            .unwrap_or(self.pen)
+    }
+
+    /// How much larger an app is drawn than everything else: 1 unless it has its own size.
+    pub fn app_size(&self, app: Option<&str>) -> f64 {
+        app.and_then(|a| self.app_sizes.get(a))
+            .map_or(1.0, |s| s.scale())
     }
 }
 
@@ -173,6 +203,17 @@ fn eraser_of(pen: &TabletToolDescriptor) -> TabletToolDescriptor {
     t.tool_type = TabletToolType::Eraser;
     t
 }
+/// How long after the pen last touched the parts of the page away from it are drawn (D107).
+const PEN_REST: Duration = Duration::from_millis(400);
+
+/// The least speed while the pen is near, of 1024. More made no difference on the Boox (D107).
+const PEN_SPEED: u32 = 700;
+
+/// How long the speed stays after the pen has left, for the next word.
+const PEN_SPEED_HOLD: Duration = Duration::from_secs(2);
+
+/// How far around the pen's path ink is expected, in panel pixels.
+const PEN_MARGIN: f64 = 64.0;
 
 /// Pixels per millimetre for gesture distances. Panels do not report their size to Kore Ink yet;
 /// e-paper tablets are close to 300 pixels per inch.
@@ -206,7 +247,11 @@ pub struct Koreink {
     _virtual_keyboard: VirtualKeyboardManagerState,
     _fractional_scale: FractionalScaleManagerState,
     _viewporter: ViewporterState,
+    _cursor_shape: CursorShapeManagerState,
     layer_shell: WlrLayerShellState,
+    gpu_windows: DmabufState,
+    /// The event loop, to wait there for the GPU. Set when windows drawn by the GPU are accepted.
+    gpu_loop: Option<LoopHandle<'static, Koreink>>,
     /// On-screen keyboard keys and the input method's keyboard grab (docs/15).
     pub(crate) typing: crate::typing::Typing,
     /// The area windows get: the panel minus what layer surfaces such as the on-screen keyboard
@@ -218,13 +263,18 @@ pub struct Koreink {
     /// The one seat.
     pub seat: Seat<Koreink>,
     /// Windows, bottom first.
-    pub space: Space<Window>,
+    pub space: Space<AppWindow>,
     popups: PopupManager,
     /// The panel as a Wayland output.
     pub output: Output,
     /// Shadow, mapped and shown frames.
     pub screen: Screen,
     draw: Draw,
+    /// Where the pen was in the last moments, in panel pixels (D107).
+    pen_trail: std::collections::VecDeque<(Duration, (f64, f64))>,
+    /// The processes asked to run fast for the pen, and until when, once it has left (D107).
+    pen_speed: Vec<i32>,
+    pen_speed_until: Option<Duration>,
     presenter: Box<dyn Presenter>,
     /// Show `inkmap::simulate` of the frame instead of the frame.
     pub simulate: bool,
@@ -234,6 +284,10 @@ pub struct Koreink {
     pub policy: Policy,
     /// Areas drawn `fast`, redrawn in full quality when the policy settles.
     fast_rects: Vec<Rect>,
+    /// Areas committed with a `fast` hint though mapped in full quality (the draw that starts
+    /// motion, pen strokes). Their pixels already match a full-quality map, so the settle pass
+    /// commits them again as they are: the panel drew them with a fast waveform.
+    fast_again: Vec<Rect>,
     /// App id of the window with keyboard focus.
     focused_app: Option<String>,
     /// How far the picture is turned.
@@ -326,6 +380,13 @@ pub struct Koreink {
     pen_at: Option<Point<f64, Logical>>,
     /// The pen tip is on the panel.
     pen_down: bool,
+    /// The cursor, pointer devices and their settings (D96).
+    pub mouse: crate::mouse::Mouse,
+    /// Where the cursor was drawn last, in panel pixels.
+    cursor_rect: Option<Rect>,
+    /// libinput's mice and touchpads, so changed settings reach them (D96).
+    #[cfg(feature = "kms")]
+    pub libinput_pointers: Vec<smithay::reexports::input::Device>,
 }
 
 impl Koreink {
@@ -426,7 +487,10 @@ impl Koreink {
             _virtual_keyboard: virtual_keyboard,
             _fractional_scale: fractional_scale,
             _viewporter: viewporter,
+            _cursor_shape: CursorShapeManagerState::new::<Koreink>(dh),
             layer_shell,
+            gpu_windows: DmabufState::new(),
+            gpu_loop: None,
             typing: Default::default(),
             window_zone: Rectangle::from_size((size.0, size.1).into()),
             pen_grab: None,
@@ -442,6 +506,7 @@ impl Koreink {
             clock,
             policy,
             fast_rects: Vec::new(),
+            fast_again: Vec::new(),
             focused_app: None,
             rotation: Rotation::R0,
             size: crate::size::Scale::default(),
@@ -484,6 +549,17 @@ impl Koreink {
             erasing: false,
             pen_at: None,
             pen_down: false,
+            mouse: crate::mouse::Mouse::with_settings(
+                crate::mouse::settings_path()
+                    .map(|p| crate::mouse::Settings::load(&p))
+                    .unwrap_or_default(),
+            ),
+            cursor_rect: None,
+            pen_trail: std::collections::VecDeque::new(),
+            pen_speed: Vec::new(),
+            pen_speed_until: None,
+            #[cfg(feature = "kms")]
+            libinput_pointers: Vec::new(),
         })
     }
 
@@ -494,6 +570,8 @@ impl Koreink {
         let draw = [
             due,
             self.policy.settle_due(now),
+            self.rest_due(),
+            self.pen_speed_until,
             self.matcher.deadline(),
             self.presses.deadline(),
             self.blank_until,
@@ -549,6 +627,15 @@ impl Koreink {
         }
         let sends = self.presses.tick(now);
         self.send_keys(sends);
+        if self.pen_speed_until.is_some_and(|t| now >= t) {
+            self.pen_speed_until = None;
+            for pid in self.pen_speed.drain(..) {
+                crate::sys::min_speed(pid, None);
+            }
+        }
+        if self.rest_due().is_some_and(|t| now >= t) {
+            self.pending = true;
+        }
         if self.blank_until.is_some_and(|t| now < t) {
             // The blank screen stays a moment, so the driver draws it before the picture.
         } else if self.pending && now >= self.policy.due(now) {
@@ -600,7 +687,10 @@ impl Koreink {
     fn settle(&mut self, now: Duration) {
         let refresh = self.policy.settled(now);
         let rects = std::mem::take(&mut self.fast_rects);
-        let update = self.screen.update_measured(&rects, Quality::Full);
+        let mut update = self.screen.update_measured(&rects, Quality::Full);
+        for r in std::mem::take(&mut self.fast_again) {
+            crate::screen::add_rect(&mut update.rects, r);
+        }
         self.commit(now, &update.rects, refresh);
     }
 
@@ -623,6 +713,69 @@ impl Koreink {
         self.send_keys(sends);
     }
 
+    /// Ask for speed for Kore Ink and the app at `location`, until the pen has been away for
+    /// [`PEN_SPEED_HOLD`]. Pen work comes in short bursts, which the kernel would otherwise run at
+    /// the lowest speed.
+    fn pen_speed_up(&mut self, location: Point<f64, Logical>) {
+        if self.settings.pen_saves_battery {
+            return;
+        }
+        self.pen_speed_until = None;
+        let app = self
+            .surface_under(location)
+            .and_then(|(surface, _)| surface.client())
+            .and_then(|client| client.get_credentials(&self.dh).ok())
+            .map(|c| c.pid);
+        for pid in [Some(std::process::id() as i32), app].into_iter().flatten() {
+            if !self.pen_speed.contains(&pid) {
+                self.pen_speed.push(pid);
+                crate::sys::min_speed(pid, Some(PEN_SPEED));
+            }
+        }
+    }
+
+    /// Whether speed was asked for and not taken back yet.
+    pub fn pen_speed_held(&self) -> bool {
+        !self.pen_speed.is_empty()
+    }
+
+    /// Turn the extra speed for the pen on or off (D108). Off takes back what was asked for at
+    /// the next tick.
+    pub fn set_pen_boost(&mut self, on: bool) {
+        self.settings.pen_saves_battery = !on;
+        if !on && self.pen_speed_held() {
+            self.pen_speed_until = Some(self.now());
+        }
+        self.mode_changed();
+    }
+
+    /// When to draw what was left out while the pen wrote.
+    fn rest_due(&self) -> Option<Duration> {
+        let last = self.pen_trail.back().map_or(Duration::ZERO, |(t, _)| *t);
+        self.draw.has_rest().then(|| last + PEN_REST)
+    }
+
+    /// The area the pen wrote in during the last moments, in panel pixels. `None` when it is not
+    /// writing.
+    fn pen_area(&self, now: Duration) -> Option<Rect> {
+        let (last, _) = self.pen_trail.back()?;
+        if now >= *last + PEN_REST {
+            return None;
+        }
+        let recent = self.pen_trail.iter().filter(|(t, _)| *t + PEN_REST > now);
+        let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, 0.0_f64, 0.0_f64);
+        for (_, (x, y)) in recent {
+            (x0, y0) = (x0.min(*x), y0.min(*y));
+            (x1, y1) = (x1.max(*x), y1.max(*y));
+        }
+        let full = self.screen.full();
+        let x0 = (x0 - PEN_MARGIN).max(0.0) as usize;
+        let y0 = (y0 - PEN_MARGIN).max(0.0) as usize;
+        let x1 = ((x1 + PEN_MARGIN) as usize).min(full.w);
+        let y1 = ((y1 + PEN_MARGIN) as usize).min(full.h);
+        (x0 < x1 && y0 < y1).then(|| Rect::new(x0, y0, x1 - x0, y1 - y0))
+    }
+
     /// Combine, map, compare, present, then send frame callbacks.
     fn redraw(&mut self, now: Duration) {
         self.pending = false;
@@ -635,14 +788,41 @@ impl Koreink {
             // This redraw commits the clean's picture.
             self.state_changed = true;
         }
-        let mut damage = self
+        // A full redraw takes the whole picture.
+        let pen = (!self.remap && !self.full)
+            .then(|| self.pen_area(now))
+            .flatten();
+        let cursor = self.cursor_to_draw();
+        let draw_cursor = cursor.as_ref().map(|c| match c {
+            CursorDraw::Picture(shape, at) => crate::draw::Cursor::Picture(&shape.buffer, *at),
+            CursorDraw::Surface(surface, at) => crate::draw::Cursor::Surface(surface, *at),
+        });
+        let (mut damage, cursor_rect) = self
             .draw
-            .render(&self.output, &self.space, self.screen.shadow_mut())
+            .render(
+                &self.output,
+                &self.space,
+                draw_cursor,
+                pen,
+                self.screen.shadow_mut(),
+            )
             .unwrap_or_default();
-        if std::mem::take(&mut self.remap) {
+        // Only the cursor moved: refreshed as pen strokes are, and settled later (D96).
+        let pointer_only = !damage.is_empty()
+            && match (self.cursor_rect, cursor_rect) {
+                (None, None) => false,
+                (a, b) => {
+                    let area = [a, b].into_iter().flatten().reduce(rect_union);
+                    area.is_some_and(|area| damage.iter().all(|d| rect_contains(&area, d)))
+                }
+            };
+        self.cursor_rect = cursor_rect;
+        let remap = std::mem::take(&mut self.remap);
+        if remap {
             damage = vec![self.screen.full()];
         }
         let full = std::mem::take(&mut self.full);
+        let pointer_only = pointer_only && !remap && !full;
         let quality = if full {
             Quality::Full
         } else {
@@ -655,12 +835,14 @@ impl Koreink {
                 area: update.area,
                 two_level: update.two_level,
                 color: update.color,
+                pointer: pointer_only,
             },
         );
         if full {
             refresh.class = RefreshClass::Full;
             self.policy.full_done();
             self.fast_rects.clear();
+            self.fast_again.clear();
         } else if refresh.class == RefreshClass::Fast && self.policy.fast_pending() {
             // Mapped at two levels: everything mapped, not only what changed, needs its settle
             // pass, since a pixel whose two-level value matched the screen was not committed.
@@ -674,6 +856,14 @@ impl Koreink {
             }
             if self.fast_rects.len() > 64 {
                 self.fast_rects = vec![self.screen.full()];
+            }
+            if quality != Quality::Fast1Bit {
+                for &r in &update.rects {
+                    crate::screen::add_rect(&mut self.fast_again, r);
+                }
+                if self.fast_again.len() > 64 {
+                    self.fast_again = vec![self.screen.full()];
+                }
             }
         }
         self.commit(now, &update.rects, refresh);
@@ -708,6 +898,7 @@ impl Koreink {
                 area: update.area,
                 two_level: update.two_level,
                 color: update.color,
+                pointer: false,
             },
         );
         refresh.class = RefreshClass::Full;
@@ -776,7 +967,11 @@ impl Koreink {
                 .map(|l| l.wl_surface().clone()),
         );
         for surface in surfaces {
-            tell_scale(&surface, scale, transform);
+            let own = scale * crate::app_window::target_factor_of(&surface);
+            tell_scale(&surface, own, transform);
+            for (popup, _) in PopupManager::popups_for_surface(&surface) {
+                tell_scale(popup.wl_surface(), own, transform);
+            }
         }
         self.window_zone = Rectangle::default();
         self.layout_changed();
@@ -963,6 +1158,7 @@ impl Koreink {
 
     /// A finger touched the panel at panel point `p`.
     pub fn touch_down(&mut self, slot: i32, p: (f64, f64), time: u32) {
+        self.hide_cursor();
         let now = self.now();
         if self.pens.settings.ignore_hand && self.policy.rejects_touch(now) {
             // Palm rejection: ignored while the pen is near (docs/06).
@@ -1083,6 +1279,177 @@ impl Koreink {
             );
         }
         pointer.frame(self);
+    }
+
+    /// The cursor as it should be drawn now, if it is shown (D96).
+    fn cursor_to_draw(&mut self) -> Option<CursorDraw> {
+        if !self.mouse.shown {
+            return None;
+        }
+        let at = self.seat.get_pointer()?.current_location();
+        let scale = self.output.current_scale().fractional_scale();
+        let icon = match self.mouse.image.clone() {
+            Some(CursorImageStatus::Hidden) => return None,
+            Some(CursorImageStatus::Surface(surface)) if surface.is_alive() => {
+                let hot = with_states(&surface, |states| {
+                    states
+                        .data_map
+                        .get::<smithay::input::pointer::CursorImageSurfaceData>()
+                        .and_then(|d| d.lock().ok().map(|d| d.hotspot))
+                        .unwrap_or_default()
+                });
+                let top_left = (at - hot.to_f64()).to_physical(scale).to_i32_round();
+                return Some(CursorDraw::Surface(surface, top_left));
+            }
+            Some(CursorImageStatus::Named(icon)) => icon,
+            _ => smithay::input::pointer::CursorIcon::Default,
+        };
+        // Pictures are chosen for the normal size and drawn at the output's scale, so the cursor
+        // grows with Settings > Size of everything.
+        let shape = self.mouse.shape(icon, crate::mouse::cursor_size())?;
+        let hot: Point<f64, Logical> = (f64::from(shape.hot.0), f64::from(shape.hot.1)).into();
+        let top_left = (at - hot).to_physical(scale);
+        Some(CursorDraw::Picture(shape, top_left))
+    }
+
+    /// Hide the cursor: a finger or the pen took over.
+    pub fn hide_cursor(&mut self) {
+        if self.mouse.hide() {
+            self.pending = true;
+        }
+    }
+
+    /// A mouse or touchpad was used: show the cursor. Only while one is connected: pointer
+    /// events from anything else, such as a screen that reports a pen or finger as a pointer,
+    /// never bring a cursor up (D96).
+    pub fn pointer_used(&mut self) {
+        if !self.mouse.devices.is_empty() && self.mouse.show() {
+            self.pending = true;
+        }
+    }
+
+    /// A mouse or touchpad moved the pointer by `delta` in layout pixels. The pointer stays on
+    /// the screen; pushed on past the top or bottom edge, it does what that edge's swipe does.
+    pub fn pointer_moved_by(&mut self, delta: Point<f64, Logical>, time: u32) {
+        self.pointer_used();
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        let (w, h) = self.logical_size();
+        let mut to = pointer.current_location() + delta;
+        to.x = to.x.clamp(0.0, w - 1.0);
+        to.y = to.y.clamp(0.0, h - 1.0);
+        let edge = if to.y <= 0.0 {
+            Some(crate::mouse::Edge::Top)
+        } else if to.y >= h - 1.0 {
+            Some(crate::mouse::Edge::Bottom)
+        } else {
+            None
+        };
+        let needed = crate::mouse::PUSH_MM * PX_PER_MM / self.size.scale();
+        let now = self.now();
+        let pushed = self.mouse.push(now, edge, delta.y, needed);
+        self.pointer_moved_to(to, time);
+        if let Some(edge) = pushed {
+            let gesture = match edge {
+                crate::mouse::Edge::Top => crate::gesture::Gesture::EdgeTop,
+                crate::mouse::Edge::Bottom => crate::gesture::Gesture::EdgeBottom,
+            };
+            let action = self.matcher.actions().get(gesture).clone();
+            self.gesture_action(action);
+        }
+    }
+
+    /// The pointer is now at `location`, in layout pixels.
+    pub fn pointer_moved_to(&mut self, location: Point<f64, Logical>, time: u32) {
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        let under = self.surface_under(location);
+        pointer.motion(
+            self,
+            under,
+            &smithay::input::pointer::MotionEvent {
+                location,
+                serial: SERIAL_COUNTER.next_serial(),
+                time,
+            },
+        );
+        pointer.frame(self);
+        if self.mouse.shown {
+            self.pending = true;
+            let now = self.now();
+            self.policy.input(now, Input::Pointer);
+        }
+    }
+
+    /// A mouse button (a Linux button code) was pressed or released.
+    pub fn pointer_button(&mut self, button: u32, pressed: bool, time: u32) {
+        self.pointer_used();
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        let serial = SERIAL_COUNTER.next_serial();
+        if pressed {
+            let location = pointer.current_location();
+            self.note_panel_press(location);
+            let window = self.space.element_under(location).map(|(w, _)| w.clone());
+            if window.is_some() {
+                self.focus(window);
+            }
+        }
+        pointer.button(
+            self,
+            &smithay::input::pointer::ButtonEvent {
+                button,
+                state: if pressed {
+                    smithay::backend::input::ButtonState::Pressed
+                } else {
+                    smithay::backend::input::ButtonState::Released
+                },
+                serial,
+                time,
+            },
+        );
+        pointer.frame(self);
+    }
+
+    /// A wheel or two fingers on a touchpad scrolled.
+    pub fn pointer_axis(&mut self, frame: smithay::input::pointer::AxisFrame) {
+        self.pointer_used();
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
+        pointer.axis(self, frame);
+        pointer.frame(self);
+    }
+
+    /// Read `mouse.toml` again and apply it to the mice and touchpads connected now.
+    pub fn reload_mouse(&mut self) {
+        self.mouse.settings = crate::mouse::settings_path()
+            .map(|p| crate::mouse::Settings::load(&p))
+            .unwrap_or_default();
+        #[cfg(feature = "kms")]
+        for device in &mut self.libinput_pointers {
+            crate::kms::configure_pointer(device, self.mouse.settings);
+        }
+        self.state_changed = true;
+    }
+
+    /// A pointer device was connected. `touchpad` when it is one.
+    pub fn pointer_device_added(&mut self, name: String, touchpad: bool) {
+        self.mouse.device_added(name, touchpad);
+        self.state_changed = true;
+    }
+
+    /// An input device went away; the cursor goes too when it was the last pointer device.
+    pub fn pointer_device_removed(&mut self, name: &str) {
+        if self.mouse.device_removed(name) {
+            self.state_changed = true;
+            if self.mouse.devices.is_empty() {
+                self.hide_cursor();
+            }
+        }
     }
 
     /// While a panel is open (a layer surface that takes the keyboard on demand, such as quick
@@ -1276,6 +1643,7 @@ impl Koreink {
         let p = self.pen_place(tablet, p);
         let (t, handle) = self.pen_handles(tablet, tool);
         if near {
+            self.hide_cursor();
             self.policy.input(now, Input::PenIn);
             if self.pens.settings.ignore_hand {
                 if self.touches.values().any(|to_app| *to_app)
@@ -1290,11 +1658,13 @@ impl Koreink {
             }
             let location = self.panel_to_logical(p);
             self.pen_at = Some(location);
+            self.pen_speed_up(location);
             if let Some(focus) = self.surface_under(location) {
                 handle.proximity_in(location, focus, &t, SERIAL_COUNTER.next_serial(), time);
             }
         } else {
             self.policy.input(now, Input::PenOut);
+            self.pen_speed_until = Some(now + PEN_SPEED_HOLD);
             self.pen_grab = None;
             self.pen_at = None;
             self.pen_down = false;
@@ -1324,6 +1694,18 @@ impl Koreink {
         if let Some(v) = axes.distance {
             handle.distance(v);
         }
+        // Only while it touches: a pen in the air draws nothing.
+        if self.pen_grab.is_some() {
+            let now = self.now();
+            self.pen_trail.push_back((now, p));
+            while self
+                .pen_trail
+                .front()
+                .is_some_and(|(t, _)| *t + PEN_REST < now)
+            {
+                self.pen_trail.pop_front();
+            }
+        }
         let location = self.panel_to_logical(p);
         self.pen_at = Some(location);
         let focus = match &self.pen_grab {
@@ -1350,6 +1732,8 @@ impl Koreink {
             }
             let location = self.panel_to_logical(p);
             self.pen_grab = self.surface_under(location);
+            self.pen_trail.push_back((self.now(), p));
+            self.pen_speed_up(location);
             if let Some(window) = self.space.element_under(location).map(|(w, _)| w.clone()) {
                 self.focus(Some(window));
             }
@@ -1541,7 +1925,7 @@ impl Koreink {
             return;
         }
         self.window_zone = zone;
-        let windows: Vec<Window> = self.space.elements().cloned().collect();
+        let windows: Vec<AppWindow> = self.space.elements().cloned().collect();
         for w in windows {
             let loc = w.toplevel().map_or(zone.loc, |t| self.area_for(t).loc);
             self.space.map_element(w.clone(), loc, false);
@@ -1624,13 +2008,111 @@ impl Koreink {
         self.pending = true;
     }
 
+    /// An app's own size changed (D102): its windows get it now.
+    pub fn app_size_changed(&mut self, app_id: &str) {
+        let toplevels: Vec<ToplevelSurface> = self
+            .space
+            .elements()
+            .filter_map(|w| w.toplevel().cloned())
+            .filter(|t| app_id_of(t.wl_surface()).as_deref() == Some(app_id))
+            .collect();
+        for t in toplevels {
+            self.apply_app_size(&t);
+        }
+        self.state_changed = true;
+    }
+
+    /// Give the app owning `toplevel` its own size (D102): Smithay's client scale for its
+    /// client, its window size in its own units, and a preferred scale that keeps its drawing at
+    /// the panel's own pixels, so nothing is stretched.
+    fn apply_app_size(&mut self, toplevel: &ToplevelSurface) {
+        let surface = toplevel.wl_surface();
+        let k = self.settings.app_size(app_id_of(surface).as_deref());
+        let Some(client) = surface.client() else {
+            return;
+        };
+        let Some(data) = client.get_data::<ClientState>() else {
+            return;
+        };
+        let c = 1.0 / k;
+        if (data.target_scale() - c).abs() < 1e-9 {
+            return;
+        }
+        let transform = self.output.current_transform();
+        let scale = self.size.scale() * k;
+        tell_scale(surface, scale, transform);
+        for (popup, _) in PopupManager::popups_for_surface(surface) {
+            tell_scale(popup.wl_surface(), scale, transform);
+        }
+        let now = (data.client_scale() - c).abs() < 1e-9;
+        if now || !toplevel.is_initial_configure_sent() {
+            // Nothing drawn at another size yet: input and the picture follow at once.
+            data.set_waiting(None);
+            data.compositor.set_client_scale(c);
+            // wl_output's scale and xdg-output's size for that client follow its client scale.
+            self.output.change_current_state(None, None, None, None);
+            self.configure_full(toplevel);
+            if toplevel.is_initial_configure_sent() {
+                toplevel.send_configure();
+            }
+        } else {
+            // The app draws at its new size only once it answers this configure, so input
+            // switches then too, and stays as it is for an app that never answers (D104).
+            data.set_waiting(Some(WaitingScale {
+                scale: c,
+                serial: None,
+            }));
+            self.configure_full(toplevel);
+            let serial = toplevel.send_configure();
+            data.set_waiting(Some(WaitingScale {
+                scale: c,
+                serial: Some(serial),
+            }));
+        }
+        self.pending = true;
+    }
+
+    /// The app answered a configure: if it was the one asking for its new size, input and its
+    /// picture switch to that size now (D104).
+    fn app_took_configure(&mut self, surface: &WlSurface, serial: Serial) {
+        let Some(client) = surface.client() else {
+            return;
+        };
+        let Some(data) = client.get_data::<ClientState>() else {
+            return;
+        };
+        let Some(WaitingScale {
+            scale,
+            serial: Some(asked),
+        }) = data.waiting()
+        else {
+            return;
+        };
+        if !serial.is_no_older_than(&asked) {
+            return;
+        }
+        data.set_waiting(None);
+        data.compositor.set_client_scale(scale);
+        self.output.change_current_state(None, None, None, None);
+        self.pending = true;
+        self.state_changed = true;
+    }
+
     /// The mode for the app in front: its own, or the one for all apps. Tells the policy and the
     /// adapter.
     pub fn mode_changed(&mut self) {
         let mode = self.settings.effective_mode(self.focused_app.as_deref());
+        let pen = self.settings.effective_pen(self.focused_app.as_deref());
         self.policy.set_mode(mode);
+        self.policy.set_pen_app(pen);
         if let Some(a) = self.adapter.as_mut()
-            && a.mode(mode, self.focused_app.as_deref()).is_err()
+            && a.mode(
+                mode,
+                self.focused_app.as_deref(),
+                pen,
+                !self.settings.pen_saves_battery,
+            )
+            .is_err()
         {
             self.adapter = None;
         }
@@ -1711,6 +2193,8 @@ impl Koreink {
         m.insert("levels".into(), json!(levels));
         m.insert("color".into(), json!(color));
         m.insert("mode".into(), json!(self.settings.mode.as_str()));
+        m.insert("pen_drawing".into(), json!(self.settings.pen));
+        m.insert("pen_boost".into(), json!(!self.settings.pen_saves_battery));
         m.insert(
             "tone".into(),
             json!({"value": tone_mode, "strength": tone.strength, "contrast": tone.contrast}),
@@ -1722,6 +2206,10 @@ impl Koreink {
             if let Some(mode) = self.settings.app_modes.get(app) {
                 own.insert("mode".into(), json!(mode.as_str()));
             }
+            if let Some(pen) = self.settings.app_pen.get(app) {
+                own.insert("pen_drawing".into(), json!(pen));
+            }
+            own.insert("size".into(), json!(self.settings.app_size(Some(app))));
             if let Some(t) = self.settings.app_tones.get(app) {
                 own.insert(
                     "tone".into(),
@@ -1765,6 +2253,18 @@ impl Koreink {
             }),
         );
         m.insert("pen".into(), self.pen_json());
+        m.insert(
+            "mouse".into(),
+            json!({
+                "devices": self.mouse.devices,
+                "touchpad": !self.mouse.touchpads.is_empty(),
+                "speed": self.mouse.settings.speed.word(),
+                "left_handed": self.mouse.settings.left_handed,
+                "natural": self.mouse.settings.natural,
+                "tap": self.mouse.settings.tap,
+                "shown": self.mouse.shown,
+            }),
+        );
         m.insert("rotation".into(), json!(self.rotation.degrees()));
         m.insert("scale".into(), json!(self.size.scale()));
         if let Some(closed) = self.cover {
@@ -1783,7 +2283,7 @@ impl Koreink {
     }
 
     /// The window of `app_id`, or the top one.
-    pub fn find_window(&self, app_id: Option<&str>) -> Option<Window> {
+    pub fn find_window(&self, app_id: Option<&str>) -> Option<AppWindow> {
         let mut windows = self.space.elements().rev();
         match app_id {
             None => windows.next().cloned(),
@@ -1804,7 +2304,7 @@ impl Koreink {
     }
 
     /// Raise `window` and give it keyboard focus.
-    pub fn focus(&mut self, window: Option<Window>) {
+    pub fn focus(&mut self, window: Option<AppWindow>) {
         let serial = SERIAL_COUNTER.next_serial();
         if let Some(w) = &window {
             self.space.raise_element(w, true);
@@ -1852,7 +2352,13 @@ impl Koreink {
     /// Size and states every app window gets: the whole panel, maximized and active.
     fn configure_full(&self, toplevel: &ToplevelSurface) {
         let area = self.area_for(toplevel);
-        let size = (area.size.w, area.size.h);
+        // In the app's own units, which its own size makes fewer or more (D102).
+        let size = area
+            .size
+            .to_f64()
+            .downscale(crate::app_window::target_factor_of(toplevel.wl_surface()))
+            .to_i32_round::<i32>();
+        let size = (size.w.max(1), size.h.max(1));
         toplevel.with_pending_state(|s| {
             s.size = Some(size.into());
             s.states.set(xdg_toplevel::State::Maximized);
@@ -1899,6 +2405,40 @@ impl Koreink {
 #[derive(Debug, Default)]
 pub struct ClientState {
     compositor: CompositorClientState,
+    /// A new app size the app has not taken yet (D104): the client scale it gets, and the
+    /// configure that asks for it. Input and the app's picture switch together when the app
+    /// answers that configure.
+    waiting: std::sync::Mutex<Option<WaitingScale>>,
+}
+
+/// A client scale waiting for the app to answer a configure (D104).
+#[derive(Debug, Clone, Copy)]
+struct WaitingScale {
+    scale: f64,
+    serial: Option<Serial>,
+}
+
+impl ClientState {
+    /// Smithay's client scale for this client: 1 over the app's own size (D102).
+    pub fn client_scale(&self) -> f64 {
+        self.compositor.client_scale()
+    }
+
+    /// The client scale the app is moving to: the one waiting for it, or else its own (D104).
+    pub fn target_scale(&self) -> f64 {
+        self.waiting()
+            .map_or_else(|| self.client_scale(), |w| w.scale)
+    }
+
+    fn waiting(&self) -> Option<WaitingScale> {
+        self.waiting.lock().ok().and_then(|w| *w)
+    }
+
+    fn set_waiting(&self, waiting: Option<WaitingScale>) {
+        if let Ok(mut w) = self.waiting.lock() {
+            *w = waiting;
+        }
+    }
 }
 
 impl ClientData for ClientState {
@@ -1920,7 +2460,14 @@ impl CompositorHandler for Koreink {
     /// keeps checking that state on each commit, so the commit a client makes to unmap the
     /// surface (as GTK does when hiding a layer window) ends the client with an error. This hook
     /// runs before Smithay's and anchors such a surface on all sides, which the check accepts.
+    ///
+    /// The second hook holds a commit back until the GPU has finished drawing it, so the
+    /// compositor never stands still waiting for an app.
     fn new_surface(&mut self, surface: &WlSurface) {
+        smithay::wayland::compositor::add_pre_commit_hook::<Self, _>(
+            surface,
+            |state, _, surface| state.wait_for_gpu(surface),
+        );
         smithay::wayland::compositor::add_pre_commit_hook::<Self, _>(
             surface,
             |state, _, surface| {
@@ -2000,6 +2547,67 @@ impl BufferHandler for Koreink {
     fn buffer_destroyed(&mut self, _: &WlBuffer) {}
 }
 
+impl DmabufHandler for Koreink {
+    fn dmabuf_state(&mut self) -> &mut DmabufState {
+        &mut self.gpu_windows
+    }
+
+    fn dmabuf_imported(&mut self, _: &DmabufGlobal, buffer: Dmabuf, notifier: ImportNotifier) {
+        if self.draw.accept_gpu_buffer(&buffer) {
+            // An error means the app has gone.
+            let _ = notifier.successful::<Koreink>();
+        } else {
+            notifier.failed();
+        }
+    }
+}
+
+impl Koreink {
+    /// Let apps hand over windows drawn by the GPU `device` (linux-dmabuf). Pixman still combines
+    /// them, so the GPU's buffers have to be readable by the CPU, in plain rows.
+    pub(crate) fn accept_gpu_windows(
+        &mut self,
+        device: u64,
+        handle: LoopHandle<'static, Koreink>,
+    ) -> std::io::Result<()> {
+        let feedback = DmabufFeedbackBuilder::new(device, self.draw.gpu_formats()).build()?;
+        let _global = self
+            .gpu_windows
+            .create_global_with_default_feedback::<Koreink>(&self.dh, &feedback);
+        self.gpu_loop = Some(handle);
+        Ok(())
+    }
+
+    fn wait_for_gpu(&mut self, surface: &WlSurface) {
+        let Some(handle) = &self.gpu_loop else { return };
+        let buffer = with_states(surface, |states| {
+            let mut attributes = states.cached_state.get::<SurfaceAttributes>();
+            match attributes.pending().buffer.as_ref() {
+                Some(BufferAssignment::NewBuffer(b)) => get_dmabuf(b).ok().cloned(),
+                _ => None,
+            }
+        });
+        // `generate_blocker` answers with an error when the GPU has already finished.
+        let (Some(buffer), Some(client)) = (buffer, surface.client()) else {
+            return;
+        };
+        let Ok((blocker, source)) = buffer.generate_blocker(Interest::READ) else {
+            return;
+        };
+        let waiting = handle.insert_source(source, move |_, _, state| {
+            let dh = state.dh.clone();
+            if let Some(data) = client.get_data::<ClientState>() {
+                data.compositor.blocker_cleared(state, &dh);
+            }
+            Ok(())
+        });
+        // Without a source nothing would clear the blocker. Drawing then waits by itself.
+        if waiting.is_ok() {
+            add_blocker(surface, blocker);
+        }
+    }
+}
+
 impl ShmHandler for Koreink {
     fn shm_state(&self) -> &ShmState {
         &self.shm
@@ -2007,7 +2615,18 @@ impl ShmHandler for Koreink {
 }
 
 impl XdgShellHandler for Koreink {
+    fn ack_configure(
+        &mut self,
+        surface: WlSurface,
+        configure: smithay::wayland::shell::xdg::Configure,
+    ) {
+        if let smithay::wayland::shell::xdg::Configure::Toplevel(c) = configure {
+            self.app_took_configure(&surface, c.serial);
+        }
+    }
+
     fn app_id_changed(&mut self, surface: ToplevelSurface) {
+        self.apply_app_size(&surface);
         // Apps usually name themselves just after their window got focus.
         let focused = self
             .seat
@@ -2031,7 +2650,7 @@ impl XdgShellHandler for Koreink {
     fn new_toplevel(&mut self, surface: ToplevelSurface) {
         self.configure_full(&surface);
         let loc = self.area_for(&surface).loc;
-        let window = Window::new_wayland_window(surface);
+        let window = AppWindow::new(Window::new_wayland_window(surface));
         self.space.map_element(window.clone(), loc, true);
         self.focus(Some(window));
     }
@@ -2124,7 +2743,12 @@ impl SeatHandler for Koreink {
         }
     }
 
-    fn cursor_image(&mut self, _: &Seat<Self>, _: CursorImageStatus) {}
+    fn cursor_image(&mut self, _: &Seat<Self>, image: CursorImageStatus) {
+        self.mouse.image = Some(image);
+        if self.mouse.shown {
+            self.pending = true;
+        }
+    }
 }
 
 impl SelectionHandler for Koreink {
@@ -2147,6 +2771,7 @@ impl OutputHandler for Koreink {}
 
 delegate_compositor!(Koreink);
 delegate_shm!(Koreink);
+smithay::delegate_dmabuf!(Koreink);
 delegate_xdg_shell!(Koreink);
 delegate_xdg_decoration!(Koreink);
 delegate_seat!(Koreink);
@@ -2179,19 +2804,24 @@ smithay::reexports::wayland_server::delegate_dispatch!(Koreink: [
     smithay::reexports::wayland_protocols_misc::zwp_virtual_keyboard_v1::server::zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1: ()
 ] => VirtualKeyboardManagerState);
 delegate_layer_shell!(Koreink);
+smithay::delegate_cursor_shape!(Koreink);
 smithay::delegate_fractional_scale!(Koreink);
 smithay::delegate_viewporter!(Koreink);
 
 impl FractionalScaleHandler for Koreink {
     fn new_fractional_scale(&mut self, surface: WlSurface) {
-        tell_scale(&surface, self.size.scale(), self.output.current_transform());
+        let scale = self.size.scale() * crate::app_window::target_factor_of(&surface);
+        tell_scale(&surface, scale, self.output.current_transform());
     }
 }
 
 /// Tell `surface` and its subsurfaces the scale to draw at: the fractional scale where the app
 /// asked for it, and the whole-number buffer scale otherwise.
 fn tell_scale(surface: &WlSurface, scale: f64, transform: Transform) {
-    #[expect(clippy::cast_possible_truncation, reason = "a scale between 1 and 2")]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a scale between 0.25 and 6: the size of everything times an app's own size"
+    )]
     let whole = scale.ceil() as i32;
     smithay::wayland::compositor::with_surface_tree_downward(
         surface,
@@ -2275,6 +2905,30 @@ impl WlrLayerShellHandler for Koreink {
 }
 
 impl TabletSeatHandler for Koreink {}
+
+/// The cursor to draw, owned so drawing can borrow the renderer.
+#[derive(Debug)]
+enum CursorDraw {
+    Picture(crate::mouse::Shape, Point<f64, smithay::utils::Physical>),
+    Surface(WlSurface, Point<i32, smithay::utils::Physical>),
+}
+
+/// The smallest rectangle holding both.
+fn rect_union(a: Rect, b: Rect) -> Rect {
+    let x = a.x.min(b.x);
+    let y = a.y.min(b.y);
+    let x1 = (a.x + a.w).max(b.x + b.w);
+    let y1 = (a.y + a.h).max(b.y + b.h);
+    Rect::new(x, y, x1 - x, y1 - y)
+}
+
+/// True when `inner` lies inside `outer`.
+fn rect_contains(outer: &Rect, inner: &Rect) -> bool {
+    inner.x >= outer.x
+        && inner.y >= outer.y
+        && inner.x + inner.w <= outer.x + outer.w
+        && inner.y + inner.h <= outer.y + outer.h
+}
 
 /// True when the app asked for its window to fill the whole screen.
 fn is_fullscreen(toplevel: &ToplevelSurface) -> bool {
