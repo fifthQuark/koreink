@@ -279,6 +279,7 @@ See `docs/07`.
 - **Discovery** is the UDP broadcast on port 1716, sent when the program starts, on Refresh and when Wi-Fi changes, with no timers; addresses or names added by hand are kept as `connect_addresses` in `shell.toml` and sent to each time. mDNS and Bluetooth come later.
 - **Ping** both ways, and **battery**: this device's charge goes to paired devices, theirs shows on their page, and a notification says when theirs is low.
 - **Names** are shown in quotes, as KDE asks, with the name kept in its own direction so a Latin name reads right in Hebrew.
+- **After 2.0.1 (the owner's tries):** phones and GNOME could not find the tablet. Nura (postmarketOS) has a firewall that drops what comes in, so the Alpine package now adds `/etc/nftables.d/60_koreink-connect.nft`, opening UDP and TCP 1714 to 1764, and reloads the firewall. A test with a pretend phone using OpenSSL connects both ways. This Device's name is a field on Phones and Computers, kept as `connect_name` in `shell.toml`; a new name restarts the program so others see it.
 - **Not tried with real KDE Connect yet:** only two copies of `koreink-connect` have paired with each other, in tests and pictures. The code's exact input (the key encoding and the time) comes from docs/22 and needs checking against KDE Connect on a phone.
 
 **D114. The Screen panel's settings last through a restart, 2027-01-01.** In version 1.5. The owner: "The settings for the screen popup do not persist between updates".

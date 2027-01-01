@@ -153,22 +153,49 @@ pub fn quoted(text: &Text, name: &str) -> String {
 }
 
 /// This device's name for others: its model, else its host name.
+/// `shell.toml`: the name the person gave this device for phones and computers.
+const NAME_KEY: &str = "connect_name";
+
+/// A name others see: letters, digits, spaces and dashes, at most 32, as KDE asks.
+pub fn clean_device_name(name: &str) -> String {
+    let clean: String = name
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == ' ' || *c == '-')
+        .take(32)
+        .collect();
+    clean.trim().to_owned()
+}
+
+/// Save this device's name; phones and computers see it when the program starts again.
+pub fn save_device_name(name: &str) -> bool {
+    let clean = clean_device_name(name);
+    if clean.is_empty() {
+        return false;
+    }
+    crate::settings::path()
+        .is_some_and(|p| crate::settings::save_text_value(&p, NAME_KEY, &clean).is_ok())
+}
+
 pub fn device_name() -> String {
+    // The name the person gave on Phones and Computers comes first.
+    let given = crate::settings::path()
+        .and_then(|p| crate::settings::text_value(&p, NAME_KEY))
+        .map(|n| clean_device_name(&n))
+        .filter(|n| !n.is_empty());
+    if let Some(n) = given {
+        return n;
+    }
     let model = std::fs::read_to_string("/proc/device-tree/model") // text-check: not for people (a path)
         .or_else(|_| std::fs::read_to_string("/sys/class/dmi/id/product_name")) // text-check: not for people (a path)
         .ok()
         .map(|m| m.trim_end_matches('\0').trim().to_owned())
         .filter(|m| !m.is_empty());
     let name = model.unwrap_or_else(|| glib::host_name().to_string());
-    let clean: String = name
-        .chars()
-        .filter(|c| c.is_alphanumeric() || *c == ' ' || *c == '-')
-        .take(32)
-        .collect();
-    if clean.trim().is_empty() {
+    let clean = clean_device_name(&name);
+    if clean.is_empty() {
         "Kore Ink".into() // text-check: not for people (a fallback device name)
     } else {
-        clean.trim().to_owned()
+        clean
     }
 }
 
@@ -452,6 +479,14 @@ impl Connect {
     }
 
     /// Stop it: every connection closes, and no port stays open (docs/22).
+    /// Start again, as after a new name: paired devices see it at once.
+    pub fn restart(self: &Rc<Self>) {
+        if self.running() {
+            self.stop();
+            self.start();
+        }
+    }
+
     pub fn stop(&self) {
         self.generation.set(self.generation.get().wrapping_add(1));
         self.out.replace(None);

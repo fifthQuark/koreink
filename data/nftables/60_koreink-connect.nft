@@ -1,0 +1,12 @@
+#!/usr/sbin/nft -f
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Phones and Computers (KDE Connect, docs/22): Nura/postmarketOS's firewall drops what comes in
+# unless a file here lets it through. These are KDE Connect's ports: UDP 1716 to find each
+# other, TCP 1716 to 1764 for the connection and for files. koreink-connect listens on them only
+# while Settings > Phones and Computers is on.
+table inet filter {
+	chain input {
+		udp dport 1714-1764 accept comment "accept KDE Connect for Kore Ink"
+		tcp dport 1714-1764 accept comment "accept KDE Connect for Kore Ink"
+	}
+}
