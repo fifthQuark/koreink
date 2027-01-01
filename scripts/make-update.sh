@@ -119,14 +119,16 @@ fi
 } > "$work/update.toml"
 openssl dgst -sha256 -sign "$key" -out "$work/update.toml.sig" "$work/update.toml"
 
+# The file is named with the version as people see it: 2.0.1, not Alpine's 2.0.1-r0 (D139).
+named=${version%-r0}
 if [ -n "$zip" ]; then
-    out="$stem-$version-$arch.zip"
+    out="$stem-$named-$arch.zip"
     here=$(pwd)
     rm -f "$out"
     # shellcheck disable=SC2086 # file names are plain words, checked above
     (cd "$work" && zip -q -X "$here/$out" update.toml update.toml.sig $packages)
 else
-    out="$stem-$version-$arch.tar"
+    out="$stem-$named-$arch.tar"
     # shellcheck disable=SC2086 # file names are plain words, checked above
     tar -C "$work" -cf "$out" update.toml update.toml.sig $packages
 fi

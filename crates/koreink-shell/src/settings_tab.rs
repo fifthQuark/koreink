@@ -1755,8 +1755,12 @@ impl SettingsTab {
                 false,
             )
             .upcast(),
-            ui.row(&tr!(t, "shell-settings-about-build"), &build, false)
-                .upcast(),
+            ui.row(
+                &tr!(t, "shell-settings-about-build"),
+                koreink_update::for_people(&build),
+                false,
+            )
+            .upcast(),
         ];
         // Kore Ink Reader is a separate package with its own version and updates (D90).
         // text-check: not for people (a package name)
@@ -1764,7 +1768,11 @@ impl SettingsTab {
             rows.push(
                 ui.row(
                     &tr!(t, "shell-settings-about-reader"),
-                    &tr!(t, "shell-settings-version", version = reader),
+                    &tr!(
+                        t,
+                        "shell-settings-version",
+                        version = koreink_update::for_people(&reader)
+                    ),
                     false,
                 )
                 .upcast(),

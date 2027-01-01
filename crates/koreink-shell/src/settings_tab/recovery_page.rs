@@ -71,7 +71,15 @@ impl SettingsTab {
             rows.push(b.upcast());
         }
         if let Some(v) = recovery::back_to() {
-            let b = ui.row(&tr!(t, "shell-recovery-go-back", version = v), "", true);
+            let b = ui.row(
+                &tr!(
+                    t,
+                    "shell-recovery-go-back",
+                    version = koreink_update::for_people(&v).to_owned()
+                ),
+                "",
+                true,
+            );
             self.opens(&b, Screen::GoBack);
             rows.push(b.upcast());
         }
@@ -106,7 +114,14 @@ impl SettingsTab {
         });
         page.append(&normal);
         if let Some(v) = recovery::back_to() {
-            let b = ui.button(&tr!(t, "shell-recovery-go-back", version = v), false);
+            let b = ui.button(
+                &tr!(
+                    t,
+                    "shell-recovery-go-back",
+                    version = koreink_update::for_people(&v).to_owned()
+                ),
+                false,
+            );
             self.opens(&b, Screen::GoBack);
             page.append(&b);
         }
@@ -127,8 +142,8 @@ impl SettingsTab {
             &tr!(
                 t,
                 "shell-went-back",
-                from = from.to_owned(),
-                to = to.to_owned()
+                from = koreink_update::for_people(from).to_owned(),
+                to = koreink_update::for_people(to).to_owned()
             ),
         ));
         let ok = ui.button(&tr!(t, "shell-recovery-ok"), true);
@@ -153,7 +168,14 @@ impl SettingsTab {
                     page.append(&self.para(ui, &tr!(t, "shell-recovery-back-nothing")));
                     return;
                 };
-                page.append(&self.para(ui, &tr!(t, "shell-recovery-back-words", version = v)));
+                page.append(&self.para(
+                    ui,
+                    &tr!(
+                        t,
+                        "shell-recovery-back-words",
+                        version = koreink_update::for_people(&v).to_owned()
+                    ),
+                ));
                 if let Some(now) = super::update_page::battery_short() {
                     page.append(&self.charge_words(ui, now));
                     let b = ui.button(&tr!(t, "shell-update-charge-first"), true);
@@ -183,7 +205,14 @@ impl SettingsTab {
                 page.append(&self.para(ui, &tr!(t, "shell-recovery-going-back")));
             }
             Back::Done(v) => {
-                page.append(&self.para(ui, &tr!(t, "shell-recovery-back-done", version = v)));
+                page.append(&self.para(
+                    ui,
+                    &tr!(
+                        t,
+                        "shell-recovery-back-done",
+                        version = koreink_update::for_people(&v).to_owned()
+                    ),
+                ));
                 let again = ui.button(&tr!(t, "shell-update-start-again"), true);
                 again.connect_clicked(|_| crate::sleep::power(crate::sleep::Power::Restart));
                 page.append(&again);
