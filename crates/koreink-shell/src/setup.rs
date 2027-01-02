@@ -725,6 +725,7 @@ impl Setup {
         let now = self.text.language();
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for l in offered_languages(&koreink_text::locale_dirs()) {
             let chosen = l.tag == now.to_string() || l.tag == now.language.as_str();
@@ -812,6 +813,7 @@ impl Setup {
         let t = &self.text;
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for (start, name, note) in [
             (
@@ -1013,6 +1015,7 @@ impl Setup {
         }
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         panel.append(&on);
         content.append(&panel);
         if !rm.on {
@@ -1049,6 +1052,7 @@ impl Setup {
         }
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let picked = self.picked.borrow().clone();
         for n in networks {
             let state = if n.active {
@@ -1199,6 +1203,7 @@ impl Setup {
         let t = &self.text;
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let rows: [(&str, String, String, &Cell<bool>); 2] = [
             (
                 "books",
@@ -1273,6 +1278,7 @@ impl Setup {
         sample.set_ellipsize(gtk4::pango::EllipsizeMode::End);
         let frame = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         frame.add_css_class("ki-group");
+        frame.set_overflow(gtk4::Overflow::Hidden);
         let pad = ui.tokens.row_padding as i32;
         sample.set_margin_start(pad);
         sample.set_margin_end(pad);
@@ -1283,6 +1289,7 @@ impl Setup {
 
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         // Text size.
         let size_row = ui.stepper_row(
             &tr!(t, "shell-setup-text-size"),
@@ -1705,6 +1712,7 @@ impl Setup {
                 }
                 let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
                 panel.add_css_class("ki-group");
+                panel.set_overflow(gtk4::Overflow::Hidden);
                 for f in found.into_iter().take(5) {
                     let name = f
                         .file_name()

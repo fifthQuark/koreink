@@ -146,6 +146,7 @@ impl SettingsTab {
         // of fifths of a key, so their widths keep their proportions and each row is centred.
         let board = gtk4::Grid::new();
         board.add_css_class("ki-group");
+        board.set_overflow(gtk4::Overflow::Hidden);
         board.set_direction(gtk4::TextDirection::Ltr);
         board.set_column_homogeneous(true);
         board.set_row_spacing(ui.tokens.gap / 2);
@@ -199,6 +200,7 @@ impl SettingsTab {
         // Move Left, Move Right, Add a Key, Remove.
         let tools = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
         tools.add_css_class("ki-group");
+        tools.set_overflow(gtk4::Overflow::Hidden);
         tools.set_homogeneous(true);
         // Left and right are the keyboard's own, which runs left to right in every language: the
         // tools keep that order, and their arrows are not mirrored.
@@ -243,6 +245,7 @@ impl SettingsTab {
         if let Some(k) = &chosen {
             let group = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
             group.add_css_class("ki-group");
+            group.set_overflow(gtk4::Overflow::Hidden);
             let row = gtk4::Box::new(gtk4::Orientation::Horizontal, gap);
             row.add_css_class("ki-row");
             let types = tr!(t, "shell-layout-types");

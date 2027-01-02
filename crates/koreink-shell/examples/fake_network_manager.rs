@@ -33,6 +33,7 @@ const XML: &str = r#"
     <property name="ConnectivityCheckUri" type="s" access="read"/>
   </interface>
   <interface name="org.freedesktop.NetworkManager.Device">
+    <method name="Disconnect"/>
     <property name="DeviceType" type="u" access="read"/>
     <property name="State" type="u" access="read"/>
   </interface>
@@ -53,6 +54,10 @@ const XML: &str = r#"
   </interface>
   <interface name="org.freedesktop.NetworkManager.Settings.Connection">
     <method name="GetSettings"><arg type="a{sa{sv}}" direction="out"/></method>
+    <method name="GetSecrets">
+      <arg type="s" direction="in"/><arg type="a{sa{sv}}" direction="out"/>
+    </method>
+    <method name="Update"><arg type="a{sa{sv}}" direction="in"/></method>
     <method name="Delete"/>
   </interface>
 </node>"#;
@@ -127,6 +132,8 @@ struct Fake {
     saved: HashMap<u32, usize>,
     next: u32,
     active: Option<usize>,
+    /// Saved connections the device does not join by itself.
+    manual: std::collections::HashSet<u32>,
     /// NetworkManager's connectivity: 4 is the internet, 2 a sign-in page.
     connectivity: u32,
 }
@@ -303,7 +310,33 @@ fn handle(
             wifi.insert("ssid".into(), APS[ap].ssid.as_bytes().to_vec().to_variant());
             let mut all: HashMap<String, HashMap<String, Variant>> = HashMap::new();
             all.insert("802-11-wireless".into(), wifi);
+            let mut c: HashMap<String, Variant> = HashMap::new();
+            c.insert("autoconnect".into(), (!f.manual.contains(&n)).to_variant());
+            all.insert("connection".into(), c);
             Some((all,).to_variant())
+        }
+        "GetSecrets" => {
+            let all: HashMap<String, HashMap<String, Variant>> = HashMap::new();
+            Some((all,).to_variant())
+        }
+        "Update" => {
+            let n = path.rsplit('/').next()?.parse::<u32>().ok()?;
+            let (settings,): (HashMap<String, HashMap<String, Variant>>,) = args.get()?;
+            let auto = settings
+                .get("connection")
+                .and_then(|c| c.get("autoconnect"))
+                .and_then(|v| v.get::<bool>())
+                .unwrap_or(true);
+            if auto {
+                f.manual.remove(&n);
+            } else {
+                f.manual.insert(n);
+            }
+            None
+        }
+        "Disconnect" => {
+            f.active = None;
+            None
         }
         "Delete" => {
             let n = path.rsplit('/').next()?.parse::<u32>().ok()?;

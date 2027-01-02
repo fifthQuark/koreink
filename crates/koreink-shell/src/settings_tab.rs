@@ -27,6 +27,7 @@ mod keyboard_page;
 mod mouse_page;
 mod pen_page;
 mod plugins_page;
+mod problems_page;
 mod recovery_page;
 mod screenshot_page;
 mod size_page;
@@ -247,6 +248,8 @@ enum Screen {
     ThemeDelete,
     /// Wi-Fi.
     Wifi,
+    /// A saved network's details: joining it by itself, its password, leaving and forgetting.
+    WifiNetwork { ssid: String },
     /// The password for a network, over the Wi-Fi page.
     WifiJoin { ssid: String },
     /// Forgetting the network in use, over the Wi-Fi page.
@@ -275,6 +278,10 @@ enum Screen {
     Storage,
     /// About.
     About,
+    /// About > Problem Reports (D146).
+    Problems,
+    /// One problem report, a page of its text.
+    Problem { path: PathBuf, page: u32 },
     /// Updating Kore Ink from a file (D82).
     Update,
     /// Normal or testing updates (D97).
@@ -760,6 +767,7 @@ impl SettingsTab {
             Some(Screen::ThemeName { rename }) => self.theme_name_page(ui, &page, rename),
             Some(Screen::ThemeDelete) => self.theme_delete_page(ui, &page),
             Some(Screen::Wifi) => self.wifi_page(ui, &page, height),
+            Some(Screen::WifiNetwork { ssid }) => self.wifi_network_page(ui, &page, &ssid),
             Some(Screen::WifiJoin { ssid }) => self.wifi_join_page(ui, &page, &ssid, height),
             Some(Screen::WifiForget { ssid }) => self.wifi_forget_page(ui, &page, &ssid, height),
             Some(Screen::Accounts) => self.accounts_page(ui, &page, width, height),
@@ -775,6 +783,10 @@ impl SettingsTab {
             Some(Screen::Storage) => self.storage_page(ui, &page),
             Some(Screen::TimeZone(list)) => self.timezone_page(ui, &page, &list, height),
             Some(Screen::About) => self.about_page(ui, &page),
+            Some(Screen::Problems) => self.problems_page(ui, &page, height),
+            Some(Screen::Problem { path, page: n }) => {
+                self.problem_page(ui, &page, &path, n, width, height);
+            }
             Some(Screen::Update) => self.update_page(ui, &page, height),
             Some(Screen::UpdateChannel) => self.update_channel_page(ui, &page),
             Some(Screen::Licenses { page: n }) => self.licenses_page(ui, &page, n, width, height),
@@ -905,6 +917,7 @@ impl SettingsTab {
         }
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for (i, name) in names.iter().enumerate() {
             let chosen = i == at;
@@ -1196,6 +1209,7 @@ impl SettingsTab {
         let now = format.default_reader();
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for app in readers {
             let chosen = now.as_ref().is_some_and(|n| n.id() == app.id());
@@ -1234,6 +1248,7 @@ impl SettingsTab {
         let main = sources::book_folder();
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         for f in sources::book_folders() {
             let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
             row.add_css_class("ki-row");
@@ -1291,6 +1306,7 @@ impl SettingsTab {
             }
             let group = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
             group.add_css_class("ki-group");
+            group.set_overflow(gtk4::Overflow::Hidden);
             group.append(&row);
             page.append(&group);
         }
@@ -1429,6 +1445,7 @@ impl SettingsTab {
         let per = usize::try_from(room / row_h.max(1)).unwrap_or(1).max(1);
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         panel.set_valign(gtk4::Align::Start);
         // Update files in the folder shown, after its folders.
         let files: Vec<PathBuf> = match (&here, purpose) {
@@ -1583,6 +1600,7 @@ impl SettingsTab {
         let now = self.text.language().to_string();
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for l in self.languages() {
             let chosen = l.tag == now || l.tag == self.text.language().language.as_str();
@@ -1813,7 +1831,14 @@ impl SettingsTab {
         self.opens(&recovery, Screen::Recovery);
         let credits = ui.row(&tr!(t, "shell-credits-title"), "", true);
         self.opens(&credits, Screen::Licenses { page: 1 });
+        let problems = ui.row(
+            &tr!(t, "shell-problems-title"),
+            &self.problems_words(),
+            true,
+        );
+        self.opens(&problems, Screen::Problems);
         rows.push(recovery.upcast());
+        rows.push(problems.upcast());
         rows.push(credits.upcast());
         page.append(&ui.list(vec![Group {
             heading: None,
@@ -1843,6 +1868,7 @@ impl SettingsTab {
                 if let Some(
                     Screen::Licenses { page }
                     | Screen::License { page, .. }
+                    | Screen::Problem { page, .. }
                     | Screen::Pick { page, .. },
                 ) = me.stack.borrow_mut().last_mut()
                 {
@@ -1910,6 +1936,7 @@ impl SettingsTab {
         };
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         panel.set_valign(gtk4::Align::Start);
         for (i, c) in credits.iter().enumerate().skip(first).take(take) {
             panel.append(&self.credit_row(ui, c, i));
@@ -2023,6 +2050,7 @@ impl SettingsTab {
         let n = n.clamp(1, pages);
         let body = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         body.add_css_class("ki-group");
+        body.set_overflow(gtk4::Overflow::Hidden);
         let words = ui.text_label(
             parts
                 .get(usize::try_from(n - 1).unwrap_or(0))
@@ -2145,6 +2173,7 @@ fn lay_out(units: &[Unit], shown: &[usize], page: &gtk4::Box) {
                         }
                         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
                         panel.add_css_class("ki-group");
+                        panel.set_overflow(gtk4::Overflow::Hidden);
                         body.append(&panel);
                         page.append(&body);
                         open = Some((*group, panel.clone()));

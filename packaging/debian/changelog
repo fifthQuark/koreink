@@ -1,3 +1,13 @@
+koreink (2.0.3) unstable; urgency=medium
+
+  * Version 2.0 testing release: fixes for 2.0.2. A saved Wi-Fi network opens
+    its own page; the permission dialog stays above the on-screen keyboard;
+    Settings > Screenshots shows a choice at once; notification banners go
+    away by themselves; reading time from other devices comes down sooner; a
+    crash catcher keeps problem reports on the device (D146).
+
+ -- Kore Ink <koreink@invalid>  Sat, 02 Jan 2027 12:30:00 +0200
+
 koreink (2.0.2) unstable; urgency=medium
 
   * Version 2.0 testing release: fixes for 2.0.1. Upgrading over the old

@@ -297,6 +297,16 @@ impl Shell {
                 send(&s.text, &json!({"cmd": "focus", "app_id": SHELL_APP_ID}));
             }
         }));
+        // The crash catcher (D146): new problem reports are told, and their button opens them.
+        let weak = Rc::downgrade(&shell);
+        crate::problems::on_show(Rc::new(move || {
+            if let Some(s) = weak.upgrade() {
+                s.set_open(false);
+                s.home.show_problems();
+                send(&s.text, &json!({"cmd": "focus", "app_id": SHELL_APP_ID}));
+            }
+        }));
+        crate::problems::start(Rc::clone(&shell.text));
         // Sync by itself every so often while awake, and show passes in quick settings.
         let weak = Rc::downgrade(&shell);
         crate::sync_run::syncer().start_timer(Rc::new(move || {
@@ -929,6 +939,7 @@ impl Shell {
             let level = self.level.get();
             let sliders = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
             sliders.add_css_class("ki-group");
+            sliders.set_overflow(gtk4::Overflow::Hidden);
             let weak = Rc::downgrade(self);
             sliders.append(&ui.live_slider_row(
                 "sun",

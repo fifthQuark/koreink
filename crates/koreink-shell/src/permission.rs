@@ -125,7 +125,9 @@ impl Permission {
         }
         // Every key goes to the dialog while it is up.
         window.set_keyboard_mode(KeyboardMode::Exclusive);
-        window.set_exclusive_zone(-1);
+        // Out of the way of the on-screen keyboard: the dialog fills the room the keyboard and
+        // the top bar leave, so its password field and buttons are never under the keys.
+        window.set_exclusive_zone(0);
         Rc::new(Permission {
             text,
             ui: RefCell::new(ui),

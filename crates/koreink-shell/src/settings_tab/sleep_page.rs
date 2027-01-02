@@ -262,6 +262,7 @@ impl SettingsTab {
         page.append(&self.title_row(ui, &tr!(t, "shell-sleep-after")));
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for minutes in SLEEP_AFTER {
             let chosen = minutes == now;
@@ -295,6 +296,7 @@ impl SettingsTab {
         let top = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32 * 2);
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         panel.set_hexpand(true);
         panel.set_valign(gtk4::Align::Start);
         let mut first: Option<gtk4::CheckButton> = None;

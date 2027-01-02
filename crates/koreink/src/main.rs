@@ -43,6 +43,8 @@ struct Options {
 }
 
 fn main() -> ExitCode {
+    // A mistake of Kore Ink's own is kept as a problem report (D146).
+    koreink_text::problems::catch("koreink", env!("CARGO_PKG_VERSION"));
     let text = Text::from_env();
     match run(&text) {
         Ok(()) => ExitCode::SUCCESS,

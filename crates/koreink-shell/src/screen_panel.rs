@@ -261,6 +261,7 @@ impl ScreenPanel {
         // Contrast, color strength, and a full clean every few pages.
         let group = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         group.add_css_class("ki-group");
+        group.set_overflow(gtk4::Overflow::Hidden);
         let weak = Rc::downgrade(self);
         let tone = TONES[tone_at];
         group.append(&ui.live_slider_row(
@@ -357,6 +358,7 @@ impl ScreenPanel {
         let t = &self.text;
         let group = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         group.add_css_class("ki-group");
+        group.set_overflow(gtk4::Overflow::Hidden);
         let app = self.app().filter(|_| !self.all_apps.get());
         let pen = match &app {
             Some(_) => state.app_pen.unwrap_or(state.pen_drawing),

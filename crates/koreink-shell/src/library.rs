@@ -481,6 +481,19 @@ impl LibraryTab {
         });
         // The times change while reading, so they are read again each time the page opens.
         self.refresh();
+        // With reading stats synced, the other devices' time comes down now, and the page shows
+        // it once the pass ends (the owner: "Reading stats dont sync both ways from crosspoint").
+        let a = koreink_sync::Account::load();
+        if a.active() && a.sync_stats {
+            let me = Rc::downgrade(self);
+            crate::sync_run::syncer().run(Some(Box::new(move || {
+                if let Some(me) = me.upgrade()
+                    && matches!(me.stack.borrow().last(), Some(Screen::Stats { .. }))
+                {
+                    me.refresh();
+                }
+            })));
+        }
     }
 
     /// Show `s` in place of the page on top, such as another period of Reading stats.
@@ -751,6 +764,7 @@ impl LibraryTab {
             );
             let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
             panel.add_css_class("ki-group");
+            panel.set_overflow(gtk4::Overflow::Hidden);
             panel.set_valign(gtk4::Align::Start);
             for r in shown {
                 panel.append(r);
@@ -833,6 +847,7 @@ impl LibraryTab {
         );
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         panel.set_valign(gtk4::Align::Start);
         for (row, to) in shown {
             let me = Rc::clone(self);
@@ -1425,6 +1440,7 @@ impl LibraryTab {
                 } else {
                     let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
                     panel.add_css_class("ki-group");
+                    panel.set_overflow(gtk4::Overflow::Hidden);
                     for c in &data.collections {
                         let on = inside.contains(&c.id);
                         let row = ui.check_row(
@@ -1460,6 +1476,7 @@ impl LibraryTab {
                 }
                 let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
                 panel.add_css_class("ki-group");
+                panel.set_overflow(gtk4::Overflow::Hidden);
                 for app in apps {
                     let row = ui.row(&app.display_name(), "", false);
                     let me = Rc::clone(self);
@@ -1590,6 +1607,7 @@ impl LibraryTab {
         sheet.append(&top);
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         for (s, icon) in STATUSES.iter().zip([
             "book",
             "book-open",
@@ -1653,6 +1671,7 @@ impl LibraryTab {
             (what == Ask::Delete && data.removed_with_notes.iter().any(|f| f == fp)).then(|| {
                 let b = ui.check_row(&tr!(t, "shell-library-delete-notes"), "", false);
                 notes.add_css_class("ki-group");
+                notes.set_overflow(gtk4::Overflow::Hidden);
                 notes.append(&b);
                 b
             });
@@ -1660,6 +1679,7 @@ impl LibraryTab {
         let sync_tick = (what == Ask::Delete && data.sync_can_forget).then(|| {
             let b = ui.check_row(&tr!(t, "shell-library-delete-sync"), "", false);
             notes.add_css_class("ki-group");
+            notes.set_overflow(gtk4::Overflow::Hidden);
             notes.append(&b);
             b
         });
@@ -1794,6 +1814,7 @@ impl LibraryTab {
         );
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         panel.set_valign(gtk4::Align::Start);
         for r in shown {
             panel.append(r);
@@ -1857,6 +1878,7 @@ impl LibraryTab {
         let selected = SORTS.iter().position(|s| *s == p.sort).unwrap_or(0);
         let choices = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         choices.add_css_class("ki-group");
+        choices.set_overflow(gtk4::Overflow::Hidden);
         choices.add_css_class("ki-compact");
         let mut first: Option<gtk4::CheckButton> = None;
         for (i, o) in options.iter().enumerate() {
@@ -1906,6 +1928,7 @@ impl LibraryTab {
         );
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         panel.add_css_class("ki-compact");
         panel.append(&order);
         panel.append(&look);
@@ -1930,6 +1953,7 @@ impl LibraryTab {
             .map_or_else(|| all.clone(), |l| language_name(l));
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         panel.add_css_class("ki-compact");
         for (name, value, what) in [
             (

@@ -253,6 +253,7 @@ pub fn page(
     let s = &shown.summary;
     let numbers = hbox(0);
     numbers.add_css_class("ki-group");
+    numbers.set_overflow(gtk4::Overflow::Hidden);
     numbers.add_css_class("ki-stats-numbers");
     for (value, name) in [
         (duration(t, s.seconds), tr!(t, "shell-stats-time-read")),
@@ -280,6 +281,7 @@ pub fn page(
     // The chart.
     let chart = vbox(gap);
     chart.add_css_class("ki-group");
+    chart.set_overflow(gtk4::Overflow::Hidden);
     chart.add_css_class("ki-chart");
     let plan = &shown.plan;
     let at = bar.filter(|b| *b < plan.bars.len()).unwrap_or(plan.current);
@@ -371,6 +373,7 @@ pub fn page(
     }
     let list = vbox(0);
     list.add_css_class("ki-group");
+    list.set_overflow(gtk4::Overflow::Hidden);
     let thumb = ui.px(8.5);
     let used = page.measure(gtk4::Orientation::Vertical, width).1;
     let mut room = height - used - gap * 4;
