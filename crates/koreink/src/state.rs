@@ -324,6 +324,13 @@ pub struct Koreink {
     pub learned: Vec<(String, u32)>,
     /// Keys taken while listening and still held, so their release is taken too.
     learned_held: std::collections::HashSet<(String, u32)>,
+    /// The power key is down: `true` once it took a screenshot with Page Down, so letting it go
+    /// does not sleep (docs/25).
+    power_held: Option<bool>,
+    /// Page Down buttons held now, for Power and Page Down.
+    page_down_held: std::collections::HashSet<(String, u32)>,
+    /// Page Down presses that took a screenshot: their release goes nowhere either.
+    chord_keys: std::collections::HashSet<(String, u32)>,
     /// Input devices with keys that are connected now, by name.
     pub key_devices: std::collections::BTreeSet<String>,
     /// Books readers said they opened, with the app in front then, sent to subscribers as
@@ -527,6 +534,9 @@ impl Koreink {
             learning: None,
             learned: Vec::new(),
             learned_held: std::collections::HashSet::new(),
+            power_held: None,
+            page_down_held: std::collections::HashSet::new(),
+            chord_keys: std::collections::HashSet::new(),
             key_devices: std::collections::BTreeSet::new(),
             reading_reports: Vec::new(),
             last_input: Duration::ZERO,
@@ -1079,6 +1089,21 @@ impl Koreink {
         if !pressed && self.learned_held.remove(&key) {
             return true;
         }
+        // Power and Page Down together: a screenshot, and no page turn (docs/25).
+        if !pressed {
+            self.page_down_held.remove(&key);
+            if self.chord_keys.remove(&key) {
+                return true;
+            }
+        } else if self.learning.is_none() && self.buttons.is_page_down(device, code) {
+            if self.buttons.power_screenshot() && self.power_held.is_some() {
+                self.power_held = Some(true);
+                self.chord_keys.insert(key);
+                self.gesture_action(Action::Screenshot);
+                return true;
+            }
+            self.page_down_held.insert(key.clone());
+        }
         if pressed && let Some((since, taken)) = self.learning {
             let now = self.now();
             if now.saturating_sub(since) > LEARN_FOR || taken >= 2 {
@@ -1117,6 +1142,40 @@ impl Koreink {
                 false
             }
             Meaning::Other => false,
+        }
+    }
+
+    /// The power key. With Power and Page Down on (docs/25), the device sleeps or wakes when
+    /// the key is let go, unless Page Down was pressed with it, which takes a screenshot; with
+    /// it off, as soon as it is pressed.
+    pub fn power_key(&mut self, pressed: bool) {
+        if !self.buttons.power_screenshot() {
+            self.power_held = None;
+            if pressed {
+                self.gesture_action(Action::Sleep);
+            }
+            return;
+        }
+        if pressed {
+            let chord = !self.page_down_held.is_empty();
+            if chord {
+                // Page Down, pressed first, turned its page already; held, it turns no more, and
+                // its release goes nowhere. A button whose device sends Page Down itself keeps
+                // its release, so the app does not see it stuck.
+                let held: Vec<(String, u32)> = self.page_down_held.drain().collect();
+                for (device, code) in held {
+                    if self.presses.release(&device, code) {
+                        self.chord_keys.insert((device, code));
+                    }
+                }
+                self.gesture_action(Action::Screenshot);
+            }
+            self.power_held = Some(chord);
+        } else {
+            // A release with no press seen, as when waking lost the press, still sleeps or wakes.
+            if !self.power_held.take().unwrap_or(false) {
+                self.gesture_action(Action::Sleep);
+            }
         }
     }
 

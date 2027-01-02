@@ -209,6 +209,9 @@ pub struct Chosen {
     /// "Follow how I hold it". On at first.
     pub follow: bool,
     pub devices: HashMap<String, ChosenDevice>,
+    /// Power and Page Down together take no screenshot. Off at first, so Power and Page Down
+    /// take one, as on Android.
+    pub power_screenshot_off: bool,
 }
 
 impl Chosen {
@@ -217,6 +220,7 @@ impl Chosen {
         Chosen {
             follow: true,
             devices: HashMap::new(),
+            power_screenshot_off: false,
         }
     }
 
@@ -224,6 +228,7 @@ impl Chosen {
     ///
     /// ```toml
     /// follow = true
+    /// power_screenshot = true
     /// [device."Some Page Turner"]
     /// next = 109
     /// previous = 104
@@ -239,6 +244,9 @@ impl Chosen {
         };
         if let Some(f) = doc.get("follow").and_then(|v| v.as_bool()) {
             chosen.follow = f;
+        }
+        if let Some(f) = doc.get("power_screenshot").and_then(|v| v.as_bool()) {
+            chosen.power_screenshot_off = !f;
         }
         let Some(devices) = doc.get("device").and_then(|d| d.as_table_like()) else {
             return chosen;
@@ -303,6 +311,24 @@ pub struct Buttons {
 }
 
 impl Buttons {
+    /// Power and Page Down together take a screenshot.
+    pub fn power_screenshot(&self) -> bool {
+        !self.chosen.power_screenshot_off
+    }
+
+    /// The button that turns to the next page with the device upright and a left-to-right book:
+    /// Page Down, whatever the picture's turn, so the chord stays on the same button.
+    pub fn is_page_down(&self, device: &str, code: u32) -> bool {
+        let upright = Situation {
+            rotation: crate::rotation::Rotation::R0,
+            rtl: false,
+        };
+        matches!(
+            self.meaning(device, code, upright),
+            Meaning::Page(Page::Next) | Meaning::Already(Page::Next)
+        )
+    }
+
     /// The buttons in the data files that apply here, and the person's choices.
     pub fn new(files: &[DataFile], compatible: &[String], chosen: Chosen) -> Buttons {
         let built_in = files

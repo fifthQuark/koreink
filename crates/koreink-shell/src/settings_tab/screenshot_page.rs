@@ -58,6 +58,29 @@ impl SettingsTab {
             panel.append(&b);
         }
         page.append(&panel);
+        // Power and Page Down together, as on Android (docs/25).
+        let chord = ui.switch_row(
+            &tr!(t, "shell-shot-power"),
+            super::buttons_page::power_screenshot(),
+        );
+        if let Some(sw) = chord.last_child().and_downcast::<gtk4::ToggleButton>() {
+            let me = Rc::clone(self);
+            sw.connect_toggled(move |s| {
+                if !super::buttons_page::set_power_screenshot(s.is_active()) {
+                    me.note
+                        .replace(Some(tr!(me.text, "shell-buttons-not-saved")));
+                    me.redraw();
+                }
+            });
+        }
+        let group = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        group.add_css_class("ki-group");
+        group.append(&chord);
+        page.append(&group);
+        page.append(&self.para(ui, &tr!(t, "shell-shot-power-words")));
         page.append(&self.para(ui, &tr!(t, "shell-shot-where")));
+        if let Some(note) = self.note.borrow().clone() {
+            page.append(&self.para(ui, &note));
+        }
     }
 }

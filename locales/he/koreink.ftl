@@ -1832,6 +1832,8 @@ shell-shot-eink = מראה דיו אלקטרוני
 shell-shot-eink-note = כפי שהמסך הזה מציג
 # Screenshots page: where they are kept.
 shell-shot-where = צילומי המסך נשמרים בתיקיית „צילומי מסך” שבתוך „תמונות”.
+shell-shot-power = הפעלה ודף למטה
+shell-shot-power-words = לחיצה על כפתור ההפעלה ועל דף למטה יחד מצלמת את המסך, כמו באנדרואיד. כשזה מופעל, המכשיר נכנס למצב שינה כשמרפים מכפתור ההפעלה.
 # A screenshot's file name, without .png. Keep the date and time as they are.
 shell-shot-file = צילום מסך { $date } { $time }
 # Notification after a screenshot is saved; the file name is under it.

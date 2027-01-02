@@ -55,6 +55,22 @@ fn change(f: impl FnOnce(&mut toml_edit::DocumentMut)) -> bool {
     ok
 }
 
+/// Whether Power and Page Down together take a screenshot (docs/25): on unless turned off.
+pub(super) fn power_screenshot() -> bool {
+    file()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| t.parse::<toml_edit::DocumentMut>().ok())
+        .and_then(|d| d.get("power_screenshot").and_then(toml_edit::Item::as_bool))
+        .unwrap_or(true)
+}
+
+/// Turn Power and Page Down screenshots on or off. False when it could not be saved.
+pub(super) fn set_power_screenshot(on: bool) -> bool {
+    change(|doc| {
+        doc.insert("power_screenshot", toml_edit::value(on)); // text-check: not for people (a setting's key)
+    })
+}
+
 /// The table for one device, made if missing.
 fn device_table<'a>(
     doc: &'a mut toml_edit::DocumentMut,

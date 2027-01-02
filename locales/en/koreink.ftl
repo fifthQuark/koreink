@@ -3901,6 +3901,10 @@ shell-shot-eink = E-ink Look
 shell-shot-eink-note = As this screen shows it
 # Screenshots page: where they are kept.
 shell-shot-where = Screenshots are kept in Pictures, in the Screenshots folder.
+# Settings > Screen > Screenshots: switch for taking a screenshot with the power and Page Down buttons pressed together.
+shell-shot-power = Power and Page Down
+# Words under that switch.
+shell-shot-power-words = Press the power button and Page Down together to take a screenshot, as on Android. With this on, the device sleeps when you let go of the power button.
 # A screenshot's file name, without .png. Keep the date and time as they are.
 shell-shot-file = Screenshot { $date } { $time }
 # Notification after a screenshot is saved; the file name is under it.

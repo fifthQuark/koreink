@@ -92,11 +92,19 @@ newest three with how many there are, and Clear All. Nothing makes a sound or fl
 
 **What a person sees.** "Screenshot" in quick settings: the panel closes, and a second later the screen is
 saved. A notification says "Screenshot Saved" with the file's name, and Open where a picture app is set. Settings >
-Gestures can also give a gesture the action "Screenshot". Screenshots are in `~/Pictures/Screenshots`, named by
+Gestures can also give a gesture the action "Screenshot". Pressing the power button and Page Down together takes
+one too, as on Android (D147); the switch "Power and Page Down" on Settings > Screen > Screenshots turns it off. Screenshots are in `~/Pictures/Screenshots`, named by
 date and time ("Screenshot 2027-01-01 10-42-05.png", in the person's language), and show in the sleep picture
 chooser and in any picture app.
 
-**How** (built, D112).
+**How** (built, D112; the buttons D147).
+- **Power and Page Down (D147):** the compositor holds the power button's sleep until it is let go. If Page Down
+  goes down while power is held, or power while Page Down is held, it asks the shell for a screenshot, and neither
+  sleep nor another page follows. Power alone sleeps or wakes when let go; Page Down alone turns its page as it
+  goes down, as before. Page Down is the button that turns forward with the device upright and a left-to-right
+  book, whatever the rotation. The switch is `power_screenshot` in `buttons.toml`, on unless set false; off, power
+  sleeps as it goes down, as before. The shell's rules still decide: no picture of the PIN pad, a permission prompt
+  or while locked in Reading mode.
 - **The compositor takes it,** with the `shot` request that `koreinkctl shot` already uses, so it works over any
   app. The shell chooses the path and asks for it.
 - **Colors:** Settings > Screen > Screenshots chooses Original Colors or E-ink Look (the owner). Original Colors,

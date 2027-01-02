@@ -50,7 +50,12 @@ pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
             }
             // The power and sleep keys ask the shell to sleep or wake; apps never see them
             // (docs/04, "Sleep, cover and battery").
-            if matches!(code, KEY_POWER | KEY_SLEEP) {
+            if code == KEY_POWER {
+                // Alone it sleeps or wakes; with Page Down it takes a screenshot (docs/25).
+                state.power_key(pressed);
+                return;
+            }
+            if code == KEY_SLEEP {
                 if pressed {
                     state.gesture_action(crate::gesture::Action::Sleep);
                 }
