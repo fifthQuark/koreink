@@ -108,6 +108,16 @@ pub enum Request {
         /// A Linux key code.
         code: u32,
     },
+    /// Text typed into the app in front, as from a keyboard: from a paired phone (docs/22, part 5).
+    /// With `mods`, one character or `code` is pressed with those modifier keys held.
+    Type {
+        /// What to type. Empty when `code` is given.
+        text: String,
+        /// A Linux key code to press instead of text, such as an arrow.
+        code: Option<u32>,
+        /// Modifier keys held around it, as Linux key codes.
+        mods: Vec<u32>,
+    },
     /// Read the page buttons' data files and `buttons.toml` again (docs/04).
     ReloadButtons,
     /// Read `pen.toml` again (docs/06). Ends collecting taps and any calibration being tried.
@@ -523,6 +533,44 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
                 .filter(|v| (1..0x300).contains(v))
                 .ok_or(ErrorCode::BadValue)?,
         },
+        "type" => {
+            let text = text("text").unwrap_or_default();
+            if text.chars().count() > 1000 || text.contains('\0') {
+                return Err(ErrorCode::BadValue);
+            }
+            let code = match obj.get("code") {
+                None => None,
+                Some(v) => Some(
+                    v.as_u64()
+                        .and_then(|v| u32::try_from(v).ok())
+                        .filter(|v| (1..0x300).contains(v))
+                        .ok_or(ErrorCode::BadValue)?,
+                ),
+            };
+            let mods = match obj.get("mods") {
+                None => Vec::new(),
+                Some(Value::Array(a)) => a
+                    .iter()
+                    .map(|m| match m.as_str() {
+                        // KEY_LEFTSHIFT, KEY_LEFTCTRL, KEY_LEFTALT, KEY_LEFTMETA.
+                        Some("shift") => Ok(42),
+                        Some("ctrl") => Ok(29),
+                        Some("alt") => Ok(56),
+                        Some("super") => Ok(125),
+                        _ => Err(ErrorCode::BadValue),
+                    })
+                    .collect::<Result<_, _>>()?,
+                Some(_) => return Err(ErrorCode::BadValue),
+            };
+            if text.is_empty() == code.is_none() {
+                return Err(ErrorCode::BadValue);
+            }
+            Request::Type {
+                text: text.to_owned(),
+                code,
+                mods,
+            }
+        }
         "reload-buttons" => Request::ReloadButtons,
         "set-keyboard-layout" => Request::SetKeyboardLayout(
             text("value")
@@ -817,6 +865,25 @@ mod tests {
             })
         );
         assert!(parse(br#"{"cmd":"key","device":"","code":109}"#).is_err());
+        assert_eq!(
+            parse(r#"{"cmd":"type","text":"שלום a"}"#.as_bytes()),
+            Ok(Request::Type {
+                text: "שלום a".into(),
+                code: None,
+                mods: vec![]
+            })
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"type","code":105,"mods":["ctrl","shift"]}"#),
+            Ok(Request::Type {
+                text: String::new(),
+                code: Some(105),
+                mods: vec![29, 42]
+            })
+        );
+        assert!(parse(br#"{"cmd":"type"}"#).is_err());
+        assert!(parse(br#"{"cmd":"type","text":"a","code":30}"#).is_err());
+        assert!(parse(br#"{"cmd":"type","text":"a","mods":["hyper"]}"#).is_err());
         assert!(parse(br#"{"cmd":"key","device":"x","code":9999}"#).is_err());
         assert_eq!(
             parse(br#"{"cmd":"learn-buttons","value":true}"#),

@@ -386,6 +386,13 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             }
             Ok(none)
         }
+        Request::Type { text, code, mods } => {
+            match code {
+                Some(code) => state.tap_key_with(code + 8, &mods),
+                None => state.type_text(&text, &mods),
+            }
+            Ok(none)
+        }
         Request::ReloadGestures => {
             // A file with mistakes still works for the lines that are right (docs/04).
             let table = crate::gesture::settings_path()

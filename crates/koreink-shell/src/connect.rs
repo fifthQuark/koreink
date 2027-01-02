@@ -246,6 +246,27 @@ pub const CALLS_OFF: &str = "connect_calls_off";
 pub const CLIPBOARD_AUTO: &str = "connect_clipboard_auto";
 /// Kore Ink's actions paired devices may run (none at first).
 pub const COMMANDS: &str = "connect_commands";
+/// Devices that may not move the pointer or type here (they may at first, as in KDE).
+pub const INPUT_OFF: &str = "connect_input_off";
+
+/// Linux page keys a phone's touchpad, keyboard or presenter may send while locked, and the page
+/// key each becomes: Page Up, Left and Up go back; Page Down, Right and Down go on.
+fn locked_page_key(code: u64) -> Option<u64> {
+    match code {
+        103..=105 => Some(104),
+        109 | 106 | 108 => Some(109),
+        _ => None,
+    }
+}
+
+/// Whole steps out of `rest + by`, keeping what is left over for next time.
+fn steps(rest: &Cell<f64>, by: f64, per: f64) -> i64 {
+    let total = rest.get() + by / per;
+    let whole = total.trunc();
+    rest.set(total - whole);
+    // At most 10 000, the compositor's limit for one move.
+    whole.clamp(-10_000.0, 10_000.0) as i64
+}
 
 /// Kore Ink's own actions a phone may run (docs/22, "Run commands"): key and name. Page turns
 /// work in Reading mode too; the others do not.
@@ -388,6 +409,8 @@ pub struct Connect {
     here: RefCell<Option<gtk4::ApplicationWindow>>,
     /// Bumped at each start, so an old connection's reads stop.
     generation: Cell<u32>,
+    /// What is left of a phone's pointer moves and scrolls after whole steps: x, y, scroll.
+    rest: [Cell<f64>; 3],
 }
 
 impl std::fmt::Debug for Connect {
@@ -436,6 +459,7 @@ impl Connect {
             theirs: RefCell::new(std::collections::HashMap::new()),
             here: RefCell::new(None),
             generation: Cell::new(0),
+            rest: [Cell::new(0.0), Cell::new(0.0), Cell::new(0.0)],
         });
         CONNECT.with_borrow_mut(|x| *x = Some(Rc::clone(&c)));
         c
@@ -648,6 +672,110 @@ impl Connect {
 
     pub fn find(&self, id: &str) {
         self.send(&json!({"cmd": "find", "id": id}));
+    }
+
+    /// This device as `id`'s touchpad or keyboard: `what` is a `pad` command's fields, such as
+    /// `{"do": "move", "dx": 3, "dy": 1}` (docs/22, part 5).
+    pub fn pad(&self, id: &str, what: Value) {
+        let mut v = what;
+        if let Some(o) = v.as_object_mut() {
+            o.insert("cmd".into(), json!("pad"));
+            o.insert("id".into(), json!(id));
+        }
+        self.send(&v);
+    }
+
+    /// This device as `id`'s presenter remote: move the pointer by a part of its screen, or stop.
+    pub fn present(&self, id: &str, moved: Option<(f64, f64)>) {
+        self.send(&match moved {
+            Some((dx, dy)) => json!({"cmd": "present", "id": id, "dx": dx, "dy": dy}),
+            None => json!({"cmd": "present", "id": id, "stop": true}),
+        });
+    }
+
+    /// A paired device's touchpad, keyboard or presenter: the pointer and keys go to the
+    /// compositor. In Reading mode only page turns go (docs/22, Reading mode).
+    fn input(&self, v: &Value) {
+        let text = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default();
+        let num = |k: &str| v.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+        if in_list(INPUT_OFF, text("id")) {
+            return;
+        }
+        let code = v.get("code").and_then(Value::as_u64);
+        let no_mods = v
+            .get("mods")
+            .and_then(Value::as_array)
+            .is_none_or(Vec::is_empty);
+        if self.locked.get() {
+            if let Some(page) = code
+                .filter(|_| text("do") == "key" && no_mods)
+                .and_then(locked_page_key)
+            {
+                let _ = crate::control::send(
+                    &json!({"cmd": "key", "device": "kde-connect", "code": page}),
+                ); // text-check: not for people (a device name)
+            }
+            return;
+        }
+        let [rx, ry, rs] = &self.rest;
+        let cmd = match text("do") {
+            "move" => {
+                let (dx, dy) = (steps(rx, num("dx"), 1.0), steps(ry, num("dy"), 1.0));
+                if dx == 0 && dy == 0 {
+                    return;
+                }
+                json!({"cmd": "mouse", "do": "move-by", "dx": dx, "dy": dy})
+            }
+            // A presenter moves by a part of the screen.
+            "point" => {
+                let (w, h) = screen_size();
+                let (dx, dy) = (steps(rx, num("dx") * w, 1.0), steps(ry, num("dy") * h, 1.0));
+                if dx == 0 && dy == 0 {
+                    return;
+                }
+                json!({"cmd": "mouse", "do": "move-by", "dx": dx, "dy": dy})
+            }
+            "scroll" => {
+                // About ten of a phone's scroll units to a wheel notch.
+                let n = steps(rs, num("dy"), 10.0).clamp(-20, 20);
+                if n == 0 {
+                    return;
+                }
+                json!({"cmd": "mouse", "do": "scroll", "notches": n})
+            }
+            "click" | "double-click" => {
+                let button = match text("button") {
+                    "right" => "right",
+                    "middle" => "middle",
+                    _ => "left",
+                };
+                let times = if text("do") == "double-click" { 2 } else { 1 };
+                for _ in 0..times {
+                    for press in ["press", "release"] {
+                        let _ = crate::control::send(
+                            &json!({"cmd": "mouse", "do": press, "button": button}),
+                        );
+                    }
+                }
+                return;
+            }
+            "press" | "release" => json!({"cmd": "mouse", "do": text("do")}),
+            "type" => {
+                json!({"cmd": "type", "text": text("text"), "mods": v.get("mods").cloned().unwrap_or(json!([]))})
+            }
+            "key" => match code {
+                // Alone, a key goes through page button translation like the device's own.
+                Some(code) if no_mods => {
+                    json!({"cmd": "key", "device": "kde-connect", "code": code})
+                } // text-check: not for people (a device name)
+                Some(code) => {
+                    json!({"cmd": "type", "code": code, "mods": v.get("mods").cloned().unwrap_or(json!([]))})
+                }
+                None => return,
+            },
+            _ => return,
+        };
+        let _ = crate::control::send(&cmd);
     }
 
     /// Send this device's clipboard text to `id` (Send Clipboard, docs/22).
@@ -1207,6 +1335,7 @@ impl Connect {
                 );
             }
             "find-me" => self.here_i_am(&text("name")),
+            "input" => self.input(v),
             "their-commands" => {
                 let list: Vec<(String, String)> = v
                     .get("commands")
@@ -1500,8 +1629,35 @@ pub fn code_boxes(ui: &Ui, t: &Text, code: &str) -> gtk4::Box {
     row
 }
 
+/// The screen's size in logical pixels, for a presenter's moves.
+fn screen_size() -> (f64, f64) {
+    gtk4::gdk::Display::default()
+        .and_then(|d| d.monitors().item(0))
+        .and_downcast::<gtk4::gdk::Monitor>()
+        .map_or((1000.0, 1400.0), |m| {
+            let g = m.geometry();
+            (f64::from(g.width()), f64::from(g.height()))
+        })
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn phone_moves_and_page_keys() {
+        use std::cell::Cell;
+        let rest = Cell::new(0.0);
+        assert_eq!(super::steps(&rest, 2.6, 1.0), 2);
+        assert_eq!(super::steps(&rest, 0.5, 1.0), 1);
+        assert!((rest.get() - 0.1).abs() < 1e-9);
+        let rest = Cell::new(0.0);
+        assert_eq!(super::steps(&rest, 7.0, 10.0), 0);
+        assert_eq!(super::steps(&rest, 7.0, 10.0), 1);
+        assert_eq!(super::steps(&rest, -1e9, 1.0), -10_000);
+        assert_eq!(super::locked_page_key(106), Some(109));
+        assert_eq!(super::locked_page_key(105), Some(104));
+        assert_eq!(super::locked_page_key(28), None);
+    }
+
     use super::*;
 
     #[test]

@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
+pub mod input;
 pub mod phone;
 
 use serde_json::{Map, Value, json};
@@ -56,10 +57,14 @@ pub mod kind {
     pub const LOCK_REQUEST: &str = "kdeconnect.lock.request";
     pub const FIND: &str = "kdeconnect.findmyphone.request";
     pub const CONNECTIVITY: &str = "kdeconnect.connectivity_report";
+    pub const MOUSEPAD_REQUEST: &str = "kdeconnect.mousepad.request";
+    pub const MOUSEPAD_ECHO: &str = "kdeconnect.mousepad.echo";
+    pub const MOUSEPAD_KEYBOARDSTATE: &str = "kdeconnect.mousepad.keyboardstate";
+    pub const PRESENTER: &str = "kdeconnect.presenter";
 }
 
-/// What Kore Ink takes (docs/22 "Order of work", 1 to 4). A phone sends only what is listed.
-pub const INCOMING: [&str; 18] = [
+/// What Kore Ink takes (docs/22 "Order of work", 1 to 5). A phone sends only what is listed.
+pub const INCOMING: [&str; 22] = [
     kind::PING,
     kind::BATTERY,
     kind::BATTERY_REQUEST,
@@ -78,9 +83,13 @@ pub const INCOMING: [&str; 18] = [
     kind::LOCK_REQUEST,
     kind::FIND,
     kind::CONNECTIVITY,
+    kind::MOUSEPAD_REQUEST,
+    kind::MOUSEPAD_ECHO,
+    kind::MOUSEPAD_KEYBOARDSTATE,
+    kind::PRESENTER,
 ];
 /// What Kore Ink sends.
-pub const OUTGOING: [&str; 20] = [
+pub const OUTGOING: [&str; 24] = [
     kind::PING,
     kind::BATTERY,
     kind::BATTERY_REQUEST,
@@ -101,6 +110,10 @@ pub const OUTGOING: [&str; 20] = [
     kind::LOCK,
     kind::LOCK_REQUEST,
     kind::FIND,
+    kind::MOUSEPAD_REQUEST,
+    kind::MOUSEPAD_ECHO,
+    kind::MOUSEPAD_KEYBOARDSTATE,
+    kind::PRESENTER,
 ];
 
 /// Ports a file is offered on, one connection each (docs/22).
@@ -730,6 +743,8 @@ mod tests {
             kind::RUNCOMMAND_REQUEST,
             kind::LOCK_REQUEST,
             kind::FIND,
+            kind::MOUSEPAD_REQUEST,
+            kind::PRESENTER,
         ] {
             assert!(INCOMING.contains(&k), "{k}");
         }

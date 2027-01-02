@@ -231,6 +231,10 @@ enum Screen {
     ConnectCommands,
     /// A computer's own commands, by its ID.
     TheirCommands(String),
+    /// This device as a computer's touchpad and keyboard, by its ID.
+    Touchpad(String),
+    /// This device as a computer's presenter remote, by its ID.
+    Presenter(String),
     /// The sleep picture.
     SleepPicture,
     /// The themes, each drawn small (docs/11).
@@ -745,6 +749,8 @@ impl SettingsTab {
             Some(Screen::Messages(id)) => self.messages_page(ui, &page, &id),
             Some(Screen::ConnectCommands) => self.connect_commands_page(ui, &page),
             Some(Screen::TheirCommands(id)) => self.their_commands_page(ui, &page, &id),
+            Some(Screen::Touchpad(id)) => self.touchpad_page(ui, &page, &id),
+            Some(Screen::Presenter(id)) => self.presenter_page(ui, &page, &id),
             Some(Screen::Conversation(id, thread)) => {
                 self.conversation_page(ui, &page, &id, thread);
             }

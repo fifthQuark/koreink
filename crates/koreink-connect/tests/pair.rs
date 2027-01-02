@@ -212,7 +212,30 @@ fn two_copies_pair() {
     a.wait("lock", |v| is(v, "lock"));
     b.send(json!({"cmd": "find", "id": a_id}));
     a.wait("find", |v| is(v, "find-me"));
+    // Part 5: one as the other's touchpad, keyboard and presenter (docs/22).
+    b.send(json!({"cmd": "pad", "id": a_id, "do": "move", "dx": 4, "dy": -2}));
+    let m = a.wait("move", |v| is(v, "input") && v["do"] == "move");
+    assert_eq!(
+        (m["dx"].as_f64(), m["dy"].as_f64()),
+        (Some(4.0), Some(-2.0))
+    );
+    b.send(json!({"cmd": "pad", "id": a_id, "do": "type", "text": "שלום", "mods": []}));
+    a.wait("type", |v| {
+        is(v, "input") && v["do"] == "type" && v["text"] == "שלום"
+    });
+    b.send(json!({"cmd": "pad", "id": a_id, "do": "key", "code": 109}));
+    a.wait("key", |v| {
+        is(v, "input") && v["do"] == "key" && v["code"] == 109
+    });
+    b.send(json!({"cmd": "present", "id": a_id, "dx": 0.1, "dy": 0.0}));
+    a.wait("point", |v| is(v, "input") && v["do"] == "point");
+    b.wait("keyboard", |v| is(v, "their-keyboard") && v["on"] == true);
     a.send(json!({"cmd": "locked", "value": true}));
+    // Locked, a move is dropped and a page key still comes.
+    b.send(json!({"cmd": "pad", "id": a_id, "do": "move", "dx": 9, "dy": 9}));
+    b.send(json!({"cmd": "pad", "id": a_id, "do": "key", "code": 104}));
+    a.wait("locked key", |v| is(v, "input") && v["code"] == 104);
+    assert!(!a.seen.iter().any(|v| is(v, "input") && v["dx"] == 9));
     b.send(json!({"cmd": "send-text", "id": a_id, "text": "while locked"}));
     a.wait("refused", |v| is(v, "share-refused-locked"));
     a.send(json!({"cmd": "locked", "value": false}));

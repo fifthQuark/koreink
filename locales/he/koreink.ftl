@@ -2004,7 +2004,7 @@ shell-connect-sending = שולח את { $file }
 # A paired device's page: a switch.
 shell-connect-open-books = לפתוח ספרים כשהם מגיעים
 # A paired device's page, at the bottom.
-shell-connect-send-how = כדי לשלוח ספר, יש לפתוח את הפרטים שלו בספרייה. לוח ההעתקה ושאר האפשרויות יגיעו בעדכונים הבאים.
+shell-connect-send-how = כדי לשלוח ספר, יש לפתוח את הפרטים שלו בספרייה.
 # Notification: a file arrived. $file is its name.
 shell-connect-received = { $file } התקבל
 # Under it, for a book. $name is the device's name.
@@ -2157,3 +2157,44 @@ shell-topbar-24 = 24 שעות
 shell-topbar-12 = 12 שעות
 # Top Bar: the battery drawn with the number inside it, beside Percent and Icon, so both in one.
 shell-topbar-icon-percent = שניהם
+
+## Phones and Computers: touchpad, keyboard and presenter (docs/22, part 5)
+
+# A paired device's page: a switch, on at first, letting the device move the pointer and type here.
+shell-connect-input-here = לאפשר לו להשתמש כאן בסמן ובמקשים
+# Buttons on a computer's page: use this device as its touchpad, or as its presenter remote.
+shell-connect-touchpad = משטח מגע
+# The presenter remote's button and page title.
+shell-connect-presenter = שלט מצגת
+# Touchpad page, at the top.
+shell-connect-touchpad-about = הזזת אצבע מזיזה את הסמן. הקשה לוחצת. שתי אצבעות גוללות.
+# Touchpad page: the box's name for screen readers.
+shell-connect-touchpad-area = אזור משטח המגע
+# Touchpad page: buttons under the box.
+shell-connect-left-click = לחיצה שמאלית
+# Touchpad page: a button under the box.
+shell-connect-right-click = לחיצה ימנית
+# Touchpad page: the field to type into; the text goes to the computer.
+shell-connect-type-there = הקלדה למחשב
+# Touchpad page: sends what was typed.
+shell-connect-type-send = שליחה
+# Touchpad page: key buttons.
+shell-connect-key-backspace = מחיקה לאחור
+# Touchpad page: a key button.
+shell-connect-key-enter = Enter
+# Touchpad page: a key button.
+shell-connect-key-escape = Esc
+# Presenter page: the large buttons, previous and next slide.
+shell-connect-present-back = הקודם
+# Presenter page: the next slide.
+shell-connect-present-next = הבא
+# Presenter page, above the pointer box.
+shell-connect-present-about = גם לחצני העברת העמוד עובדים. החזקת העט מעט מעל המסך מזיזה את הסמן.
+# Touchpad page title. $name is the computer's name, quoted.
+shell-connect-touchpad-for = ‏משטח מגע ל„{ $name }”
+# Presenter page title.
+shell-connect-presenter-for = ‏שלט מצגת ל„{ $name }”
+# Touchpad page: shows or hides the field for typing on the computer.
+shell-connect-keyboard = מקלדת
+# Presenter page: the button that goes back.
+shell-connect-present-done = סיום

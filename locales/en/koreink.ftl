@@ -4072,7 +4072,7 @@ shell-connect-sending = Sending { $file }
 # A paired device's page: a switch.
 shell-connect-open-books = Open Books When They Arrive
 # A paired device's page, at the bottom.
-shell-connect-send-how = To send a book, open its details in the Library. The clipboard and the rest come in later updates.
+shell-connect-send-how = To send a book, open its details in the Library.
 # Notification: a file arrived. $file is its name.
 shell-connect-received = Received { $file }
 # Under it, for a book. $name is the device's name.
@@ -4225,3 +4225,44 @@ shell-topbar-24 = 24-Hour
 shell-topbar-12 = 12-Hour
 # Top Bar: the battery drawn with the number inside it, beside Percent and Icon, so both in one.
 shell-topbar-icon-percent = Both
+
+## Phones and Computers: touchpad, keyboard and presenter (docs/22, part 5)
+
+# A paired device's page: a switch, on at first, letting the device move the pointer and type here.
+shell-connect-input-here = Let It Use the Pointer and Keys Here
+# Buttons on a computer's page: use this device as its touchpad, or as its presenter remote.
+shell-connect-touchpad = Touchpad
+# The presenter remote's button and page title.
+shell-connect-presenter = Presenter
+# Touchpad page, at the top.
+shell-connect-touchpad-about = Move a finger to move the pointer. Tap to click. Two fingers scroll.
+# Touchpad page: the box's name for screen readers.
+shell-connect-touchpad-area = Touchpad Area
+# Touchpad page: buttons under the box.
+shell-connect-left-click = Left Click
+# Touchpad page: a button under the box.
+shell-connect-right-click = Right Click
+# Touchpad page: the field to type into; the text goes to the computer.
+shell-connect-type-there = Type for the Computer
+# Touchpad page: sends what was typed.
+shell-connect-type-send = Send
+# Touchpad page: key buttons.
+shell-connect-key-backspace = Backspace
+# Touchpad page: a key button.
+shell-connect-key-enter = Enter
+# Touchpad page: a key button.
+shell-connect-key-escape = Escape
+# Presenter page: the large buttons, previous and next slide.
+shell-connect-present-back = Back
+# Presenter page: the next slide.
+shell-connect-present-next = Next
+# Presenter page, above the pointer box.
+shell-connect-present-about = The page turn buttons work too. Hold the pen just above the screen to move the pointer.
+# Touchpad page title. $name is the computer's name, quoted.
+shell-connect-touchpad-for = Touchpad for “{ $name }”
+# Presenter page title.
+shell-connect-presenter-for = Presenter for “{ $name }”
+# Touchpad page: shows or hides the field for typing on the computer.
+shell-connect-keyboard = Keyboard
+# Presenter page: the button that goes back.
+shell-connect-present-done = Done
