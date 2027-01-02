@@ -481,6 +481,19 @@ impl LibraryTab {
         });
         // The times change while reading, so they are read again each time the page opens.
         self.refresh();
+        // With reading stats synced, the other devices' time comes down now, and the page shows
+        // it once the pass ends (the owner: "Reading stats dont sync both ways from crosspoint").
+        let a = koreink_sync::Account::load();
+        if a.active() && a.sync_stats {
+            let me = Rc::downgrade(self);
+            crate::sync_run::syncer().run(Some(Box::new(move || {
+                if let Some(me) = me.upgrade()
+                    && matches!(me.stack.borrow().last(), Some(Screen::Stats { .. }))
+                {
+                    me.refresh();
+                }
+            })));
+        }
     }
 
     /// Show `s` in place of the page on top, such as another period of Reading stats.

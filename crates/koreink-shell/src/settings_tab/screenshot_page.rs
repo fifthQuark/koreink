@@ -43,12 +43,16 @@ impl SettingsTab {
             let b = ui.choice(&Choice { name, note }, chosen, first.as_ref());
             b.add_css_class("ki-row");
             first.get_or_insert_with(|| b.clone());
+            let me = Rc::clone(self);
             b.connect_toggled(move |b| {
                 if b.is_active()
                     && !chosen
                     && let Some(path) = crate::settings::path()
                 {
                     let _ = crate::settings::save_flag(&path, crate::screenshot::EINK_KEY, eink);
+                    // The mark is drawn from the choice saved, so the page shows it again; on
+                    // 2.0.2 it did not, and the tap looked like it did nothing.
+                    me.redraw();
                 }
             });
             panel.append(&b);

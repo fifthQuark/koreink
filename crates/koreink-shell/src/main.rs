@@ -106,6 +106,8 @@ fn first_monitor(display: &gdk::Display) -> Option<gdk::Monitor> {
 }
 
 fn main() -> ExitCode {
+    // A mistake of Kore Ink's own is kept as a problem report (D146).
+    koreink_text::problems::catch("koreink-shell", env!("CARGO_PKG_VERSION"));
     // Whether the compositor started this shell itself, before GTK takes the variable away.
     koreink_shell::shell::note_start();
     // The language chosen in Settings, else the system's (docs/15).

@@ -27,6 +27,7 @@ mod keyboard_page;
 mod mouse_page;
 mod pen_page;
 mod plugins_page;
+mod problems_page;
 mod recovery_page;
 mod screenshot_page;
 mod size_page;
@@ -247,6 +248,8 @@ enum Screen {
     ThemeDelete,
     /// Wi-Fi.
     Wifi,
+    /// A saved network's details: joining it by itself, its password, leaving and forgetting.
+    WifiNetwork { ssid: String },
     /// The password for a network, over the Wi-Fi page.
     WifiJoin { ssid: String },
     /// Forgetting the network in use, over the Wi-Fi page.
@@ -275,6 +278,10 @@ enum Screen {
     Storage,
     /// About.
     About,
+    /// About > Problem Reports (D146).
+    Problems,
+    /// One problem report, a page of its text.
+    Problem { path: PathBuf, page: u32 },
     /// Updating Kore Ink from a file (D82).
     Update,
     /// Normal or testing updates (D97).
@@ -760,6 +767,7 @@ impl SettingsTab {
             Some(Screen::ThemeName { rename }) => self.theme_name_page(ui, &page, rename),
             Some(Screen::ThemeDelete) => self.theme_delete_page(ui, &page),
             Some(Screen::Wifi) => self.wifi_page(ui, &page, height),
+            Some(Screen::WifiNetwork { ssid }) => self.wifi_network_page(ui, &page, &ssid),
             Some(Screen::WifiJoin { ssid }) => self.wifi_join_page(ui, &page, &ssid, height),
             Some(Screen::WifiForget { ssid }) => self.wifi_forget_page(ui, &page, &ssid, height),
             Some(Screen::Accounts) => self.accounts_page(ui, &page, width, height),
@@ -775,6 +783,10 @@ impl SettingsTab {
             Some(Screen::Storage) => self.storage_page(ui, &page),
             Some(Screen::TimeZone(list)) => self.timezone_page(ui, &page, &list, height),
             Some(Screen::About) => self.about_page(ui, &page),
+            Some(Screen::Problems) => self.problems_page(ui, &page, height),
+            Some(Screen::Problem { path, page: n }) => {
+                self.problem_page(ui, &page, &path, n, width, height);
+            }
             Some(Screen::Update) => self.update_page(ui, &page, height),
             Some(Screen::UpdateChannel) => self.update_channel_page(ui, &page),
             Some(Screen::Licenses { page: n }) => self.licenses_page(ui, &page, n, width, height),
@@ -1819,7 +1831,14 @@ impl SettingsTab {
         self.opens(&recovery, Screen::Recovery);
         let credits = ui.row(&tr!(t, "shell-credits-title"), "", true);
         self.opens(&credits, Screen::Licenses { page: 1 });
+        let problems = ui.row(
+            &tr!(t, "shell-problems-title"),
+            &self.problems_words(),
+            true,
+        );
+        self.opens(&problems, Screen::Problems);
         rows.push(recovery.upcast());
+        rows.push(problems.upcast());
         rows.push(credits.upcast());
         page.append(&ui.list(vec![Group {
             heading: None,
@@ -1849,6 +1868,7 @@ impl SettingsTab {
                 if let Some(
                     Screen::Licenses { page }
                     | Screen::License { page, .. }
+                    | Screen::Problem { page, .. }
                     | Screen::Pick { page, .. },
                 ) = me.stack.borrow_mut().last_mut()
                 {
