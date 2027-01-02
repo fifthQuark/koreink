@@ -83,6 +83,9 @@ color-mapping library and a touch shell, written in Rust.
 - After a visual change, take a screenshot in the mono16 and cfa profiles and look at both.
 - Smithay's API changes between releases, and its main branch differs from the published crate.
   Read the source of the pinned version (`cargo vendor` or docs.rs), not memory.
+- **Document the feature, not the conversation.** Docs, decision entries, plans, code comments, commit
+  messages and any other notes in this repository never quote or excerpt chats with the owner: no
+  "the owner's answers", no messages in quotation marks. Say what was decided and how it works.
 - Ask the owner before settling an item under "Open questions" in `docs/00`. If you must
   proceed, use the default given there and record that you did.
 
