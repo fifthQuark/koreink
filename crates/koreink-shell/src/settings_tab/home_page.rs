@@ -58,6 +58,7 @@ impl SettingsTab {
             let col = gtk4::Box::new(gtk4::Orientation::Vertical, gap);
             let frame = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
             frame.add_css_class("ki-home-card");
+            frame.set_overflow(gtk4::Overflow::Hidden);
             if chosen {
                 frame.add_css_class("selected");
             }

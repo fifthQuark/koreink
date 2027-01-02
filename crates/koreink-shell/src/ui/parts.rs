@@ -140,6 +140,9 @@ fn vbox(spacing: i32) -> gtk4::Box {
     gtk4::Box::new(gtk4::Orientation::Vertical, spacing)
 }
 
+/// How wide the battery drawn with its charge inside is, in millimetres (Top Bar's Both).
+const BADGE_MM: f64 = 7.0;
+
 impl Ui {
     /// Plain text.
     pub fn text_label(&self, text: &str) -> gtk4::Label {
@@ -394,6 +397,7 @@ impl Ui {
     pub fn switch(&self, name: &str, on: bool) -> gtk4::ToggleButton {
         let b = gtk4::ToggleButton::new();
         b.add_css_class("ki-switch");
+        b.set_overflow(gtk4::Overflow::Hidden);
         b.add_css_class("ki-button");
         let parts = hbox(0);
         let on_part = label(&tr!(self.text, "shell-on"), &[]);
@@ -662,6 +666,7 @@ impl Ui {
         };
         let b = gtk4::ToggleButton::new();
         b.add_css_class("ki-tile");
+        b.set_overflow(gtk4::Overflow::Hidden);
         b.add_css_class(tile.control.name());
         if tile.on {
             b.add_css_class("on");
@@ -1044,17 +1049,30 @@ impl Ui {
             ));
         }
         if let Some(charge) = badge {
-            // A battery shape drawn with lines, the charge written inside, and its tip.
-            let shape = hbox(0);
+            // Phosphor's empty battery, with the charge written in its body. In the icon's 256
+            // units the body's inside runs from 24 to 200 across; the tip is to the right.
+            let size = self.px(BADGE_MM);
+            let shape = gtk4::Overlay::new();
             shape.set_valign(gtk4::Align::Center);
+            shape.set_child(Some(&self.icon("battery-empty", BADGE_MM)));
             let body = label(&charge.to_string(), &["ki-battery-badge"]);
-            let tip = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
-            tip.add_css_class("ki-battery-tip");
-            tip.set_valign(gtk4::Align::Center);
-            shape.append(&body);
-            shape.append(&tip);
+            body.set_halign(gtk4::Align::Start);
+            body.set_valign(gtk4::Align::Center);
+            body.set_margin_start(size * 24 / 256);
+            body.set_width_chars(-1);
+            body.set_size_request(size * 176 / 256, -1);
+            body.set_xalign(0.5);
+            // Letters a little over a third of the icon's height; smaller for "100" to fit.
+            let part = if charge >= 100 { 30 } else { 38 };
+            let attrs = gtk4::pango::AttrList::new();
+            attrs.insert(gtk4::pango::AttrSize::new_size_absolute(
+                size * part / 100 * gtk4::pango::SCALE,
+            ));
+            body.set_attributes(Some(&attrs));
+            shape.add_overlay(&body);
             // Drawn the same way in either direction, as battery icons are.
             shape.set_direction(gtk4::TextDirection::Ltr);
+            body.set_direction(gtk4::TextDirection::Ltr);
             self.named(&shape, &tr!(self.text, "shell-percent", value = charge));
             end.append(&shape);
         }

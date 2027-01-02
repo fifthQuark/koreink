@@ -218,6 +218,7 @@ impl SettingsTab {
         names.extend(installed.iter().map(|d| Some(d.name.clone())));
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for n in names {
             let shown = n.clone().unwrap_or_else(|| tr!(t, "shell-dict-first-none"));
@@ -380,6 +381,7 @@ impl SettingsTab {
         self.opens(&b, Screen::DictLang { page: 1 });
         let filters = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         filters.add_css_class("ki-group");
+        filters.set_overflow(gtk4::Overflow::Hidden);
         filters.append(&b);
         page.append(&filters);
 
@@ -593,6 +595,7 @@ impl SettingsTab {
         let grid = gtk4::Grid::new();
         grid.set_column_homogeneous(true);
         grid.add_css_class("ki-group");
+        grid.set_overflow(gtk4::Overflow::Hidden);
         grid.set_valign(gtk4::Align::Start);
         let mut first: Option<gtk4::CheckButton> = None;
         for (i, code) in codes.into_iter().enumerate().skip(skip).take(per) {

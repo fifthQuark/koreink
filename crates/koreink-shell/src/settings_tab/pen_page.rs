@@ -263,6 +263,7 @@ impl PenTest {
 fn test_area(ui: &Ui, text: &Rc<Text>, test: &Rc<PenTest>, width: i32) -> gtk4::DrawingArea {
     let area = gtk4::DrawingArea::new();
     area.add_css_class("ki-group");
+    area.set_overflow(gtk4::Overflow::Hidden);
     area.add_css_class("ki-pen-area");
     // As wide as the page, and as tall as the design's area for its width.
     area.set_content_height((f64::from(width.max(1)) * 0.4) as i32);
@@ -454,6 +455,7 @@ impl SettingsTab {
 
         let values = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
         values.add_css_class("ki-group");
+        values.set_overflow(gtk4::Overflow::Hidden);
         values.add_css_class("ki-stats-numbers");
         values.set_homogeneous(true);
         let (pc, pv) = value_cell(ui, &tr!(t, "shell-pen-pressure"));
@@ -584,6 +586,7 @@ impl SettingsTab {
         let now = choices().side_button;
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for key in SIDE_BUTTONS {
             let chosen = key == now;

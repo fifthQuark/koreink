@@ -343,6 +343,7 @@ impl LibraryTab {
         // "Only on this device" (docs/19), always.
         let note = gtk4::Box::new(gtk4::Orientation::Horizontal, gap);
         note.add_css_class("ki-group");
+        note.set_overflow(gtk4::Overflow::Hidden);
         // text-check: not for people (markup around two messages)
         let words = ui.paragraph(&format!(
             "<b>{}</b> {}",
@@ -713,6 +714,7 @@ impl LibraryTab {
         } else {
             let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
             panel.add_css_class("ki-group");
+            panel.set_overflow(gtk4::Overflow::Hidden);
             panel.set_valign(gtk4::Align::Start);
             for r in shown {
                 panel.append(r);
@@ -743,6 +745,7 @@ impl LibraryTab {
         page.append(&l);
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut rows = vec![
             (
                 tr!(t, "shell-chosen-set-series"),
@@ -869,6 +872,7 @@ impl LibraryTab {
         let field = ui.text_field(&field_name, "");
         let offered = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         offered.add_css_class("ki-group");
+        offered.set_overflow(gtk4::Overflow::Hidden);
         offered.set_valign(gtk4::Align::Start);
         let entry = field.last_child().and_downcast::<gtk4::Entry>();
         // The names that match what is typed, filled in again as it changes, without a redraw
@@ -975,6 +979,7 @@ impl LibraryTab {
         } else {
             let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
             panel.add_css_class("ki-group");
+            panel.set_overflow(gtk4::Overflow::Hidden);
             for c in &data.collections {
                 let row = ui.row(
                     &c.name,

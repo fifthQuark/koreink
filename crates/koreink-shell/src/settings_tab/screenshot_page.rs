@@ -25,6 +25,7 @@ impl SettingsTab {
         page.append(&self.title_row(ui, &tr!(t, "shell-shot-title")));
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for (eink, name, note) in [
             (
