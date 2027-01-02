@@ -312,11 +312,83 @@ impl Wifi {
         result.map(|_| ()).map_err(|e| e.message().to_owned())
     }
 
+    /// The saved settings of `n`, or None when it is not saved.
+    fn settings_of(&self, n: &Network) -> Option<Settings> {
+        let saved = n.saved.as_deref()?;
+        let s = call(&self.conn, saved, CONNECTION, "GetSettings", None)?;
+        let (settings,): (Settings,) = s.get()?;
+        Some(settings)
+    }
+
+    /// True when the device joins `n` by itself when it is in range, as NetworkManager does
+    /// unless told not to. A network that is not saved is never joined by itself.
+    pub fn auto_join(&self, n: &Network) -> bool {
+        self.settings_of(n).is_some_and(|s| auto_join_in(&s))
+    }
+
+    /// Whether the device joins `n` by itself. Its password and the rest stay as saved.
+    pub fn set_auto_join(&self, n: &Network, on: bool) -> Result<(), String> {
+        let saved = n.saved.as_deref().ok_or_else(|| n.ssid.clone())?;
+        let mut settings = self.settings_of(n).ok_or_else(|| n.ssid.clone())?;
+        // NetworkManager replaces the whole connection, so its password goes back in with it.
+        let secrets = (
+            "802-11-wireless-security", // text-check: not for people (a NetworkManager setting)
+        )
+            .to_variant();
+        if let Some(v) = call(&self.conn, saved, CONNECTION, "GetSecrets", Some(&secrets))
+            && let Some((got,)) = v.get::<(Settings,)>()
+        {
+            merge(&mut settings, got);
+        }
+        settings
+            .entry("connection".to_owned()) // text-check: not for people (a NetworkManager setting)
+            .or_default()
+            .insert("autoconnect".to_owned(), on.to_variant()); // text-check: not for people (a NetworkManager setting)
+        self.conn
+            .call_sync(
+                Some(NM),
+                saved,
+                CONNECTION,
+                "Update",
+                Some(&(settings,).to_variant()),
+                None,
+                gio::DBusCallFlags::NONE,
+                TIMEOUT_MS,
+                gio::Cancellable::NONE,
+            )
+            .map(|_| ())
+            .map_err(|e| e.message().to_owned())
+    }
+
+    /// Leave the network in use, keeping it saved. The device does not join it again by itself
+    /// until it is joined by hand.
+    pub fn leave(&self) {
+        let _ = call(&self.conn, &self.device, DEVICE, "Disconnect", None);
+    }
+
     /// Forget a saved network and leave it, if it is in use.
     pub fn forget(&self, n: &Network) {
         if let Some(saved) = &n.saved {
             let _ = call(&self.conn, saved, CONNECTION, "Delete", None);
         }
+    }
+}
+
+/// A connection's settings, as NetworkManager gives them: setting name, then key and value.
+type Settings = HashMap<String, HashMap<String, Variant>>;
+
+/// `connection.autoconnect`, which is true when left out.
+fn auto_join_in(s: &Settings) -> bool {
+    s.get("connection") // text-check: not for people (a NetworkManager setting)
+        .and_then(|c| c.get("autoconnect")) // text-check: not for people (a NetworkManager setting)
+        .and_then(Variant::get::<bool>)
+        .unwrap_or(true)
+}
+
+/// Put `more` into `into`, key by key.
+fn merge(into: &mut Settings, more: Settings) {
+    for (name, keys) in more {
+        into.entry(name).or_default().extend(keys);
     }
 }
 
@@ -367,4 +439,36 @@ fn get(conn: &gio::DBusConnection, path: &str, iface: &str, name: &str) -> Optio
     // The reply is (v); taking a Variant out of it opens the box.
     let (inner,): (Variant,) = v.get()?;
     Some(inner)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_saved_network_joins_by_itself_unless_told_not_to() {
+        let mut s = Settings::new();
+        assert!(auto_join_in(&s));
+        s.entry("connection".into())
+            .or_default()
+            .insert("autoconnect".into(), false.to_variant());
+        assert!(!auto_join_in(&s));
+    }
+
+    #[test]
+    fn the_password_goes_back_with_the_settings() {
+        let mut s = Settings::new();
+        s.entry("802-11-wireless-security".into())
+            .or_default()
+            .insert("key-mgmt".into(), "wpa-psk".to_variant());
+        let mut secrets = Settings::new();
+        secrets
+            .entry("802-11-wireless-security".into())
+            .or_default()
+            .insert("psk".into(), "harbor-office".to_variant());
+        merge(&mut s, secrets);
+        let security = &s["802-11-wireless-security"];
+        assert_eq!(security["key-mgmt"].get::<String>().as_deref(), Some("wpa-psk"));
+        assert_eq!(security["psk"].get::<String>().as_deref(), Some("harbor-office"));
+    }
 }

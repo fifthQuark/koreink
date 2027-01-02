@@ -1072,6 +1072,28 @@ shell-wifi-joined = Connected to { $network }.
 shell-wifi-not-joined = Could not join { $network }. Check the password and try again.
 # Wi-Fi page, when the system refused at once. { $reason } is a technical detail in English.
 shell-wifi-failed = Could not join { $network }: { $reason }
+# A saved network's page: the row that says whether it is in use.
+shell-wifi-state = Connection
+# A saved network's page: the row with its signal strength.
+shell-wifi-signal = Signal
+# Value of that row. { $percent } is a number from 0 to 100.
+shell-wifi-strength = { $percent }%
+# A saved network's page: switch for joining it by itself whenever it is in range.
+shell-wifi-auto-join = Join by Itself
+# A saved network's page: row that opens the message for a new password.
+shell-wifi-change-password = Change Password
+# A saved network's page: button that leaves the network in use and keeps it saved.
+shell-wifi-leave = Leave
+# Wi-Fi page, after leaving a network. { $network } is its name.
+shell-wifi-left = Left { $network }. It stays saved, and the device joins it again when you tap Join.
+# A saved network's page, when it is no longer in range or was forgotten. { $network } is its name.
+shell-wifi-gone = { $network } is not in range now.
+# A saved network's page, when a change was refused. { $reason } is a technical detail in English.
+shell-wifi-change-failed = Could not change { $network }: { $reason }
+# Title of the message for a saved network's new password. { $network } is its name.
+shell-wifi-password-title = New Password for { $network }
+# Words in that message.
+shell-wifi-password-words = The device joins with the new password and keeps it instead of the old one.
 # Settings row and page title: which app opens each kind of book.
 shell-settings-default-reader = Default Reader
 # Settings row and page title: what the Books tab shows.

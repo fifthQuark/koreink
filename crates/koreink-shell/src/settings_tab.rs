@@ -247,6 +247,8 @@ enum Screen {
     ThemeDelete,
     /// Wi-Fi.
     Wifi,
+    /// A saved network's details: joining it by itself, its password, leaving and forgetting.
+    WifiNetwork { ssid: String },
     /// The password for a network, over the Wi-Fi page.
     WifiJoin { ssid: String },
     /// Forgetting the network in use, over the Wi-Fi page.
@@ -760,6 +762,7 @@ impl SettingsTab {
             Some(Screen::ThemeName { rename }) => self.theme_name_page(ui, &page, rename),
             Some(Screen::ThemeDelete) => self.theme_delete_page(ui, &page),
             Some(Screen::Wifi) => self.wifi_page(ui, &page, height),
+            Some(Screen::WifiNetwork { ssid }) => self.wifi_network_page(ui, &page, &ssid),
             Some(Screen::WifiJoin { ssid }) => self.wifi_join_page(ui, &page, &ssid, height),
             Some(Screen::WifiForget { ssid }) => self.wifi_forget_page(ui, &page, &ssid, height),
             Some(Screen::Accounts) => self.accounts_page(ui, &page, width, height),
