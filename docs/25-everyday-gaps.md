@@ -63,7 +63,7 @@ clock and Reading stats follow the change at once.
 
 **What a person sees.** A banner at the top of the screen with the app's icon, its title and one line, drawn in
 one fast refresh of that strip only. It goes back into the list by itself after 6 seconds, or the time the app
-asks for, as on Android (the owner: "Notifications dont disappear by themselves", 2.0.2); critical ones, calls
+asks for, as on Android (since 2.0.2); critical ones, calls
 and ones whose app asks them to stay wait until tapped (opening the app through the notification's own action,
 or the list when it has none), swiped up, or another app comes to the front. A bell in the top bar shows that some wait; quick settings lists the
 newest three with how many there are, and Clear All. Nothing makes a sound or flashes.

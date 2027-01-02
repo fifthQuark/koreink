@@ -101,7 +101,7 @@ Steps 1 to 4 must be in version 2. The others may move to a 2.1 if they hold it 
 
 | Area | What |
 |---|---|
-| Listening | Audiobooks: library, player, screen off, headphone buttons, and Audiobookshelf servers (the owner, 2027-01-02: "Add audioboolshelf compatibility to v3"). Reading aloud for ordinary books, if a good enough free voice exists for the language |
+| Listening | Audiobooks: library, player, screen off, headphone buttons, and Audiobookshelf servers. Reading aloud for ordinary books, if a good enough free voice exists for the language |
 | Reading without seeing | Screen reader with its own gestures, tested with people who use one |
 | Writing | Our own notebook app for e-ink, and handwriting inside books |
 | Bringing apps over | App folders, `koreink-port`, the `qtfb` bridge and the porting guide (`docs/16`) |
