@@ -474,6 +474,8 @@ pub fn sync_all(
     }
 
     let mut sent_time: BTreeSet<String> = BTreeSet::new();
+    // Another device sent reading time since the last pass.
+    let mut others_read = false;
     // 5. Upload measured reading sessions (extended servers only; never merge remote into local).
     if extended
         && account.sync_stats
@@ -561,6 +563,11 @@ pub fn sync_all(
         let mut until = None;
         match client.stats_books_since(state.stats_until) {
             Ok(Some((docs, u))) => {
+                // Time another device sent, for any book: its sittings come down below in this
+                // pass, not hours later (the owner: "Reading stats dont sync both ways").
+                others_read |= docs
+                    .iter()
+                    .any(|d| !sent_time.iter().any(|s| s.eq_ignore_ascii_case(d)));
                 want.extend(docs.into_iter().filter(|d| mine.contains(d)));
                 until = Some(u);
             }
@@ -712,7 +719,7 @@ pub fn sync_all(
     if extended && account.sync_stats {
         let tz = -options.utc_offset_minutes;
         if let Some(log) = reading_log
-            && now_unix() - state.history_at >= HISTORY_EVERY
+            && (others_read || now_unix() - state.history_at >= HISTORY_EVERY)
         {
             if let Some(lines) = client.history(tz)? {
                 let lines: Vec<koreink_library::Sitting> = lines
@@ -1183,6 +1190,18 @@ mod tests {
             && r.path == format!("/api/v1/documents/{doc_id}/dates")
             && r.body.contains("2025-06-15")
             && r.body.contains("2025-06-16")));
+        let exports = |reqs: &[RecordedRequest]| {
+            reqs.iter()
+                .filter(|r| r.path.starts_with("/api/v1/stats/sessions/export"))
+                .count()
+        };
+        assert_eq!(exports(&reqs), 1, "the account's history came down");
+        drop(reqs);
+
+        // Another device sent time again: the next pass brings its sittings down at once, not
+        // six hours later.
+        sync_all(&mut acct, &mut lib, Some(&mut log), &opts).unwrap();
+        assert_eq!(exports(&recorded.lock().unwrap()), 2);
 
         let _ = std::fs::remove_dir_all(&root);
     }
