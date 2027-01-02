@@ -25,6 +25,7 @@ impl SettingsTab {
         match b {
             Battery::Percent => tr!(self.text, "shell-topbar-percent"),
             Battery::Icon => tr!(self.text, "shell-topbar-icon"),
+            Battery::IconPercent => tr!(self.text, "shell-topbar-icon-percent"),
             Battery::Hidden => tr!(self.text, "shell-topbar-hidden"),
         }
     }
@@ -110,16 +111,17 @@ impl SettingsTab {
         let h = ui.heading(&tr!(t, "shell-topbar-preview"));
         h.set_xalign(0.0);
         page.append(&h);
-        let time = tr!(t, "shell-clock", hours = "10", minutes = "42");
+        let time = crate::topbar::clock_text(t, 22, 42, c.clock_24);
         let icons = c.icons(
             has_wifi.then_some(true),
             has_light.then_some(true),
             has_battery.then_some(78),
         );
-        let bar = ui.bar(
+        let bar = ui.bar_with(
             c.clock.then_some(time.as_str()),
             &icons,
             c.percent(has_battery.then_some(78)),
+            c.badge(has_battery.then_some(78)),
             false,
         );
         bar.set_can_target(false);
@@ -139,6 +141,16 @@ impl SettingsTab {
             &[self.show_name(Show::Always), self.show_name(Show::Hidden)],
             usize::from(!c.clock),
             Rc::new(move |i| me.save_bar(Part::Clock(i == 0))),
+        ));
+        // 24 hours, or 12 with AM and PM (the owner).
+        let me = Rc::clone(self);
+        panel.append(&self.bar_row(
+            ui,
+            "clock",
+            &tr!(t, "shell-topbar-hours"),
+            &[tr!(t, "shell-topbar-24"), tr!(t, "shell-topbar-12")],
+            usize::from(!c.clock_24),
+            Rc::new(move |i| me.save_bar(Part::Clock24(i == 0))),
         ));
         let shows: Vec<String> = Show::ALL.iter().map(|s| self.show_name(*s)).collect();
         let at = |s: Show| Show::ALL.iter().position(|x| *x == s).unwrap_or(1);
@@ -177,7 +189,7 @@ impl SettingsTab {
                         .iter()
                         .position(|b| *b == c.battery)
                         .unwrap_or(0),
-                    Rc::new(move |i| me.save_bar(Part::Battery(Battery::ALL[i.min(2)]))),
+                    Rc::new(move |i| me.save_bar(Part::Battery(Battery::ALL[i.min(3)]))),
                 ),
             );
         }

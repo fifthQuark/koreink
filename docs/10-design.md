@@ -304,7 +304,8 @@ Use the GPU When Next Opened (D109) shows under This App, on devices whose GPU w
 ## Top bar settings
 
 Settings > Screen > Top bar chooses what the bar shows, with a live preview. Airplane mode, Bluetooth, Wi-Fi and
-front light: Always, When on, or Hidden. Clock: Always or Hidden. Battery: Percent, Icon or Hidden. An icon that is
+front light: Always, When on, or Hidden. Clock: Always or Hidden, and 24-Hour or 12-Hour (with AM and PM). Battery: Percent, Icon, Both (a
+battery with the number inside) or Hidden. An icon that is
 off has a line through it; the airplane is an outline when off and solid when on. Tapping the bar always opens quick
 settings, even when every item is hidden.
 

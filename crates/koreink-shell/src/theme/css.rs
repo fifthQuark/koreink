@@ -190,6 +190,8 @@ window.koreink.ki-see-through {{ background-color: transparent; }}
 .ki-message {{ border: {sheet_line}px solid {line}; border-radius: {big_radius}px; padding: {margin}px; background-color: {bg}; box-shadow: {shadow}; }}
 .ki-message-title {{ font-size: {title}px; font-weight: 700; }}
 .ki-code-box {{ border: {border}px solid {fg}; border-radius: {radius}px; min-width: {radio}px; padding: {gap}px; font-size: {title}px; font-weight: 700; }}
+.ki-battery-badge {{ border: {border}px solid {fg}; border-radius: {border}px; padding: 0 {border}px; min-width: 3ch; font-size: smaller; font-weight: 700; }}
+.ki-battery-tip {{ background-color: {fg}; min-width: {border}px; min-height: 6px; border-radius: 0 {border}px {border}px 0; }}
 .ki-bubble {{ border: {border}px solid {fg}; border-radius: {radius}px; padding: {gap}px; }}
 .ki-bubble-mine {{ background-color: {fg}; color: {bg}; }}
 .ki-bubble-time {{ font-size: smaller; }}
