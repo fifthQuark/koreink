@@ -2,10 +2,12 @@
 //! Settings > Connections > Phones and Computers (docs/22, first part): the switch, paired and
 //! available devices, pairing, Add by Address, Refresh, and a paired device's page.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use gtk4::prelude::*;
 use koreink_text::tr;
+use serde_json::json;
 
 use super::{Screen, SettingsTab};
 use crate::connect::{Dev, quoted};
@@ -305,6 +307,11 @@ impl SettingsTab {
                 false,
                 tr!(t, "shell-connect-clipboard-auto"),
             ),
+            (
+                crate::connect::INPUT_OFF,
+                true,
+                tr!(t, "shell-connect-input-here"),
+            ),
         ] {
             let listed = crate::connect::in_list(key, &d.id);
             let row = ui.switch_row(&words, listed != on_at_first);
@@ -406,6 +413,21 @@ impl SettingsTab {
             more.append(&cmds);
         }
         page.append(&more);
+        // This device as the computer's touchpad, keyboard or presenter remote (docs/22, part 5).
+        if d.kind != "phone" {
+            let input = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32 * 2);
+            input.set_homogeneous(true);
+            let pad = ui.button(&tr!(t, "shell-connect-touchpad"), false);
+            let present = ui.button(&tr!(t, "shell-connect-presenter"), false);
+            for b in [&pad, &present] {
+                b.set_sensitive(d.connected && !crate::people::locked());
+            }
+            self.opens(&pad, Screen::Touchpad(d.id.clone()));
+            self.opens(&present, Screen::Presenter(d.id.clone()));
+            input.append(&pad);
+            input.append(&present);
+            page.append(&input);
+        }
         page.append(&self.para(ui, &tr!(t, "shell-connect-send-how")));
     }
 
@@ -662,5 +684,231 @@ impl SettingsTab {
             heading: None,
             rows,
         }]));
+    }
+
+    /// This device as a computer's touchpad and keyboard (`KdeTouchpad`). A finger's moves are
+    /// sent and nothing here is redrawn while it moves.
+    pub(super) fn touchpad_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, id: &str) {
+        let t = &self.text;
+        let name = crate::connect::get()
+            .and_then(|c| c.devices().into_iter().find(|d| d.id == id))
+            .map(|d| d.name)
+            .unwrap_or_default();
+        page.append(&self.title_row(
+            ui,
+            &tr!(
+                t,
+                "shell-connect-touchpad-for",
+                name = crate::connect::isolated(&name)
+            ),
+        ));
+        page.append(&self.para(ui, &tr!(t, "shell-connect-touchpad-about")));
+        let Some(c) = crate::connect::get() else {
+            return;
+        };
+        let area = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        area.add_css_class("ki-tablet-area");
+        area.set_vexpand(true);
+        ui.named(&area, &tr!(t, "shell-connect-touchpad-area"));
+        // One finger: the change since the last update, a little faster than the finger.
+        let drag = gtk4::GestureDrag::new();
+        let last = Rc::new(Cell::new((0.0, 0.0)));
+        let moved = Rc::new(Cell::new(false));
+        let (l, m) = (Rc::clone(&last), Rc::clone(&moved));
+        drag.connect_drag_begin(move |_, _, _| {
+            l.set((0.0, 0.0));
+            m.set(false);
+        });
+        let (c2, i2, l, m) = (
+            Rc::clone(&c),
+            id.to_owned(),
+            Rc::clone(&last),
+            Rc::clone(&moved),
+        );
+        drag.connect_drag_update(move |_, x, y| {
+            let (px, py) = l.get();
+            let (dx, dy) = (x - px, y - py);
+            l.set((x, y));
+            if dx.abs() + dy.abs() > 1.0 {
+                m.set(true);
+            }
+            c2.pad(&i2, json!({"do": "move", "dx": dx * 2.0, "dy": dy * 2.0}));
+        });
+        // A tap that did not move is a click.
+        let (c2, i2, m) = (Rc::clone(&c), id.to_owned(), Rc::clone(&moved));
+        drag.connect_drag_end(move |_, _, _| {
+            if !m.get() {
+                c2.pad(&i2, json!({"do": "click", "button": "left"}));
+            }
+        });
+        area.add_controller(drag);
+        // Two fingers scroll: the move of the point between them.
+        let two = gtk4::GestureZoom::new();
+        let mid = Rc::new(Cell::new(None::<f64>));
+        let md = Rc::clone(&mid);
+        two.connect_begin(move |g, _| md.set(g.bounding_box_center().map(|(_, y)| y)));
+        let (c2, i2, md) = (Rc::clone(&c), id.to_owned(), Rc::clone(&mid));
+        two.connect_update(move |g, _| {
+            if let (Some(was), Some((_, y))) = (md.get(), g.bounding_box_center()) {
+                md.set(Some(y));
+                c2.pad(&i2, json!({"do": "scroll", "dy": was - y}));
+            }
+        });
+        let md = Rc::clone(&mid);
+        two.connect_end(move |_, _| md.set(None));
+        area.add_controller(two);
+        page.append(&area);
+        let buttons = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32 * 2);
+        buttons.set_homogeneous(true);
+        for (words, what) in [
+            (
+                tr!(t, "shell-connect-left-click"),
+                json!({"do": "click", "button": "left"}),
+            ),
+            (
+                tr!(t, "shell-connect-right-click"),
+                json!({"do": "click", "button": "right"}),
+            ),
+        ] {
+            let b = ui.button(&words, false);
+            let (c2, i2) = (Rc::clone(&c), id.to_owned());
+            b.connect_clicked(move |_| c2.pad(&i2, what.clone()));
+            buttons.append(&b);
+        }
+        let keyboard = ui.button(&tr!(t, "shell-connect-keyboard"), false);
+        buttons.append(&keyboard);
+        page.append(&buttons);
+        // Keyboard: a field whose text goes with Send or Enter, and a few keys a field cannot send.
+        let typing = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32 * 2);
+        typing.set_visible(false);
+        let line = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32 * 2);
+        let field = ui.field();
+        let words = tr!(t, "shell-connect-type-there");
+        ui.named(&field, &words);
+        field.set_placeholder_text(Some(&words));
+        field.set_hexpand(true);
+        let send = ui.button(&tr!(t, "shell-connect-type-send"), true);
+        let go = {
+            let (c2, i2, f) = (Rc::clone(&c), id.to_owned(), field.clone());
+            Rc::new(move || {
+                let text = f.text();
+                if !text.is_empty() {
+                    c2.pad(&i2, json!({"do": "type", "text": text.as_str()}));
+                    f.set_text("");
+                }
+            })
+        };
+        let g = Rc::clone(&go);
+        send.connect_clicked(move |_| g());
+        field.connect_activate(move |_| go());
+        line.append(&field);
+        line.append(&send);
+        typing.append(&line);
+        let keys = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32 * 2);
+        keys.set_homogeneous(true);
+        for (words, code) in [
+            (tr!(t, "shell-connect-key-backspace"), 14),
+            (tr!(t, "shell-connect-key-enter"), 28),
+            (tr!(t, "shell-connect-key-escape"), 1),
+        ] {
+            let b = ui.button(&words, false);
+            let (c2, i2) = (Rc::clone(&c), id.to_owned());
+            b.connect_clicked(move |_| c2.pad(&i2, json!({"do": "key", "code": code})));
+            keys.append(&b);
+        }
+        typing.append(&keys);
+        page.append(&typing);
+        let (ty, f) = (typing.clone(), field.clone());
+        keyboard.connect_clicked(move |_| {
+            ty.set_visible(!ty.is_visible());
+            if ty.is_visible() {
+                f.grab_focus();
+            }
+        });
+    }
+
+    /// This device as a presenter remote for a computer (`KdePresenter`): large Back and Next,
+    /// the page turn buttons, and the pen held above the screen moving the computer's pointer.
+    pub(super) fn presenter_page(self: &Rc<Self>, ui: &Ui, page: &gtk4::Box, id: &str) {
+        let t = &self.text;
+        let name = crate::connect::get()
+            .and_then(|c| c.devices().into_iter().find(|d| d.id == id))
+            .map(|d| d.name)
+            .unwrap_or_default();
+        page.append(&self.title_row(
+            ui,
+            &tr!(
+                t,
+                "shell-connect-presenter-for",
+                name = crate::connect::isolated(&name)
+            ),
+        ));
+        let Some(c) = crate::connect::get() else {
+            return;
+        };
+        let big = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32 * 2);
+        big.set_homogeneous(true);
+        big.set_vexpand(true);
+        // Page Up and Page Down, which presentation programs take as back and next.
+        let mut next = None;
+        for (words, code) in [
+            (tr!(t, "shell-connect-present-back"), 104),
+            (tr!(t, "shell-connect-present-next"), 109),
+        ] {
+            let b = ui.button(&words, false);
+            b.set_vexpand(true);
+            let (c2, i2) = (Rc::clone(&c), id.to_owned());
+            b.connect_clicked(move |_| c2.pad(&i2, json!({"do": "key", "code": code})));
+            big.append(&b);
+            next = Some(b);
+        }
+        // The page turn buttons reach this page as Page Up and Page Down, or arrows.
+        let keys = gtk4::EventControllerKey::new();
+        keys.set_propagation_phase(gtk4::PropagationPhase::Capture);
+        let (c2, i2) = (Rc::clone(&c), id.to_owned());
+        keys.connect_key_pressed(move |_, key, _, _| {
+            use gtk4::gdk::Key;
+            let code = match key {
+                Key::Page_Up | Key::Left | Key::Up => 104,
+                Key::Page_Down | Key::Right | Key::Down => 109,
+                _ => return gtk4::glib::Propagation::Proceed,
+            };
+            c2.pad(&i2, json!({"do": "key", "code": code}));
+            gtk4::glib::Propagation::Stop
+        });
+        page.add_controller(keys);
+        // The pen held just above the screen points: a part of this page is the same part of the
+        // computer's screen. Touching with it or a finger does not point.
+        let hover = gtk4::EventControllerMotion::new();
+        let last = Rc::new(Cell::new(None::<(f64, f64)>));
+        let (c2, i2, l, p) = (Rc::clone(&c), id.to_owned(), Rc::clone(&last), page.clone());
+        hover.connect_motion(move |m, x, y| {
+            let pen = m
+                .current_event_device()
+                .is_some_and(|d| d.source() == gtk4::gdk::InputSource::Pen);
+            if !pen {
+                return;
+            }
+            if let Some((px, py)) = l.get() {
+                let (w, h) = (f64::from(p.width().max(1)), f64::from(p.height().max(1)));
+                c2.present(&i2, Some(((x - px) / w, (y - py) / h)));
+            }
+            l.set(Some((x, y)));
+        });
+        let (c2, i2, l) = (Rc::clone(&c), id.to_owned(), Rc::clone(&last));
+        hover.connect_leave(move |_| {
+            l.set(None);
+            c2.present(&i2, None);
+        });
+        page.add_controller(hover);
+        page.append(&big);
+        page.append(&self.para(ui, &tr!(t, "shell-connect-present-about")));
+        let done = ui.button(&tr!(t, "shell-connect-present-done"), true);
+        let me = Rc::clone(self);
+        done.connect_clicked(move |_| me.back());
+        page.append(&done);
+        if let Some(n) = next {
+            n.grab_focus();
+        }
     }
 }

@@ -208,7 +208,7 @@ Each line is useful alone, so step 12 can stop after any of them.
 2. Sending and receiving files, links and text. This covers "books by cable" from step 11 without a cable. **Built: D116.** Sending from the file picker and the reader, and OPDS links to Catalog, are left for later.
 3. Notifications both ways, calls and Messages with contacts, once step 11 has notifications. **Built: D117.** Reply, pictures in messages and new conversations are left for later.
 4. Clipboard, run commands, lock, find this device, find my phone, connectivity. **Built: D118.** Sending the clipboard by itself, and commands an administrator adds, are left for later.
-5. Input both ways, shared keyboard and mouse, presenter, once the pointer cursor (D96) is in version 2.
+5. Input both ways, shared keyboard and mouse, presenter, once the pointer cursor (D96) is in version 2. **Built: D119.** Shared keyboard and mouse, and knowing when a text box has the focus, are left for later.
 6. Drawing tablet, once the pen (D95) is in version 2.
 7. SFTP both ways, media and volume, keep awake.
 8. Second screen.

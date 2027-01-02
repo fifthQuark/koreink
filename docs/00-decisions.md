@@ -259,6 +259,15 @@ See `docs/07`.
 - **Off at first,** with no timers, and nothing while asleep (`docs/08`). Each person has their own identity and paired devices.
 - **The rule on adding.** `docs/20` says adding to a version means moving something out, and steps 5 to 13 may move to a 2.1. The owner added it; which step, if any, moves out is still the owner's choice.
 
+**D119. KDE Connect, fifth part: touchpad, keyboard and presenter, 2027-01-02.** Built from `docs/22` ("Order of work", line 5) on the branch `kde-connect-input`, after the owner asked for KDE Connect to be "fully featured on koreink". Details chosen without the owner, so they can be changed:
+- **A phone as touchpad and keyboard:** its moves, clicks, held button, scrolls, text and special keys (arrows, Page Up and Down, Enter, F1 to F12 and the rest) reach the app in front through the compositor. "Let It Use the Pointer and Keys Here" on each device's page turns this off; it is on at first, as in KDE, since only a device paired with the PIN can do it. Kore Ink always tells paired devices a text box may have the focus, so the phone always offers its keyboard; knowing when a text box really has it needs the input method's help and is left for later.
+- **Typing from a phone** is a new compositor request, `type`: each character goes with the key that gives it on the seat's keymap, so apps without a text input get it too; text with a character the keymap lacks, such as Hebrew on a Latin keymap, goes whole through the app's text input, as an input method sends it. A key with Control, Alt, Shift or Super held is pressed with them.
+- **A presenter remote** moves Kore Ink's pointer by the part of the screen the phone's moves say, as KDE's own does; the pointer is the "dot". Its page turns go as Page Up and Page Down.
+- **Reading mode:** only page turns go (Page Up, Page Down and the arrows, as page turns); moves, clicks and typing are dropped.
+- **This device as a computer's touchpad** (`KdeTouchpad`): a box where a finger moves the computer's pointer and a tap clicks, a strip on the right to scroll, Left and Right Click, a field whose text is sent with Send or Enter, and Backspace, Enter and Escape. The page never redraws while a finger moves.
+- **This device as a presenter remote** (`KdePresenter`): large Back and Next (Page Up and Page Down), a box where a finger points on the computer's screen, and Start and End Slide Show (F5 and Escape). Both pages are on computers' pages only.
+- **Not yet:** sharing a keyboard and mouse across the computer's screen edge (`shareinputdevices`), and the device's own page buttons on the Presenter page.
+
 **D118. KDE Connect, fourth part: clipboard, commands, lock and finding, 2027-01-01.** Built from `docs/22` ("Order of work", line 4) on the branch `kde-connect-control`. Details chosen without the owner, so they can be changed:
 - **A fix to D117:** Kore Ink did not list notifications, calls, messages and contacts among what it takes, so a real phone would not have sent them. Every kind the program handles is now listed, and a test checks it.
 - **Clipboard:** Send Clipboard on each device's page sends this device's clipboard text. Another device's clipboard is taken only where "Take Its Clipboard by Itself" is on, off at first since it can hold passwords, and never in Reading mode. Kore Ink does not yet send its own clipboard by itself: that needs the compositor to tell the shell when the clipboard changes.
@@ -939,6 +948,7 @@ Reader does it. Kore Ink offers only the general `opens` hook and the default-re
 | Files, links and text from phones and computers (D116) | `koreink-connect` with its own file connections, Book details' Send to | **New, small** |
 | Notifications, calls and messages from phones (D117) | `koreink-connect` and the shell's own notification list; contacts only to name people | **New, small** |
 | Clipboard, commands, lock and finding with phones (D118) | `koreink-connect`, the compositor's `key`, `refresh`, `lock` and `sleep` requests, a Here I Am window | **New, small** |
+| Touchpad, keyboard and presenter with phones and computers (D119) | `koreink-connect`, the compositor's `mouse` and `key` requests and a new `type` request, the text input the compositor already offers | **New, small** |
 | Who an app is shown to | `koreink-app-scope`, through polkit | **New, small** |
 | Checking a PIN | `koreink-pin`, called by Linux's `pam_exec`; Argon2id from the `argon2` crate | **New, small.** Security-sensitive, needs outside review |
 | Choosing what opens at start, and the one tap | `koreink-start`, through pkexec; greetd keeps the choice in its own file | **New, small.** Root helper, needs outside review |

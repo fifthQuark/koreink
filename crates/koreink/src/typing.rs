@@ -178,6 +178,95 @@ pub fn seat_key(keymap: &xkb::Keymap, layout: u32, sym: Keysym) -> Option<(Keyco
 }
 
 impl Koreink {
+    /// Press xkb key `key` with the modifier keys `mods` (Linux key codes) held, then let go.
+    pub fn tap_key_with(&mut self, key: u32, mods: &[u32]) {
+        let Some(keyboard) = self.seat.get_keyboard() else {
+            return;
+        };
+        let time = u32::try_from(self.now().as_millis()).unwrap_or(u32::MAX);
+        let mut seat_input = |code: u32, state: KeyState| {
+            keyboard.input::<(), _>(
+                self,
+                Keycode::new(code),
+                state,
+                SERIAL_COUNTER.next_serial(),
+                time,
+                |_, _, _| FilterResult::Forward,
+            );
+        };
+        for m in mods {
+            seat_input(m + XKB_OFFSET, KeyState::Pressed);
+        }
+        seat_input(key, KeyState::Pressed);
+        seat_input(key, KeyState::Released);
+        for m in mods.iter().rev() {
+            seat_input(m + XKB_OFFSET, KeyState::Released);
+        }
+    }
+
+    /// Type `text` into the app in front. When the seat's keymap has a key for every character,
+    /// each is typed with its key (and Shift), so apps without a text input get it too. Otherwise,
+    /// such as Hebrew on a Latin keymap, the whole text goes through the app's text input, in one
+    /// piece so its order is kept; an app without one gets only the characters that have keys.
+    /// A new line is Enter.
+    pub fn type_text(&mut self, text: &str, mods: &[u32]) {
+        let Some(keyboard) = self.seat.get_keyboard() else {
+            return;
+        };
+        let mut keys = Vec::new();
+        let mut missing = false;
+        for ch in text.chars() {
+            let sym = if ch == '\n' {
+                Keysym::new(keysyms::KEY_Return)
+            } else {
+                xkb::utf32_to_keysym(u32::from(ch))
+            };
+            let found = keyboard.with_xkb_state(self, |ctx| {
+                let xkb = ctx.xkb().lock().ok()?;
+                let layout = xkb.active_layout();
+                crate::sys::with_keymap(&xkb, |keymap| {
+                    let (key, needs_shift) = seat_key(keymap, layout.0, sym)?;
+                    let shift = if needs_shift {
+                        Some(seat_key(keymap, layout.0, Keysym::new(keysyms::KEY_Shift_L))?.0)
+                    } else {
+                        None
+                    };
+                    Some((key, shift))
+                })
+            });
+            match found {
+                Some(k) => keys.push(k),
+                None => missing = true,
+            }
+        }
+        if missing && mods.is_empty() && self.commit_text(text) {
+            return;
+        }
+        for (key, shift) in keys {
+            let mut held: Vec<u32> = mods.to_vec();
+            if let Some(shift) = shift {
+                held.push(shift.raw() - XKB_OFFSET);
+            }
+            self.tap_key_with(key.raw(), &held);
+        }
+    }
+
+    /// Send `text` to the focused app's text input, as an input method would. False when the app
+    /// has no text input turned on.
+    fn commit_text(&mut self, text: &str) -> bool {
+        use smithay::wayland::text_input::TextInputSeat;
+        let handle = self.seat.text_input();
+        let mut sent = false;
+        handle.with_active_text_input(|ti, _| {
+            ti.commit_string(Some(text.to_owned()));
+            sent = true;
+        });
+        if sent {
+            handle.done(false);
+        }
+        sent
+    }
+
     /// Type an on-screen key through the seat when an input method holds the keyboard grab.
     /// Returns false when the key should go to Smithay's handler (straight to the app).
     fn route_virtual_key(

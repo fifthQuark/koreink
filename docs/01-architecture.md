@@ -115,6 +115,7 @@ Later: session-lock, image copy capture, XWayland for X11-only apps.
 | `{"cmd":"set-sleep-after","value":600}` | Ask the shell to sleep after this many seconds without input; 0 never (`docs/04`) |
 | `{"cmd":"set-clean-every","value":12}` | Clean the screen fully every this many page turns in readers, 0 off (`docs/10`, Screen panel). The state reports it as `clean_every` |
 | `{"cmd":"key","device":"gpio-keys","code":109}` | A pretend key press and release from an input device, for the simulator and tests. It goes through page button translation like a real one |
+| `{"cmd":"type","text":"Hi, שלום"}`, `{"cmd":"type","code":105,"mods":["ctrl"]}` | Typing from a paired phone (D119): each character with the seat key that gives it, or the whole text through the app's text input when the keymap lacks one. `code` presses one Linux key instead; `mods` (`shift`, `ctrl`, `alt`, `super`) are held around it |
 | `{"cmd":"touch","phase":"down\|move\|up","x":600,"y":400}` | A pretend finger at a panel point, for the simulator and tests. It goes through gestures like a real one |
 | `{"cmd":"reload-pen"}` | Read `~/.config/koreink/pen.toml` again, after the shell changes it: pressure curve, side button, Ignore Hand While Writing and saved calibrations (`docs/06`, D95). Ends collecting taps and any calibration being tried |
 | `{"cmd":"reload-gestures"}` | Read `~/.config/koreink/gestures.toml` again, after the shell changes it in Settings > Gestures: each gesture's action, Use Gestures Inside Apps (`in-apps`) and the edge size (`docs/04`, D134) |

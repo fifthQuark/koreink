@@ -631,6 +631,50 @@ fn hello(st: &Shared, id: &str) {
     // The phone's notifications shown now, and its contacts, to name callers (docs/22, part 3).
     send(st, id, phone::ask_notices());
     send(st, id, phone::ask_contact_times());
+    // Kore Ink always takes typing, so the phone offers its keyboard (docs/22, part 5).
+    send(st, id, koreink_connect::input::keyboard_state(true));
+}
+
+/// A touchpad, keyboard or presenter packet from a paired device, passed to the shell, which
+/// moves the pointer and types through the compositor. While locked only keys go, and the shell
+/// keeps only page turns (docs/22, Reading mode).
+fn input_packet(st: &Shared, id: &str, name: &str, p: &Packet) {
+    use koreink_connect::input::{self, Input};
+    if let Some(echo) = input::echo(p) {
+        send(st, id, echo);
+    }
+    let locked = st.borrow().locked;
+    let ev = if let Some(what) = input::mousepad_from(p) {
+        if locked && !matches!(what, Input::Key(..)) {
+            return;
+        }
+        match what {
+            Input::Move(dx, dy) => json!({"do": "move", "dx": dx, "dy": dy}),
+            Input::Scroll(dy) => json!({"do": "scroll", "dy": dy}),
+            Input::Click(b) => json!({"do": "click", "button": b.word()}),
+            Input::DoubleClick => json!({"do": "double-click"}),
+            Input::Hold(down) => json!({"do": if down { "press" } else { "release" }}),
+            Input::Text(text, mods) => json!({"do": "type", "text": text, "mods": mods}),
+            Input::Key(code, mods) => json!({"do": "key", "code": code, "mods": mods}),
+        }
+    } else if let Some(moved) = input::presenter_from(p) {
+        if locked {
+            return;
+        }
+        match moved {
+            Some((dx, dy)) => json!({"do": "point", "dx": dx, "dy": dy}),
+            None => json!({"do": "point-stop"}),
+        }
+    } else {
+        return;
+    };
+    let mut ev = ev;
+    if let Some(o) = ev.as_object_mut() {
+        o.insert("event".into(), json!("input"));
+        o.insert("id".into(), json!(id));
+        o.insert("name".into(), json!(name));
+    }
+    tell(st, ev);
 }
 
 /// A phone's contacts, read from disk the first time.
@@ -927,6 +971,11 @@ fn on_packet(st: &Shared, id: &str, p: Packet) {
             send(st, id, Packet::new(kind::LOCK, json!({"isLocked": locked})));
         }
         kind::FIND => tell(st, json!({"event": "find-me", "id": id, "name": name})),
+        kind::MOUSEPAD_REQUEST | kind::PRESENTER => input_packet(st, id, &name, &p),
+        kind::MOUSEPAD_KEYBOARDSTATE => {
+            let on = p.body.get("state").and_then(Value::as_bool) == Some(true);
+            tell(st, json!({"event": "their-keyboard", "id": id, "on": on}));
+        }
         kind::CONNECTIVITY => {
             if let Some(sig) = koreink_connect::signal_from(&p) {
                 if let Some(l) = st.borrow_mut().links.get_mut(id) {
@@ -1205,6 +1254,59 @@ async fn command(st: &Shared, v: &Value) {
             );
         }
         "find" if paired_link(st, &id) => send(st, &id, Packet::new(kind::FIND, json!({}))),
+        // This device as a touchpad, keyboard or presenter for a computer (docs/22, part 5).
+        "pad" if paired_link(st, &id) => {
+            use koreink_connect::input::{Button, Input};
+            let num = |k: &str| {
+                v.get(k)
+                    .and_then(Value::as_f64)
+                    .filter(|n| n.is_finite() && n.abs() <= 10_000.0)
+                    .unwrap_or(0.0)
+            };
+            let mods: Vec<&'static str> = ["shift", "ctrl", "alt", "super"]
+                .into_iter()
+                .filter(|m| {
+                    v.get("mods")
+                        .and_then(Value::as_array)
+                        .is_some_and(|a| a.iter().any(|x| x.as_str() == Some(m)))
+                })
+                .collect();
+            let what = match text("do").as_str() {
+                "move" => Input::Move(num("dx"), num("dy")),
+                "scroll" => Input::Scroll(num("dy")),
+                "click" => Input::Click(match text("button").as_str() {
+                    "right" => Button::Right,
+                    "middle" => Button::Middle,
+                    _ => Button::Left,
+                }),
+                "double-click" => Input::DoubleClick,
+                "press" => Input::Hold(true),
+                "release" => Input::Hold(false),
+                "type" if !text("text").is_empty() => Input::Text(text("text"), mods),
+                "key" => match v
+                    .get("code")
+                    .and_then(Value::as_u64)
+                    .and_then(|c| u32::try_from(c).ok())
+                {
+                    Some(code) => Input::Key(code, mods),
+                    None => return,
+                },
+                _ => return,
+            };
+            send(st, &id, koreink_connect::input::mousepad_packet(&what));
+        }
+        "present" if paired_link(st, &id) => {
+            let moved = if v.get("stop").and_then(Value::as_bool) == Some(true) {
+                None
+            } else {
+                let num = |k: &str| v.get(k).and_then(Value::as_f64).filter(|n| n.is_finite());
+                match (num("dx"), num("dy")) {
+                    (Some(dx), Some(dy)) => Some((dx, dy)),
+                    _ => return,
+                }
+            };
+            send(st, &id, koreink_connect::input::presenter_packet(moved));
+        }
         "lock-them" if paired_link(st, &id) => {
             send(
                 st,
