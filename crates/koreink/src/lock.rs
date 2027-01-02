@@ -201,9 +201,9 @@ impl Koreink {
     }
 
     /// The lock for the start of the session, taken once in the compositor's life (D145).
-    pub fn start_lock(&mut self) {
+    pub fn start_lock(&mut self, reading: Option<bool>) {
         if !self.lock.start_asked {
-            self.lock();
+            self.lock_to(reading);
         }
     }
 

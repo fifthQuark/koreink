@@ -39,7 +39,11 @@ fn tap(c: &mut koreink::run::Compositor) {
 fn checker() -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("koreink-lock-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("check.sh");
+    // One file for each test: tests run at once, and running a file another test is writing
+    // fails ("text file busy").
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let path = dir.join(format!("check-{n}.sh"));
     std::fs::write(
         &path,
         "#!/bin/sh\nread -r secret || true\ncase \"$secret\" in 2580*) exit 0 ;; *) exit 1 ;; esac\n",
@@ -268,7 +272,21 @@ fn the_start_lock_is_taken_once() {
     request(&mut c, r#"{"cmd":"start-lock"}"#);
     assert!(!c.state.lock.locked);
     // Bad values are refused.
+    request(&mut c, r#"{"cmd":"start-lock","reading":"no"}"#);
     request(&mut c, r#"{"cmd":"lock","reading":"no"}"#);
     request(&mut c, r#"{"cmd":"lock-kind"}"#);
     assert!(!c.state.lock.locked);
+}
+
+#[test]
+fn the_start_lock_can_ask_for_the_pin_alone() {
+    // D147: When the Device Wakes or Starts set to Ask for the PIN, with Reading mode on.
+    let mut c = compositor("generic-mono16", 64, 48);
+    let reader = connect_trusted(&mut c, Trust::Reader);
+    request(&mut c, r#"{"cmd":"lock-kind","reading":true}"#);
+    request(&mut c, r#"{"cmd":"start-lock","reading":false}"#);
+    assert!(c.state.lock.locked && !c.state.lock.reading);
+    assert_eq!(shown(&c), 0);
+    reader.tx.send(Cmd::Quit).unwrap();
+    reader.thread.join().unwrap();
 }

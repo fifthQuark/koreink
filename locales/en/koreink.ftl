@@ -2655,8 +2655,20 @@ shell-users-signing-in = Signing In
 # Switch on a person's own page: Reading mode is offered.
 shell-users-reading-open = Open Without a PIN, for Reading Only
 
-# Under Open Without a PIN, for Reading Only while it is off (D145).
-shell-users-reading-off = While this is off, the device asks for your PIN or password when it starts and after sleep, before anything shows.
+# Heading on a person's own page: what opens when the device wakes, and when it starts by itself (D147).
+shell-wake-heading = When the Device Wakes or Starts
+
+# Choice under When the Device Wakes or Starts: only the PIN pad shows.
+shell-wake-ask = Ask for the PIN
+
+# Under When the Device Wakes or Starts, for As I Left It.
+shell-wake-as-left-words = Nothing is asked. Installing, updating and changing users still need your password.
+
+# Under When the Device Wakes or Starts, for Reading Mode.
+shell-wake-reading-words = Your books open without the PIN. Everything else needs it.
+
+# Under When the Device Wakes or Starts, for Ask for the PIN.
+shell-wake-ask-words = Only the PIN pad shows, with nothing to read before it.
 
 # Row on a person's own page: opens the Reading Mode page.
 shell-users-what-stays-open = What Stays Open

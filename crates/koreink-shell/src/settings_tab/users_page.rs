@@ -356,11 +356,7 @@ impl SettingsTab {
                 }])
                 .upcast(),
             );
-            if !rm.on {
-                let off = self.para(ui, &tr!(t, "shell-users-reading-off"));
-                off.add_css_class("ki-note");
-                parts.push(off.upcast());
-            }
+            self.waking_choice(ui, &rm, &mut parts);
         } else if i_am_admin {
             // Someone who forgot their password asks an administrator (docs/23).
             let b = ui.button(&tr!(t, "shell-users-set-password"), false);
@@ -388,6 +384,51 @@ impl SettingsTab {
             me2.redraw();
         });
         self.paged(ui, page, parts, height, &self.sub_page, go);
+    }
+
+    /// When the Device Wakes or Starts (D147): As I Left It, Reading Mode while "Open Without a
+    /// PIN, for Reading Only" is on, or Ask for the PIN, with a line on what the choice does.
+    fn waking_choice(self: &Rc<Self>, ui: &Ui, rm: &ReadingMode, parts: &mut Vec<gtk4::Widget>) {
+        let t = &self.text;
+        // One part, so a page never ends between the heading and its choices.
+        let part = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
+        let heading = ui.heading(&tr!(t, "shell-wake-heading"));
+        heading.set_xalign(0.0);
+        part.append(&heading);
+        let choices = rm.waking_choices();
+        let names: Vec<String> = choices
+            .iter()
+            .map(|a| match a {
+                AfterSleep::AsLeft => tr!(t, "shell-reading-as-left"),
+                AfterSleep::Reading => tr!(t, "shell-reading-title"),
+                AfterSleep::Ask => tr!(t, "shell-wake-ask"),
+            })
+            .collect();
+        let now = rm.when_waking();
+        let at = choices.iter().position(|a| *a == now).unwrap_or(0);
+        let me = Rc::clone(self);
+        part.append(&self.pick_one(
+            ui,
+            &names,
+            at,
+            self.width.get(),
+            Rc::new(move |i| {
+                if let Some(a) = choices.get(i) {
+                    let mut rm = ReadingMode::saved();
+                    rm.after_sleep = *a;
+                    me.save_reading_mode(&rm);
+                }
+            }),
+        ));
+        let words = match now {
+            AfterSleep::AsLeft => tr!(t, "shell-wake-as-left-words"),
+            AfterSleep::Reading => tr!(t, "shell-wake-reading-words"),
+            AfterSleep::Ask => tr!(t, "shell-wake-ask-words"),
+        };
+        let words = self.para(ui, &words);
+        words.add_css_class("ki-note");
+        part.append(&words);
+        parts.push(part.upcast());
     }
 
     fn save_reading_mode(self: &Rc<Self>, rm: &ReadingMode) {
@@ -505,35 +546,6 @@ impl SettingsTab {
             parts.push(n.upcast());
         }
 
-        let after = ui.heading(&tr!(t, "shell-reading-after-sleep"));
-        after.set_xalign(0.0);
-        parts.push(after.upcast());
-        let names: Vec<String> = AfterSleep::ALL
-            .iter()
-            .map(|a| match a {
-                AfterSleep::AsLeft => tr!(t, "shell-reading-as-left"),
-                AfterSleep::Reading => tr!(t, "shell-reading-title"),
-                AfterSleep::Ask => tr!(t, "shell-reading-ask"),
-            })
-            .collect();
-        let at = AfterSleep::ALL
-            .iter()
-            .position(|a| *a == rm.after_sleep)
-            .unwrap_or(1);
-        let me = Rc::clone(self);
-        parts.push(self.pick_one(
-            ui,
-            &names,
-            at,
-            self.width.get(),
-            Rc::new(move |i| {
-                if let Some(a) = AfterSleep::ALL.get(i) {
-                    let mut rm = ReadingMode::saved();
-                    rm.after_sleep = *a;
-                    me.save_reading_mode(&rm);
-                }
-            }),
-        ));
         let lock = ui.action("lock-simple", &tr!(t, "shell-reading-lock-now"));
         lock.set_css_classes(&["ki-button", "main"]);
         lock.connect_clicked(|_| lock_now());

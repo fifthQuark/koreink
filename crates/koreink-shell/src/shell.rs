@@ -372,8 +372,11 @@ impl Shell {
         // PIN or password starts with (D145). The compositor takes that lock once, so a shell
         // that starts again after a crash does not lock an opened session.
         crate::people::tell_lock_kind();
-        if crate::people::lock_at_start() {
-            send(&shell.text, &json!({"cmd": "start-lock"}));
+        if let Some(l) = crate::people::lock_at_start() {
+            send(
+                &shell.text,
+                &json!({"cmd": "start-lock", "reading": l.reading}),
+            );
         }
         // The compositor asks to sleep after the time in Settings; it keeps no settings.
         send(&shell.text, &crate::sleep::settings().command());
