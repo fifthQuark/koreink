@@ -225,7 +225,8 @@ Not scheduled, and nothing in M0 to M10 waits for these. Write a design document
 - **Player:** play and pause, back and forward 30 seconds, chapters, speed, sleep timer, bookmarks. It remembers its place. Page turn buttons can skip. The page is redrawn once a
   minute at most, not every second.
 - **Sound:** Bluetooth headphones, wired or USB-C sound, or a built-in speaker, through PipeWire. Headphone buttons through MPRIS, the usual Linux standard.
-- **Sources:** through the Catalog, like books. A plugin could add an Audiobookshelf server, for example. No code for protected files.
+- **Sources:** through the Catalog, like books. No code for protected files.
+- **Audiobookshelf** (the owner, 2027-01-02: "Add audioboolshelf compatibility to v3"): an Audiobookshelf server is a source in Catalog, signed in with the person's own server address and account. Its libraries and series can be browsed, books downloaded to listen offline or played from the server, and the place in each book kept in step both ways, so listening can go on from a phone or the server's web page where the device stopped. Its ebooks come into Books like any other. Use the server's own published API; check its license and how it signs in before starting.
 - **Later still:** switching between the book and the audiobook at the same place, and text highlighted as it is read aloud, for EPUBs that contain both.
 
 **To settle first**
