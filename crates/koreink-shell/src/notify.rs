@@ -44,6 +44,21 @@ const XML: &str = r#"<node>
 pub const KEPT: usize = 50;
 /// How many action buttons a banner shows.
 const BUTTONS: usize = 2;
+/// How long a banner stays when its app leaves that to the server, as Android's do.
+const BANNER_TIME: std::time::Duration = std::time::Duration::from_secs(6);
+
+/// How long a banner stays before it goes by itself, back into the list: `None` stays until it
+/// is tapped or swiped. `expire` is the app's own `expire_timeout` in milliseconds: -1 leaves it
+/// to the server, 0 asks that it stay. Critical ones and calls stay, as they are what the person
+/// has to act on (the owner: "Notifications dont disappear by themselves").
+fn banner_time(urgency: Urgency, expire: i32) -> Option<std::time::Duration> {
+    match (urgency, expire) {
+        (Urgency::Critical | Urgency::Call, _) | (_, 0) => None,
+        (_, ms) if ms > 0 => Some(std::time::Duration::from_millis(u64::from(ms.unsigned_abs()))),
+        _ => Some(BANNER_TIME),
+    }
+}
+
 /// The id of Kore Ink's own notifications.
 pub const OWN_APP: &str = "Kore Ink"; // text-check: not for people (an app name for D-Bus)
 
@@ -266,6 +281,10 @@ pub struct Notifications {
     list_open: Cell<bool>,
     /// The notification on the banner, if any.
     shown: Cell<Option<u32>>,
+    /// Counts banners shown, so a timer only takes away the banner it was set for.
+    banner_round: Cell<u64>,
+    /// The apps' own `expire_timeout`, by id, for how long their banner stays.
+    expire: RefCell<std::collections::HashMap<u32, i32>>,
     /// The list changed: redraw the bar and quick settings.
     changed: RefCell<Option<Rc<dyn Fn()>>>,
     /// Opens Home's Unlock page, then does what it is given.
@@ -417,6 +436,8 @@ impl Notifications {
             reading: Cell::new(false),
             list_open: Cell::new(false),
             shown: Cell::new(None),
+            banner_round: Cell::new(0),
+            expire: RefCell::new(std::collections::HashMap::new()),
             changed: RefCell::new(None),
             unlock: RefCell::new(None),
             open_list: RefCell::new(None),
@@ -510,7 +531,7 @@ impl Notifications {
                 inv.return_value(None);
             }
             "Notify" => {
-                let Some((app, replaces, icon, title, body, list, hints, _timeout)) = params
+                let Some((app, replaces, icon, title, body, list, hints, timeout)) = params
                     .get::<(
                         String,
                         u32,
@@ -543,7 +564,7 @@ impl Notifications {
                     urgency,
                     at: glib::real_time() / 1_000_000,
                 };
-                let id = self.add(note, replaces);
+                let id = self.add_timed(note, replaces, timeout);
                 inv.return_value(Some(&(id,).to_variant()));
             }
             _ => inv.return_dbus_error("org.freedesktop.DBus.Error.UnknownMethod", method),
@@ -551,6 +572,12 @@ impl Notifications {
     }
 
     fn add(self: &Rc<Self>, note: Note, replaces: u32) -> u32 {
+        self.add_timed(note, replaces, -1)
+    }
+
+    /// Add `note`; its banner goes by itself after `expire` milliseconds, or the usual time
+    /// with -1 (the spec's `expire_timeout`).
+    fn add_timed(self: &Rc<Self>, note: Note, replaces: u32, expire: i32) -> u32 {
         if !self.adding_device.get() {
             let f = self.on_added.borrow().clone();
             if let Some(f) = f {
@@ -561,6 +588,7 @@ impl Notifications {
             .store
             .borrow_mut()
             .add(note, replaces, self.reading.get());
+        self.expire.borrow_mut().insert(id, expire);
         if !self.list_open.get() && (show == Show::Banner || self.shown.get() == Some(id)) {
             self.banner(id);
         }
@@ -571,6 +599,7 @@ impl Notifications {
     /// Take a notification away; `reason` as the spec counts: 2 by the person, 3 by the app.
     pub fn close(self: &Rc<Self>, id: u32, reason: u32) {
         self.own_actions.borrow_mut().remove(&id);
+        self.expire.borrow_mut().remove(&id);
         // A phone's notification dismissed here is dismissed on the phone too (docs/22).
         let dismissed = self.on_dismiss.borrow_mut().remove(&id);
         if let (Some(f), 2) = (dismissed, reason) {
@@ -721,6 +750,27 @@ impl Notifications {
         });
         card.add_controller(drag);
         self.present(&card);
+        let expire = self.expire.borrow().get(&id).copied().unwrap_or(-1);
+        self.hide_later(id, banner_time(note.urgency, expire));
+    }
+
+    /// Take the banner for `id` away after `after`, leaving it in the list. A newer banner, or
+    /// this one shown again, keeps it.
+    fn hide_later(self: &Rc<Self>, id: u32, after: Option<std::time::Duration>) {
+        let round = self.banner_round.get() + 1;
+        self.banner_round.set(round);
+        let Some(after) = after else {
+            return;
+        };
+        let me = Rc::downgrade(self);
+        glib::timeout_add_local_once(after, move || {
+            if let Some(me) = me.upgrade()
+                && me.banner_round.get() == round
+                && me.shown.get() == Some(id)
+            {
+                me.hide();
+            }
+        });
     }
 
     fn summary(self: &Rc<Self>, held: u32) {
@@ -749,6 +799,7 @@ impl Notifications {
         card.add_controller(g);
         self.shown.set(Some(0));
         self.present(&card);
+        self.hide_later(0, Some(BANNER_TIME));
     }
 
     fn present(&self, card: &gtk4::Box) {
@@ -880,6 +931,20 @@ impl Notifications {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn banners_go_by_themselves_unless_they_need_the_person() {
+        let six = Some(BANNER_TIME);
+        assert_eq!(banner_time(Urgency::Normal, -1), six);
+        assert_eq!(banner_time(Urgency::Low, -1), six);
+        assert_eq!(
+            banner_time(Urgency::Normal, 2500),
+            Some(std::time::Duration::from_millis(2500))
+        );
+        assert_eq!(banner_time(Urgency::Normal, 0), None, "the app asked it to stay");
+        assert_eq!(banner_time(Urgency::Critical, -1), None);
+        assert_eq!(banner_time(Urgency::Call, 3000), None);
+    }
 
     fn note(title: &str, urgency: Urgency) -> Note {
         Note {
