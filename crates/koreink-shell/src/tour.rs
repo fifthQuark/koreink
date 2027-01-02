@@ -261,6 +261,7 @@ fn page(ui: &Ui, slide: Slide, width: i32) -> (gtk4::Widget, Vec<gtk4::Widget>) 
             col.append(&ui.paragraph(&tr!(t, "shell-tour-sample-text")));
             let pop = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
             pop.add_css_class("ki-group");
+            pop.set_overflow(gtk4::Overflow::Hidden);
             pop.set_homogeneous(true);
             for (icon, word) in [
                 ("highlighter", tr!(t, "shell-tour-highlight")),

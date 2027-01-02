@@ -128,11 +128,13 @@ impl SettingsTab {
         bar.set_focusable(false);
         let frame = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         frame.add_css_class("ki-group");
+        frame.set_overflow(gtk4::Overflow::Hidden);
         frame.append(&bar);
         page.append(&frame);
 
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let me = Rc::clone(self);
         panel.append(&self.bar_row(
             ui,

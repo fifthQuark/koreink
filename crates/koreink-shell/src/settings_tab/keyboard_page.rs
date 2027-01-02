@@ -316,6 +316,7 @@ impl SettingsTab {
         ));
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for (id, name, note) in choices {
             let chosen = id == now;
@@ -354,6 +355,7 @@ impl SettingsTab {
         let grid = gtk4::Grid::new();
         grid.set_column_homogeneous(true);
         grid.add_css_class("ki-group");
+        grid.set_overflow(gtk4::Overflow::Hidden);
         for (i, (name, id)) in offer.into_iter().enumerate() {
             let b = ui.row(&name, "", false);
             let me = Rc::clone(self);
@@ -444,6 +446,7 @@ impl SettingsTab {
         }
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for (layout, name, note) in choices {
             let chosen = layout == now;

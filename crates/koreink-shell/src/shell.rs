@@ -917,6 +917,7 @@ impl Shell {
             let level = self.level.get();
             let sliders = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
             sliders.add_css_class("ki-group");
+            sliders.set_overflow(gtk4::Overflow::Hidden);
             let weak = Rc::downgrade(self);
             sliders.append(&ui.live_slider_row(
                 "sun",

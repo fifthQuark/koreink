@@ -99,6 +99,7 @@ impl Ui {
             }
             let panel = vbox(0);
             panel.add_css_class("ki-group");
+            panel.set_overflow(gtk4::Overflow::Hidden);
             for r in g.rows {
                 r.add_css_class("ki-row");
                 panel.append(&r);
@@ -211,6 +212,7 @@ impl Ui {
         }
         let panel = vbox(0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for (i, o) in options.iter().enumerate() {
             let b = self.choice(o, i == selected, first.as_ref());

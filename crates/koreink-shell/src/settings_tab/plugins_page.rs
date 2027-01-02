@@ -752,6 +752,7 @@ impl SettingsTab {
         for p in &index.plugins {
             let card = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32 / 2);
             card.add_css_class("ki-group");
+            card.set_overflow(gtk4::Overflow::Hidden);
             card.add_css_class("ki-row");
             let name = ui.text_label(&tr!(
                 t,

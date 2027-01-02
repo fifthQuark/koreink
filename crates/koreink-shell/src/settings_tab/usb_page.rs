@@ -28,6 +28,7 @@ impl SettingsTab {
         let now = crate::usb::in_effect();
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for f in crate::usb::choices(self.pen.borrow().any()) {
             let chosen = f == now;

@@ -226,6 +226,7 @@ impl SettingsTab {
         let doc = read_doc();
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         for (i, ((g, _), icon)) in GESTURES.iter().zip(ICONS).enumerate() {
             let b = icon_row(
                 ui,
@@ -240,6 +241,7 @@ impl SettingsTab {
 
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let in_apps = doc
             .get("in-apps")
             .and_then(toml_edit::Item::as_bool)
@@ -315,6 +317,7 @@ impl SettingsTab {
         }
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         panel.add_css_class("ki-compact");
         let mut first: Option<gtk4::CheckButton> = None;
         for key in keys {
@@ -402,6 +405,7 @@ impl SettingsTab {
         let now = action(&read_doc(), gesture);
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         panel.add_css_class("ki-compact");
         let mut first: Option<gtk4::CheckButton> = None;
         for (name, id) in list {
@@ -456,6 +460,7 @@ impl SettingsTab {
             .to_owned();
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for (key, mm) in EDGES.into_iter().zip([3, 5, 8]) {
             let chosen = key == now;

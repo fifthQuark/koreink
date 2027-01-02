@@ -298,6 +298,7 @@ impl SettingsTab {
         // The fonts, each in itself.
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for name in shown {
             let note = match fonts::note(&name) {

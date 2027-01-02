@@ -232,6 +232,7 @@ impl SettingsTab {
             .unwrap_or(0);
         let panel = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32 * 2);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         panel.add_css_class("ki-buttons-picture");
         let margin = ui.tokens.gap as i32 * 2;
         let picture = device_picture(ui, &b.preview, turn, true);

@@ -483,6 +483,7 @@ impl Books {
             row.connect_clicked(move |_| go());
             let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
             panel.add_css_class("ki-group");
+            panel.set_overflow(gtk4::Overflow::Hidden);
             panel.append(&row);
             let spacer = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
             spacer.set_vexpand(true);
@@ -705,6 +706,7 @@ impl Books {
         let gap = ui.tokens.gap as i32;
         let b = gtk4::Button::new();
         b.add_css_class("ki-continue");
+        b.set_overflow(gtk4::Overflow::Hidden);
         let inner = gtk4::Box::new(gtk4::Orientation::Horizontal, gap * 3);
         let words = gtk4::Box::new(gtk4::Orientation::Vertical, gap / 2);
         words.set_hexpand(true);

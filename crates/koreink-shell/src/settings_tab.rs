@@ -905,6 +905,7 @@ impl SettingsTab {
         }
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for (i, name) in names.iter().enumerate() {
             let chosen = i == at;
@@ -1196,6 +1197,7 @@ impl SettingsTab {
         let now = format.default_reader();
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for app in readers {
             let chosen = now.as_ref().is_some_and(|n| n.id() == app.id());
@@ -1234,6 +1236,7 @@ impl SettingsTab {
         let main = sources::book_folder();
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         for f in sources::book_folders() {
             let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
             row.add_css_class("ki-row");
@@ -1291,6 +1294,7 @@ impl SettingsTab {
             }
             let group = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
             group.add_css_class("ki-group");
+            group.set_overflow(gtk4::Overflow::Hidden);
             group.append(&row);
             page.append(&group);
         }
@@ -1429,6 +1433,7 @@ impl SettingsTab {
         let per = usize::try_from(room / row_h.max(1)).unwrap_or(1).max(1);
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         panel.set_valign(gtk4::Align::Start);
         // Update files in the folder shown, after its folders.
         let files: Vec<PathBuf> = match (&here, purpose) {
@@ -1583,6 +1588,7 @@ impl SettingsTab {
         let now = self.text.language().to_string();
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         let mut first: Option<gtk4::CheckButton> = None;
         for l in self.languages() {
             let chosen = l.tag == now || l.tag == self.text.language().language.as_str();
@@ -1910,6 +1916,7 @@ impl SettingsTab {
         };
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
+        panel.set_overflow(gtk4::Overflow::Hidden);
         panel.set_valign(gtk4::Align::Start);
         for (i, c) in credits.iter().enumerate().skip(first).take(take) {
             panel.append(&self.credit_row(ui, c, i));
@@ -2023,6 +2030,7 @@ impl SettingsTab {
         let n = n.clamp(1, pages);
         let body = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         body.add_css_class("ki-group");
+        body.set_overflow(gtk4::Overflow::Hidden);
         let words = ui.text_label(
             parts
                 .get(usize::try_from(n - 1).unwrap_or(0))
@@ -2145,6 +2153,7 @@ fn lay_out(units: &[Unit], shown: &[usize], page: &gtk4::Box) {
                         }
                         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
                         panel.add_css_class("ki-group");
+                        panel.set_overflow(gtk4::Overflow::Hidden);
                         body.append(&panel);
                         page.append(&body);
                         open = Some((*group, panel.clone()));

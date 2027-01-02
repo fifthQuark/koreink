@@ -144,6 +144,7 @@ impl SettingsTab {
         b.add_css_class("ki-home-choice");
         let card = gtk4::Box::new(gtk4::Orientation::Vertical, gap / 2);
         card.add_css_class("ki-home-card");
+        card.set_overflow(gtk4::Overflow::Hidden);
         if chosen {
             card.add_css_class("selected");
         }
@@ -204,6 +205,7 @@ impl SettingsTab {
         b.add_css_class("ki-home-choice");
         let card = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
         card.add_css_class("ki-home-card");
+        card.set_overflow(gtk4::Overflow::Hidden);
         card.add_css_class("ki-add");
         card.set_valign(gtk4::Align::Fill);
         card.set_vexpand(true);
@@ -445,6 +447,7 @@ impl SettingsTab {
         };
         let box_ = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         box_.add_css_class("ki-group");
+        box_.set_overflow(gtk4::Overflow::Hidden);
         box_.add_css_class("ki-readable");
         let l = ui.paragraph(&readable);
         l.set_size_request(width - gap * 2, -1);
