@@ -1512,6 +1512,31 @@ shell-update-ahead = { $name } { $installed } is newer than the newest version o
 
 # Settings > About row, and the title of its page.
 shell-credits-title = Licenses and Credits
+# Problem reports: Kore Ink's own name, for a report of the compositor or the shell.
+shell-problems-kore-ink = Kore Ink
+# Notification when one program stopped by a crash. { $program } is its name.
+shell-problems-one = { $program } stopped
+# Notification when several programs stopped by crashes. { $count } is how many.
+shell-problems-many = { $count } programs stopped
+# Words in that notification.
+shell-problems-kept = A problem report was kept on this device. Nothing was sent anywhere.
+# That notification's button, which opens the reports.
+shell-problems-read = Read Report
+# Settings > About row and page title: the reports the crash catcher kept.
+shell-problems-title = Problem Reports
+# Value of that row. { $count } is how many reports there are.
+shell-problems-count = { $count ->
+    [one] 1 report
+   *[other] { $count } reports
+}
+# Problem Reports page, when there are none.
+shell-problems-none = No problems so far. When a program stops by a crash, a report about it is kept here.
+# Problem Reports page, under the list. { $folder } is the folder the reports are in.
+shell-problems-where = Reports stay on this device, in { $folder }. Nothing is sent anywhere, so you can pass one on by hand.
+# Problem Reports page: button that deletes every report.
+shell-problems-delete-all = Delete All
+# One report's page: button that deletes it.
+shell-problems-delete = Delete
 # Licenses and credits: the words above the list.
 shell-credits-intro = Kore Ink is free software, under the MIT or Apache 2.0 license. It stands on the work of these projects. Thank you.
 # Licenses and credits: the button that writes every license into one text file.

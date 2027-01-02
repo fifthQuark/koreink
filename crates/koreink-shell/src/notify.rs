@@ -54,7 +54,9 @@ const BANNER_TIME: std::time::Duration = std::time::Duration::from_secs(6);
 fn banner_time(urgency: Urgency, expire: i32) -> Option<std::time::Duration> {
     match (urgency, expire) {
         (Urgency::Critical | Urgency::Call, _) | (_, 0) => None,
-        (_, ms) if ms > 0 => Some(std::time::Duration::from_millis(u64::from(ms.unsigned_abs()))),
+        (_, ms) if ms > 0 => Some(std::time::Duration::from_millis(u64::from(
+            ms.unsigned_abs(),
+        ))),
         _ => Some(BANNER_TIME),
     }
 }
@@ -531,18 +533,17 @@ impl Notifications {
                 inv.return_value(None);
             }
             "Notify" => {
-                let Some((app, replaces, icon, title, body, list, hints, timeout)) = params
-                    .get::<(
-                        String,
-                        u32,
-                        String,
-                        String,
-                        String,
-                        Vec<String>,
-                        glib::VariantDict,
-                        i32,
-                    )>()
-                else {
+                let Some((app, replaces, icon, title, body, list, hints, timeout)) = params.get::<(
+                    String,
+                    u32,
+                    String,
+                    String,
+                    String,
+                    Vec<String>,
+                    glib::VariantDict,
+                    i32,
+                )>(
+                ) else {
                     inv.return_dbus_error(
                         "org.freedesktop.DBus.Error.InvalidArgs",
                         "bad arguments", // text-check: not for people (a D-Bus error)
@@ -941,7 +942,11 @@ mod tests {
             banner_time(Urgency::Normal, 2500),
             Some(std::time::Duration::from_millis(2500))
         );
-        assert_eq!(banner_time(Urgency::Normal, 0), None, "the app asked it to stay");
+        assert_eq!(
+            banner_time(Urgency::Normal, 0),
+            None,
+            "the app asked it to stay"
+        );
         assert_eq!(banner_time(Urgency::Critical, -1), None);
         assert_eq!(banner_time(Urgency::Call, 3000), None);
     }

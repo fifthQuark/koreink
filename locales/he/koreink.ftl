@@ -624,6 +624,20 @@ shell-update-channel-warning = גרסאות בדיקה מגיעות לפני ש�
 shell-update-testing-on = המכשיר הזה מקבל גם גרסאות בדיקה, שייתכנו בהן תקלות.
 shell-update-ahead = ‏{ $name } { $installed } חדשה מהגרסה החדשה ביותר ב־{ $site }, { $newest }, כמו אחרי גרסת בדיקה. היא נשארת מותקנת, והגרסה הבאה שחדשה ממנה תוצע כאן.
 shell-credits-title = רישיונות וקרדיטים
+shell-problems-kore-ink = Kore Ink
+shell-problems-one = { $program } הפסיק לעבוד
+shell-problems-many = { $count } תוכנות הפסיקו לעבוד
+shell-problems-kept = דוח תקלה נשמר במכשיר. שום דבר לא נשלח לשום מקום.
+shell-problems-read = קריאת הדוח
+shell-problems-title = דוחות תקלות
+shell-problems-count = { $count ->
+    [one] דוח אחד
+   *[other] { $count } דוחות
+}
+shell-problems-none = אין תקלות עד כה. כשתוכנה קורסת, נשמר כאן דוח עליה.
+shell-problems-where = הדוחות נשארים במכשיר, בתיקייה { $folder }. שום דבר לא נשלח לשום מקום, כך שאפשר להעביר דוח ביד.
+shell-problems-delete-all = מחיקת הכול
+shell-problems-delete = מחיקה
 shell-credits-intro = ‏Kore Ink היא תוכנה חופשית, ברישיון MIT או Apache 2.0. היא נשענת על העבודה של המיזמים האלה. תודה.
 shell-credits-save = שמירת הכול כקובץ
 shell-credits-saved = נשמר בשם { $file }.

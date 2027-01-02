@@ -9,6 +9,7 @@
 //! `en-XA` (accented and about 40% longer) and `ar-XB` (English shown mirrored, right to left).
 #![forbid(unsafe_code)]
 
+pub mod problems;
 mod pseudo;
 
 use std::path::{Path, PathBuf};

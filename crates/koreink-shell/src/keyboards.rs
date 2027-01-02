@@ -309,8 +309,10 @@ impl Runner {
             watch.on_end(move || {
                 if let Some(r) = weak.upgrade() {
                     // Not our child, so how it ended is not known: a short run counts as a crash.
-                    let short = r.started.get().is_none_or(|t| t.elapsed().as_secs() < 60);
-                    r.ended(&app, pid, short);
+                    let ran = r.started.get().map_or(0, |t| t.elapsed().as_secs());
+                    // text-check: not for people (a report for developers)
+                    let how = (ran < 60).then(|| format!("it ended after {ran} seconds"));
+                    r.ended(&app, pid, how);
                 }
             });
             return;
@@ -323,7 +325,8 @@ impl Runner {
             .stdin(std::process::Stdio::null())
             .spawn()
         else {
-            self.crashed(app);
+            // text-check: not for people (a report for developers)
+            self.crashed(app, "it could not start");
             return;
         };
         let pid = child.id();
@@ -336,7 +339,7 @@ impl Runner {
             glib::Pid(i32::try_from(pid).unwrap_or(0)),
             move |_, status| {
                 if let Some(r) = weak.upgrade() {
-                    r.ended(&app, pid, status != 0);
+                    r.ended(&app, pid, how_it_ended(status));
                 }
             },
         );
@@ -350,15 +353,15 @@ impl Runner {
         }
     }
 
-    /// The keyboard app `pid` ended; `crashed` when it failed.
-    fn ended(self: &Rc<Self>, app: &App, pid: u32, crashed: bool) {
+    /// The keyboard app `pid` ended; `crashed` says how when it failed.
+    fn ended(self: &Rc<Self>, app: &App, pid: u32, crashed: Option<String>) {
         let ours = self.child.borrow().as_ref().is_some_and(|(_, p)| *p == pid);
         if !ours {
             return;
         }
         self.child.replace(None);
-        if crashed {
-            self.crashed(app);
+        if let Some(how) = crashed {
+            self.crashed(app, &how);
         }
         // Started again after 1, 2, 4 up to 60 seconds, and after 1 again once it ran
         // for a minute, so an app that cannot start never runs in a loop.
@@ -377,12 +380,29 @@ impl Runner {
         });
     }
 
-    fn crashed(&self, app: &App) {
+    fn crashed(&self, app: &App, how: &str) {
+        // Kept as a problem report (D146).
+        crate::problems::keyboard_stopped(&app.id, how);
         let n = self.crashes.get() + 1;
         self.crashes.set(n);
         if n >= MAX_CRASHES && app.id != STANDARD {
             self.fell_back.set(true);
         }
+    }
+}
+
+/// How a child ended, from its wait status, when it failed: the signal that stopped it, or
+/// its exit status. `None` when it ended well.
+fn how_it_ended(status: i32) -> Option<String> {
+    let signal = status & 0x7f;
+    let code = (status >> 8) & 0xff;
+    // text-check: not for people (a report for developers)
+    if signal != 0 {
+        Some(format!("stopped by signal {signal}"))
+    } else if code != 0 {
+        Some(format!("ended with status {code}"))
+    } else {
+        None
     }
 }
 
@@ -451,6 +471,19 @@ fn stop(pid: u32) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_keyboard_that_stopped_says_how() {
+        assert_eq!(super::how_it_ended(0), None);
+        assert_eq!(
+            super::how_it_ended(11).as_deref(),
+            Some("stopped by signal 11")
+        );
+        assert_eq!(
+            super::how_it_ended(1 << 8).as_deref(),
+            Some("ended with status 1")
+        );
+    }
+
     use super::*;
 
     #[test]

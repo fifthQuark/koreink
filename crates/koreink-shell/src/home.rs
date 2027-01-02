@@ -346,6 +346,16 @@ impl Home {
     }
 
     /// Show Home on top, with the tab shown last at its top page.
+    /// Show Settings > About > Problem Reports (D146).
+    pub fn show_problems(self: &Rc<Self>) {
+        self.catalog.go_home();
+        self.library.go_home();
+        self.settings.open_problems();
+        self.tab.set(Tab::Settings);
+        self.draw();
+        self.window.present();
+    }
+
     /// Show Settings > Sleep and Battery.
     pub fn show_sleep_battery(self: &Rc<Self>) {
         self.catalog.go_home();

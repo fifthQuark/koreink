@@ -468,7 +468,13 @@ mod tests {
             .insert("psk".into(), "harbor-office".to_variant());
         merge(&mut s, secrets);
         let security = &s["802-11-wireless-security"];
-        assert_eq!(security["key-mgmt"].get::<String>().as_deref(), Some("wpa-psk"));
-        assert_eq!(security["psk"].get::<String>().as_deref(), Some("harbor-office"));
+        assert_eq!(
+            security["key-mgmt"].get::<String>().as_deref(),
+            Some("wpa-psk")
+        );
+        assert_eq!(
+            security["psk"].get::<String>().as_deref(),
+            Some("harbor-office")
+        );
     }
 }

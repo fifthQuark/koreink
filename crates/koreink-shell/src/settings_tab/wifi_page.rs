@@ -215,8 +215,11 @@ impl SettingsTab {
             let (w, name) = (w.clone(), n.ssid.clone());
             leave.connect_clicked(move |_| {
                 w.leave();
-                me.note
-                    .replace(Some(tr!(me.text, "shell-wifi-left", network = name.as_str())));
+                me.note.replace(Some(tr!(
+                    me.text,
+                    "shell-wifi-left",
+                    network = name.as_str()
+                )));
                 me.to_wifi();
                 me.redraw_soon(Duration::from_millis(600));
             });
@@ -304,13 +307,7 @@ impl SettingsTab {
                 tr!(t, "shell-wifi-join-words"),
             )
         };
-        let m = ui.message(
-            &title,
-            &words,
-            Some(&field),
-            Some(&cancel),
-            &join,
-        );
+        let m = ui.message(&title, &words, Some(&field), Some(&cancel), &join);
         self.overlay(page, &m);
         if let Some(e) = entry {
             e.grab_focus();

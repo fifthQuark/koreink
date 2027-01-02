@@ -35,6 +35,7 @@ pub mod permission;
 pub mod plugin_repo;
 pub mod portal;
 pub mod power;
+pub mod problems;
 pub mod reading;
 pub mod recents;
 pub mod recovery;
