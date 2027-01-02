@@ -1,3 +1,12 @@
+koreink (2.0.4) unstable; urgency=medium
+
+  * Version 2.0 testing release: when the PIN is asked. With Open Without a
+    PIN, for Reading Only off, the device asks for the PIN after sleep and at
+    the start of a session that opened by itself, with nothing to read before
+    it; After Sleep's Ask is the PIN pad alone (D145).
+
+ -- Kore Ink <koreink@invalid>  Sat, 02 Jan 2027 13:50:00 +0200
+
 koreink (2.0.3) unstable; urgency=medium
 
   * Version 2.0 testing release: fixes for 2.0.2. A saved Wi-Fi network opens
