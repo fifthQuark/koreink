@@ -41,7 +41,7 @@ pub fn keyboard_stopped(app: &str, how: &str) {
     let _ = problems::save(
         app,
         "",
-        &format!("the keyboard stopped: {how}"),
+        &format!("the keyboard stopped: {how}"), // text-check: not for people (a report or file name)
         "Kore Ink started it again (docs/15).",
     );
     // Told a few seconds later, unless a notification was posted a short while ago.
@@ -174,7 +174,7 @@ fn import_crashes() {
     // text-check: not for people (a command and its arguments)
     let Ok(out) = std::process::Command::new("coredumpctl")
         .args(["--no-pager", "--json=short", "list"])
-        .arg(format!("--since=@{}", since / 1_000_000 + 1))
+        .arg(format!("--since=@{}", since / 1_000_000 + 1)) // text-check: not for people (a report or file name)
         .stderr(std::process::Stdio::null())
         .output()
     else {
@@ -226,7 +226,7 @@ fn import_crashes() {
             &dir,
             program,
             "",
-            &format!("stopped by signal {sig} ({exe})"),
+            &format!("stopped by signal {sig} ({exe})"), // text-check: not for people (a report or file name)
             &info,
         );
     }

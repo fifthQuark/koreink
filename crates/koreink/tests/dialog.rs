@@ -388,7 +388,7 @@ fn the_dialog_moves_above_a_keyboard_that_comes_up_after_it() {
     // kept the whole screen, so its field and buttons were under the keys.
     let mut place = bottom(zwlr_layer_shell_v1::Layer::Top);
     place.exclusive = 20;
-    let (keyboard, keyboard_done) = layer_client(&mut c, Trust::Keyboard, "osk", place);
+    let (keyboard, _keyboard_done) = layer_client(&mut c, Trust::Keyboard, "osk", place);
     assert_eq!(size(&mut c, &dialog, &dialog_done), (64, 28));
     for client in [dialog, keyboard] {
         client.tx.send(Cmd::Quit).unwrap();

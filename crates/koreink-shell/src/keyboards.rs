@@ -398,9 +398,9 @@ fn how_it_ended(status: i32) -> Option<String> {
     let code = (status >> 8) & 0xff;
     // text-check: not for people (a report for developers)
     if signal != 0 {
-        Some(format!("stopped by signal {signal}"))
+        Some(format!("stopped by signal {signal}")) // text-check: not for people (a report or file name)
     } else if code != 0 {
-        Some(format!("ended with status {code}"))
+        Some(format!("ended with status {code}")) // text-check: not for people (a report or file name)
     } else {
         None
     }

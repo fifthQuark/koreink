@@ -60,16 +60,16 @@ pub fn save_in(
         })
         .take(40)
         .collect();
-    let mut path = dir.join(format!("{at}-{name}.txt"));
+    let mut path = dir.join(format!("{at}-{name}.txt")); // text-check: not for people (a report or file name)
     let mut n = 1;
     while path.exists() {
         n += 1;
-        path = dir.join(format!("{at}-{name}-{n}.txt"));
+        path = dir.join(format!("{at}-{name}-{n}.txt")); // text-check: not for people (a report or file name)
     }
     let what = what.lines().next().unwrap_or_default();
     // text-check: not for people (a report's fields, read back by `read`)
     let text =
-        format!("Program: {program}\nVersion: {version}\nTime: {at}\nWhat: {what}\n\n{details}\n");
+        format!("Program: {program}\nVersion: {version}\nTime: {at}\nWhat: {what}\n\n{details}\n"); // text-check: not for people (a report or file name)
     std::fs::write(&path, text).ok()?;
     let old = list_in(dir);
     for r in old.iter().skip(KEPT) {
@@ -142,7 +142,7 @@ pub fn catch(program: &'static str, version: &'static str) {
         let trace = std::backtrace::Backtrace::force_capture();
         // text-check: not for people (a report for developers)
         let details = format!("Thread: {thread}\nAt: {place}\nMessage: {message}\n\n{trace}");
-        let _ = save(program, version, &format!("panicked: {message}"), &details);
+        let _ = save(program, version, &format!("panicked: {message}"), &details); // text-check: not for people (a report or file name)
         before(info);
     }));
 }

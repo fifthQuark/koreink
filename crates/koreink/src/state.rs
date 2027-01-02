@@ -2034,8 +2034,9 @@ impl Koreink {
         else {
             return;
         };
-        let early: Vec<LayerSurface> = layers[..last]
+        let early: Vec<LayerSurface> = layers
             .iter()
+            .take(last)
             .filter(|l| l.cached_state().exclusive_zone == ExclusiveZone::Neutral)
             .cloned()
             .collect();
