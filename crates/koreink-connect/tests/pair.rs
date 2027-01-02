@@ -169,32 +169,36 @@ fn two_copies_pair() {
     let n = a.wait("note", |v| is(v, "phone-note"));
     assert_eq!(n["title"], "Battery low");
     assert_eq!(n["key"], "k1");
-    // A phone's call and messages, with the caller named from its contacts.
+    // A phone's call and messages, with the caller named from its contacts. A copy stands in for
+    // the phone with `raw`, which only debug builds have (main.rs), so the packages' release
+    // check leaves this part to `scripts/check.sh`.
     let b_id = a.seen.iter().find(|v| is(v, "phone-note")).unwrap()["id"].clone();
-    let raw =
-        |kind: &str, body: Value| json!({"cmd": "raw", "id": a_id, "type": kind, "body": body});
-    b.send(raw(
-        "kdeconnect.contacts.response_uids_timestamps",
-        json!({"uids": ["7"], "7": 3}),
-    ));
-    b.send(raw(
-        "kdeconnect.contacts.response_vcards",
-        json!({"uids": ["7"], "7": "BEGIN:VCARD\nFN:Dana\nTEL:+972 50 123 4567\nEND:VCARD"}),
-    ));
-    std::thread::sleep(Duration::from_millis(300));
-    b.send(raw(
-        "kdeconnect.telephony",
-        json!({"event": "ringing", "phoneNumber": "050-1234567"}),
-    ));
-    let call = a.wait("call", |v| is(v, "call"));
-    assert_eq!(call["contact"], "Dana");
-    assert_eq!(call["call"], "ringing");
-    b.send(raw("kdeconnect.sms.messages", json!({"messages": [
-        {"thread_id": 4, "_id": 1, "addresses": [{"address": "0501234567"}], "body": "Hi", "date": 5, "type": 1, "read": 0}
-    ]})));
-    let m = a.wait("messages", |v| is(v, "messages"));
-    assert_eq!(m["messages"][0]["names"][0], "Dana");
-    assert_eq!(m["id"], b_id);
+    if cfg!(debug_assertions) {
+        let raw =
+            |kind: &str, body: Value| json!({"cmd": "raw", "id": a_id, "type": kind, "body": body});
+        b.send(raw(
+            "kdeconnect.contacts.response_uids_timestamps",
+            json!({"uids": ["7"], "7": 3}),
+        ));
+        b.send(raw(
+            "kdeconnect.contacts.response_vcards",
+            json!({"uids": ["7"], "7": "BEGIN:VCARD\nFN:Dana\nTEL:+972 50 123 4567\nEND:VCARD"}),
+        ));
+        std::thread::sleep(Duration::from_millis(300));
+        b.send(raw(
+            "kdeconnect.telephony",
+            json!({"event": "ringing", "phoneNumber": "050-1234567"}),
+        ));
+        let call = a.wait("call", |v| is(v, "call"));
+        assert_eq!(call["contact"], "Dana");
+        assert_eq!(call["call"], "ringing");
+        b.send(raw("kdeconnect.sms.messages", json!({"messages": [
+            {"thread_id": 4, "_id": 1, "addresses": [{"address": "0501234567"}], "body": "Hi", "date": 5, "type": 1, "read": 0}
+        ]})));
+        let m = a.wait("messages", |v| is(v, "messages"));
+        assert_eq!(m["messages"][0]["names"][0], "Dana");
+        assert_eq!(m["id"], b_id);
+    }
     // Part 4: the clipboard, Kore Ink's commands, lock and finding (docs/22).
     b.send(json!({"cmd": "clipboard", "id": a_id, "text": "copied"}));
     a.wait("clipboard", |v| is(v, "clipboard") && v["text"] == "copied");
