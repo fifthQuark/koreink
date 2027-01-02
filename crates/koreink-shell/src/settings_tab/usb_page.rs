@@ -24,7 +24,7 @@ impl SettingsTab {
         page.append(&self.para(ui, &tr!(t, "shell-usb-intro")));
         let usb = crate::usb::get();
         // What the port really does now, not only what was chosen, so a choice that did not take
-        // is not shown as on (Erez, 2.0.1).
+        // is not shown as on.
         let now = crate::usb::in_effect();
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");

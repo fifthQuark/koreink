@@ -77,7 +77,7 @@ pub fn choices(pen: bool) -> Vec<Function> {
 }
 
 /// The standard choices this port cannot make now, with why, shown greyed below the others so
-/// every mode is in view (Erez, 2.0.1).
+/// every mode is in view.
 pub fn unavailable(text: &Text) -> Vec<(Function, String)> {
     if fake().is_some() || !shown() {
         return Vec::new();
@@ -262,7 +262,7 @@ pub struct Usb {
     dismissed: Cell<bool>,
     /// Reading mode's lock, once the compositor said.
     locked: Cell<Option<bool>>,
-    /// The drawing tablet's screen is blank until the power button is pressed (Erez, 2.0.1).
+    /// The drawing tablet's screen is blank until the power button is pressed.
     blank: Cell<bool>,
     /// What went wrong last, for Settings.
     trouble: RefCell<Option<String>>,
@@ -560,7 +560,7 @@ impl Usb {
     }
 
     /// A blank page while the pen draws on the computer, so nothing on the device distracts and
-    /// the panel does not refresh (Erez, 2.0.1). The power button brings the page back.
+    /// the panel does not refresh. The power button brings the page back.
     fn show_blank(self: &Rc<Self>) {
         let page = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         page.add_css_class("ki-page");

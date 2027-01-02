@@ -50,7 +50,7 @@ const BANNER_TIME: std::time::Duration = std::time::Duration::from_secs(6);
 /// How long a banner stays before it goes by itself, back into the list: `None` stays until it
 /// is tapped or swiped. `expire` is the app's own `expire_timeout` in milliseconds: -1 leaves it
 /// to the server, 0 asks that it stay. Critical ones and calls stay, as they are what the person
-/// has to act on (the owner: "Notifications dont disappear by themselves").
+/// has to act on.
 fn banner_time(urgency: Urgency, expire: i32) -> Option<std::time::Duration> {
     match (urgency, expire) {
         (Urgency::Critical | Urgency::Call, _) | (_, 0) => None,

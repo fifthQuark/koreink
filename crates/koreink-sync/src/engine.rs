@@ -564,7 +564,7 @@ pub fn sync_all(
         match client.stats_books_since(state.stats_until) {
             Ok(Some((docs, u))) => {
                 // Time another device sent, for any book: its sittings come down below in this
-                // pass, not hours later (the owner: "Reading stats dont sync both ways").
+                // pass, not hours later.
                 others_read |= docs
                     .iter()
                     .any(|d| !sent_time.iter().any(|s| s.eq_ignore_ascii_case(d)));

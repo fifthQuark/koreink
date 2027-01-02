@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! SD cards and other removable storage (docs/25, D137). UDisks2 finds a card and mounts it as the
-//! person; its books join the Library by themselves while it is in (the owner: "Join by
-//! themselves"), and leave when it comes out, with their places kept by fingerprint. Eject
+//! person; its books join the Library by themselves while it is in, and leave when it comes out,
+//! with their places kept by fingerprint. Eject
 //! unmounts it and powers it off. Without UDisks2, cards the system mounted under `/media`,
 //! `/run/media` or `/mnt` are still found, without Eject.
 //!

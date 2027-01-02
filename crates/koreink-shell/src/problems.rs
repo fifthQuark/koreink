@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! The crash catcher (D146, the owner: "Add a bug/crash catcher"). Kore Ink's own programs keep
+//! The crash catcher (D146). Kore Ink's own programs keep
 //! a report when they make a mistake (`koreink_text::problems::catch`); the shell also keeps one
 //! when the keyboard stops by a crash, and for every crash of the person's programs that the
 //! system caught (`coredumpctl`, systemd's crash keeper). New reports are told in one

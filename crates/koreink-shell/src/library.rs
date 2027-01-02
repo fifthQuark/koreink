@@ -482,7 +482,7 @@ impl LibraryTab {
         // The times change while reading, so they are read again each time the page opens.
         self.refresh();
         // With reading stats synced, the other devices' time comes down now, and the page shows
-        // it once the pass ends (the owner: "Reading stats dont sync both ways from crosspoint").
+        // it once the pass ends.
         let a = koreink_sync::Account::load();
         if a.active() && a.sync_stats {
             let me = Rc::downgrade(self);
