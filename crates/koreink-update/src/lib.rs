@@ -144,7 +144,7 @@ pub enum Problem {
     /// The person did not go on after the download.
     Cancelled,
     /// The package manager failed, and said why: the package it names, if any, and its own
-    /// line. The helper says `install-failed` with a `why` line before it (Erez, 2.0.1); the
+    /// line. The helper says `install-failed` with a `why` line before it (the owner, 2.0.1); the
     /// shell puts the two together.
     PackageFailed {
         /// The package the line names.

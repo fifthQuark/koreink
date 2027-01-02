@@ -1,3 +1,15 @@
+koreink (2.0.2) unstable; urgency=medium
+
+  * Version 2.0 testing release: fixes for 2.0.1. Upgrading over the old
+    koreink-usb package and the missing koreink-pin group now finishes; the
+    keyboard types into the permission dialog; Settings > USB shows the mode
+    in effect and takes the port over; restarting and turning off ask for no
+    password (D140); update errors name a package, the network or
+    permissions; system updates run in the background; Drawing Tablet blanks
+    the screen and takes extra keys.
+
+ -- Kore Ink <koreink@invalid>  Sat, 02 Jan 2027 09:30:00 +0200
+
 koreink (2.0.1) unstable; urgency=medium
 
   * Version 2.0 testing release, the first: versions are 2.0.N from now on
