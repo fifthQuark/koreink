@@ -390,9 +390,11 @@ impl SettingsTab {
     /// PIN, for Reading Only" is on, or Ask for the PIN, with a line on what the choice does.
     fn waking_choice(self: &Rc<Self>, ui: &Ui, rm: &ReadingMode, parts: &mut Vec<gtk4::Widget>) {
         let t = &self.text;
+        // One part, so a page never ends between the heading and its choices.
+        let part = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32);
         let heading = ui.heading(&tr!(t, "shell-wake-heading"));
         heading.set_xalign(0.0);
-        parts.push(heading.upcast());
+        part.append(&heading);
         let choices = rm.waking_choices();
         let names: Vec<String> = choices
             .iter()
@@ -405,7 +407,7 @@ impl SettingsTab {
         let now = rm.when_waking();
         let at = choices.iter().position(|a| *a == now).unwrap_or(0);
         let me = Rc::clone(self);
-        parts.push(self.pick_one(
+        part.append(&self.pick_one(
             ui,
             &names,
             at,
@@ -425,7 +427,8 @@ impl SettingsTab {
         };
         let words = self.para(ui, &words);
         words.add_css_class("ki-note");
-        parts.push(words.upcast());
+        part.append(&words);
+        parts.push(part.upcast());
     }
 
     fn save_reading_mode(self: &Rc<Self>, rm: &ReadingMode) {
