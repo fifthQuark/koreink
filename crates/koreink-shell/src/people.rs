@@ -303,6 +303,191 @@ impl ReadingMode {
     }
 }
 
+// ----- When the PIN is asked (D145) -----
+
+/// How the device locks as it goes to sleep, and whether the PIN pad opens on waking.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SleepLock {
+    /// The lock lets the person read, as Reading mode does. Otherwise it asks for the PIN alone.
+    pub reading: bool,
+    /// Open on the PIN pad on waking.
+    pub ask: bool,
+}
+
+/// What locks as the device goes to sleep (docs/18, "After sleep"; D145). With "Open Without
+/// a PIN, for Reading Only" on, the person's After Sleep choice. With it off, the PIN is always
+/// asked, with nothing to read before it. Nothing locks when there is nothing to unlock with.
+pub fn sleep_lock(rm: &ReadingMode, can_unlock: bool) -> Option<SleepLock> {
+    if !can_unlock {
+        return None;
+    }
+    if !rm.on {
+        return Some(SleepLock {
+            reading: false,
+            ask: true,
+        });
+    }
+    match rm.after_sleep {
+        AfterSleep::AsLeft => None,
+        AfterSleep::Reading => Some(SleepLock {
+            reading: true,
+            ask: false,
+        }),
+        AfterSleep::Ask => Some(SleepLock {
+            reading: false,
+            ask: true,
+        }),
+    }
+}
+
+/// Login services that ask for a password, or whose sessions Kore Ink locks by itself: a
+/// session they opened needs no lock of its own at the start. greetd with Kore Ink's greeter
+/// starts one-tap and Reading mode sessions locked through `koreink-session` (docs/18).
+const SERVICES_THAT_ASK: [&str; 14] = [
+    "koreink-greeter",
+    "greetd",
+    "gdm-password",
+    "gdm-fingerprint",
+    "gdm-smartcard",
+    "lightdm",
+    "sddm",
+    "plasmalogin",
+    "cosmic-greeter",
+    "ly",
+    "lemurs",
+    "login",
+    "sshd",
+    "koreink-unlock",
+];
+
+/// True when the login service that opened the session asked for a PIN or password. An
+/// automatic sign-in, such as postmarketOS's tinydm or any `*-autologin`, did not; nor did a
+/// session with no known service.
+pub fn service_asked(service: Option<&str>) -> bool {
+    service.is_some_and(|s| !s.contains("autologin") && SERVICES_THAT_ASK.contains(&s))
+}
+
+/// The login service that opened this session, from logind, such as `gdm-password`.
+pub fn session_service() -> Option<String> {
+    use gtk4::gio;
+    use gtk4::glib::variant::ToVariant;
+    let bus = gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE).ok()?;
+    let call = |method: &str, args: gtk4::glib::Variant| {
+        bus.call_sync(
+            Some("org.freedesktop.login1"),
+            "/org/freedesktop/login1",
+            "org.freedesktop.login1.Manager",
+            method,
+            Some(&args),
+            None,
+            gio::DBusCallFlags::NONE,
+            2000,
+            gio::Cancellable::NONE,
+        )
+        .ok()
+        .and_then(|v| v.get::<(gtk4::glib::variant::ObjectPath,)>())
+        .map(|(p,)| p.as_str().to_owned())
+    };
+    let path = std::env::var("XDG_SESSION_ID")
+        .ok()
+        .filter(|s| !s.is_empty())
+        .and_then(|id| call("GetSession", (id,).to_variant()))
+        .or_else(|| call("GetSessionByPID", (std::process::id(),).to_variant()))?;
+    let got = bus
+        .call_sync(
+            Some("org.freedesktop.login1"),
+            &path,
+            "org.freedesktop.DBus.Properties",
+            "Get",
+            Some(&("org.freedesktop.login1.Session", "Service").to_variant()),
+            None,
+            gio::DBusCallFlags::NONE,
+            2000,
+            gio::Cancellable::NONE,
+        )
+        .ok()?;
+    let (value,) = got.get::<(gtk4::glib::Variant,)>()?;
+    value.get::<String>().filter(|s| !s.is_empty())
+}
+
+/// True unless AccountsService says the person has no password, or a locked one. When it
+/// cannot say, a password is taken to be there, as for any ordinary Linux account.
+pub fn has_password() -> bool {
+    use gtk4::gio;
+    use gtk4::glib::variant::ToVariant;
+    let Ok(bus) = gio::bus_get_sync(gio::BusType::System, gio::Cancellable::NONE) else {
+        return true;
+    };
+    let call = |path: &str, iface: &str, method: &str, args: gtk4::glib::Variant| {
+        bus.call_sync(
+            Some(ACCOUNTS),
+            path,
+            iface,
+            method,
+            Some(&args),
+            None,
+            gio::DBusCallFlags::NONE,
+            2000,
+            gio::Cancellable::NONE,
+        )
+        .ok()
+    };
+    let Some(path) = call(
+        ACCOUNTS_PATH,
+        ACCOUNTS,
+        "FindUserByName",
+        (me(),).to_variant(),
+    )
+    .and_then(|v| v.get::<(gtk4::glib::variant::ObjectPath,)>())
+    .map(|(p,)| p.as_str().to_owned()) else {
+        return true;
+    };
+    let property = |name: &str| {
+        call(
+            &path,
+            "org.freedesktop.DBus.Properties",
+            "Get",
+            (USER_IFACE, name).to_variant(),
+        )
+        .and_then(|v| v.get::<(gtk4::glib::Variant,)>())
+        .map(|(v,)| v)
+    };
+    let mode = property("PasswordMode").and_then(|v| v.get::<i32>());
+    let locked = property("Locked").and_then(|v| v.get::<bool>());
+    password_usable(mode, locked)
+}
+
+/// AccountsService's PasswordMode (0 regular, 1 set at next sign-in, 2 none) and Locked: true
+/// when a password can be typed. Unknown counts as usable.
+pub fn password_usable(mode: Option<i32>, locked: Option<bool>) -> bool {
+    mode != Some(2) && locked != Some(true)
+}
+
+/// The person can open a lock: they have a PIN or a password (docs/18, "No PIN and no
+/// password set").
+pub fn can_unlock() -> bool {
+    pin_status().is_some_and(|s| s.has_pin) || has_password()
+}
+
+/// True when this session should start locked (D145): it opened without a PIN or password,
+/// such as an automatic sign-in, and the person has one to open it with. Sessions opened
+/// without one at Kore Ink's greeter are already started locked by `koreink-session`.
+pub fn lock_at_start() -> bool {
+    if in_image_setup() {
+        return false;
+    }
+    !service_asked(session_service().as_deref()) && can_unlock()
+}
+
+/// Tell the compositor whether a lock lets the person read: their "Open Without a PIN, for
+/// Reading Only". Sent when the shell starts and when the switch changes (D145).
+pub fn tell_lock_kind() {
+    let _ = crate::control::send(&serde_json::json!({
+        "cmd": "lock-kind",
+        "reading": ReadingMode::saved().on,
+    }));
+}
+
 // ----- PIN -----
 
 /// What `koreink-pin status` says about the person's own PIN.
@@ -515,7 +700,9 @@ pub fn turn_reading_mode(want: bool, then: impl FnOnce(Result<(), Refused>) + 's
         let path = crate::settings::path().ok_or_else(|| Refused::Failed(String::new()))?;
         let mut rm = ReadingMode::load(&path);
         rm.on = want;
-        rm.save(&path).map_err(|e| Refused::Failed(e.to_string()))
+        rm.save(&path).map_err(|e| Refused::Failed(e.to_string()))?;
+        tell_lock_kind();
+        Ok(())
     };
     if greeter_installed() && want != opens_without_secret(&me()) {
         set_one_tap(want, move |r| then(r.and_then(|()| save())));
@@ -835,6 +1022,84 @@ mod tests {
             }
         );
         assert_eq!(parse_pin_status(""), PinStatus::default());
+    }
+
+    #[test]
+    fn with_reading_mode_off_sleep_always_asks_for_the_pin() {
+        let mut rm = ReadingMode::default();
+        assert!(!rm.on);
+        for after in AfterSleep::ALL {
+            rm.after_sleep = after;
+            assert_eq!(
+                sleep_lock(&rm, true),
+                Some(SleepLock {
+                    reading: false,
+                    ask: true
+                }),
+                "{after:?}"
+            );
+            assert_eq!(sleep_lock(&rm, false), None, "nothing to unlock with");
+        }
+    }
+
+    #[test]
+    fn with_reading_mode_on_sleep_follows_after_sleep() {
+        let mut rm = ReadingMode {
+            on: true,
+            ..ReadingMode::default()
+        };
+        rm.after_sleep = AfterSleep::AsLeft;
+        assert_eq!(sleep_lock(&rm, true), None);
+        rm.after_sleep = AfterSleep::Reading;
+        assert_eq!(
+            sleep_lock(&rm, true),
+            Some(SleepLock {
+                reading: true,
+                ask: false
+            })
+        );
+        rm.after_sleep = AfterSleep::Ask;
+        assert_eq!(
+            sleep_lock(&rm, true),
+            Some(SleepLock {
+                reading: false,
+                ask: true
+            })
+        );
+        assert_eq!(sleep_lock(&rm, false), None);
+    }
+
+    #[test]
+    fn automatic_sign_ins_did_not_ask() {
+        for s in [
+            "koreink-greeter",
+            "greetd",
+            "gdm-password",
+            "lightdm",
+            "sddm",
+            "login",
+        ] {
+            assert!(service_asked(Some(s)), "{s}");
+        }
+        for s in [
+            "tinydm",
+            "gdm-autologin",
+            "lightdm-autologin",
+            "sddm-autologin",
+            "",
+        ] {
+            assert!(!service_asked(Some(s)), "{s}");
+        }
+        assert!(!service_asked(None));
+    }
+
+    #[test]
+    fn a_password_is_usable_unless_told_otherwise() {
+        assert!(password_usable(None, None));
+        assert!(password_usable(Some(0), Some(false)));
+        assert!(password_usable(Some(1), None));
+        assert!(!password_usable(Some(2), Some(false)));
+        assert!(!password_usable(Some(0), Some(true)));
     }
 
     #[test]

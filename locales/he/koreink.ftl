@@ -1292,6 +1292,7 @@ shell-users-pin = PIN
 shell-users-change-password = שינוי סיסמה
 shell-users-signing-in = כניסה
 shell-users-reading-open = פתיחה בלי PIN, לקריאה בלבד
+shell-users-reading-off = כל עוד זה כבוי, המכשיר מבקש את ה־PIN או הסיסמה כשהוא נדלק ואחרי שינה, לפני שמשהו מוצג.
 shell-users-what-stays-open = מה נשאר פתוח
 shell-reading-title = מצב קריאה
 shell-reading-lock-now = נעילה למצב קריאה עכשיו

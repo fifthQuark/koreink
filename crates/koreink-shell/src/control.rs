@@ -48,6 +48,9 @@ pub enum Failure {
 pub struct Lock {
     /// Locked now.
     pub locked: bool,
+    /// The lock lets the person read, as Reading mode does. Otherwise only the PIN pad shows
+    /// (D145).
+    pub reading: bool,
     /// A PIN or password is being checked.
     pub checking: bool,
     /// The last one was wrong.
@@ -382,6 +385,7 @@ impl State {
             cleaning: v.get("cleaning").and_then(Value::as_bool).unwrap_or(false),
             lock: Lock {
                 locked: v.pointer("/lock/locked").and_then(Value::as_bool) == Some(true),
+                reading: v.pointer("/lock/reading").and_then(Value::as_bool) == Some(true),
                 checking: v.pointer("/lock/checking").and_then(Value::as_bool) == Some(true),
                 wrong: v.pointer("/lock/tried").and_then(Value::as_str) == Some("wrong"),
                 failed: v.pointer("/lock/tried").and_then(Value::as_str) == Some("failed"),

@@ -502,9 +502,20 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             state.app_page_turned();
             Ok(none)
         }
-        Request::Lock => {
-            state.lock();
+        Request::Lock { reading } => {
+            state.lock_to(reading);
             Ok(none)
+        }
+        Request::StartLock => {
+            state.start_lock();
+            Ok(none)
+        }
+        Request::LockKind { reading } => {
+            if state.set_reading_default(reading) {
+                Ok(none)
+            } else {
+                Err(ErrorCode::Locked)
+            }
         }
         Request::Unlock { secret } => {
             if !state.lock.locked {
@@ -518,6 +529,10 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
         }
         Request::Start { role } => {
             let (program, args, trust) = match role {
+                // While the lock asks for the PIN alone, no book opens (D145).
+                ipc::StartRole::Reader(_) if state.lock.locked && !state.lock.reading => {
+                    return Err(ErrorCode::Locked);
+                }
                 ipc::StartRole::Reader(files) => {
                     let mut args = Vec::new();
                     if state.lock.locked {

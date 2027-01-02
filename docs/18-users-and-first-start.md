@@ -68,6 +68,8 @@ Whether an installed app is for one user or everyone is chosen when installing. 
 
 **No PIN and no password set:** there is nothing to unlock with, so Reading mode is not offered.
 
+**With Open Without a PIN, for Reading Only off** (D145), every lock asks for the PIN alone: nothing can be read before it, the built-in reader is hidden too, and there is no Back. The device locks this way after sleep, and at the start of a session that opened without a PIN or password, such as an automatic sign-in.
+
 ## Starting and signing in
 
 | When the device starts | How |
@@ -88,7 +90,9 @@ greetd runs the initial session once after each start. After signing out, it alw
 |---|---|
 | As I left it | Nothing is asked |
 | Reading mode (suggested) | Opens at the same page of the book. Apps wait hidden until the PIN |
-| Ask | The full lock screen. The sleep picture hides the page and title |
+| Ask | The full lock screen: the PIN pad alone, nothing to read before it (D145). The sleep picture hides the page and title |
+
+With Open Without a PIN, for Reading Only off, the device always asks after sleep, as Ask does (D145).
 
 ## PIN
 
@@ -171,6 +175,7 @@ Seven slides. Each shows the real page at a smaller size, one thing marked, and 
 - [ ] No Kore Ink program started by a person runs as root
 - [ ] An app cannot draw over, press or read the permission dialog
 - [ ] 5 wrong PINs, a restart, then a right PIN is still refused until the password is used
+- [ ] With Open Without a PIN, for Reading Only off, waking and a session started by an automatic sign-in show only the PIN pad, and no book opens before it
 - [ ] The PIN is refused by SSH, `sudo` and the console
 - [ ] Unlocking from Reading mode keeps the same book open at the same page, and shows hidden apps as they were
 - [ ] In Reading mode, no gesture, button, link in a book, notification, keyboard shortcut or `koreinkctl` command shows an app, a file or another setting

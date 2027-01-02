@@ -287,7 +287,7 @@ impl Permission {
                             why: None,
                             open_name: a.button.clone(),
                             open,
-                            back: Rc::new(move || me.cancelled()),
+                            back: Some(Rc::new(move || me.cancelled())),
                             checking: self.busy.get(),
                             password_too: false,
                             redraw,

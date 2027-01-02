@@ -37,8 +37,9 @@ pub struct PadPage {
     pub open_name: String,
     /// What was typed, when Open is pressed.
     pub open: Rc<dyn Fn(String)>,
-    /// Leave without typing.
-    pub back: Rc<dyn Fn()>,
+    /// Leave without typing. None where there is nothing to go back to: a lock that asks for
+    /// the PIN alone (D145).
+    pub back: Option<Rc<dyn Fn()>>,
     /// A check is under way: Open waits.
     pub checking: bool,
     /// The password can be typed instead.
@@ -222,14 +223,15 @@ impl Pad {
 
         let below = gtk4::Box::new(gtk4::Orientation::Horizontal, gap * 2);
         below.set_homogeneous(true);
-        let back = ui.button(&tr!(t, "shell-back"), false);
-        let go_back = p.back.clone();
-        let me = Rc::clone(self);
-        back.connect_clicked(move |_| {
-            me.clear();
-            go_back();
-        });
-        below.append(&back);
+        if let Some(go_back) = p.back.clone() {
+            let back = ui.button(&tr!(t, "shell-back"), false);
+            let me = Rc::clone(self);
+            back.connect_clicked(move |_| {
+                me.clear();
+                go_back();
+            });
+            below.append(&back);
+        }
         if p.password_too {
             let other = if self.password.get() {
                 tr!(t, "shell-pin-use-pin")

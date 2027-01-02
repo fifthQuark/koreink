@@ -1529,11 +1529,11 @@ impl Connect {
                             s.check_pin(pin);
                         }
                     }),
-                    back: Rc::new(move || {
+                    back: Some(Rc::new(move || {
                         if let Some(s) = weak2.upgrade() {
                             s.decline();
                         }
-                    }),
+                    })),
                     checking: false,
                     password_too: false,
                     redraw: Rc::new(move || {

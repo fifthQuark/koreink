@@ -2426,6 +2426,7 @@ impl Koreink {
             "lock".into(),
             json!({
                 "locked": self.lock.locked,
+                "reading": self.lock.locked && self.lock.reading,
                 "checking": self.lock.checking,
                 "hidden": self.hidden_count(),
                 "tried": match self.lock.tried {
