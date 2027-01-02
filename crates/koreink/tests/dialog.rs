@@ -34,11 +34,15 @@ struct Place {
     layer: zwlr_layer_shell_v1::Layer,
     anchor: Anchor,
     height: u32,
+    /// Its exclusive zone: 0 keeps out of the room others take, more takes room itself.
+    exclusive: i32,
 }
 
 enum Cmd {
     /// Send back how many touches went down so far, and forget them.
     Touches(Sender<usize>),
+    /// Send back the size the compositor last gave the surface.
+    Size(Sender<(u32, u32)>),
     Quit,
 }
 
@@ -171,6 +175,7 @@ fn run_client(
     );
     layer.set_anchor(place.anchor);
     layer.set_size(0, place.height);
+    layer.set_exclusive_zone(place.exclusive);
     surface.commit();
     while app.size.is_none() {
         queue.blocking_dispatch(&mut app).unwrap();
@@ -202,6 +207,10 @@ fn run_client(
             Cmd::Touches(s) => {
                 queue.roundtrip(&mut app).unwrap();
                 s.send(std::mem::take(&mut app.downs)).unwrap();
+            }
+            Cmd::Size(s) => {
+                queue.roundtrip(&mut app).unwrap();
+                s.send(app.size.unwrap()).unwrap();
             }
             // No roundtrip: the test is waiting for this thread, not dispatching.
             Cmd::Quit => break,
@@ -261,6 +270,21 @@ fn layer_client(
     (Client { tx, thread }, done)
 }
 
+fn size(c: &mut koreink::run::Compositor, client: &Client, done: &Receiver<()>) -> (u32, u32) {
+    let (tx, rx) = channel();
+    client.tx.send(Cmd::Size(tx)).unwrap();
+    let mut spins = 0;
+    loop {
+        run_for(c, Duration::from_millis(10));
+        if done.try_recv().is_ok() {
+            break;
+        }
+        spins += 1;
+        assert!(spins < 10_000, "client did not answer");
+    }
+    rx.recv().unwrap()
+}
+
 fn touches(c: &mut koreink::run::Compositor, client: &Client, done: &Receiver<()>) -> usize {
     let (tx, rx) = channel();
     client.tx.send(Cmd::Touches(tx)).unwrap();
@@ -291,6 +315,7 @@ const WHOLE: Place = Place {
     layer: zwlr_layer_shell_v1::Layer::Overlay,
     anchor: Anchor::all(),
     height: 0,
+    exclusive: 0,
 };
 
 fn bottom(layer: zwlr_layer_shell_v1::Layer) -> Place {
@@ -298,6 +323,7 @@ fn bottom(layer: zwlr_layer_shell_v1::Layer) -> Place {
         layer,
         anchor: Anchor::Bottom.union(Anchor::Left).union(Anchor::Right),
         height: 20,
+        exclusive: 0,
     }
 }
 
@@ -348,6 +374,23 @@ fn an_apps_layer_gets_nothing_while_the_dialog_is_up() {
     );
     assert_eq!(touches(&mut c, &dialog, &dialog_done), 1);
     for client in [dialog, app] {
+        client.tx.send(Cmd::Quit).unwrap();
+        client.thread.join().unwrap();
+    }
+}
+
+#[test]
+fn the_dialog_moves_above_a_keyboard_that_comes_up_after_it() {
+    let mut c = compositor("generic-mono16", 64, 48);
+    let (dialog, dialog_done) = layer_client(&mut c, Trust::Shell, koreink::lock::DIALOG, WHOLE);
+    assert_eq!(size(&mut c, &dialog, &dialog_done), (64, 48));
+    // The keyboard comes up after the dialog and takes the bottom 20 rows. On 2.0.2 the dialog
+    // kept the whole screen, so its field and buttons were under the keys.
+    let mut place = bottom(zwlr_layer_shell_v1::Layer::Top);
+    place.exclusive = 20;
+    let (keyboard, keyboard_done) = layer_client(&mut c, Trust::Keyboard, "osk", place);
+    assert_eq!(size(&mut c, &dialog, &dialog_done), (64, 28));
+    for client in [dialog, keyboard] {
         client.tx.send(Cmd::Quit).unwrap();
         client.thread.join().unwrap();
     }

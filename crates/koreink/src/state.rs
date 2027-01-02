@@ -2020,9 +2020,36 @@ impl Koreink {
             .or_else(|| layer_at(Layer::Background))
     }
 
+    /// Smithay lays layers out in the order they were mapped, so a layer that keeps out of the
+    /// others' room, such as the permission dialog, mapped before the on-screen keyboard came up
+    /// was still laid out under the keys (2.0.2). Such layers go after every layer that takes
+    /// room, so the room they get leaves the keyboard and the top bar out.
+    fn room_takers_first(&mut self) {
+        use smithay::wayland::shell::wlr_layer::ExclusiveZone;
+        let mut map = layer_map_for_output(&self.output);
+        let layers: Vec<LayerSurface> = map.layers().cloned().collect();
+        let Some(last) = layers.iter().rposition(|l| {
+            matches!(l.cached_state().exclusive_zone, ExclusiveZone::Exclusive(_))
+        }) else {
+            return;
+        };
+        let early: Vec<LayerSurface> = layers[..last]
+            .iter()
+            .filter(|l| l.cached_state().exclusive_zone == ExclusiveZone::Neutral)
+            .cloned()
+            .collect();
+        for l in &early {
+            map.unmap_layer(l);
+        }
+        for l in &early {
+            let _ = map.map_layer(l);
+        }
+    }
+
     /// Lay out layer surfaces again and give windows the room left. Windows are told their new
     /// size when it changed, for example when the on-screen keyboard appears.
     fn layout_changed(&mut self) {
+        self.room_takers_first();
         let zone = {
             let mut map = layer_map_for_output(&self.output);
             map.arrange();
