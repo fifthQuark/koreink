@@ -976,7 +976,7 @@ impl Setup {
                 why: Some(tr!(t, "shell-pin-rules")),
                 open_name: tr!(t, "shell-pin-next"),
                 open,
-                back,
+                back: Some(back),
                 checking: self.busy.get(),
                 password_too: false,
                 redraw,

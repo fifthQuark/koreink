@@ -153,9 +153,22 @@ pub enum Request {
     /// An app turned a page by itself, such as a reader after a tap (docs/03): a natural break,
     /// and its next picture is committed over the whole screen.
     PageTurned,
-    /// Lock to Reading mode (docs/18). Anyone may lock; nothing here opens the lock except a
-    /// right secret.
-    Lock,
+    /// Lock (docs/18). Anyone may lock; nothing here opens the lock except a right secret. To
+    /// Reading mode when the person allows it; `reading` false asks for the PIN alone, as After
+    /// Sleep's Ask does (D145).
+    Lock {
+        /// False: the PIN alone, whatever the person allows. Left out: what they allow.
+        reading: Option<bool>,
+    },
+    /// The lock for the start of a session that opened without a PIN or password, taken once
+    /// in the compositor's life (D145).
+    StartLock,
+    /// The person's "Open Without a PIN, for Reading Only": whether a lock lets them read. Only
+    /// made stricter while locked (D145).
+    LockKind {
+        /// Reading is allowed.
+        reading: bool,
+    },
     /// Check `secret`, a PIN or password, with `koreink-auth`; a right one opens the lock. The
     /// answer comes as a state change: `lock.locked` false, or `lock.tried`.
     Unlock {
@@ -461,7 +474,19 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
             Request::Reading { path }
         }
         "page-turned" => Request::PageTurned,
-        "lock" => Request::Lock,
+        "lock" => Request::Lock {
+            reading: match obj.get("reading") {
+                None => None,
+                Some(v) => Some(v.as_bool().ok_or(ErrorCode::BadValue)?),
+            },
+        },
+        "start-lock" => Request::StartLock,
+        "lock-kind" => Request::LockKind {
+            reading: obj
+                .get("reading")
+                .and_then(Value::as_bool)
+                .ok_or(ErrorCode::BadValue)?,
+        },
         "unlock" => Request::Unlock {
             secret: text("secret")
                 .filter(|t| !t.is_empty() && t.len() <= 1024 && !t.contains('\0'))

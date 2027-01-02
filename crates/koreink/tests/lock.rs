@@ -116,6 +116,7 @@ fn the_shell_and_reader_stay_shown() {
     let shell = connect_trusted(&mut c, Trust::Shell);
     let reader = connect_trusted(&mut c, Trust::Reader);
     let app = connect(&mut c);
+    request(&mut c, r#"{"cmd":"lock-kind","reading":true}"#);
     request(&mut c, r#"{"cmd":"lock"}"#);
     assert_eq!(c.state.space.elements().count(), 2);
     assert_eq!(c.state.hidden_count(), 1);
@@ -152,4 +153,122 @@ fn no_checker_keeps_it_locked() {
         request(&mut c, line);
         assert!(c.state.lock.locked, "{line}");
     }
+}
+
+/// How many windows are on the screen now.
+fn shown(c: &koreink::run::Compositor) -> usize {
+    c.state.space.elements().count()
+}
+
+#[test]
+fn with_reading_off_the_lock_shows_the_pin_pad_alone() {
+    // D145: "Open Without a PIN, for Reading Only" off: no book before the PIN.
+    let mut c = compositor("generic-mono16", 64, 48);
+    c.set_checker(checker());
+    let shell = connect_trusted(&mut c, Trust::Shell);
+    let reader = connect_trusted(&mut c, Trust::Reader);
+    let app = connect(&mut c);
+    request(&mut c, r#"{"cmd":"lock-kind","reading":false}"#);
+    request(&mut c, r#"{"cmd":"lock"}"#);
+    assert!(c.state.lock.locked);
+    assert!(!c.state.lock.reading);
+    assert_eq!(shown(&c), 1, "only the shell");
+    assert_eq!(c.state.hidden_count(), 2, "the reader waits hidden too");
+    assert_eq!(c.state.state_json()["lock"]["reading"], false);
+    // No book can be opened before the PIN.
+    request(
+        &mut c,
+        r#"{"cmd":"start","role":"reader","files":["/tmp/book.epub"]}"#,
+    );
+    run_for(&mut c, Duration::from_millis(100));
+    assert_eq!(shown(&c), 1);
+    // An app cannot make it a lock you can read on.
+    request(&mut c, r#"{"cmd":"lock-kind","reading":true}"#);
+    request(&mut c, r#"{"cmd":"lock","reading":true}"#);
+    assert!(!c.state.lock.reading);
+    assert_eq!(shown(&c), 1);
+    request(&mut c, r#"{"cmd":"unlock","secret":"2580"}"#);
+    wait_for_check(&mut c);
+    assert!(!c.state.lock.locked);
+    assert_eq!(shown(&c), 3, "the reader and the app come back");
+    for client in [shell, reader, app] {
+        client.tx.send(Cmd::Quit).unwrap();
+        client.thread.join().unwrap();
+    }
+}
+
+#[test]
+fn ask_after_sleep_asks_for_the_pin_alone_even_with_reading_on() {
+    let mut c = compositor("generic-mono16", 64, 48);
+    let shell = connect_trusted(&mut c, Trust::Shell);
+    let reader = connect_trusted(&mut c, Trust::Reader);
+    request(&mut c, r#"{"cmd":"lock-kind","reading":true}"#);
+    request(&mut c, r#"{"cmd":"lock","reading":false}"#);
+    assert!(c.state.lock.locked && !c.state.lock.reading);
+    assert_eq!(shown(&c), 1);
+    // A lock you can read on, taken while one that asks for the PIN holds, changes nothing;
+    // the other way round makes it stricter.
+    request(&mut c, r#"{"cmd":"lock"}"#);
+    assert!(!c.state.lock.reading);
+    for client in [shell, reader] {
+        client.tx.send(Cmd::Quit).unwrap();
+        client.thread.join().unwrap();
+    }
+
+    let mut c = compositor("generic-mono16", 64, 48);
+    let shell = connect_trusted(&mut c, Trust::Shell);
+    let reader = connect_trusted(&mut c, Trust::Reader);
+    request(&mut c, r#"{"cmd":"lock-kind","reading":true}"#);
+    request(&mut c, r#"{"cmd":"lock"}"#);
+    assert!(c.state.lock.reading);
+    assert_eq!(shown(&c), 2);
+    request(&mut c, r#"{"cmd":"lock","reading":false}"#);
+    assert!(!c.state.lock.reading);
+    assert_eq!(shown(&c), 1, "the reader goes too");
+    // Turning reading off while locked also makes it stricter.
+    request(&mut c, r#"{"cmd":"lock-kind","reading":false}"#);
+    assert!(!c.state.lock.reading_default);
+    for client in [shell, reader] {
+        client.tx.send(Cmd::Quit).unwrap();
+        client.thread.join().unwrap();
+    }
+}
+
+#[test]
+fn a_session_that_started_locked_follows_the_person_once() {
+    // koreink --locked, as koreink-session starts a one-tap session: the PIN alone until the
+    // shell says reading is allowed, and only the first time it says so.
+    let mut c = compositor("generic-mono16", 64, 48);
+    c.lock();
+    assert!(c.state.lock.locked && !c.state.lock.reading);
+    let reader = connect_trusted(&mut c, Trust::Reader);
+    assert_eq!(shown(&c), 0, "the reader waits until the shell says");
+    request(&mut c, r#"{"cmd":"lock-kind","reading":true}"#);
+    assert!(c.state.lock.reading);
+    assert_eq!(shown(&c), 1);
+    request(&mut c, r#"{"cmd":"lock","reading":false}"#);
+    assert_eq!(shown(&c), 0);
+    request(&mut c, r#"{"cmd":"lock-kind","reading":true}"#);
+    assert!(!c.state.lock.reading, "not loosened a second time");
+    reader.tx.send(Cmd::Quit).unwrap();
+    reader.thread.join().unwrap();
+}
+
+#[test]
+fn the_start_lock_is_taken_once() {
+    let mut c = compositor("generic-mono16", 64, 48);
+    c.set_checker(checker());
+    request(&mut c, r#"{"cmd":"lock-kind","reading":false}"#);
+    request(&mut c, r#"{"cmd":"start-lock"}"#);
+    assert!(c.state.lock.locked);
+    request(&mut c, r#"{"cmd":"unlock","secret":"2580"}"#);
+    wait_for_check(&mut c);
+    assert!(!c.state.lock.locked);
+    // A shell that starts again after a crash asks again: the open session stays open.
+    request(&mut c, r#"{"cmd":"start-lock"}"#);
+    assert!(!c.state.lock.locked);
+    // Bad values are refused.
+    request(&mut c, r#"{"cmd":"lock","reading":"no"}"#);
+    request(&mut c, r#"{"cmd":"lock-kind"}"#);
+    assert!(!c.state.lock.locked);
 }

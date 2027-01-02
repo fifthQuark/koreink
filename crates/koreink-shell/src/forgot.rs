@@ -299,7 +299,7 @@ impl Forgot {
                 why: Some(tr!(t, "shell-forgot-type-code")),
                 open_name: tr!(t, "shell-forgot-next"),
                 open,
-                back,
+                back: Some(back),
                 checking: self.busy.get(),
                 password_too: false,
                 redraw,

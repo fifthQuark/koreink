@@ -85,6 +85,18 @@ pub struct Lock {
     pub env: Vec<(String, String)>,
     /// Apps' top and overlay layer surfaces, hidden while the permission dialog is up.
     dialog_hidden: Vec<LayerSurface>,
+    /// This lock lets the person read: the built-in reader is shown. Otherwise only the shell
+    /// and the on-screen keyboard are, for the PIN (D145).
+    pub reading: bool,
+    /// What a new lock allows: the person's "Open Without a PIN, for Reading Only", which the
+    /// shell tells. Until it does, a lock lets nobody read.
+    pub reading_default: bool,
+    /// The shell has told [`Lock::reading_default`] once. After that, it can only be loosened
+    /// while unlocked, so no app can turn a lock that asks for the PIN into one you can read on.
+    kind_told: bool,
+    /// The lock for the start of the session was asked for, or the session started locked: it
+    /// is taken once, and a shell that starts again does not take it again (D145).
+    pub start_asked: bool,
 }
 
 /// The shell's permission dialog (docs/18): while it is up it gets every touch and key, and
@@ -136,6 +148,17 @@ fn window_alive(w: &Window) -> bool {
     w.toplevel().is_some_and(|t| t.wl_surface().is_alive())
 }
 
+/// True when a surface of a client with `trust` may be seen: everything while unlocked; while
+/// locked, the shell and the on-screen keyboard, and the built-in reader only when the lock lets
+/// the person read (D145).
+pub fn shown_while(locked: bool, reading: bool, trust: Trust) -> bool {
+    match trust {
+        Trust::App => !locked,
+        Trust::Reader => !locked || reading,
+        Trust::Shell | Trust::Keyboard => true,
+    }
+}
+
 /// The trust of the client that owns `surface`.
 pub fn trust_of(surface: &WlSurface) -> Trust {
     surface
@@ -147,21 +170,76 @@ pub fn trust_of(surface: &WlSurface) -> Trust {
 impl Koreink {
     /// True when `surface` may be seen and touched now.
     pub fn may_show(&self, surface: &WlSurface) -> bool {
-        !self.lock.locked || trust_of(surface) != Trust::App
+        shown_while(
+            self.lock.locked,
+            self.lock.reading,
+            trust_of(surface),
+        )
     }
 
-    /// Lock to Reading mode: hide every window and layer surface of an ordinary app. Nothing is
-    /// closed. A full clean follows, so no trace of a hidden page stays on the panel.
+    /// Lock as the person chose: to Reading mode when "Open Without a PIN, for Reading Only" is
+    /// on, otherwise to the PIN alone (D145).
     pub fn lock(&mut self) {
+        self.lock_to(None);
+    }
+
+    /// Lock: hide every window and layer surface of an ordinary app, and the built-in reader's
+    /// too when this lock does not let the person read. `reading` false asks for the PIN alone,
+    /// as After Sleep's Ask does; nothing can ask for more than the person allows. A lock that
+    /// is already taken can only become stricter. Nothing is closed. A full clean follows, so no
+    /// trace of a hidden page stays on the panel.
+    pub fn lock_to(&mut self, reading: Option<bool>) {
+        let reading = self.lock.reading_default && reading.unwrap_or(true);
+        self.lock.start_asked = true;
         if self.lock.locked {
-            return;
+            if reading || !self.lock.reading {
+                return;
+            }
+            self.lock.reading = false;
+        } else {
+            self.lock.locked = true;
+            self.lock.reading = reading;
+            self.lock.tried = None;
         }
-        self.lock.locked = true;
-        self.lock.tried = None;
+        self.hide_what_may_not_show();
+    }
+
+    /// The lock for the start of the session, taken once in the compositor's life (D145).
+    pub fn start_lock(&mut self) {
+        if !self.lock.start_asked {
+            self.lock();
+        }
+    }
+
+    /// The person's "Open Without a PIN, for Reading Only", told by the shell. It can always
+    /// make the lock stricter; loosening a lock already taken is refused, except the first
+    /// time the shell tells it, for a session that started locked (D145).
+    pub fn set_reading_default(&mut self, on: bool) -> bool {
+        if on && self.lock.locked && self.lock.kind_told {
+            return false;
+        }
+        let first = !self.lock.kind_told;
+        self.lock.kind_told = true;
+        self.lock.reading_default = on;
+        if !self.lock.locked {
+            return true;
+        }
+        if !on && self.lock.reading {
+            self.lock.reading = false;
+            self.hide_what_may_not_show();
+        } else if on && first && !self.lock.reading {
+            self.lock.reading = true;
+            self.show_what_may_show();
+        }
+        true
+    }
+
+    /// Take off the screen every window and layer surface that may not be seen now.
+    fn hide_what_may_not_show(&mut self) {
         let windows: Vec<AppWindow> = self.space.elements().cloned().collect();
         for w in windows {
             let Some(t) = w.toplevel() else { continue };
-            if trust_of(t.wl_surface()) != Trust::App {
+            if self.may_show(t.wl_surface()) {
                 continue;
             }
             let loc = self.space.element_location(&w).unwrap_or_default();
@@ -170,13 +248,40 @@ impl Koreink {
         }
         let layers: Vec<LayerSurface> = layer_map_for_output(&self.output)
             .layers()
-            .filter(|l| trust_of(l.wl_surface()) == Trust::App)
+            .filter(|l| !self.may_show(l.wl_surface()))
             .cloned()
             .collect();
         for l in layers {
             layer_map_for_output(&self.output).unmap_layer(&l);
             self.lock.hidden_layers.push(l);
         }
+        self.after_lock_change();
+    }
+
+    /// Bring back what the lock hid that may be seen now, where it was.
+    fn show_what_may_show(&mut self) {
+        let (shown, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.lock.hidden_windows)
+            .into_iter()
+            .partition(|(w, _)| w.toplevel().is_some_and(|t| self.may_show(t.wl_surface())));
+        self.lock.hidden_windows = kept;
+        for (w, loc) in shown {
+            if window_alive(&w) {
+                self.space.map_element(w, loc, false);
+            }
+        }
+        let (shown, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut self.lock.hidden_layers)
+            .into_iter()
+            .partition(|l| self.may_show(l.wl_surface()));
+        self.lock.hidden_layers = kept;
+        for l in shown {
+            if l.wl_surface().is_alive() {
+                let _ = layer_map_for_output(&self.output).map_layer(&l);
+            }
+        }
+        self.after_lock_change();
+    }
+
+    fn after_lock_change(&mut self) {
         let top = self
             .space
             .elements()
@@ -196,6 +301,7 @@ impl Koreink {
             return;
         }
         self.lock.locked = false;
+        self.lock.reading = false;
         self.lock.tried = None;
         for (w, loc) in std::mem::take(&mut self.lock.hidden_windows) {
             if window_alive(&w) {

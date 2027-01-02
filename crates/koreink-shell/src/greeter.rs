@@ -415,7 +415,7 @@ impl Greeter {
                 why: None,
                 open_name: tr!(t, "shell-pin-open"),
                 open,
-                back,
+                back: Some(back),
                 checking: self.busy.get(),
                 password_too: has_pins,
                 redraw: self.redraw_fn(),

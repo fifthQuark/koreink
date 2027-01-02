@@ -402,11 +402,12 @@ impl Home {
             self.forgot.stop();
         }
         if was.locked && !lock.locked {
-            // Opened: the gear was pressed, so its page opens straight away.
+            // Opened: the gear was pressed, so its page opens straight away. A lock that asked
+            // for the PIN alone opens as the person left it, with Books under their apps (D145).
             self.pad.clear();
             let then = self.after_unlock.take().map(|t| t.0);
             if self.tab.get() == Tab::Unlock {
-                self.tab.set(if then.is_some() {
+                self.tab.set(if then.is_some() || !was.reading {
                     Tab::Books
                 } else {
                     Tab::Settings
@@ -421,7 +422,10 @@ impl Home {
             self.catalog.go_home();
             self.library.go_home();
             self.settings.go_home();
-            self.tab.set(Tab::Books);
+            self.tab.set(if lock.reading { Tab::Books } else { Tab::Unlock });
+        } else if lock.locked && was.reading && !lock.reading {
+            // The lock now asks for the PIN alone.
+            self.tab.set(Tab::Unlock);
         } else if lock.locked && !lock.checking && (lock.wrong || lock.failed) && was.checking {
             let words = if lock.failed {
                 tr!(self.text, "shell-pin-cannot-check")
@@ -464,11 +468,14 @@ impl Home {
         let status = crate::people::pin_status();
         let has_pin = status.is_some_and(|s| s.has_pin && s.left > 0);
         let weak = Rc::downgrade(self);
-        let back: Rc<dyn Fn()> = Rc::new(move || {
-            if let Some(home) = weak.upgrade() {
-                home.tab.set(Tab::Books);
-                home.draw();
-            }
+        // Nothing to go back to while the lock asks for the PIN alone (D145).
+        let back: Option<Rc<dyn Fn()>> = self.lock_lets_read().then(|| {
+            Rc::new(move || {
+                if let Some(home) = weak.upgrade() {
+                    home.tab.set(Tab::Books);
+                    home.draw();
+                }
+            }) as Rc<dyn Fn()>
         });
         let text = self.text.clone();
         let pad = Rc::clone(&self.pad);
@@ -526,8 +533,17 @@ impl Home {
         self.window.present();
     }
 
+    /// False while locked with the PIN alone, when nothing can be read before it (D145).
+    fn lock_lets_read(&self) -> bool {
+        let lock = self.lock.get();
+        !lock.locked || lock.reading
+    }
+
     /// The tabs to show: only those whose pages work (docs/20).
     fn shown_tabs(&self) -> Vec<Tab> {
+        if !self.lock_lets_read() {
+            return vec![Tab::Unlock];
+        }
         if self.lock.get().locked {
             let mut tabs = vec![Tab::Books, Tab::Library];
             if self.catalog.available() && crate::people::ReadingMode::saved().catalog {
@@ -721,6 +737,14 @@ impl Home {
                 glib_idle_draw(&home);
             }
         });
+        // A lock that asks for the PIN alone shows the PIN pad and nothing else, first start
+        // included (D145).
+        if !self.lock_lets_read() {
+            self.tab.set(Tab::Unlock);
+            let body = self.unlock_page(&ui, redraw);
+            self.set_body(&body);
+            return;
+        }
         let setup = self.setup.borrow().clone();
         if let Some(setup) = setup {
             // The bar is above Home: the tour's pictures are of the whole screen.
@@ -730,8 +754,13 @@ impl Home {
             self.set_body(&body);
             return;
         }
-        if !self.shown_tabs().contains(&self.tab.get()) {
-            self.tab.set(Tab::Books);
+        let shown = self.shown_tabs();
+        if !shown.contains(&self.tab.get()) {
+            self.tab.set(if shown.contains(&Tab::Books) {
+                Tab::Books
+            } else {
+                Tab::Unlock
+            });
         }
         if self.tab.get() == Tab::Unlock {
             let body = self.unlock_page(&ui, redraw);

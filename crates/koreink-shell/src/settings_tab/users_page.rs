@@ -356,6 +356,11 @@ impl SettingsTab {
                 }])
                 .upcast(),
             );
+            if !rm.on {
+                let off = self.para(ui, &tr!(t, "shell-users-reading-off"));
+                off.add_css_class("ki-note");
+                parts.push(off.upcast());
+            }
         } else if i_am_admin {
             // Someone who forgot their password asks an administrator (docs/23).
             let b = ui.button(&tr!(t, "shell-users-set-password"), false);
@@ -634,7 +639,7 @@ impl SettingsTab {
                 why: Some(tr!(t, "shell-pin-rules")),
                 open_name: tr!(t, "shell-pin-next"),
                 open,
-                back: Rc::new(move || me.back()),
+                back: Some(Rc::new(move || me.back())),
                 checking: self.busy.get(),
                 password_too: false,
                 redraw,

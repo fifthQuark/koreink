@@ -2608,6 +2608,9 @@ shell-users-signing-in = Signing In
 # Switch on a person's own page: Reading mode is offered.
 shell-users-reading-open = Open Without a PIN, for Reading Only
 
+# Under Open Without a PIN, for Reading Only while it is off (D145).
+shell-users-reading-off = While this is off, the device asks for your PIN or password when it starts and after sleep, before anything shows.
+
 # Row on a person's own page: opens the Reading Mode page.
 shell-users-what-stays-open = What Stays Open
 

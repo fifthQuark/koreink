@@ -312,16 +312,21 @@ impl Shell {
         }));
         // The front light goes off while the device sleeps, and comes back as it was.
         let weak = Rc::downgrade(&shell);
+        let slept_locked: Rc<Cell<Option<crate::people::SleepLock>>> = Rc::new(Cell::new(None));
         shell.sleep.on_change(Rc::new(move |asleep| {
-            // Reading mode after sleep (docs/18): the lock is taken as the device goes to
-            // sleep, so nothing hidden is ever shown on waking; Ask opens on the PIN pad.
-            let rm = crate::people::ReadingMode::saved();
-            if asleep && rm.on && rm.after_sleep != crate::people::AfterSleep::AsLeft {
-                crate::settings_tab::lock_now();
+            // After sleep (docs/18, D145): the lock is taken as the device goes to sleep, so
+            // nothing hidden is ever shown on waking. With "Open Without a PIN, for Reading
+            // Only" off, it always asks for the PIN, with nothing to read before it.
+            if asleep {
+                let rm = crate::people::ReadingMode::saved();
+                let lock = crate::people::sleep_lock(&rm, crate::people::can_unlock());
+                if let Some(l) = lock {
+                    let _ = crate::control::send(&json!({"cmd": "lock", "reading": l.reading}));
+                }
+                slept_locked.set(lock);
             }
             if !asleep
-                && rm.on
-                && rm.after_sleep == crate::people::AfterSleep::Ask
+                && slept_locked.take().is_some_and(|l| l.ask)
                 && let Some(s) = weak.upgrade()
             {
                 s.home.show_unlock();
@@ -353,6 +358,13 @@ impl Shell {
             .set_keyboard_runner(shell.keyboard.clone());
         crate::keyboards::first_settings(shell.text.language().language.as_str());
         shell.keyboard.apply();
+        // Whether a lock lets the person read, and the lock a session that opened without a
+        // PIN or password starts with (D145). The compositor takes that lock once, so a shell
+        // that starts again after a crash does not lock an opened session.
+        crate::people::tell_lock_kind();
+        if crate::people::lock_at_start() {
+            send(&shell.text, &json!({"cmd": "start-lock"}));
+        }
         // The compositor asks to sleep after the time in Settings; it keeps no settings.
         send(&shell.text, &crate::sleep::settings().command());
         // The size of everything is the compositor's scale, which it does not keep.
