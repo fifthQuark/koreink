@@ -304,8 +304,7 @@ fn bottom(layer: zwlr_layer_shell_v1::Layer) -> Place {
 #[test]
 fn the_keyboard_types_into_the_permission_dialog() {
     let mut c = compositor("generic-mono16", 64, 48);
-    let (dialog, dialog_done) =
-        layer_client(&mut c, Trust::Shell, koreink::lock::DIALOG, WHOLE);
+    let (dialog, dialog_done) = layer_client(&mut c, Trust::Shell, koreink::lock::DIALOG, WHOLE);
     let (keyboard, keyboard_done) = layer_client(
         &mut c,
         Trust::Keyboard,
@@ -333,8 +332,7 @@ fn the_keyboard_types_into_the_permission_dialog() {
 #[test]
 fn an_apps_layer_gets_nothing_while_the_dialog_is_up() {
     let mut c = compositor("generic-mono16", 64, 48);
-    let (dialog, dialog_done) =
-        layer_client(&mut c, Trust::Shell, koreink::lock::DIALOG, WHOLE);
+    let (dialog, dialog_done) = layer_client(&mut c, Trust::Shell, koreink::lock::DIALOG, WHOLE);
     // An app's own bar at the bottom, below the dialog's layer so it is not hidden.
     let (app, app_done) = layer_client(
         &mut c,
@@ -343,7 +341,11 @@ fn an_apps_layer_gets_nothing_while_the_dialog_is_up() {
         bottom(zwlr_layer_shell_v1::Layer::Bottom),
     );
     tap(&mut c, 30, 40);
-    assert_eq!(touches(&mut c, &app, &app_done), 0, "the app is not touched");
+    assert_eq!(
+        touches(&mut c, &app, &app_done),
+        0,
+        "the app is not touched"
+    );
     assert_eq!(touches(&mut c, &dialog, &dialog_done), 1);
     for client in [dialog, app] {
         client.tx.send(Cmd::Quit).unwrap();

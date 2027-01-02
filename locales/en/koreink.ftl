@@ -3645,7 +3645,11 @@ shell-system-installing-percent = Installing: { $percent }%
 # The same page, while an update that stopped is finished.
 shell-system-finishing-percent = Finishing the update: { $percent }%
 # The same page: what to do meanwhile.
-shell-system-keep-plugged-in = Keep it plugged in, and do not turn it off. This page changes when the update is done.
+shell-system-keep-plugged-in = Keep it plugged in, and do not turn it off. You can go on using the device: a notification says when the update is done.
+# A notification's title, when a system update finished while the person was elsewhere.
+shell-system-done-title = System Updated
+# A notification's title, when a system update stopped while the person was elsewhere.
+shell-system-stopped-title = The System Update Stopped
 # Update page: the system update finished.
 shell-system-done = { $count ->
     [one] { $count } program is updated. Start the device again to use the new versions.
@@ -3922,6 +3926,42 @@ shell-usb-tablet-drawing = The pen draws on the computer. The marked area is its
 shell-usb-tablet-shape = Screen
 # A screen shape, such as 16:9.
 shell-usb-tablet-ratio = { $width }:{ $height }
+# Drawing Tablet page: a button that blanks the screen until the power button is pressed.
+shell-usb-tablet-blank = Blank the Screen
+# Drawing Tablet: the name of the blank page, for screen readers.
+shell-usb-tablet-blank-name = The screen is blank while the pen draws on the computer. Press the power button to see it again.
+# Drawing Tablet page: a button, and the title of its page, for what the device's buttons send the computer.
+shell-usb-tablet-buttons = Buttons
+# Drawing Tablet > Buttons: under the title.
+shell-usb-tablet-buttons-words = What each button sends the computer while this device is a drawing tablet. The power button always brings this page back.
+# Drawing Tablet > Buttons: a button of the device.
+shell-usb-button-previous = Previous Page Button
+# Drawing Tablet > Buttons: a button of the device.
+shell-usb-button-next = Next Page Button
+# Drawing Tablet > Buttons: a button of the device.
+shell-usb-button-volume-up = Volume Up
+# Drawing Tablet > Buttons: a button of the device.
+shell-usb-button-volume-down = Volume Down
+# Drawing Tablet > Buttons: what a button sends. Nothing: it does what it does on the device.
+shell-usb-key-nothing = Nothing
+# Drawing Tablet > Buttons: what a button sends (Control+Z).
+shell-usb-key-undo = Undo
+# Drawing Tablet > Buttons: what a button sends (Control+Shift+Z).
+shell-usb-key-redo = Redo
+# Drawing Tablet > Buttons: what a button sends.
+shell-usb-key-zoom-in = Zoom In
+# Drawing Tablet > Buttons: what a button sends.
+shell-usb-key-zoom-out = Zoom Out
+# Drawing Tablet > Buttons: what a button sends ([ in most drawing apps).
+shell-usb-key-smaller = Smaller Brush
+# Drawing Tablet > Buttons: what a button sends (] in most drawing apps).
+shell-usb-key-bigger = Bigger Brush
+# Drawing Tablet > Buttons: what a button sends (Space, held).
+shell-usb-key-pan = Move the Canvas
+# Drawing Tablet > Buttons: what a button sends (the Control key, held).
+shell-usb-key-control = Control
+# Drawing Tablet > Buttons: what a button sends (the Shift key, held).
+shell-usb-key-shift = Shift
 
 ## Phones and Computers, over KDE Connect (docs/22, D115)
 

@@ -49,8 +49,6 @@ pub(super) struct Run {
     percent: u8,
     /// Sends the answer to "ready": go on, or stop with the download kept.
     go: Option<mpsc::Sender<bool>>,
-    /// Seconds the installing page has been drawn while the helper waits.
-    shown: u8,
 }
 
 /// The battery rule, as the device's data files set it.
@@ -151,12 +149,8 @@ impl SettingsTab {
                 return gtk4::glib::ControlFlow::Break;
             };
             if r.stage == Some(Stage::Ready) {
-                // The installing page has been on the screen for one turn of this timer, long
-                // enough for the panel to show it: now files may be replaced.
-                r.shown = r.shown.saturating_add(1);
-                if r.shown >= 2
-                    && let Some(go) = r.go.take()
-                {
+                // Installing goes on in the background, whatever page shows (the owner, 2.0.1).
+                if let Some(go) = r.go.take() {
                     let _ = go.send(battery_short().is_none());
                 }
             }
@@ -199,16 +193,49 @@ impl SettingsTab {
             })
             .await
             .unwrap_or((Err(Problem::InstallFailed), true));
-            me.whole.replace(match got {
+            me.whole.replace(match got.clone() {
                 Ok(n) => Whole::Done(n),
                 Err(p) => Whole::Failed(p, replacing),
             });
             me.tell_updating(false);
             me.redraw();
+            // The person may be anywhere by now: a notification says how it ended.
+            if what != "look" {
+                me.tell_whole_ended(got);
+            }
         });
     }
 
-    /// The whole page while files are replaced: nothing else, and no way to leave.
+    /// A system update ended while the person may be on another page: done, with Restart, or
+    /// why it stopped.
+    fn tell_whole_ended(self: &Rc<Self>, got: Result<String, Problem>) {
+        let t = &self.text;
+        match got {
+            Ok(n) => {
+                let n: u32 = n.parse().unwrap_or(0);
+                if n == 0 {
+                    return;
+                }
+                let me = Rc::clone(self);
+                crate::notify::own_ask(
+                    &tr!(t, "shell-system-done-title"),
+                    &tr!(t, "shell-system-done", count = n),
+                    vec![(
+                        "restart".to_owned(), // text-check: not for people (a key)
+                        tr!(t, "shell-update-start-again"),
+                    )],
+                    Rc::new(move |_| me.restart_device()),
+                );
+            }
+            Err(Problem::Cancelled | Problem::NothingNew) => {}
+            Err(p) => crate::notify::own(
+                &tr!(t, "shell-system-stopped-title"),
+                &whole_problem_words(t, &p),
+            ),
+        }
+    }
+
+    /// How far installing is, while files are replaced. The person may leave the page.
     pub(super) fn whole_full_page(&self, ui: &Ui, page: &gtk4::Box) {
         let t = &self.text;
         let (stage, percent) = match &*self.whole.borrow() {
@@ -292,16 +319,11 @@ impl SettingsTab {
                 let n: u32 = n.parse().unwrap_or(0);
                 page.append(&self.para(ui, &tr!(t, "shell-system-done", count = n)));
                 let again = ui.button(&tr!(t, "shell-update-start-again"), true);
+                // Start Again restarts the device, as after a Kore Ink update (D100): the
+                // system's own services were replaced too (2.0.1 restarted only the shell).
+                again.set_sensitive(!self.restarting.get());
                 let me = Rc::clone(self);
-                again.connect_clicked(move |_| {
-                    let e = crate::shell::start_again();
-                    me.note.replace(Some(tr!(
-                        me.text,
-                        "shell-not-saved",
-                        reason = e.to_string()
-                    )));
-                    me.redraw();
-                });
+                again.connect_clicked(move |_| me.restart_device());
                 page.append(&again);
                 true
             }

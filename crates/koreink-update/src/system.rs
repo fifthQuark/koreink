@@ -280,7 +280,9 @@ pub fn failure(kind: Kind, lines: &[String]) -> Option<(Option<String>, String)>
     };
     match kind {
         Kind::Apk => {
-            let line = lines.iter().find_map(|l| l.trim().strip_prefix("ERROR: "))?;
+            let line = lines
+                .iter()
+                .find_map(|l| l.trim().strip_prefix("ERROR: "))?;
             let package = line
                 .split_once(':')
                 .map(|(p, _)| p.split('.').next().unwrap_or(p))
@@ -949,7 +951,11 @@ WARNING: something\n";
         let (program, args) = p.simulate();
         assert_eq!(program, "apk");
         assert!(args.iter().any(|a| a == "list"), "{args:?}");
-        assert!(!args.iter().any(|a| a == "upgrade" || a == "add" || a == "fix"));
+        assert!(
+            !args
+                .iter()
+                .any(|a| a == "upgrade" || a == "add" || a == "fix")
+        );
     }
 
     #[test]
@@ -958,7 +964,9 @@ WARNING: something\n";
         assert_eq!(
             failure(
                 Kind::Apk,
-                &lines("(10/14) Upgrading systemd (263-r1 -> 263-r2)\nERROR: systemd-263-r2.post-upgrade: script exited with error 1\n1 error; 1387.1 MiB in 644 packages")
+                &lines(
+                    "(10/14) Upgrading systemd (263-r1 -> 263-r2)\nERROR: systemd-263-r2.post-upgrade: script exited with error 1\n1 error; 1387.1 MiB in 644 packages"
+                )
             ),
             Some((
                 Some("systemd".into()),
@@ -969,11 +977,16 @@ WARNING: something\n";
             failure(Kind::Apk, &lines("ERROR: unable to select packages:")),
             Some((None, "unable to select packages:".into()))
         );
-        assert_eq!(failure(Kind::Apk, &lines("1 error; 8 MiB in 16 packages")), None);
+        assert_eq!(
+            failure(Kind::Apk, &lines("1 error; 8 MiB in 16 packages")),
+            None
+        );
         assert_eq!(
             failure(
                 Kind::Deb,
-                &lines("dpkg: error processing package udev (--configure):\n installed udev package post-installation script subprocess returned error exit status 1\nE: Sub-process /usr/bin/dpkg returned an error code (1)")
+                &lines(
+                    "dpkg: error processing package udev (--configure):\n installed udev package post-installation script subprocess returned error exit status 1\nE: Sub-process /usr/bin/dpkg returned an error code (1)"
+                )
             ),
             Some((
                 Some("udev".into()),
