@@ -280,6 +280,23 @@ impl ReadingMode {
         }
     }
 
+    /// What opens on waking and at the start, as the person can choose it now: Reading Mode
+    /// only while "Open Without a PIN, for Reading Only" is on, otherwise Ask (D147).
+    pub fn when_waking(&self) -> AfterSleep {
+        match self.after_sleep {
+            AfterSleep::Reading if !self.on => AfterSleep::Ask,
+            a => a,
+        }
+    }
+
+    /// The choices When the Device Wakes or Starts offers now, in the page's order (D147).
+    pub fn waking_choices(&self) -> Vec<AfterSleep> {
+        AfterSleep::ALL
+            .into_iter()
+            .filter(|a| self.on || *a != AfterSleep::Reading)
+            .collect()
+    }
+
     /// The saved one, or the default.
     pub fn saved() -> ReadingMode {
         crate::settings::path()
@@ -314,20 +331,16 @@ pub struct SleepLock {
     pub ask: bool,
 }
 
-/// What locks as the device goes to sleep (docs/18, "After sleep"; D145). With "Open Without
-/// a PIN, for Reading Only" on, the person's After Sleep choice. With it off, the PIN is always
-/// asked, with nothing to read before it. Nothing locks when there is nothing to unlock with.
+/// What locks as the device goes to sleep, and at the start of a session that opened by itself
+/// (docs/18, "After sleep"; D145, D147): the person's When the Device Wakes or Starts. As I Left
+/// It locks nothing, and the PIN or password is then asked only for changes to the device.
+/// Reading Mode is offered only with "Open Without a PIN, for Reading Only" on; with it off, it
+/// counts as Ask, the PIN alone. Nothing locks when there is nothing to unlock with.
 pub fn sleep_lock(rm: &ReadingMode, can_unlock: bool) -> Option<SleepLock> {
     if !can_unlock {
         return None;
     }
-    if !rm.on {
-        return Some(SleepLock {
-            reading: false,
-            ask: true,
-        });
-    }
-    match rm.after_sleep {
+    match rm.when_waking() {
         AfterSleep::AsLeft => None,
         AfterSleep::Reading => Some(SleepLock {
             reading: true,
@@ -469,14 +482,16 @@ pub fn can_unlock() -> bool {
     pin_status().is_some_and(|s| s.has_pin) || has_password()
 }
 
-/// True when this session should start locked (D145): it opened without a PIN or password,
-/// such as an automatic sign-in, and the person has one to open it with. Sessions opened
-/// without one at Kore Ink's greeter are already started locked by `koreink-session`.
-pub fn lock_at_start() -> bool {
+/// The lock this session should start with (D145, D147): it opened without a PIN or password,
+/// such as an automatic sign-in, the person's When the Device Wakes or Starts is not As I Left
+/// It, and they have something to open it with. Sessions opened without one at Kore Ink's
+/// greeter are already started locked by `koreink-session`.
+pub fn lock_at_start() -> Option<SleepLock> {
     if in_image_setup() {
-        return false;
+        return None;
     }
-    !service_asked(session_service().as_deref()) && can_unlock()
+    let lock = sleep_lock(&ReadingMode::saved(), true)?;
+    (!service_asked(session_service().as_deref()) && can_unlock()).then_some(lock)
 }
 
 /// Tell the compositor whether a lock lets the person read: their "Open Without a PIN, for
@@ -1025,11 +1040,13 @@ mod tests {
     }
 
     #[test]
-    fn with_reading_mode_off_sleep_always_asks_for_the_pin() {
+    fn with_reading_mode_off_waking_asks_for_the_pin_alone_or_nothing() {
         let mut rm = ReadingMode::default();
         assert!(!rm.on);
-        for after in AfterSleep::ALL {
+        assert_eq!(rm.waking_choices(), [AfterSleep::AsLeft, AfterSleep::Ask]);
+        for after in [AfterSleep::Reading, AfterSleep::Ask] {
             rm.after_sleep = after;
+            assert_eq!(rm.when_waking(), AfterSleep::Ask);
             assert_eq!(
                 sleep_lock(&rm, true),
                 Some(SleepLock {
@@ -1040,6 +1057,9 @@ mod tests {
             );
             assert_eq!(sleep_lock(&rm, false), None, "nothing to unlock with");
         }
+        // As I Left It: nothing is asked on waking or at the start (D147).
+        rm.after_sleep = AfterSleep::AsLeft;
+        assert_eq!(sleep_lock(&rm, true), None);
     }
 
     #[test]

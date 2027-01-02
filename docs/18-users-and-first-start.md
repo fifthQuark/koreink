@@ -68,7 +68,9 @@ Whether an installed app is for one user or everyone is chosen when installing. 
 
 **No PIN and no password set:** there is nothing to unlock with, so Reading mode is not offered.
 
-**With Open Without a PIN, for Reading Only off** (D145), every lock asks for the PIN alone: nothing can be read before it, the built-in reader is hidden too, and there is no Back. The device locks this way after sleep, and at the start of a session that opened without a PIN or password, such as an automatic sign-in.
+**With Open Without a PIN, for Reading Only off** (D145), every lock asks for the PIN alone: nothing can be read before it, the built-in reader is hidden too, and there is no Back.
+
+**When the Device Wakes or Starts** (D147), on the person's own page, decides what happens after sleep and at the start of a session that opened without a PIN or password, such as an automatic sign-in: As I Left It, Reading mode (only while Open Without a PIN is on) or Ask for the PIN. With As I Left It, the PIN or password is asked only for changes to the device.
 
 ## Starting and signing in
 
@@ -92,7 +94,7 @@ greetd runs the initial session once after each start. After signing out, it alw
 | Reading mode (suggested) | Opens at the same page of the book. Apps wait hidden until the PIN |
 | Ask | The full lock screen: the PIN pad alone, nothing to read before it (D145). The sleep picture hides the page and title |
 
-With Open Without a PIN, for Reading Only off, the device always asks after sleep, as Ask does (D145).
+With Open Without a PIN, for Reading Only off, Reading mode is not offered, and As I Left It or Ask remain (D147).
 
 ## PIN
 

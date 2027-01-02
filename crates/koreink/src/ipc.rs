@@ -161,8 +161,11 @@ pub enum Request {
         reading: Option<bool>,
     },
     /// The lock for the start of a session that opened without a PIN or password, taken once
-    /// in the compositor's life (D145).
-    StartLock,
+    /// in the compositor's life (D145). `reading` as for [`Request::Lock`].
+    StartLock {
+        /// False: the PIN alone. Left out: what the person allows.
+        reading: Option<bool>,
+    },
     /// The person's "Open Without a PIN, for Reading Only": whether a lock lets them read. Only
     /// made stricter while locked (D145).
     LockKind {
@@ -383,6 +386,10 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
         .and_then(Value::as_str)
         .ok_or(ErrorCode::NotAnObject)?;
     let text = |key: &str| obj.get(key).and_then(Value::as_str);
+    let optional_bool = |key: &str| match obj.get(key) {
+        None => Ok(None),
+        Some(v) => v.as_bool().map(Some).ok_or(ErrorCode::BadValue),
+    };
     let app_id = || -> Result<Option<String>, ErrorCode> {
         match obj.get("app_id") {
             None | Some(Value::Null) => Ok(None),
@@ -475,12 +482,11 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
         }
         "page-turned" => Request::PageTurned,
         "lock" => Request::Lock {
-            reading: match obj.get("reading") {
-                None => None,
-                Some(v) => Some(v.as_bool().ok_or(ErrorCode::BadValue)?),
-            },
+            reading: optional_bool("reading")?,
         },
-        "start-lock" => Request::StartLock,
+        "start-lock" => Request::StartLock {
+            reading: optional_bool("reading")?,
+        },
         "lock-kind" => Request::LockKind {
             reading: obj
                 .get("reading")

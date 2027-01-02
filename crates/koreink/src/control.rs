@@ -506,8 +506,8 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             state.lock_to(reading);
             Ok(none)
         }
-        Request::StartLock => {
-            state.start_lock();
+        Request::StartLock { reading } => {
+            state.start_lock(reading);
             Ok(none)
         }
         Request::LockKind { reading } => {
