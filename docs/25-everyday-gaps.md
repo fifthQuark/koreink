@@ -173,15 +173,14 @@ Time with a card, Time Zone (countries, cities, search), the notification banner
 in Settings > Screen and its banner, Settings > USB with its states, and the Drawing Tablet page. The owner may replace any of them with
 a drawing from the canvas.
 
-## The owner's answers, 2026-12-31
+## Settled, 2026-12-31
 
-1. **SD cards:** books on a card join the Library by themselves: "Join by themselves".
-2. **Time zone:** GeoClue for Set Automatically: "GeoClue, off at first".
-3. **Time zone on Alpine:** `koreink-start` gains `set-zone`: "Add it to koreink-start".
-4. **Notifications:** "Dont show notifications during reading. Only battery warnings should be shown."
-5. **Screenshots:** "have an option in settings between original colors and eink look". Original colors stays the
-   default, and no screenshots in Reading mode, unless the owner says otherwise.
-6. **USB:** "Add a usb section in settings. It can choose between various options. One should be MTP (allows
-   browsing and using the device), USB Mass storage (allows browsing the device [faster and more reliable), USB
-   Network (create a local network over usb), Other(allow plugins, apps, and other ways of adding features to
-   show up here)". Then: "add (if the device has a stylus) using the device as a drawing tablet."
+1. **SD cards:** books on a card join the Library by themselves.
+2. **Time zone:** GeoClue for Set Automatically, off at first.
+3. **Time zone on Alpine:** `koreink-start` gains `set-zone`.
+4. **Notifications:** none while reading, except battery warnings.
+5. **Screenshots:** a setting between Original Colors and E-ink Look. Original Colors stays the default, and no
+   screenshots in Reading mode.
+6. **USB:** a USB section in Settings with MTP (browse and keep using the device), USB Mass Storage (browse
+   faster and more reliably), USB Network (a local network over USB) and Other (for plugins, apps and other
+   ways of adding features), and, where the device has a pen, Drawing Tablet.
