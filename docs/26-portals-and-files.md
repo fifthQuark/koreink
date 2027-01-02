@@ -1,10 +1,9 @@
 # 26 Portals and Files
 
-**Version 2, added by the owner on 2027-01-02:** "we need to implement portals/freedesktop stuff so apps can be used
-properly", and "while working on the file picker create a files app that use the same base".
+**Version 2.** How apps learn Kore Ink's settings and ask it for files, screenshots, keeping awake and permissions
+through the freedesktop portals, and Kore Ink's own Files app, which shares its file browser with the file picker.
 
-This is the design shown to the owner before building. Nothing here is built yet. It changes one line of `docs/00`'s
-reuse table: "file manager: whatever the distribution offers" becomes Kore Ink's own Files app, at the owner's request.
+Kore Ink's own Files app replaces the reuse table's "file manager: whatever the distribution offers" (`docs/00`).
 
 The rules from the rest of Kore Ink hold for all of it: pages, not small dialogs; paging, never scrolling; no
 animation; every page in English and Hebrew, right to left where needed; every control named; nothing in the
@@ -84,7 +83,7 @@ runs in the background: the portal starts on demand, as D103 says, and the backe
 | `org.freedesktop.appearance` `accent-color` | The theme's accent | The current theme (`docs/11`), in gray on a black-and-white panel |
 | `org.gnome.desktop.interface` `font-name`, `document-font-name` | Kore Ink's font and size, and the book font when "Offer this font to readers" is on | Settings > Fonts (`docs/15`, D63) |
 | `org.gnome.desktop.interface` `text-scaling-factor` | Kore Ink's text size | Settings > Size |
-| `org.gnome.desktop.interface` `gtk-enable-animations`, `cursor-blink` | false | Always |
+| `org.gnome.desktop.interface` `enable-animations`, `cursor-blink`, `overlay-scrolling` | false | Always: no animation, no blinking cursor, scroll bars that stay |
 | `org.gnome.desktop.interface` `color-scheme` | `prefer-dark` or `default` | Dark mode, for GTK 3 and older apps |
 | `org.koreink.display` `color` | true or false | Whether color is on (`docs/08`) |
 

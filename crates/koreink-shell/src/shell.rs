@@ -203,6 +203,7 @@ impl Shell {
             light_save: RefCell::new(None),
         });
         shell.restore_light();
+        shell.publish_look();
         let weak = Rc::downgrade(&shell);
         shell.low.on_change(Rc::new(move || {
             if let Some(s) = weak.upgrade() {
@@ -555,7 +556,14 @@ impl Shell {
                     .set_devices(&s.buttons.devices, &s.buttons.built_in);
                 let changed = *self.state.borrow() != s;
                 if changed {
+                    let look_changed = {
+                        let old = self.state.borrow();
+                        old.kind != s.kind || old.color != s.color
+                    };
                     *self.state.borrow_mut() = s;
+                    if look_changed {
+                        self.publish_look();
+                    }
                     if self.open.get() {
                         self.draw_quick();
                     }
@@ -601,6 +609,31 @@ impl Shell {
         }
     }
 
+    /// Tell apps, through the settings portal, how Kore Ink looks now (docs/26).
+    fn publish_look(&self) {
+        let fonts = self
+            .settings_path
+            .as_deref()
+            .map(crate::fonts::Fonts::load)
+            .unwrap_or_default();
+        let accent = self.ui.borrow().tokens.colors.accent.0;
+        let state = self.state.borrow();
+        let mono_panel = if state.kind.is_empty() {
+            self.start.mono
+        } else {
+            state.kind == "mono" || state.color == "none"
+        };
+        crate::desktop_portal::publish(crate::desktop_portal::settings::Look {
+            dark: self.settings.get().dark,
+            mono_panel,
+            color_on: !mono_panel && state.color != "off",
+            accent,
+            book_font: fonts.offer.then(|| fonts.book_font.clone()),
+            text_factor: fonts.text_size.factor(),
+            ui_font: fonts.ui_font,
+        });
+    }
+
     /// Work the tokens out again and apply them, after a change of dark mode or fonts.
     fn restyle(&self) {
         let fonts = self
@@ -630,6 +663,7 @@ impl Shell {
         self.screen.set_ui(ui.clone());
         self.recents.set_ui(ui.clone());
         self.home.set_ui(ui);
+        self.publish_look();
     }
 
     fn draw_bar(self: &Rc<Self>) {
@@ -1216,6 +1250,23 @@ pub(crate) fn send(text: &Text, cmd: &serde_json::Value) {
             control::Failure::Refused(code) => code,
         };
         eprintln!("{}", tr!(text, "shell-action-failed", reason = reason));
+    }
+}
+
+/// What apps are told before the shell is up: the saved dark mode and fonts (docs/26).
+pub fn first_look(dark: bool) -> crate::desktop_portal::settings::Look {
+    let path = settings::path();
+    let saved = path.as_deref().map(settings::load).unwrap_or_default();
+    let fonts = path
+        .as_deref()
+        .map(crate::fonts::Fonts::load)
+        .unwrap_or_default();
+    crate::desktop_portal::settings::Look {
+        dark: dark || saved.dark,
+        book_font: fonts.offer.then(|| fonts.book_font.clone()),
+        text_factor: fonts.text_size.factor(),
+        ui_font: fonts.ui_font,
+        ..crate::desktop_portal::settings::Look::default()
     }
 }
 

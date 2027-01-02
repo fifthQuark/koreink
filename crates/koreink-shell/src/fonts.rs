@@ -106,6 +106,11 @@ impl TextSize {
         NORMAL_TEXT * of_normal
     }
 
+    /// How much larger than Normal, for apps' `text-scaling-factor` (docs/26).
+    pub fn factor(self) -> f64 {
+        self.scale() / NORMAL_TEXT
+    }
+
     fn word(self) -> &'static str {
         match self {
             TextSize::Smallest => "smallest",

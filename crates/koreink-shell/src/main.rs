@@ -135,6 +135,11 @@ fn main() -> ExitCode {
     // label check are for checks and screenshots, and leave the bus alone.
     if o.sample.is_none() && !o.check_labels {
         session_env::share();
+        // Kore Ink's portal backend, before GTK asks the portal (docs/26). Not for the greeter,
+        // which runs before anyone signs in.
+        if !koreink_shell::greeter::wanted(o.greeter) {
+            koreink_shell::desktop_portal::claim(shell::first_look(o.dark));
+        }
     }
     let app = gtk4::Application::builder()
         .application_id("org.koreink.Shell")

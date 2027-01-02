@@ -84,10 +84,14 @@ shell() {
 		font-dejavu
 		squeekboard
 		desktop-file-utils
+		xdg-desktop-portal
+		xdg-desktop-portal-gtk
 		"
 	# Squeekboard is the standard on-screen keyboard; without it, a device with no keys has no
 	# way to type. desktop-file-utils keeps /usr/share/applications/mimeinfo.cache current:
 	# GIO finds the apps for a file type (the reader lists in Settings) only through it.
+	# xdg-desktop-portal passes apps' requests to the shell's backend (docs/26); GTK's backend
+	# answers the portals Kore Ink leaves to it.
 	# Suggested, not required: sdcv for dictionaries, bubblewrap for plugins.
 	# Alpine has no Recommends, so the shell offers what is missing (docs/09).
 	amove usr/bin/koreink-shell
@@ -97,6 +101,7 @@ shell() {
 	amove usr/share/koreink/keyboards
 	amove usr/share/koreink/locales
 	amove usr/share/koreink/plugins
+	amove usr/share/xdg-desktop-portal
 }
 
 adapter_epdd() {

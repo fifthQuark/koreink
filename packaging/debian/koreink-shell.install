@@ -5,3 +5,5 @@ usr/share/koreink/themes
 usr/share/koreink/keyboards
 usr/share/koreink/locales
 usr/share/koreink/plugins
+usr/share/xdg-desktop-portal/portals/koreink.portal
+usr/share/xdg-desktop-portal/koreink-portals.conf

@@ -77,6 +77,9 @@ if [ "$flavor" = alpine ]; then
 fi
 install -D -m 644 "$root/session/koreink.desktop" "$share/wayland-sessions/koreink.desktop"
 install -D -m 644 "$root/session/koreink-mimeapps.list" "$share/applications/koreink-mimeapps.list"
+# Kore Ink's portal backend, in the shell, and which portals it answers (docs/26).
+install -D -m 644 "$root/data/portal/koreink.portal" "$share/xdg-desktop-portal/portals/koreink.portal"
+install -D -m 644 "$root/data/portal/koreink-portals.conf" "$share/xdg-desktop-portal/koreink-portals.conf"
 
 for d in panels buttons themes; do
     install -d "$share/koreink/$d"

@@ -40,11 +40,12 @@ Architecture: linux-any
 Depends: ${shlibs:Depends}, ${misc:Depends},
          dconf-gsettings-backend | gsettings-backend,
          gsettings-desktop-schemas,
+         xdg-desktop-portal,
          fonts-atkinson-hyperlegible,
          fonts-noto-core,
          fonts-dejavu-core,
          desktop-file-utils
-Recommends: sdcv, bubblewrap, squeekboard | wvkbd
+Recommends: sdcv, bubblewrap, squeekboard | wvkbd, xdg-desktop-portal-gtk
 Description: Wayland session for e-ink devices: shell
  Kore Ink is a Wayland compositor and shell for e-ink tablets and readers.
  .
