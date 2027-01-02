@@ -233,6 +233,86 @@ pub fn apk_changes(out: &str) -> Vec<Change> {
         .collect()
 }
 
+/// What `apk list --upgradable` says: `musl-1.2.6-r9 x86_64 {musl} (MIT) [upgradable from:
+/// musl-1.2.6-r6]`, one package a line.
+pub fn apk_upgradable(out: &str) -> Vec<Change> {
+    out.lines()
+        .filter_map(|l| {
+            let (new, rest) = l.trim().split_once(' ')?;
+            let old = rest
+                .split_once("[upgradable from: ")? // text-check: not for people (apk's words)
+                .1
+                .strip_suffix(']')?;
+            let (name, to) = apk_name_version(new)?;
+            let (old_name, from) = apk_name_version(old)?;
+            (name == old_name && valid_word(name) && valid_word(to) && valid_word(from)).then(
+                || Change {
+                    name: name.to_owned(),
+                    from: Some(from.to_owned()),
+                    to: to.to_owned(),
+                },
+            )
+        })
+        .collect()
+}
+
+/// `musl-utils-1.2.6-r9` as `("musl-utils", "1.2.6-r9")`.
+fn apk_name_version(nv: &str) -> Option<(&str, &str)> {
+    let (rest, release) = nv.rsplit_once('-')?;
+    if !release.starts_with('r') {
+        return None;
+    }
+    let (name, _) = rest.rsplit_once('-')?;
+    Some((name, &nv[name.len() + 1..]))
+}
+
+/// The package manager's own words on why it failed, from what it printed: the package, when a
+/// line names one, and the line. apk says `ERROR: name-1.0-r0.post-upgrade: script exited with
+/// error 1`; dpkg says `dpkg: error processing package name (--configure):`, apt `E: ...`.
+pub fn failure(kind: Kind, lines: &[String]) -> Option<(Option<String>, String)> {
+    let clean = |l: &str| -> String {
+        l.chars()
+            .filter(|c| !c.is_control())
+            .take(200)
+            .collect::<String>()
+            .trim()
+            .to_owned()
+    };
+    match kind {
+        Kind::Apk => {
+            let line = lines
+                .iter()
+                .find_map(|l| l.trim().strip_prefix("ERROR: "))?;
+            let package = line
+                .split_once(':')
+                .map(|(p, _)| p.split('.').next().unwrap_or(p))
+                .and_then(apk_name_version)
+                .map(|(n, _)| n.to_owned())
+                .filter(|n| valid_word(n));
+            Some((package, clean(line)))
+        }
+        Kind::Deb => {
+            let package = lines.iter().find_map(|l| {
+                let rest = l.trim().strip_prefix("dpkg: error processing package ")?;
+                let name = rest.split_whitespace().next()?;
+                let name = name.split(':').next().unwrap_or(name);
+                valid_word(name).then(|| name.to_owned())
+            });
+            let line = lines
+                .iter()
+                .rev()
+                .find_map(|l| l.trim().strip_prefix("E: "))
+                .or_else(|| {
+                    lines
+                        .iter()
+                        .find(|l| l.trim().starts_with("dpkg: error"))
+                        .map(String::as_str)
+                })?;
+            Some((package, clean(line)))
+        }
+    }
+}
+
 /// What `apt-get -s upgrade` says it would do: `Inst bash [5.3-4+b1] (5.3-4+b2 Debian:testing
 /// [amd64])`, or with no `[old]` for a new package.
 pub fn apt_changes(out: &str) -> Vec<Change> {
@@ -486,10 +566,11 @@ impl Plan {
         }
     }
 
-    /// Say what an upgrade would change, changing nothing.
+    /// Say what an upgrade would change, changing nothing. For apk this is `list --upgradable`,
+    /// which only reads: on the Boox (2.0.1) `upgrade --simulate` really installed the upgrade.
     pub fn simulate(&self) -> Cmd {
         match self.kind {
-            Kind::Apk => self.apk(&["upgrade", "--simulate"]),
+            Kind::Apk => self.apk(&["list", "--upgradable"]),
             // `upgrade` never removes a package; `--with-new-pkgs` lets it add new dependencies.
             Kind::Deb => self.apt(&["-s", "upgrade", "--with-new-pkgs"]),
         }
@@ -643,27 +724,41 @@ pub fn must_reinstall(states: &str, cache: &Path) -> Vec<PathBuf> {
 
 /// Run each of `steps`, saying progress through `told` as a share of the whole. False at the
 /// first step that fails.
-pub fn run_steps(steps: &[(Cmd, u8)], mut told: impl FnMut(u8)) -> bool {
+pub fn run_steps(steps: &[(Cmd, u8)], told: impl FnMut(u8)) -> bool {
+    run_steps_kept(steps, told).0
+}
+
+/// [`run_steps`], also giving back the failed step's last lines, as [`run_kept`] does.
+pub fn run_steps_kept(steps: &[(Cmd, u8)], mut told: impl FnMut(u8)) -> (bool, Vec<String>) {
     let mut done = 0u32;
     for (cmd, share) in steps {
         let share = u32::from(*share);
-        let ok = run(cmd, |l| {
+        let (ok, kept) = run_kept(cmd, |l| {
             if let Some(n) = progress(l) {
                 let whole = (done + share * u32::from(n) / 100).min(100);
                 told(u8::try_from(whole).unwrap_or(100));
             }
         });
         if !ok {
-            return false;
+            return (false, kept);
         }
         done += share;
     }
-    true
+    (true, Vec::new())
 }
 
 /// Run `cmd`, with its standard output read line by line into `line`, and what it says for
 /// people sent to standard error for the log. True when it succeeded.
-pub fn run(cmd: &Cmd, mut line: impl FnMut(&str)) -> bool {
+pub fn run(cmd: &Cmd, line: impl FnMut(&str)) -> bool {
+    run_kept(cmd, line).0
+}
+
+/// How many of a command's last lines [`run_kept`] keeps, for [`failure`].
+const KEPT_LINES: usize = 200;
+
+/// [`run`], also giving back the last lines it printed on either output, so a failure can be
+/// told in the package manager's own words.
+pub fn run_kept(cmd: &Cmd, mut line: impl FnMut(&str)) -> (bool, Vec<String>) {
     let (program, args) = cmd;
     let child = Command::new(program)
         .args(args)
@@ -671,20 +766,48 @@ pub fn run(cmd: &Cmd, mut line: impl FnMut(&str)) -> bool {
         .env("LC_ALL", "C") // text-check: not for people (a setting)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(io::stderr())
+        .stderr(Stdio::piped())
         .spawn();
     let Ok(mut child) = child else {
-        return false;
+        return (false, Vec::new());
     };
+    // Its errors, passed on to the log as they come and kept.
+    let errors = child.stderr.take().and_then(|e| {
+        std::thread::Builder::new()
+            .name("stderr".into())
+            .spawn(move || {
+                let mut kept = Vec::new();
+                let mut err = io::stderr();
+                for l in io::BufReader::new(e).lines() {
+                    let Ok(l) = l else { break };
+                    let _ = writeln!(err, "{l}"); // text-check: not for people (a log line)
+                    if kept.len() >= KEPT_LINES {
+                        kept.remove(0);
+                    }
+                    kept.push(l);
+                }
+                kept
+            })
+            .ok()
+    });
+    let mut kept = Vec::new();
     if let Some(out) = child.stdout.take() {
         let mut err = io::stderr();
         for l in io::BufReader::new(out).lines() {
             let Ok(l) = l else { break };
             let _ = writeln!(err, "{l}"); // text-check: not for people (a log line)
             line(&l);
+            if kept.len() >= KEPT_LINES {
+                kept.remove(0);
+            }
+            kept.push(l);
         }
     }
-    child.wait().is_ok_and(|s| s.success())
+    let ok = child.wait().is_ok_and(|s| s.success());
+    if let Some(e) = errors.and_then(|t| t.join().ok()) {
+        kept.extend(e);
+    }
+    (ok, kept)
 }
 
 /// Bytes in the files of `dir`, not counting folders inside it.
@@ -794,6 +917,82 @@ mod tests {
             })
         );
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn apk_upgradable_list() {
+        let out = "musl-utils-1.2.6-r9 x86_64 {musl} (MIT AND BSD-2-Clause) [upgradable from: musl-utils-1.2.6-r6]\n\
+alpine-release-3.26.0_alpha20261225-r0 x86_64 {alpine-base} (MIT) [upgradable from: alpine-release-3.25.0_alpha20261128-r0]\n\
+WARNING: something\n";
+        assert_eq!(
+            apk_upgradable(out),
+            vec![
+                Change {
+                    name: "musl-utils".into(),
+                    from: Some("1.2.6-r6".into()),
+                    to: "1.2.6-r9".into()
+                },
+                Change {
+                    name: "alpine-release".into(),
+                    from: Some("3.25.0_alpha20261128-r0".into()),
+                    to: "3.26.0_alpha20261225-r0".into()
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn the_looking_command_only_reads() {
+        // `upgrade --simulate` installed the upgrade on the Boox with 2.0.1.
+        let p = Plan {
+            kind: Kind::Apk,
+            cache: PathBuf::from("/c"),
+        };
+        let (program, args) = p.simulate();
+        assert_eq!(program, "apk");
+        assert!(args.iter().any(|a| a == "list"), "{args:?}");
+        assert!(
+            !args
+                .iter()
+                .any(|a| a == "upgrade" || a == "add" || a == "fix")
+        );
+    }
+
+    #[test]
+    fn failures_in_the_package_managers_words() {
+        let lines = |t: &str| t.lines().map(str::to_owned).collect::<Vec<_>>();
+        assert_eq!(
+            failure(
+                Kind::Apk,
+                &lines(
+                    "(10/14) Upgrading systemd (263-r1 -> 263-r2)\nERROR: systemd-263-r2.post-upgrade: script exited with error 1\n1 error; 1387.1 MiB in 644 packages"
+                )
+            ),
+            Some((
+                Some("systemd".into()),
+                "systemd-263-r2.post-upgrade: script exited with error 1".into()
+            ))
+        );
+        assert_eq!(
+            failure(Kind::Apk, &lines("ERROR: unable to select packages:")),
+            Some((None, "unable to select packages:".into()))
+        );
+        assert_eq!(
+            failure(Kind::Apk, &lines("1 error; 8 MiB in 16 packages")),
+            None
+        );
+        assert_eq!(
+            failure(
+                Kind::Deb,
+                &lines(
+                    "dpkg: error processing package udev (--configure):\n installed udev package post-installation script subprocess returned error exit status 1\nE: Sub-process /usr/bin/dpkg returned an error code (1)"
+                )
+            ),
+            Some((
+                Some("udev".into()),
+                "Sub-process /usr/bin/dpkg returned an error code (1)".into()
+            ))
+        );
     }
 
     #[test]

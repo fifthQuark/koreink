@@ -23,7 +23,9 @@ impl SettingsTab {
         page.append(&self.title_row(ui, &tr!(t, "shell-usb-title")));
         page.append(&self.para(ui, &tr!(t, "shell-usb-intro")));
         let usb = crate::usb::get();
-        let now = crate::usb::chosen();
+        // What the port really does now, not only what was chosen, so a choice that did not take
+        // is not shown as on (Erez, 2.0.1).
+        let now = crate::usb::in_effect();
         let panel = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
         panel.add_css_class("ki-group");
         let mut first: Option<gtk4::CheckButton> = None;
@@ -48,6 +50,19 @@ impl SettingsTab {
                     u.choose(f.clone());
                 }
             });
+            panel.append(&b);
+        }
+        for (f, why) in crate::usb::unavailable(t) {
+            let b = ui.choice(
+                &Choice {
+                    name: crate::usb::name(t, &f),
+                    note: why,
+                },
+                false,
+                first.as_ref(),
+            );
+            b.add_css_class("ki-row");
+            b.set_sensitive(false);
             panel.append(&b);
         }
         page.append(&panel);

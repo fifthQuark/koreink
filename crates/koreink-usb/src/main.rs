@@ -123,12 +123,21 @@ fn bind() -> bool {
     let Some(udc) = koreink_usb::controller() else {
         return false;
     };
+    // The person chose what the port does: another gadget holding it lets go, as the
+    // distribution's own USB network one does on postmarketOS.
+    for other in koreink_usb::others_holding(Path::new(GADGETS), &udc) {
+        let _ = std::fs::write(other.join("UDC"), b"\n");
+    }
     std::fs::write(gadget().join("UDC"), udc.as_bytes()).is_ok()
 }
 
 /// Make the gadget with one function and its own files.
 fn make(function: &str, extra: &[(&str, Vec<u8>)]) -> bool {
     let _ = run(&["/sbin/modprobe", "/usr/sbin/modprobe"], &["libcomposite"]); // text-check: not for people (paths and a module)
+    // configfs is not mounted on every system at start.
+    if !Path::new(GADGETS).exists() {
+        let _ = run(&MOUNT, &["-t", "configfs", "none", "/sys/kernel/config"]); // text-check: not for people (a mount)
+    }
     let steps = koreink_usb::gadget_steps(&gadget(), &product(), &serial(), function, extra);
     koreink_usb::apply(&steps).is_ok()
 }

@@ -165,6 +165,8 @@ pub enum Request {
         path: Option<PathBuf>,
         /// The computer's screen shape, in thousandths: 1778 for 16:9.
         ratio_milli: u32,
+        /// What the device's buttons send the computer, like a pen tablet's express keys.
+        keys: Vec<(koreink_usb::TabletButton, koreink_usb::TabletKey)>,
     },
     /// Save a PNG of the screen at `path`, which must be absolute.
     Shot {
@@ -707,7 +709,28 @@ pub fn parse(line: &[u8]) -> Result<Request, ErrorCode> {
             }
             // In range by the check above, so the cast keeps the value.
             let ratio_milli = (ratio * 1000.0).round() as u32;
-            Request::PenOut { path, ratio_milli }
+            // {"previous": "undo", ...}: what the device's buttons send (express keys).
+            let keys = match obj.get("keys") {
+                None => Vec::new(),
+                Some(Value::Object(m)) => {
+                    let mut keys = Vec::new();
+                    for (b, k) in m {
+                        let b = koreink_usb::TabletButton::parse(b).ok_or(ErrorCode::BadValue)?;
+                        let k = k
+                            .as_str()
+                            .and_then(koreink_usb::TabletKey::parse)
+                            .ok_or(ErrorCode::BadValue)?;
+                        keys.push((b, k));
+                    }
+                    keys
+                }
+                Some(_) => return Err(ErrorCode::BadValue),
+            };
+            Request::PenOut {
+                path,
+                ratio_milli,
+                keys,
+            }
         }
         "shot" => {
             let path = PathBuf::from(text("path").ok_or(ErrorCode::BadValue)?);
@@ -837,15 +860,33 @@ mod tests {
             parse(br#"{"cmd":"pen-out","path":"/dev/hidg0","ratio":1.6}"#),
             Ok(Request::PenOut {
                 path: Some(PathBuf::from("/dev/hidg0")),
-                ratio_milli: 1600
+                ratio_milli: 1600,
+                keys: Vec::new(),
             })
         );
         assert_eq!(
             parse(br#"{"cmd":"pen-out"}"#),
             Ok(Request::PenOut {
                 path: None,
-                ratio_milli: 1778
+                ratio_milli: 1778,
+                keys: Vec::new(),
             })
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"pen-out","path":"/dev/hidg0","keys":{"previous":"undo","volume-up":"pan"}}"#),
+            Ok(Request::PenOut {
+                path: Some(PathBuf::from("/dev/hidg0")),
+                ratio_milli: 1778,
+                keys: vec![
+                    (koreink_usb::TabletButton::Previous, koreink_usb::TabletKey::Undo),
+                    (koreink_usb::TabletButton::VolumeUp, koreink_usb::TabletKey::Pan),
+                ],
+            })
+        );
+        assert_eq!(
+            parse(br#"{"cmd":"pen-out","path":"/dev/hidg0","keys":{"power":"undo"}}"#),
+            Err(ErrorCode::BadValue),
+            "the power button is never a key"
         );
         assert_eq!(
             parse(br#"{"cmd":"pen-out","path":"hidg0"}"#),

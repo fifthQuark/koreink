@@ -106,6 +106,8 @@ fn first_monitor(display: &gdk::Display) -> Option<gdk::Monitor> {
 }
 
 fn main() -> ExitCode {
+    // Whether the compositor started this shell itself, before GTK takes the variable away.
+    koreink_shell::shell::note_start();
     // The language chosen in Settings, else the system's (docs/15).
     let chosen = settings::path()
         .and_then(|p| settings::language(&p))

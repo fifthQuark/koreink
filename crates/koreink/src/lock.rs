@@ -96,6 +96,17 @@ pub fn is_dialog(l: &LayerSurface) -> bool {
     l.namespace() == DIALOG && trust_of(l.wl_surface()) != Trust::App
 }
 
+/// True when `l` is the on-screen keyboard the compositor started, which still gets touches while
+/// the dialog is up, so a password can be typed into it.
+pub fn types_into_dialog(l: &LayerSurface) -> bool {
+    gets_touches_over_dialog(trust_of(l.wl_surface()))
+}
+
+/// Of all clients, only the trusted on-screen keyboard is touched through the dialog.
+pub fn gets_touches_over_dialog(trust: Trust) -> bool {
+    trust == Trust::Keyboard
+}
+
 /// True when `l` could be drawn over the dialog.
 fn covers(l: &LayerSurface) -> bool {
     matches!(
@@ -485,6 +496,15 @@ pub fn reader_arg(arg: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_trusted_keyboard_is_touched_through_the_dialog() {
+        // 2.0.1 gave the dialog every touch, so its password could not be typed.
+        assert!(gets_touches_over_dialog(Trust::Keyboard));
+        for other in [Trust::App, Trust::Shell, Trust::Reader] {
+            assert!(!gets_touches_over_dialog(other), "{other:?}");
+        }
+    }
 
     #[test]
     fn keyboard_commands_come_only_from_the_list() {

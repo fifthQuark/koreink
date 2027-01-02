@@ -177,12 +177,14 @@ fn finish(kind: Kind, journal: &Path) -> Result<bool, Problem> {
     for c in p.repair(&reinstall) {
         let _ = system::run(&c, |_| {});
     }
-    let ok = match &j.what {
-        Journaled::System(_) => system::run_steps(&p.install(), percent_teller()),
-        Journaled::File(dir, files) => system::run(&p.install_files(dir, files), progress_teller()),
+    let (ok, lines) = match &j.what {
+        Journaled::System(_) => system::run_steps_kept(&p.install(), percent_teller()),
+        Journaled::File(dir, files) => {
+            system::run_kept(&p.install_files(dir, files), progress_teller())
+        }
     };
     if !ok {
-        return Err(Problem::InstallFailed);
+        return Err(failed(kind, &lines));
     }
     system::clear_journal(journal);
     match &j.what {
@@ -212,16 +214,25 @@ fn look(kind: Kind) -> Result<String, Problem> {
     Ok(changes.len().to_string())
 }
 
+/// The package manager failed: say its reason, then `install-failed`.
+fn failed(kind: Kind, lines: &[String]) -> Problem {
+    if let Some((package, why)) = system::failure(kind, lines) {
+        say(&Said::Why(package, why));
+    }
+    Problem::InstallFailed
+}
+
 fn simulate(p: &Plan) -> Result<Vec<system::Change>, Problem> {
     let mut out = String::new();
-    if !system::run(&p.simulate(), |l| {
+    let (ok, lines) = system::run_kept(&p.simulate(), |l| {
         out.push_str(l);
         out.push('\n');
-    }) {
-        return Err(Problem::InstallFailed);
+    });
+    if !ok {
+        return Err(failed(p.kind, &lines));
     }
     Ok(match p.kind {
-        Kind::Apk => system::apk_changes(&out),
+        Kind::Apk => system::apk_upgradable(&out),
         Kind::Deb => system::apt_changes(&out),
     })
 }
@@ -274,9 +285,10 @@ fn upgrade(kind: Kind, journal: &Path) -> Result<String, Problem> {
     }
     .write(journal)?;
     say(&Said::Stage(Stage::Installing));
-    if !system::run_steps(&p.install(), percent_teller()) {
+    let (ok, lines) = system::run_steps_kept(&p.install(), percent_teller());
+    if !ok {
         // The journal stays: the next start, or the next try, finishes it.
-        return Err(Problem::InstallFailed);
+        return Err(failed(kind, &lines));
     }
     system::clear_journal(journal);
     clear_folder(&p.cache);
@@ -348,12 +360,13 @@ fn unpack_and_install(kind: Kind, dir: &Path, journal: &Path) -> Result<String, 
     }
     .write(journal)?;
     say(&Said::Stage(Stage::Installing));
-    if !system::run(
+    let (ok, lines) = system::run_kept(
         &plan(kind).install_files(&unpacked, &files),
         progress_teller(),
-    ) {
+    );
+    if !ok {
         // Kept, with the journal, for the next start to finish.
-        return Err(Problem::InstallFailed);
+        return Err(failed(kind, &lines));
     }
     system::clear_journal(journal);
     keep(&contents, &checked, &unpacked);

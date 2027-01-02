@@ -576,7 +576,9 @@ shell-update-older = העדכון הזה ישן יותר ממה שמותקן ({ 
 shell-update-no-space = אין מספיק מקום פנוי כדי להתקין את העדכון.
 shell-update-not-allowed = המכשיר לא התיר את העדכון. התקנת עדכונים דורשת את polkit וחשבון של מנהל מערכת.
 shell-update-busy = עדכון אחר מותקן עכשיו. אפשר לנסות שוב כשיסתיים.
-shell-update-install-failed = המערכת לא הצליחה להתקין את העדכון.
+shell-update-install-failed = מנהל החבילות של המערכת נכשל בלי לומר למה. אפשר לנסות שוב; אם זה נכשל שוב, הפרטים ביומן העדכון.
+shell-update-package-failed = לא ניתן היה להתקין את { $package }, ולכן העדכון נעצר. מנהל החבילות אמר: { $why }
+shell-update-install-failed-why = מנהל החבילות של המערכת עצר את העדכון. הוא אמר: { $why }
 shell-update-site-heading = מ־{ $site }
 shell-update-site-looking = מחפשים גרסה חדשה ב־{ $site }…
 shell-update-site-none = עדיין אין ב־{ $site } עדכון למכשיר הזה.
@@ -1696,7 +1698,9 @@ shell-system-downloading = מורידים את העדכונים: %{ $percent }.
 shell-system-installing-title = מעדכנים את המערכת
 shell-system-installing-percent = מתקינים: %{ $percent }
 shell-system-finishing-percent = משלימים את העדכון: %{ $percent }
-shell-system-keep-plugged-in = נא להשאיר את המכשיר מחובר למטען ולא לכבות אותו. הדף הזה ישתנה כשהעדכון יסתיים.
+shell-system-keep-plugged-in = נא להשאיר את המכשיר מחובר למטען ולא לכבות אותו. אפשר להמשיך להשתמש במכשיר: התראה תודיע כשהעדכון יסתיים.
+shell-system-done-title = המערכת עודכנה
+shell-system-stopped-title = עדכון המערכת נעצר
 shell-system-done = { $count ->
     [one] תוכנה אחת עודכנה. כדי להשתמש בגרסאות החדשות צריך להפעיל את המכשיר מחדש.
    *[other] { $count } תוכנות עודכנו. כדי להשתמש בגרסאות החדשות צריך להפעיל את המכשיר מחדש.
@@ -1853,6 +1857,10 @@ shell-usb-no-computer = אין מחשב מחובר.
 shell-usb-reading = במצב קריאה המכשיר רק נטען, עד שפותחים אותו.
 # Settings > USB, when this device cannot do the choice.
 shell-usb-cannot-here = המכשיר הזה לא יכול לעשות את זה.
+# Settings > USB, under MTP greyed out: why it cannot be chosen.
+shell-usb-needs-umtprd = דורש את החבילה umtprd, שאינה מותקנת.
+# Settings > USB, under USB Mass Storage greyed out: why it cannot be chosen.
+shell-usb-needs-books = דורש מחיצת ספרים, והמכשיר הזה לא מגדיר כזו.
 # Settings > USB, when the choice was refused.
 shell-usb-not-allowed = לשם כך צריך מנהל.
 # Settings > USB, when setting the port up did not work.
@@ -1873,6 +1881,24 @@ shell-usb-tablet-drawing = העט מצייר במחשב. האזור המסומן
 shell-usb-tablet-shape = מסך
 # A screen shape, such as 16:9.
 shell-usb-tablet-ratio = { $width }:{ $height }
+shell-usb-tablet-blank = להחשיך את המסך
+shell-usb-tablet-blank-name = המסך ריק בזמן שהעט מצייר במחשב. לחיצה על כפתור ההפעלה מחזירה אותו.
+shell-usb-tablet-buttons = כפתורים
+shell-usb-tablet-buttons-words = מה כל כפתור שולח למחשב בזמן שהמכשיר משמש כלוח ציור. כפתור ההפעלה תמיד מחזיר את הדף הזה.
+shell-usb-button-previous = כפתור העמוד הקודם
+shell-usb-button-next = כפתור העמוד הבא
+shell-usb-button-volume-up = הגברת עוצמה
+shell-usb-button-volume-down = הנמכת עוצמה
+shell-usb-key-nothing = כלום
+shell-usb-key-undo = ביטול
+shell-usb-key-redo = ביצוע חוזר
+shell-usb-key-zoom-in = הגדלת התצוגה
+shell-usb-key-zoom-out = הקטנת התצוגה
+shell-usb-key-smaller = מכחול קטן יותר
+shell-usb-key-bigger = מכחול גדול יותר
+shell-usb-key-pan = הזזת הבד
+shell-usb-key-control = Control
+shell-usb-key-shift = Shift
 
 ## Phones and Computers, over KDE Connect (docs/22, D115)
 

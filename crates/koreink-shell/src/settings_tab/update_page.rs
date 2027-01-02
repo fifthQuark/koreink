@@ -229,7 +229,7 @@ impl SettingsTab {
     /// Start Again after an update: restart the device through logind (D100). The page says so
     /// first, so the panel shows it before the device goes down; a refusal, or a device still up
     /// after [`RESTART_LATE`], is shown on the page instead of nothing happening.
-    fn restart_device(self: &Rc<Self>) {
+    pub(super) fn restart_device(self: &Rc<Self>) {
         if self.restarting.replace(true) {
             return;
         }
@@ -258,7 +258,10 @@ impl SettingsTab {
     /// The device did not restart: say why, and let Start Again be tapped again.
     fn restart_stopped(&self, words: String) {
         self.restarting.set(false);
-        if self.showing(Screen::Update) && matches!(*self.update.borrow(), State::Done(_, false)) {
+        let after_update =
+            self.showing(Screen::Update) && matches!(*self.update.borrow(), State::Done(_, false));
+        let after_system = matches!(*self.whole.borrow(), super::system_page::Whole::Done(_));
+        if after_update || after_system {
             self.note.replace(Some(words));
             self.redraw();
         }
@@ -268,17 +271,15 @@ impl SettingsTab {
         let t = &self.text;
         let title = self.title_row(ui, &tr!(t, "shell-update-title"));
         if self.whole_replacing() {
-            // The whole page says what is happening, and nothing leaves it (docs/04).
-            if let Some(back) = title.first_child() {
-                back.set_sensitive(false);
-            }
+            // The page says how far it is; the person may leave it and go on using the device,
+            // as on Android (the owner, 2.0.1): a notification says when it is done.
             page.append(&title);
             self.whole_full_page(ui, page);
             return;
         }
         let state = self.update.borrow().clone();
-        if matches!(state, State::Installing(_)) || self.whole_working() {
-            // Nothing leaves this page while an update works.
+        if matches!(state, State::Installing(_)) {
+            // Nothing leaves this page while an update of Kore Ink itself installs.
             if let Some(back) = title.first_child() {
                 back.set_sensitive(false);
             }
@@ -782,6 +783,18 @@ pub(super) fn problem_words(t: &Text, p: &Problem) -> String {
         Problem::NotAllowed => tr!(t, "shell-update-not-allowed"),
         Problem::Busy => tr!(t, "shell-update-busy"),
         Problem::InstallFailed => tr!(t, "shell-update-install-failed"),
+        Problem::PackageFailed {
+            package: Some(package),
+            why,
+        } => tr!(
+            t,
+            "shell-update-package-failed",
+            package = package.clone(),
+            why = why.clone()
+        ),
+        Problem::PackageFailed { package: None, why } => {
+            tr!(t, "shell-update-install-failed-why", why = why.clone())
+        }
         Problem::LowBattery(needs) => {
             tr!(t, "shell-system-low-battery", needs = u32::from(*needs))
         }

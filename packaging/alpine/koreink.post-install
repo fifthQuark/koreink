@@ -1,6 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT OR Apache-2.0
 # koreink-pin runs set-group-id koreink-pin, to read and count tries in its folder (D131).
+# The group is made first here too, in case the script that makes it did not run.
+addgroup -S koreink-pin 2>/dev/null
+addgroup -S koreink-nopass 2>/dev/null
 chgrp koreink-pin /usr/libexec/koreink/koreink-pin
 chmod 2755 /usr/libexec/koreink/koreink-pin
 install -d -o root -g koreink-pin -m 2770 /var/lib/koreink/pin

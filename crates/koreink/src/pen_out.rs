@@ -18,6 +18,10 @@ pub struct PenOut {
     pressure: f64,
     /// Where the pen is on the page, 0 to 1 each way, as the person sees it.
     at: (f64, f64),
+    /// What each of the device's buttons sends, as a pen tablet's express keys.
+    keys: Vec<(koreink_usb::TabletButton, koreink_usb::TabletKey)>,
+    /// The buttons held now, for the keys they hold.
+    held: Vec<koreink_usb::TabletButton>,
 }
 
 impl PenOut {
@@ -53,7 +57,53 @@ impl PenOut {
             barrel: false,
             pressure: 0.0,
             at: (0.0, 0.0),
+            keys: Vec::new(),
+            held: Vec::new(),
         })
+    }
+
+    /// What the device's buttons send; a button left out sends nothing.
+    pub fn set_keys(&mut self, keys: Vec<(koreink_usb::TabletButton, koreink_usb::TabletKey)>) {
+        self.release_keys();
+        self.keys = keys;
+    }
+
+    /// The key `button` sends, if any.
+    pub fn key_for(&self, button: koreink_usb::TabletButton) -> Option<koreink_usb::TabletKey> {
+        self.keys
+            .iter()
+            .find(|(b, _)| *b == button)
+            .map(|(_, k)| *k)
+            .filter(|k| *k != koreink_usb::TabletKey::Nothing)
+    }
+
+    /// A button pressed or released. True when it went to the computer as a key, so the device
+    /// does nothing more with it.
+    pub fn button(&mut self, button: koreink_usb::TabletButton, pressed: bool) -> bool {
+        let Some(key) = self.key_for(button) else {
+            return false;
+        };
+        if pressed {
+            if !self.held.contains(&button) {
+                self.held.push(button);
+            }
+        } else {
+            self.held.retain(|b| *b != button);
+        }
+        let report = koreink_usb::key_report(0, 0);
+        let report = match (pressed, key.usage()) {
+            (true, Some((m, k))) => koreink_usb::key_report(m, k),
+            _ => report,
+        };
+        let _ = self.file.write(&report);
+        true
+    }
+
+    fn release_keys(&mut self) {
+        if !self.held.is_empty() {
+            self.held.clear();
+            let _ = self.file.write(&koreink_usb::key_report(0, 0));
+        }
     }
 
     /// The pen came near or left.
@@ -89,6 +139,7 @@ impl PenOut {
 
     /// Tell the computer the pen left, before the tablet goes away.
     pub fn leave(&mut self) {
+        self.release_keys();
         let report = koreink_usb::pen_report(0.0, 0.0, 0.0, false, false, false);
         let _ = self.file.write(&report);
     }

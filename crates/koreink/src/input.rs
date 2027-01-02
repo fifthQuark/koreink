@@ -41,6 +41,10 @@ pub fn handle<B: InputBackend>(state: &mut Koreink, event: InputEvent<B>) {
             // Page buttons are translated before the keyboard map, and only for their device.
             let code = event.key_code().raw().saturating_sub(8);
             let device = Event::device(&event);
+            // While the device is a drawing tablet, its buttons can be the computer's keys.
+            if state.tablet_key(&device.name(), code, pressed) {
+                return;
+            }
             if state.page_key(&device.name(), code, pressed) {
                 return;
             }

@@ -70,7 +70,7 @@ use smithay::wayland::virtual_keyboard::VirtualKeyboardManagerState;
 
 use inkmap::{ColorMode, Lut, Quality, Rect, Tone};
 
-use crate::buttons::{Buttons, Meaning, Presses, Send, Situation};
+use crate::buttons::{Buttons, Meaning, Page, Presses, Send, Situation};
 use crate::draw::Draw;
 use crate::gesture::{Action, Geometry, Matcher, Out, Table, Touch};
 use crate::ipc::{ColorSetting, Mode};
@@ -1120,6 +1120,35 @@ impl Koreink {
         }
     }
 
+    /// A key from input device `device` while the device is a drawing tablet (docs/25): a page
+    /// button or a volume key set to send the computer a key does so, and nothing more. True
+    /// when it was sent. The power key never goes to the computer.
+    pub fn tablet_key(&mut self, device: &str, code: u32, pressed: bool) -> bool {
+        const KEY_VOLUMEDOWN: u32 = 114;
+        const KEY_VOLUMEUP: u32 = 115;
+        if self.pen_out.is_none() {
+            return false;
+        }
+        let now = Situation {
+            rotation: self.rotation,
+            rtl: self.rtl_book,
+        };
+        let button = match (code, self.buttons.meaning(device, code, now)) {
+            (_, Meaning::Page(Page::Next) | Meaning::Already(Page::Next)) => {
+                koreink_usb::TabletButton::Next
+            }
+            (_, Meaning::Page(Page::Previous) | Meaning::Already(Page::Previous)) => {
+                koreink_usb::TabletButton::Previous
+            }
+            (KEY_VOLUMEUP, Meaning::Other) => koreink_usb::TabletButton::VolumeUp,
+            (KEY_VOLUMEDOWN, Meaning::Other) => koreink_usb::TabletButton::VolumeDown,
+            _ => return false,
+        };
+        self.pen_out
+            .as_mut()
+            .is_some_and(|out| out.button(button, pressed))
+    }
+
     /// An app turned a page by itself (`page-turned`, docs/03): a natural break like a page
     /// button, and the app's next picture goes to the whole screen, not only the lines that
     /// changed, so the margins and status line are redrawn with the text.
@@ -1946,8 +1975,20 @@ impl Koreink {
         location: Point<f64, Logical>,
     ) -> Option<(WlSurface, Point<f64, Logical>)> {
         let layers = layer_map_for_output(&self.output);
-        // The permission dialog takes every touch while it is up (docs/18).
+        // The permission dialog takes every touch while it is up (docs/18), except those on the
+        // on-screen keyboard the compositor started, which types into the dialog.
         if let Some(d) = layers.layers().find(|l| crate::lock::is_dialog(l)) {
+            let keyboard = layers
+                .layers()
+                .filter(|l| crate::lock::types_into_dialog(l))
+                .find_map(|l| {
+                    let loc = layers.layer_geometry(l)?.loc;
+                    l.surface_under(location - loc.to_f64(), WindowSurfaceType::ALL)
+                        .map(|(s, p)| (s, (p + loc).to_f64()))
+                });
+            if keyboard.is_some() {
+                return keyboard;
+            }
             let loc = layers.layer_geometry(d)?.loc;
             return d
                 .surface_under(location - loc.to_f64(), WindowSurfaceType::ALL)

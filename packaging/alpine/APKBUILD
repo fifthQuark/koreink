@@ -34,8 +34,12 @@ makedepends="
 	zlib-dev
 	linux-pam-dev
 	"
-# The group that may read and count PIN tries (docs/18, D131), made before installing.
-install="$pkgname.pre-install $pkgname.post-install $pkgname.post-upgrade"
+# koreink-usb: an earlier test build shipped the USB helper and its polkit file as a package of
+# its own; this package now owns them, so an upgrade takes them over instead of stopping.
+replaces="koreink-usb"
+# The groups for PINs and one tap (docs/18, D131), made before installing and before upgrading:
+# an upgrade from 1.5 runs pre-upgrade, never pre-install (2.0.1 stopped on that).
+install="$pkgname.pre-install $pkgname.pre-upgrade $pkgname.post-install $pkgname.post-upgrade"
 subpackages="
 	$pkgname-shell:shell
 	$pkgname-adapter-epdd:adapter_epdd

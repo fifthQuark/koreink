@@ -1413,8 +1413,12 @@ shell-update-no-space = There is not enough free space to install the update.
 shell-update-not-allowed = This device did not allow the update. Installing updates needs polkit and an administrator's account.
 # Why an update was not installed: another update is being installed.
 shell-update-busy = Another update is being installed. Try again when it is done.
-# Why an update was not installed: apk or apt failed.
-shell-update-install-failed = The system could not install the update.
+# Why an update was not installed: apk or apt failed and said nothing about why.
+shell-update-install-failed = The system's package manager failed without saying why. Try again; if it fails again, the update's log has the details.
+# Why an update was not installed: apk or apt failed while installing one package. $why is the package manager's own line, in English.
+shell-update-package-failed = { $package } could not be installed, so the update stopped. The package manager said: { $why }
+# Why an update was not installed: apk or apt failed, naming no package. $why is its own line, in English.
+shell-update-install-failed-why = The system's package manager stopped the update. It said: { $why }
 # Update page (D90): the heading over the part about Kore Ink's web site. { $site } is its name, such as koreink.org.
 shell-update-site-heading = From { $site }
 # Update page: while the site's list of updates is read.
@@ -3641,7 +3645,11 @@ shell-system-installing-percent = Installing: { $percent }%
 # The same page, while an update that stopped is finished.
 shell-system-finishing-percent = Finishing the update: { $percent }%
 # The same page: what to do meanwhile.
-shell-system-keep-plugged-in = Keep it plugged in, and do not turn it off. This page changes when the update is done.
+shell-system-keep-plugged-in = Keep it plugged in, and do not turn it off. You can go on using the device: a notification says when the update is done.
+# A notification's title, when a system update finished while the person was elsewhere.
+shell-system-done-title = System Updated
+# A notification's title, when a system update stopped while the person was elsewhere.
+shell-system-stopped-title = The System Update Stopped
 # Update page: the system update finished.
 shell-system-done = { $count ->
     [one] { $count } program is updated. Start the device again to use the new versions.
@@ -3894,6 +3902,10 @@ shell-usb-no-computer = No computer is connected.
 shell-usb-reading = In Reading mode the device only charges, until it is unlocked.
 # Settings > USB, when this device cannot do the choice.
 shell-usb-cannot-here = This device cannot do that.
+# Settings > USB, under MTP greyed out: why it cannot be chosen.
+shell-usb-needs-umtprd = Needs the umtprd package, which is not installed.
+# Settings > USB, under USB Mass Storage greyed out: why it cannot be chosen.
+shell-usb-needs-books = Needs a books partition, and this device names none.
 # Settings > USB, when the choice was refused.
 shell-usb-not-allowed = That needs an administrator.
 # Settings > USB, when setting the port up did not work.
@@ -3914,6 +3926,42 @@ shell-usb-tablet-drawing = The pen draws on the computer. The marked area is its
 shell-usb-tablet-shape = Screen
 # A screen shape, such as 16:9.
 shell-usb-tablet-ratio = { $width }:{ $height }
+# Drawing Tablet page: a button that blanks the screen until the power button is pressed.
+shell-usb-tablet-blank = Blank the Screen
+# Drawing Tablet: the name of the blank page, for screen readers.
+shell-usb-tablet-blank-name = The screen is blank while the pen draws on the computer. Press the power button to see it again.
+# Drawing Tablet page: a button, and the title of its page, for what the device's buttons send the computer.
+shell-usb-tablet-buttons = Buttons
+# Drawing Tablet > Buttons: under the title.
+shell-usb-tablet-buttons-words = What each button sends the computer while this device is a drawing tablet. The power button always brings this page back.
+# Drawing Tablet > Buttons: a button of the device.
+shell-usb-button-previous = Previous Page Button
+# Drawing Tablet > Buttons: a button of the device.
+shell-usb-button-next = Next Page Button
+# Drawing Tablet > Buttons: a button of the device.
+shell-usb-button-volume-up = Volume Up
+# Drawing Tablet > Buttons: a button of the device.
+shell-usb-button-volume-down = Volume Down
+# Drawing Tablet > Buttons: what a button sends. Nothing: it does what it does on the device.
+shell-usb-key-nothing = Nothing
+# Drawing Tablet > Buttons: what a button sends (Control+Z).
+shell-usb-key-undo = Undo
+# Drawing Tablet > Buttons: what a button sends (Control+Shift+Z).
+shell-usb-key-redo = Redo
+# Drawing Tablet > Buttons: what a button sends.
+shell-usb-key-zoom-in = Zoom In
+# Drawing Tablet > Buttons: what a button sends.
+shell-usb-key-zoom-out = Zoom Out
+# Drawing Tablet > Buttons: what a button sends ([ in most drawing apps).
+shell-usb-key-smaller = Smaller Brush
+# Drawing Tablet > Buttons: what a button sends (] in most drawing apps).
+shell-usb-key-bigger = Bigger Brush
+# Drawing Tablet > Buttons: what a button sends (Space, held).
+shell-usb-key-pan = Move the Canvas
+# Drawing Tablet > Buttons: what a button sends (the Control key, held).
+shell-usb-key-control = Control
+# Drawing Tablet > Buttons: what a button sends (the Shift key, held).
+shell-usb-key-shift = Shift
 
 ## Phones and Computers, over KDE Connect (docs/22, D115)
 

@@ -143,6 +143,15 @@ pub enum Problem {
     Offline,
     /// The person did not go on after the download.
     Cancelled,
+    /// The package manager failed, and said why: the package it names, if any, and its own
+    /// line. The helper says `install-failed` with a `why` line before it (Erez, 2.0.1); the
+    /// shell puts the two together.
+    PackageFailed {
+        /// The package the line names.
+        package: Option<String>,
+        /// The package manager's line, in its own words.
+        why: String,
+    },
 }
 
 impl Problem {
@@ -165,6 +174,7 @@ impl Problem {
             Problem::LowBattery(n) => format!("low-battery {n}"), // text-check: not for people (a code)
             Problem::Offline => "offline".into(), // text-check: not for people (a code)
             Problem::Cancelled => "cancelled".into(), // text-check: not for people (a code)
+            Problem::PackageFailed { .. } => "install-failed".into(), // text-check: not for people (a code)
         }
     }
 
@@ -1029,6 +1039,8 @@ pub enum Said {
     Progress(u8),
     /// A package a whole-system update would change.
     Change(system::Change),
+    /// Why the package manager failed, in its words, said before `failed install-failed`.
+    Why(Option<String>, String),
 }
 
 impl Said {
@@ -1040,6 +1052,11 @@ impl Said {
             Said::Change(c) => format!("change {}", c.words()), // text-check: not for people (protocol)
             Said::Done(v) => format!("done {v}"), // text-check: not for people (protocol)
             Said::Failed(p) => format!("failed {}", p.code()), // text-check: not for people (protocol)
+            Said::Why(package, why) => format!(
+                "why {} {}", // text-check: not for people (protocol)
+                package.as_deref().unwrap_or("-"),
+                one_line(why)
+            ),
         }
     }
 
@@ -1062,9 +1079,27 @@ impl Said {
             ("change", c) => system::Change::parse(c).map(Said::Change),
             ("done", v) if valid_word(v) => Some(Said::Done(v.to_owned())),
             ("failed", code) => Problem::from_code(code).map(Said::Failed),
+            ("why", rest) => {
+                let (package, why) = rest.split_once(' ')?;
+                let package = (package != "-").then(|| package.to_owned());
+                if package.as_deref().is_some_and(|p| !valid_name(p)) {
+                    return None;
+                }
+                Some(Said::Why(package, one_line(why)))
+            }
             _ => None,
         }
     }
+}
+
+/// A package manager's line as it may be shown: no control characters, at most 200 characters.
+pub fn one_line(text: &str) -> String {
+    text.chars()
+        .filter(|c| !c.is_control())
+        .take(200)
+        .collect::<String>()
+        .trim()
+        .to_owned()
 }
 
 /// Where an update comes from: a file the person picks, or one the shell downloaded from Kore
@@ -1108,6 +1143,16 @@ pub fn run_helper(file: &Path, told: impl FnMut(&Said)) -> Result<String, Proble
     )
 }
 
+/// `install-failed` with the helper's `why` line before it is [`Problem::PackageFailed`].
+fn with_why(p: Problem, why: Option<(Option<String>, String)>) -> Problem {
+    match (p, why) {
+        (Problem::InstallFailed, Some((package, why))) if !why.is_empty() => {
+            Problem::PackageFailed { package, why }
+        }
+        (p, _) => p,
+    }
+}
+
 /// [`run_helper`] with another program, for tests.
 pub fn run_with(
     program: &std::ffi::OsStr,
@@ -1123,6 +1168,7 @@ pub fn run_with(
         .spawn()
         .map_err(|_| Problem::NotAllowed)?;
     let mut result = None;
+    let mut why = None;
     if let Some(out) = child.stdout.take() {
         for line in io::BufReader::new(out).lines() {
             let Ok(line) = line else { break };
@@ -1132,7 +1178,8 @@ pub fn run_with(
             told(&said);
             match said {
                 Said::Done(v) => result = Some(Ok(v)),
-                Said::Failed(p) => result = Some(Err(p)),
+                Said::Failed(p) => result = Some(Err(with_why(p, why.take()))),
+                Said::Why(package, w) => why = Some((package, w)),
                 _ => {}
             }
         }
@@ -1173,6 +1220,7 @@ pub fn run_system_with(
         .map_err(|_| Problem::NotAllowed)?;
     let mut input = child.stdin.take();
     let mut result = None;
+    let mut why = None;
     if let Some(out) = child.stdout.take() {
         for line in io::BufReader::new(out).lines() {
             let Ok(line) = line else { break };
@@ -1182,7 +1230,8 @@ pub fn run_system_with(
             let go = told(&said);
             match said {
                 Said::Done(v) => result = Some(Ok(v)),
-                Said::Failed(p) => result = Some(Err(p)),
+                Said::Failed(p) => result = Some(Err(with_why(p, why.take()))),
+                Said::Why(package, w) => why = Some((package, w)),
                 Said::Stage(Stage::Ready) => {
                     if go {
                         if let Some(i) = input.as_mut() {

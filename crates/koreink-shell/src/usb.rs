@@ -12,7 +12,7 @@ use gtk4::glib;
 use gtk4::prelude::*;
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use koreink_text::{Text, tr};
-use koreink_usb::Function;
+use koreink_usb::{Function, TabletButton, TabletKey};
 use serde_json::json;
 
 use crate::ui::Ui;
@@ -25,6 +25,9 @@ pub const KEY: &str = "usb"; // text-check: not for people (a settings key)
 pub const RATIO_KEY: &str = "usb_tablet_ratio"; // text-check: not for people (a settings key)
 /// The screen shapes offered, width:height.
 pub const RATIOS: [(u32, u32); 4] = [(16, 9), (16, 10), (3, 2), (4, 3)];
+/// `shell.toml`: what the device's buttons send while it is a drawing tablet, as
+/// `previous=undo,next=redo`.
+pub const KEYS_KEY: &str = "usb_tablet_keys"; // text-check: not for people (a settings key)
 /// How often the port is looked at while something is on.
 const LOOK_EVERY: Duration = Duration::from_secs(2);
 
@@ -73,6 +76,27 @@ pub fn choices(pen: bool) -> Vec<Function> {
     out
 }
 
+/// The standard choices this port cannot make now, with why, shown greyed below the others so
+/// every mode is in view (Erez, 2.0.1).
+pub fn unavailable(text: &Text) -> Vec<(Function, String)> {
+    if fake().is_some() || !shown() {
+        return Vec::new();
+    }
+    let can = koreink_usb::port().can;
+    let has = |n: &str| can.iter().any(|c| c == n);
+    let mut out = Vec::new();
+    if !has("mtp") {
+        out.push((Function::Mtp, tr!(text, "shell-usb-needs-umtprd")));
+    }
+    if !has("mass-storage") {
+        out.push((Function::MassStorage, tr!(text, "shell-usb-needs-books")));
+    }
+    if !has("network") {
+        out.push((Function::Network, tr!(text, "shell-usb-cannot-here")));
+    }
+    out
+}
+
 /// The choice kept in `shell.toml`; MTP where the port has it, else Charge Only.
 pub fn chosen() -> Function {
     let saved = crate::settings::path()
@@ -85,6 +109,74 @@ pub fn chosen() -> Function {
             Function::Charge
         }
     })
+}
+
+/// What the port does now: read from the kernel's gadget, or in debug pictures the saved choice.
+pub fn in_effect() -> Function {
+    if fake().is_some() {
+        chosen()
+    } else {
+        koreink_usb::in_effect()
+    }
+}
+
+/// What each of the device's buttons sends while it is a drawing tablet: the saved choice, else
+/// its default.
+pub fn tablet_keys() -> Vec<(TabletButton, TabletKey)> {
+    let saved = crate::settings::path()
+        .and_then(|p| crate::settings::text_value(&p, KEYS_KEY))
+        .unwrap_or_default();
+    parse_keys(&saved)
+}
+
+/// Read [`KEYS_KEY`]'s value; a button left out gets its default.
+pub fn parse_keys(saved: &str) -> Vec<(TabletButton, TabletKey)> {
+    TabletButton::ALL
+        .into_iter()
+        .map(|b| {
+            let chosen = saved.split(',').find_map(|pair| {
+                let (name, key) = pair.split_once('=')?;
+                (TabletButton::parse(name.trim()) == Some(b))
+                    .then(|| TabletKey::parse(key.trim()))
+                    .flatten()
+            });
+            (b, chosen.unwrap_or(b.default_key()))
+        })
+        .collect()
+}
+
+/// [`KEYS_KEY`]'s value for `keys`.
+pub fn keys_text(keys: &[(TabletButton, TabletKey)]) -> String {
+    keys.iter()
+        .map(|(b, k)| format!("{}={}", b.name(), k.name())) // text-check: not for people (a setting)
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// A button's name, for Settings.
+fn button_name(text: &Text, b: TabletButton) -> String {
+    match b {
+        TabletButton::Previous => tr!(text, "shell-usb-button-previous"),
+        TabletButton::Next => tr!(text, "shell-usb-button-next"),
+        TabletButton::VolumeUp => tr!(text, "shell-usb-button-volume-up"),
+        TabletButton::VolumeDown => tr!(text, "shell-usb-button-volume-down"),
+    }
+}
+
+/// What a key does, for Settings.
+fn key_name(text: &Text, k: TabletKey) -> String {
+    match k {
+        TabletKey::Nothing => tr!(text, "shell-usb-key-nothing"),
+        TabletKey::Undo => tr!(text, "shell-usb-key-undo"),
+        TabletKey::Redo => tr!(text, "shell-usb-key-redo"),
+        TabletKey::ZoomIn => tr!(text, "shell-usb-key-zoom-in"),
+        TabletKey::ZoomOut => tr!(text, "shell-usb-key-zoom-out"),
+        TabletKey::Smaller => tr!(text, "shell-usb-key-smaller"),
+        TabletKey::Bigger => tr!(text, "shell-usb-key-bigger"),
+        TabletKey::Pan => tr!(text, "shell-usb-key-pan"),
+        TabletKey::Control => tr!(text, "shell-usb-key-control"),
+        TabletKey::Shift => tr!(text, "shell-usb-key-shift"),
+    }
 }
 
 /// A choice's name.
@@ -170,6 +262,8 @@ pub struct Usb {
     dismissed: Cell<bool>,
     /// Reading mode's lock, once the compositor said.
     locked: Cell<Option<bool>>,
+    /// The drawing tablet's screen is blank until the power button is pressed (Erez, 2.0.1).
+    blank: Cell<bool>,
     /// What went wrong last, for Settings.
     trouble: RefCell<Option<String>>,
     changed: RefCell<Option<Callback>>,
@@ -212,6 +306,7 @@ impl Usb {
             sharing: Cell::new(false),
             dismissed: Cell::new(false),
             locked: Cell::new(None),
+            blank: Cell::new(false),
             trouble: RefCell::new(None),
             changed: RefCell::new(None),
             books_back: RefCell::new(None),
@@ -397,13 +492,17 @@ impl Usb {
                     }
                 });
             }
-            Some(Function::Tablet) => self.start_tablet(),
+            Some(Function::Tablet) => {
+                self.blank.set(true);
+                self.start_tablet();
+            }
             _ => {}
         }
     }
 
     /// The computer went away, or Reading mode locked: take the books back, stop the pen.
     fn leave_computer(self: &Rc<Self>) {
+        self.blank.set(false);
         self.stop_tablet();
         self.window.set_visible(false);
         if self.sharing.replace(false) {
@@ -431,11 +530,48 @@ impl Usb {
         if let Some(dev) = dev
             && fake().is_none()
         {
-            let _ = crate::control::send(
-                &json!({"cmd": "pen-out", "path": dev, "ratio": f64::from(ratio_milli()) / 1000.0}),
-            );
+            let keys: serde_json::Map<String, serde_json::Value> = tablet_keys()
+                .into_iter()
+                .map(|(b, k)| (b.name().to_owned(), json!(k.name())))
+                .collect();
+            let _ = crate::control::send(&json!({
+                "cmd": "pen-out",
+                "path": dev,
+                "ratio": f64::from(ratio_milli()) / 1000.0,
+                "keys": keys,
+            }));
         }
+        if self.blank.get() {
+            self.show_blank();
+        } else {
+            self.show_tablet();
+        }
+    }
+
+    /// The power button was pressed. While the drawing tablet's screen is blank, it shows the
+    /// tablet's page again instead of sleeping; true when it did.
+    pub fn power_pressed(self: &Rc<Self>) -> bool {
+        if !(self.blank.get() && self.window.is_visible()) {
+            return false;
+        }
+        self.blank.set(false);
         self.show_tablet();
+        true
+    }
+
+    /// A blank page while the pen draws on the computer, so nothing on the device distracts and
+    /// the panel does not refresh (Erez, 2.0.1). The power button brings the page back.
+    fn show_blank(self: &Rc<Self>) {
+        let page = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+        page.add_css_class("ki-page");
+        page.set_vexpand(true);
+        page.set_accessible_role(gtk4::AccessibleRole::Presentation);
+        page.update_property(&[gtk4::accessible::Property::Label(&tr!(
+            self.text,
+            "shell-usb-tablet-blank-name"
+        ))]);
+        self.window.set_child(Some(&page));
+        self.window.present();
     }
 
     fn stop_tablet(&self) {
@@ -536,8 +672,26 @@ impl Usb {
             shapes.append(&b);
         }
         bottom.append(&shapes);
+        let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+        row.set_halign(gtk4::Align::Center);
+        let blank = ui.button(&tr!(t, "shell-usb-tablet-blank"), false);
+        let weak = Rc::downgrade(self);
+        blank.connect_clicked(move |_| {
+            if let Some(s) = weak.upgrade() {
+                s.blank.set(true);
+                s.show_blank();
+            }
+        });
+        row.append(&blank);
+        let buttons = ui.button(&tr!(t, "shell-usb-tablet-buttons"), false);
+        let weak = Rc::downgrade(self);
+        buttons.connect_clicked(move |_| {
+            if let Some(s) = weak.upgrade() {
+                s.show_tablet_buttons();
+            }
+        });
+        row.append(&buttons);
         let done = ui.button(&tr!(t, "shell-usb-done"), true);
-        done.set_halign(gtk4::Align::Center);
         let weak = Rc::downgrade(self);
         done.connect_clicked(move |_| {
             if let Some(s) = weak.upgrade() {
@@ -546,15 +700,112 @@ impl Usb {
                 s.window.set_visible(false);
             }
         });
-        bottom.append(&done);
+        row.append(&done);
+        bottom.append(&row);
         overlay.add_overlay(&bottom);
         self.window.set_child(Some(&overlay));
+        self.window.present();
+    }
+
+    /// What each of the device's buttons sends the computer, like a pen tablet's express keys.
+    /// The power button is not among them: it shows the page again.
+    fn show_tablet_buttons(self: &Rc<Self>) {
+        let ui = self.ui.borrow().clone();
+        let t = &self.text;
+        let page = gtk4::Box::new(gtk4::Orientation::Vertical, ui.tokens.gap as i32 * 2);
+        page.add_css_class("ki-page");
+        page.set_vexpand(true);
+        page.append(&ui.heading(&tr!(t, "shell-usb-tablet-buttons")));
+        page.append(&ui.paragraph(&tr!(t, "shell-usb-tablet-buttons-words")));
+        let names: Vec<String> = TabletKey::ALL.iter().map(|k| key_name(t, *k)).collect();
+        let list = gtk4::StringList::new(&names.iter().map(String::as_str).collect::<Vec<_>>());
+        for (b, k) in tablet_keys() {
+            let row = gtk4::Box::new(gtk4::Orientation::Horizontal, ui.tokens.gap as i32);
+            row.add_css_class("ki-row");
+            let label = ui.text_label(&button_name(t, b));
+            label.set_hexpand(true);
+            row.append(&label);
+            let drop = gtk4::DropDown::new(Some(list.clone()), None::<gtk4::Expression>);
+            drop.add_css_class("ki-field");
+            let at = TabletKey::ALL.iter().position(|x| *x == k).unwrap_or(0);
+            drop.set_selected(u32::try_from(at).unwrap_or(0));
+            ui.named(&drop, &button_name(t, b));
+            let weak = Rc::downgrade(self);
+            drop.connect_selected_notify(move |d| {
+                let Some(s) = weak.upgrade() else { return };
+                let Some(key) = usize::try_from(d.selected())
+                    .ok()
+                    .and_then(|i| TabletKey::ALL.get(i).copied())
+                else {
+                    return;
+                };
+                let keys: Vec<(TabletButton, TabletKey)> = tablet_keys()
+                    .into_iter()
+                    .map(|(x, old)| (x, if x == b { key } else { old }))
+                    .collect();
+                if let Some(p) = crate::settings::path() {
+                    let _ = crate::settings::save_text_value(&p, KEYS_KEY, &keys_text(&keys));
+                }
+                // Tell the compositor at once; the page stays.
+                let dev = s.tablet.borrow().clone();
+                if let Some(dev) = dev
+                    && fake().is_none()
+                {
+                    let map: serde_json::Map<String, serde_json::Value> = keys
+                        .into_iter()
+                        .map(|(b, k)| (b.name().to_owned(), json!(k.name())))
+                        .collect();
+                    let _ = crate::control::send(&json!({
+                        "cmd": "pen-out",
+                        "path": dev,
+                        "ratio": f64::from(ratio_milli()) / 1000.0,
+                        "keys": map,
+                    }));
+                }
+            });
+            row.append(&drop);
+            page.append(&row);
+        }
+        let back = ui.button(&tr!(t, "shell-back"), true);
+        back.set_halign(gtk4::Align::Center);
+        let weak = Rc::downgrade(self);
+        back.connect_clicked(move |_| {
+            if let Some(s) = weak.upgrade() {
+                s.show_tablet();
+            }
+        });
+        page.append(&back);
+        self.window.set_child(Some(&page));
         self.window.present();
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn tablet_keys_read_back_with_defaults() {
+        use koreink_usb::{TabletButton as B, TabletKey as K};
+        let keys = super::parse_keys("");
+        assert_eq!(
+            keys,
+            vec![
+                (B::Previous, K::Undo),
+                (B::Next, K::Redo),
+                (B::VolumeUp, K::Nothing),
+                (B::VolumeDown, K::Nothing)
+            ]
+        );
+        let mine = super::parse_keys("next=pan, volume-up=zoom-in,bad=undo,previous=nonsense");
+        assert_eq!(
+            mine[0],
+            (B::Previous, K::Undo),
+            "a bad value keeps the default"
+        );
+        assert_eq!(mine[1], (B::Next, K::Pan));
+        assert_eq!(mine[2], (B::VolumeUp, K::ZoomIn));
+        assert_eq!(super::parse_keys(&super::keys_text(&mine)), mine);
+    }
+
     #[test]
     fn ratios_in_thousandths() {
         assert_eq!(super::milli((16, 9)), 1778);

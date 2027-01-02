@@ -544,10 +544,19 @@ fn answer(state: &mut Koreink, id: u64, request: Request) -> Result<Map<String, 
             m.insert("pid".into(), Value::from(pid));
             Ok(m)
         }
-        Request::PenOut { path, ratio_milli } => {
+        Request::PenOut {
+            path,
+            ratio_milli,
+            keys,
+        } => {
             let ratio = f64::from(ratio_milli) / 1000.0;
             let out = match path {
-                Some(p) => Some(crate::pen_out::PenOut::open(&p, ratio).ok_or(ErrorCode::Failed)?),
+                Some(p) => {
+                    let mut out =
+                        crate::pen_out::PenOut::open(&p, ratio).ok_or(ErrorCode::Failed)?;
+                    out.set_keys(keys);
+                    Some(out)
+                }
                 None => None,
             };
             state.set_pen_out(out);

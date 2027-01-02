@@ -567,7 +567,12 @@ impl Shell {
                 "dark" => self.flip(Control::Dark, self.settings.get().dark),
                 "home" => self.go_home(),
                 "screenshot" => self.screenshot(),
-                "sleep" => self.sleep.power(),
+                // While the drawing tablet's screen is blank, the power button brings it back.
+                "sleep" => {
+                    if !crate::usb::get().is_some_and(|u| u.power_pressed()) {
+                        self.sleep.power();
+                    }
+                }
                 "idle-sleep" => self.sleep.idle(),
                 _ => {}
             },
@@ -1139,8 +1144,27 @@ impl Shell {
 
 /// Start the shell again in the same process, as after a change of language, so the compositor
 /// keeps it as its shell. Returns only if that fails.
+/// The compositor started this shell itself and starts it again when it ends (docs/18): it
+/// was given its connection in `WAYLAND_SOCKET`.
+static KEPT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Note how this shell was started. Call before GTK, which takes `WAYLAND_SOCKET` away.
+pub fn note_start() {
+    KEPT.store(
+        std::env::var_os("WAYLAND_SOCKET").is_some(), // text-check: not for people (a variable)
+        std::sync::atomic::Ordering::Relaxed,
+    );
+}
+
+/// Start the shell again. A shell the compositor started ends, and the compositor starts the new
+/// one as itself, trusted and alone: on 2.0.1 a shell that replaced itself came back as an
+/// ordinary app, beside what was left of the old one (two top bars). Otherwise, as when
+/// developing, it replaces itself.
 pub fn start_again() -> std::io::Error {
     use std::os::unix::process::CommandExt as _;
+    if KEPT.load(std::sync::atomic::Ordering::Relaxed) {
+        std::process::exit(0);
+    }
     match std::env::current_exe() {
         Ok(exe) => std::process::Command::new(installed(exe))
             .args(std::env::args_os().skip(1))
