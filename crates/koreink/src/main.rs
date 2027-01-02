@@ -402,6 +402,11 @@ fn run(text: &Text) -> Result<(), String> {
     if o.locked {
         compositor.lock();
     }
+    // The lock for a session that opened without a PIN is for a real screen. Headless runs
+    // are checks and pictures, and a nested one sits inside a desktop with its own lock (D145).
+    if matches!(o.backend.as_str(), "headless" | "nested") {
+        compositor.skip_start_lock();
+    }
     let shells = o.shell.iter().map(|s| (s, true));
     for (kept, is_shell) in shells.chain(o.adapters.iter().map(|a| (a, false))) {
         let mut program_env = env.clone();

@@ -422,7 +422,11 @@ impl Home {
             self.catalog.go_home();
             self.library.go_home();
             self.settings.go_home();
-            self.tab.set(if lock.reading { Tab::Books } else { Tab::Unlock });
+            self.tab.set(if lock.reading {
+                Tab::Books
+            } else {
+                Tab::Unlock
+            });
         } else if lock.locked && was.reading && !lock.reading {
             // The lock now asks for the PIN alone.
             self.tab.set(Tab::Unlock);

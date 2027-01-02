@@ -193,6 +193,11 @@ impl Compositor {
         self.state.lock();
     }
 
+    /// Never take the lock for the start of a session: for checks and a nested window (D145).
+    pub fn skip_start_lock(&mut self) {
+        self.state.lock.start_asked = true;
+    }
+
     /// Environment for the trusted programs the shell asks the compositor to start.
     pub fn set_program_env(&mut self, env: Vec<(String, String)>) {
         self.state.lock.env = env;

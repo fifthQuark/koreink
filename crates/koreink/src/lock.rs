@@ -170,11 +170,7 @@ pub fn trust_of(surface: &WlSurface) -> Trust {
 impl Koreink {
     /// True when `surface` may be seen and touched now.
     pub fn may_show(&self, surface: &WlSurface) -> bool {
-        shown_while(
-            self.lock.locked,
-            self.lock.reading,
-            trust_of(surface),
-        )
+        shown_while(self.lock.locked, self.lock.reading, trust_of(surface))
     }
 
     /// Lock as the person chose: to Reading mode when "Open Without a PIN, for Reading Only" is

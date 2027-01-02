@@ -432,10 +432,14 @@ pub fn has_password() -> bool {
         )
         .ok()
     };
-    let Some(path) = call(ACCOUNTS_PATH, ACCOUNTS, "FindUserByName", (me(),).to_variant())
-        .and_then(|v| v.get::<(gtk4::glib::variant::ObjectPath,)>())
-        .map(|(p,)| p.as_str().to_owned())
-    else {
+    let Some(path) = call(
+        ACCOUNTS_PATH,
+        ACCOUNTS,
+        "FindUserByName",
+        (me(),).to_variant(),
+    )
+    .and_then(|v| v.get::<(gtk4::glib::variant::ObjectPath,)>())
+    .map(|(p,)| p.as_str().to_owned()) else {
         return true;
     };
     let property = |name: &str| {
@@ -1067,10 +1071,23 @@ mod tests {
 
     #[test]
     fn automatic_sign_ins_did_not_ask() {
-        for s in ["koreink-greeter", "greetd", "gdm-password", "lightdm", "sddm", "login"] {
+        for s in [
+            "koreink-greeter",
+            "greetd",
+            "gdm-password",
+            "lightdm",
+            "sddm",
+            "login",
+        ] {
             assert!(service_asked(Some(s)), "{s}");
         }
-        for s in ["tinydm", "gdm-autologin", "lightdm-autologin", "sddm-autologin", ""] {
+        for s in [
+            "tinydm",
+            "gdm-autologin",
+            "lightdm-autologin",
+            "sddm-autologin",
+            "",
+        ] {
             assert!(!service_asked(Some(s)), "{s}");
         }
         assert!(!service_asked(None));
