@@ -3,7 +3,7 @@
 #   cd packaging/alpine && abuild -r
 # with a vendored CARGO_HOME, so nothing is fetched during the build.
 pkgname=koreink
-pkgver=2.0.2
+pkgver=2.0.3
 pkgrel=0
 pkgdesc="Wayland session for e-ink devices: compositor"
 url="https://github.com/fifthQuark/koreink"
